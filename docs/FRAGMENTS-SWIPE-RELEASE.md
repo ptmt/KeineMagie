@@ -23,7 +23,16 @@ Evidence: `docs/fragments-swipe-release-evidence/`; full logs/results under `/Us
 
 ## Preservation and publication
 
-Publication receipts are appended only after remote CI, exact image deployment and Apple upload have completed. A green upload will not be described as Apple processing or tester availability.
+**Published web/backend and uploaded iOS to Apple.** Source `109231c6b08d06109b38fed247ee618d77e5ab5b` was pushed normally to `ptmt/KeineMagie/main`, with exact remote readback.
+
+- Server CI **46151457714**, build job **140998795394**: success. Registry/live ARM64 image `sha256:8c282a0d14129150fe71e6282b0fc0d0a26c986f4550cdc56cf1966ba4fe3990`.
+- Deployment verified **2026-11-28 13:50:13 UTC**. Fresh locked snapshot preserved all **89 non-runtime durable files byte-for-byte**, including all previous 76 paths and 13 new files. Worker/unrelated container IDs and configuration/resources/mounts/routing/private networks remained exact. Backend executable SHA-256 `ef91b313b83d012f773010dc8df646a125dce5a7c402e9ea95f1feea4da78b29` is identical before/after: this backend release changes public assets, not generation.
+- All **33 public assets** match committed bytes and expected cache policy. HTTPS health **200**; private Dictation, session and podcasts **401**. Actual Chromium guest gate inspected. **36 Chromium/WebKit compact cases against live HTTPS modules**, with synthetic API and all production private traffic forbidden, passed. Local natural-media full timeline (both engines) and manual pacing/2–3 repeats/lost Stop acknowledgement/assistance suites passed.
+- Push native validation **46151457706** succeeded; publish job correctly skipped. Exactly one explicit UPLOAD **46151625735** used the same full source SHA: validate **141000081154**, upload **141001202122**, success including cleanup.
+- Native **1.0 (2865.87.33)**: signed archive/export succeeded; Apple **`UPLOAD SUCCEEDED with no errors, 1 warning` at 14:02:54 UTC**. Build is bound to the actual archive's `CURRENT_PROJECT_VERSION` setting. **Apple processing, tester availability and installation are not verified.** Warning **90725** remains: migrate hosted SDK before April 2027; no signing/workflow bypass.
+- Private fresh backup/pinned recovery: deployment `fragments-swipe-release-20261128T135011Z/`, `compose.policy-safe-recovery.yml`. Established Compose lifecycle workaround remains; this is not an automatic tinyserve deployment. Never restore historical account data or run an older pre-policy writer.
+
+Portable receipts: `deployment.json`, `durable-preservation.json`, `server-ci.json`, `live-assets.json`, `live-compact.json`, `apple-receipt.json`, `apple-final.json` under `docs/fragments-swipe-release-evidence/`. No paid provider requests, cap increase or additional hold release were made. Built-app metadata tests separately passed 3/3.
 
 The original checkout was never written by this worker. Initial manifest contains 304 dirty files. During acceptance an external edit changed original `web/app.mjs` (mtime 14:36:14 +0100); the other 303 hashes matched. That concurrent work was neither reverted nor included in this release. This is not a claim of 304 byte-identical files at completion; see preservation receipt.
 

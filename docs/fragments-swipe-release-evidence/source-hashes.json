@@ -1,0 +1,16 @@
+{
+  "source": "109231c6b08d06109b38fed247ee618d77e5ab5b",
+  "files": {
+    "native/App/DictationIntegratedComponents.swift": "a1aa487d67ce74febd301afa263871af19a38ab8e30597b1bd3f32f4d3b60a70",
+    "native/App/DictationView.swift": "ddffa3509bba27dc79f3cff959f348e3711896193ab0e4fc66f941252c18c8d0",
+    "native/App/SimulatorSessionFixture.swift": "e9452c8784404a647500a792f910b9700c1ca9092195d39bfaa1af0592845930",
+    "native/UITests/DictationManualUITests.swift": "02add170eb6aaa34a919bcedebb6ce169f040bc510667d0d4c069800f53f6122",
+    "native/UITests/DictationSwipeUITests.swift": "4f6cab4925762cedc022501f7e9dd9d09cd5fafc00eecd8cc260940f49202eef",
+    "native/ci/dictation_swipe_fixture.py": "88a9a560e732576b0435fe6a523749458af31e120ca16b18441a9e74c84170e8",
+    "web/dictation.css": "490aae7274f8716fd6b953231083c07450a338d03f708d266a5def3e71f9e963",
+    "web/dictation.mjs": "ddbbf41538aca524fc52410b270425eec29eb08d028c847bf462867879694344",
+    "web/tests/dictation_compact_fragments_browser.py": "d0de5aac080ec50122e4aea63c20275cd11e92e17fc911fcf6f4820475c37631",
+    "web/tests/dictation_manual_pacing_browser.py": "8444e768381ccefaecd473309ca09d7c13ac6b621e51634bda0317bc1c4959fd",
+    "web/tests/dictation_timeline_states_browser.py": "c7198c95f89af94745563f4fa2dc6ccee6f8974d32baa559dc4dccbacd540489"
+  }
+}

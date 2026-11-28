@@ -1,0 +1,24 @@
+{
+  "applied": true,
+  "source_sha": "109231c6b08d06109b38fed247ee618d77e5ab5b",
+  "ci_run": 46151457714,
+  "backend_image": "sha256:8c282a0d14129150fe71e6282b0fc0d0a26c986f4550cdc56cf1966ba4fe3990",
+  "registry_digests": [
+    "ghcr.io/ptmt/diktat-server@sha256:8c282a0d14129150fe71e6282b0fc0d0a26c986f4550cdc56cf1966ba4fe3990"
+  ],
+  "backend_container": "ee69c8d7571fb0d911cd36827fed0a0ab9ed0f64c573b18853e8c24753ccdbbc",
+  "worker_image": "sha256:a61794a3d7e74b63d9626c453f3b0bac1b9f9f1351b0bb6349ccf564bded9382",
+  "worker_and_unrelated_ids_preserved": true,
+  "config_resources_mounts_networks_secrets_preserved": true,
+  "all_nonruntime_files_byte_preserved": 89,
+  "changed_files": [],
+  "https": {
+    "/health": 200,
+    "/v1/learning/dictations": 401,
+    "/v1/web/session": 401
+  },
+  "paid_generation_tested": false,
+  "backup": "/Users/tinyserve/Library/Application Support/tinyserve/services/keinemagie/deployment/fragments-swipe-release-20261128T135011Z",
+  "forward_recovery_compose": "/Users/tinyserve/Library/Application Support/tinyserve/services/keinemagie/deployment/fragments-swipe-release-20261128T135011Z/compose.policy-safe-recovery.yml",
+  "verified_at_utc": "2026-11-28T13:50:13.238776+00:00"
+}

@@ -1,0 +1,13 @@
+{
+  "initial_files": 304,
+  "unchanged": 303,
+  "external_changes": [
+    {
+      "path": "web/app.mjs",
+      "expected": "72e88342622d19b564cd19e4044ea5b9cc97b8458d79a52cf92b55aab956972d",
+      "actual": "79a242b4ece3e9300c88228161eccfddd8c6caf1a009182cf8f8c4cb6e74f422"
+    }
+  ],
+  "original_worktree_written_by_release_worker": false,
+  "changes_reverted": false
+}

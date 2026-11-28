@@ -1,0 +1,221 @@
+{
+  "result": "PASS",
+  "cases": [
+    {
+      "engine": "chromium",
+      "variant": "mapped",
+      "phase": "ready",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mapped",
+      "phase": "partial",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mapped",
+      "phase": "playing",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mapped",
+      "phase": "writing",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mapped",
+      "phase": "stopped",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mapped",
+      "phase": "finished",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mixed",
+      "phase": "ready",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mixed",
+      "phase": "partial",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mixed",
+      "phase": "playing",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mixed",
+      "phase": "writing",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mixed",
+      "phase": "stopped",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "mixed",
+      "phase": "finished",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "flat",
+      "phase": "ready",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "flat",
+      "phase": "partial",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "flat",
+      "phase": "playing",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "flat",
+      "phase": "writing",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "flat",
+      "phase": "stopped",
+      "phases": 19
+    },
+    {
+      "engine": "chromium",
+      "variant": "flat",
+      "phase": "finished",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mapped",
+      "phase": "ready",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mapped",
+      "phase": "partial",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mapped",
+      "phase": "playing",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mapped",
+      "phase": "writing",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mapped",
+      "phase": "stopped",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mapped",
+      "phase": "finished",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mixed",
+      "phase": "ready",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mixed",
+      "phase": "partial",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mixed",
+      "phase": "playing",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mixed",
+      "phase": "writing",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mixed",
+      "phase": "stopped",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "mixed",
+      "phase": "finished",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "flat",
+      "phase": "ready",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "flat",
+      "phase": "partial",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "flat",
+      "phase": "playing",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "flat",
+      "phase": "writing",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "flat",
+      "phase": "stopped",
+      "phases": 19
+    },
+    {
+      "engine": "webkit",
+      "variant": "flat",
+      "phase": "finished",
+      "phases": 19
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "source_sha": "109231c6b08d06109b38fed247ee618d77e5ab5b",
+  "run": 46151625735,
+  "url": "https://github.com/ptmt/KeineMagie/actions/runs/46151625735",
+  "status": "completed",
+  "conclusion": "success",
+  "validate_job": 141000081154,
+  "upload_job": 141001202122,
+  "marketing_version": "1.0",
+  "build": "2865.87.33",
+  "job_completed_at": "2026-11-28T14:02:59Z",
+  "apple_upload_markers": [
+    "2026-11-28T14:00:24.2887080Z CodeSign /Users/runner/work/_temp/km-testflight.l1DmYmTU/DerivedData/Build/Intermediates.noindex/ArchiveIntermediates/KeineMagie/InstallationBuildProductsLocation/Applications/KeineMagie.app (in target 'KeineMagie' from project 'KeineMagie')",
+    "2026-11-28T14:00:24.5704360Z ** ARCHIVE SUCCEEDED **",
+    "2026-11-28T14:00:27.4863150Z ** EXPORT SUCCEEDED **",
+    "2026-11-28T14:01:45.6658250Z 2026-11-28 14:01:45.665  WARN: [altool.8A4C20380] SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution. (90725)",
+    "2026-11-28T14:01:45.6760690Z       code : 90725",
+    "2026-11-28T14:02:54.3770170Z UPLOAD SUCCEEDED with no errors, 1 warning",
+    "2026-11-28T14:02:54.3773140Z 2026-11-28 14:02:54.376  WARN: [altool.A86C20380] SDK version issue. This app was built with the iOS 26.5 SDK. Starting April 2027, iOS and iPadOS apps must be built with the iOS 27 SDK or later, included in Xcode 27 or later, in order to be uploaded to App Store Connect or submitted for distribution. (90725)",
+    "2026-11-28T14:02:54.3774900Z       code : 90725",
+    "2026-11-28T14:02:54.3837430Z Apple upload command succeeded. Check App Store Connect processing and TestFlight availability.",
+    "2026-11-28T13:59:11.5961520Z CURRENT_PROJECT_VERSION=2865.87.33",
+    "2026-11-28T13:59:11.5984760Z CURRENT_PROJECT_VERSION=2865.87.33"
+  ],
+  "apple_processing_verified": false,
+  "tester_availability_verified": false
+}
