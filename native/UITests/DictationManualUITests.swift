@@ -74,12 +74,70 @@ final class DictationManualUITests:XCTestCase {
         }
         XCTAssertGreaterThan(lightest-darkest,100,"Next label must contrast with its real rendered button, not only exist in AX")
     }
+    @MainActor func testCompactFragmentsGeometry() throws {
+        continueAfterFailure = false
+        let app = try launch(titlePrefix:"Compact", theme:ProcessInfo.processInfo.environment["KM_COMPACT_THEME"], source:"Die kleine Katze schläft, weil sie sehr müde ist. Der Hund wartet. Heute lesen wir. Morgen gehen wir. Danach essen wir. Später ruhen wir. Dann kommt Anna. Jetzt trinken wir. Am Abend schlafen wir.")
+        defer { app.terminate() }
+        shot(app,"compact-fragments-preview")
+        XCTAssertFalse(app.staticTexts["Fragment 2.1"].exists,"A singleton must merge into its sentence, not add a child row")
+        for n in 1...9 { XCTAssertTrue(app.staticTexts["Sentence \(n)"].exists) }
+        let first=app.staticTexts["1.1"], second=app.staticTexts["1.2"]
+        XCTAssertTrue(first.exists); XCTAssertTrue(second.exists)
+        XCTAssertEqual(first.frame.midY,second.frame.midY,accuracy:2,"Two fragments share a line")
+        XCTAssertGreaterThan(second.frame.minX,first.frame.maxX)
+        XCTAssertTrue(app.staticTexts["Whole text first"].exists)
+        XCTAssertTrue(app.staticTexts["Optional final reading"].exists)
+    }
+    @MainActor func testCompactManyFragmentsWrap() throws {
+        continueAfterFailure = false
+        let env=ProcessInfo.processInfo.environment
+        let locale=env["KM_COMPACT_LOCALE"] ?? "en"
+        let large=env["KM_COMPACT_LARGE"] == "1"
+        let app=try launch(locale:locale,large:large,titlePrefix:"CompactMany",theme:env["KM_COMPACT_THEME"],source:"Heute lesen wir; morgen gehen wir; danach essen wir; später ruhen wir; dann kommt Anna; jetzt trinken wir; am Abend schlafen wir; am Morgen laufen wir. Der Hund wartet. Heute lesen wir. Morgen gehen wir. Danach essen wir. Später ruhen wir. Dann kommt Anna. Jetzt trinken wir. Am Abend schlafen wir.")
+        defer {app.terminate()}
+        let first=app.staticTexts["1.1"]
+        for n in 1...8 {
+            let marker=app.staticTexts["1.\(n)"]
+            XCTAssertTrue(marker.exists,"Actual fragment \(n) retained, not repetition count")
+            XCTAssertGreaterThan(marker.frame.width,0)
+            XCTAssertGreaterThanOrEqual(marker.frame.minX,0)
+            XCTAssertLessThanOrEqual(marker.frame.maxX,app.frame.maxX)
+        }
+        XCTAssertGreaterThan(app.staticTexts["1.8"].frame.minY,first.frame.minY,"Eight fragments wrap instead of clipping")
+        XCTAssertFalse(app.staticTexts["Fragment 2.1"].exists)
+        XCTAssertFalse(app.staticTexts["Heute lesen wir;"].exists,"No original before reveal")
+        let sentence=["en":"Sentence","ru":"Предложение","de":"Satz"][locale]!
+        for n in 1...9 {XCTAssertTrue(app.staticTexts["\(sentence) \(n)"].exists)}
+        shot(app,"compact-many-\(locale)-\(large ? "AX" : "normal")-\(env["KM_COMPACT_THEME"] ?? "system")")
+        visible(app,app.staticTexts["\(sentence) 9"])
+        shot(app,"compact-many-final-sentence")
+    }
+    @MainActor func testCompactSingletonPartialStopKeepsProgress() throws {
+        continueAfterFailure = false
+        let app=try launch(titlePrefix:"TimelinePartial",source:"Der Hund wartet. Die Katze schläft.")
+        defer {app.terminate()}
+        let transport=app.buttons["dictation-manual-transport"]
+        transport.tap();wait(transport,"label == 'Play' AND enabled == true")
+        transport.tap();wait(transport,"label == 'Next' AND enabled == true")
+        transport.tap()
+        let gap=app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@","Gap before repeat")).firstMatch
+        XCTAssertTrue(gap.waitForExistence(timeout:15))
+        transport.tap();wait(transport,"label == 'Play' AND enabled == true")
+        let row=app.descendants(matching:.any).matching(identifier:"dictation-timeline-step-1").firstMatch
+        let value=row.value as? String ?? ""
+        XCTAssertTrue(value.contains("Fragment 1.1"),value)
+        XCTAssertTrue(value.contains("Upcoming"),value)
+        XCTAssertTrue(value.contains("Played through: 1 of 3"),value)
+        XCTAssertTrue(app.staticTexts["Sentence 1"].exists)
+        XCTAssertFalse(app.staticTexts["Fragment 1.1"].exists)
+        shot(app,"compact-singleton-partial-stopped")
+    }
     @MainActor func testEntirePlanBeforeAndAfterMiddlePlayback() throws {
         continueAfterFailure = false
         let app=try launch(titlePrefix:"FullTimeline",source:"Heute bleiben wir zu Hause. Morgen gehen wir spazieren. Danach besuchen wir Freunde. Am Abend lesen wir. Später trinken wir Tee. Zum Schluss schlafen wir.")
         defer { app.terminate() }
         func fullPlan() {
-            for n in 1...6 { XCTAssertTrue(app.staticTexts["Fragment \(n).1"].exists,"Full plan must retain fragment \(n) before and after current") }
+            for n in 1...6 { XCTAssertTrue(app.staticTexts["Sentence \(n)"].exists,"Full plan must retain fragment \(n) before and after current") }
             XCTAssertTrue(app.staticTexts["Whole text first"].exists)
             XCTAssertTrue(app.staticTexts["Optional final reading"].exists)
         }
@@ -89,9 +147,9 @@ final class DictationManualUITests:XCTestCase {
         transport.tap();wait(transport,"label == 'Next' AND enabled == true")
         for _ in 0..<2 { transport.tap();wait(transport,"label == 'Next' AND enabled == true",timeout:25);fullPlan() }
         transport.tap();wait(transport,"label == 'Stop' AND enabled == true");fullPlan()
-        visible(app,app.staticTexts["Fragment 3.1"]);shot(app,"native-full-timeline-middle")
+        visible(app,app.staticTexts["Sentence 3"]);shot(app,"native-full-timeline-middle")
         wait(transport,"label == 'Next' AND enabled == true",timeout:25);fullPlan()
-        visible(app,app.staticTexts["Fragment 6.1"]);shot(app,"native-full-timeline-future")
+        visible(app,app.staticTexts["Sentence 6"]);shot(app,"native-full-timeline-future")
     }
     @MainActor func testManualNextExtraReplayAndProgressiveHybrid() throws {
         let app=try launch(titlePrefix:"Timeline")
@@ -101,10 +159,10 @@ final class DictationManualUITests:XCTestCase {
         XCTAssertFalse(app.descendants(matching:.any).matching(identifier:"dictation-rules").firstMatch.exists)
         XCTAssertFalse(app.buttons["Show timeline"].exists)
         XCTAssertTrue(app.staticTexts["Sentence 1"].exists)
-        XCTAssertTrue(app.staticTexts["Fragment 1.1"].exists)
-        XCTAssertTrue(app.staticTexts["Fragment 1.2"].exists)
+        XCTAssertTrue(app.staticTexts["1.1"].exists)
+        XCTAssertTrue(app.staticTexts["1.2"].exists)
         XCTAssertTrue(app.staticTexts["Sentence 2"].exists)
-        XCTAssertTrue(app.staticTexts["Fragment 2.1"].exists)
+        XCTAssertFalse(app.staticTexts["Fragment 2.1"].exists)
         XCTAssertFalse(app.segmentedControls["dictation-pacing-repeats"].exists)
         app.buttons["dictation-menu"].tap()
         app.buttons["Plays per fragment"].tap()
@@ -120,7 +178,7 @@ final class DictationManualUITests:XCTestCase {
         wait(transport,"label == 'Next' AND enabled == true")
         sleep(2);XCTAssertEqual(transport.label,"Next","Introduction must not auto-next")
         XCTAssertTrue(app.staticTexts["Whole text first"].exists,"Writing wait belongs to the stage actually heard")
-        XCTAssertTrue(app.staticTexts["Fragment 1.1"].exists)
+        XCTAssertTrue(app.staticTexts["1.1"].exists)
         try readableTransport(app,transport)
         shot(app,"native-manual-introduction-next")
         transport.tap()
@@ -130,8 +188,8 @@ final class DictationManualUITests:XCTestCase {
         shot(app,"native-compact-gap")
         wait(transport,"label == 'Next' AND enabled == true",timeout:35)
         sleep(2);XCTAssertEqual(transport.label,"Next","Fragment completion must not auto-next")
-        XCTAssertTrue(app.staticTexts["Fragment 1.1"].exists)
-        XCTAssertTrue(app.staticTexts["Fragment 2.1"].exists)
+        XCTAssertTrue(app.staticTexts["1.1"].exists)
+        XCTAssertTrue(app.staticTexts["Sentence 2"].exists)
         try readableTransport(app,transport)
         XCTAssertLessThanOrEqual(app.buttons["dictation-check"].frame.maxY, app.tabBars.firstMatch.frame.minY, "Compact first viewport must keep Check above native tabs without hiding the timeline")
         shot(app,"native-manual-fragment-next")

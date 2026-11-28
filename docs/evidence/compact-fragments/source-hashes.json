@@ -1,0 +1,7 @@
+{
+  "native/App/DictationIntegratedComponents.swift": "a1aa487d67ce74febd301afa263871af19a38ab8e30597b1bd3f32f4d3b60a70",
+  "native/UITests/DictationManualUITests.swift": "3296dc88aae12e0f18c54a2514ed6aaea428ac48c087a4b79ec1fc213225515c",
+  "web/dictation.mjs": "ddbbf41538aca524fc52410b270425eec29eb08d028c847bf462867879694344",
+  "web/dictation.css": "490aae7274f8716fd6b953231083c07450a338d03f708d266a5def3e71f9e963",
+  "web/tests/dictation_compact_fragments_browser.py": "d0de5aac080ec50122e4aea63c20275cd11e92e17fc911fcf6f4820475c37631"
+}

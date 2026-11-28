@@ -1,0 +1,16 @@
+{
+  "base": "09d7f50fbd5b1a5b73a4708c9c96914820149a49",
+  "publication": false,
+  "native_layout_cases": 8,
+  "native_final_media_passed": 5,
+  "native_partial_stop_passed": 1,
+  "web_compact_cases": 36,
+  "web_existing_state_cases": 60,
+  "web_total_mounted_cases": 96,
+  "web_natural_media_engines": [
+    "chromium",
+    "webkit"
+  ],
+  "web_manual_natural_media": "PASS",
+  "boundary": "Synthetic local records/media only; no private production plan, real speech provider, physical device or spoken VoiceOver verification"
+}

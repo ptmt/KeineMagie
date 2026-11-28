@@ -42,7 +42,7 @@ with tempfile.TemporaryDirectory(prefix='manual-pacing-',dir=os.environ['TMPDIR'
    expect(page.locator('.dictation-hint')).to_have_count(0)
    expect(page.get_by_role('button',name='Show timeline')).to_have_count(0)
    expect(page.locator('.dictation-timeline')).to_contain_text('Sentence 1')
-   expect(page.locator('.dictation-timeline')).to_contain_text('Fragment 1.2')
+   expect(page.locator('.dictation-timeline')).to_contain_text('1.2')
    expect(page.locator('.dictation-timeline')).to_contain_text('Sentence 2')
    page.get_by_role('button',name='More options',exact=True).click()
    assert not page.evaluate('calls.some(c=>c.method==="POST")')

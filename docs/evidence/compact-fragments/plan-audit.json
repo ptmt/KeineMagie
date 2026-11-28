@@ -1,0 +1,233 @@
+{
+  "boundary": "Only explicitly synthetic local native fixture records, not user production attempt",
+  "records": [
+    {
+      "title": "CompactMany 44371",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany BA7AE",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany 10D65",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "Compact 626CB",
+      "plan_steps": 32,
+      "phase_anchors": 12,
+      "actual_fragments_by_sentence": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 10,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany 6BF44",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany 7F852",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany 33897",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany 752C6",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany 8441F",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "CompactMany 31749",
+      "plan_steps": 50,
+      "phase_anchors": 18,
+      "actual_fragments_by_sentence": {
+        "1": 8,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 16,
+      "source_fields_public": false
+    },
+    {
+      "title": "Compact 42831",
+      "plan_steps": 32,
+      "phase_anchors": 12,
+      "actual_fragments_by_sentence": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 10,
+      "source_fields_public": false
+    },
+    {
+      "title": "Compact 2219F",
+      "plan_steps": 32,
+      "phase_anchors": 12,
+      "actual_fragments_by_sentence": {
+        "1": 2,
+        "2": 1,
+        "3": 1,
+        "4": 1,
+        "5": 1,
+        "6": 1,
+        "7": 1,
+        "8": 1,
+        "9": 1
+      },
+      "repetitions": 3,
+      "unique_fragment_assets": 10,
+      "source_fields_public": false
+    }
+  ]
+}

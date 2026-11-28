@@ -1,0 +1,22 @@
+[
+  {
+    "stage": "before",
+    "rgb": [
+      138,
+      138,
+      142
+    ],
+    "pixels": 1781,
+    "contrast_against_white": 3.4388767891778884
+  },
+  {
+    "stage": "after",
+    "rgb": [
+      105,
+      105,
+      112
+    ],
+    "pixels": 621,
+    "contrast_against_white": 5.447114672156916
+  }
+]

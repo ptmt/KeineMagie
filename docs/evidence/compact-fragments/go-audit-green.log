@@ -1,0 +1,6 @@
+=== RUN   TestDictationHierarchyProvenance
+--- PASS: TestDictationHierarchyProvenance (0.00s)
+=== RUN   TestDictationHierarchyPublicNeverLeaksSourceOrMutatesLegacy
+--- PASS: TestDictationHierarchyPublicNeverLeaksSourceOrMutatesLegacy (0.00s)
+PASS
+ok  	diktat/server	0.267s

@@ -116,12 +116,21 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   // The document scrolls; there is no window, collapsed history or nested viewport.
   if(timelineView?.key!==key){
    const timeline=el('ol'),rows=[];timeline.className='dictation-timeline';timeline.setAttribute('aria-label',l('pacing.plan'));
-   let previous=null;
-   for(const p of phases){
-    const segment=v.plan[p.steps[0]],group=segment.sentence&&segment.fragment?segment.sentence:null;
-    if(group&&group!==previous){const heading=el('li',l('pacing.sentence',{n:group}));heading.className='dictation-sentence';timeline.append(heading);}
-    previous=group;
-    const row=el('li'),name=el('span'),status=el('span');status.className='dictation-now';row.append(name,status);timeline.append(row);rows.push({row,name,status,group});
+   for(let i=0;i<phases.length;){
+    const segment=v.plan[phases[i].steps[0]],group=segment.sentence&&segment.fragment?segment.sentence:null;
+    let end=i+1;
+    if(group)while(end<phases.length&&v.plan[phases[end].steps[0]].sentence===group&&v.plan[phases[end].steps[0]].fragment)end++;
+    const multiple=group&&end-i>1;
+    let parent=timeline;
+    if(multiple){
+     const item=el('li'),heading=el('span',l('pacing.sentence',{n:group})),children=el('ol');
+     item.className='dictation-sentence';children.className='dictation-fragments';item.append(heading,children);timeline.append(item);parent=children;
+    }
+    for(;i<end;i++){
+     const p=phases[i],s=v.plan[p.steps[0]],row=el('li'),name=el('span'),status=el('span');
+     const displayTitle=multiple?`${s.sentence}.${s.fragment}`:group?l('pacing.sentence',{n:group}):label(p);
+     row.dataset.timelinePhase=String(p.steps[0]);status.className='dictation-now';row.append(name,status);parent.append(row);rows.push({row,name,status,group:multiple,displayTitle});
+    }
    }
    timelineView={key,timeline,rows};
   }
@@ -130,11 +139,11 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
    const phases=pacingPhases(v),step=policyStep(v),index=Math.max(0,phases.findIndex(p=>p.steps.includes(step))),next=pacingNeedsNext(v)&&!policy.waiting&&selectedManualStep!==v.id+':'+v.playback.cursor;
    const current=next?Math.max(0,index-1):index;
    phases.forEach((p,i)=>{
-    const {row,name,status,group}=view.rows[i],active=i===current;
+    const {row,name,status,group,displayTitle}=view.rows[i],active=i===current;
     row.className=(p.complete?'is-complete ':'')+(active?'is-current ':'')+(group?'dictation-fragment':'');
     const state=active?(v.checked?l(p.complete?'pacing.completed':'pacing.current'):v.pending_stop?l('pacing.stopPending'):next?l('pacing.writing'):v.playback?.active?.intent==='extra'?l('pacing.extra'):policy.waiting?l('pacing.gap',{n:v.pacing.gap_seconds}):p.fragment&&v.playback?.active?l('pacing.repeat',{n:p.steps.indexOf(step)+1,total:p.steps.length}):l('pacing.current')):l(p.complete?'pacing.completed':'pacing.upcoming');
     const progress=p.fragment?l('pacing.progress',{n:p.completed,total:p.steps.length}):'';
-    name.textContent=(p.complete?'✓ ':'')+label(p);row.setAttribute('aria-label',[label(p),state,progress].filter(Boolean).join(' · '));
+    name.textContent=(p.complete?'✓ ':'')+displayTitle;row.setAttribute('aria-label',[...new Set([displayTitle,label(p),state,progress].filter(Boolean))].join(' · '));
     status.className=active?'dictation-now':'dictation-phase-status';
     status.textContent=active?' · '+state:p.completed>0&&!p.complete?' · '+progress:'';
     if(active)row.setAttribute('aria-current','step');else row.removeAttribute('aria-current');

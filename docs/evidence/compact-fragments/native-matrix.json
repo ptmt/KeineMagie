@@ -1,0 +1,284 @@
+[
+  {
+    "case": "normal-light",
+    "exit": 0,
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+            "deviceName": "KeineMagie Dictation final isolated",
+            "modelName": "iPhone 17",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "KeineMagie \u00b7 Built with macOS 27.2.1",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "finishTime": 1795862160.543,
+      "passedTests": 1,
+      "result": "Passed",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+          "sourceURL": "file:///Users/tinyserve/Projects/KeineMagie-compact-fragments/native/App/DictationPlayer.swift"
+        }
+      ],
+      "skippedTests": 0,
+      "startTime": 1795862089.056,
+      "statistics": [],
+      "testFailures": [],
+      "title": "Test - KeineMagie",
+      "topInsights": [],
+      "totalTestCount": 1
+    }
+  },
+  {
+    "case": "normal-dark",
+    "exit": 0,
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+            "deviceName": "KeineMagie Dictation final isolated",
+            "modelName": "iPhone 17",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "KeineMagie \u00b7 Built with macOS 27.2.1",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "finishTime": 1795862285.53,
+      "passedTests": 1,
+      "result": "Passed",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+          "sourceURL": "file:///Users/tinyserve/Projects/KeineMagie-compact-fragments/native/App/DictationPlayer.swift"
+        }
+      ],
+      "skippedTests": 0,
+      "startTime": 1795862186.615,
+      "statistics": [],
+      "testFailures": [],
+      "title": "Test - KeineMagie",
+      "topInsights": [],
+      "totalTestCount": 1
+    }
+  },
+  {
+    "case": "normal-AX",
+    "exit": 0,
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+            "deviceName": "KeineMagie Dictation final isolated",
+            "modelName": "iPhone 17",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "KeineMagie \u00b7 Built with macOS 27.2.1",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "finishTime": 1795862398.131,
+      "passedTests": 1,
+      "result": "Passed",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+          "sourceURL": "file:///Users/tinyserve/Projects/KeineMagie-compact-fragments/native/App/DictationPlayer.swift"
+        }
+      ],
+      "skippedTests": 0,
+      "startTime": 1795862314.494,
+      "statistics": [],
+      "testFailures": [],
+      "title": "Test - KeineMagie",
+      "topInsights": [],
+      "totalTestCount": 1
+    }
+  },
+  {
+    "case": "se-light",
+    "exit": 0,
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "56A70197-59DE-4410-9E76-25272244E9C8",
+            "deviceName": "KeineMagie profiles integrated isolated",
+            "modelName": "iPhone SE (3rd generation)",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "KeineMagie \u00b7 Built with macOS 27.2.1",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "finishTime": 1795862512.526,
+      "passedTests": 1,
+      "result": "Passed",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+          "sourceURL": "file:///Users/tinyserve/Projects/KeineMagie-compact-fragments/native/App/DictationPlayer.swift"
+        }
+      ],
+      "skippedTests": 0,
+      "startTime": 1795862433.857,
+      "statistics": [],
+      "testFailures": [],
+      "title": "Test - KeineMagie",
+      "topInsights": [],
+      "totalTestCount": 1
+    }
+  },
+  {
+    "case": "se-dark",
+    "exit": 0,
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "56A70197-59DE-4410-9E76-25272244E9C8",
+            "deviceName": "KeineMagie profiles integrated isolated",
+            "modelName": "iPhone SE (3rd generation)",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "KeineMagie \u00b7 Built with macOS 27.2.1",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "finishTime": 1795862639.239,
+      "passedTests": 1,
+      "result": "Passed",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+          "sourceURL": "file:///Users/tinyserve/Projects/KeineMagie-compact-fragments/native/App/DictationPlayer.swift"
+        }
+      ],
+      "skippedTests": 0,
+      "startTime": 1795862543.384,
+      "statistics": [],
+      "testFailures": [],
+      "title": "Test - KeineMagie",
+      "topInsights": [],
+      "totalTestCount": 1
+    }
+  },
+  {
+    "case": "se-AX",
+    "exit": 0,
+    "summary": {
+      "devicesAndConfigurations": [
+        {
+          "device": {
+            "architecture": "arm64",
+            "deviceId": "56A70197-59DE-4410-9E76-25272244E9C8",
+            "deviceName": "KeineMagie profiles integrated isolated",
+            "modelName": "iPhone SE (3rd generation)",
+            "osBuildNumber": "24B8117",
+            "osVersion": "27.2",
+            "platform": "iOS Simulator"
+          },
+          "expectedFailures": 0,
+          "failedTests": 0,
+          "passedTests": 1,
+          "skippedTests": 0,
+          "testPlanConfiguration": {
+            "configurationId": "1",
+            "configurationName": "Test Scheme Action"
+          }
+        }
+      ],
+      "environmentDescription": "KeineMagie \u00b7 Built with macOS 27.2.1",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "finishTime": 1795862745.918,
+      "passedTests": 1,
+      "result": "Passed",
+      "runtimeWarnings": [
+        {
+          "issueType": "Runtime Warning",
+          "message": "This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.",
+          "sourceURL": "file:///Users/tinyserve/Projects/KeineMagie-compact-fragments/native/App/DictationPlayer.swift"
+        }
+      ],
+      "skippedTests": 0,
+      "startTime": 1795862670.4,
+      "statistics": [],
+      "testFailures": [],
+      "title": "Test - KeineMagie",
+      "topInsights": [],
+      "totalTestCount": 1
+    }
+  }
+]

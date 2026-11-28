@@ -1,0 +1,9 @@
+{
+  "scope": "added tracked source lines, self review; no independent model review",
+  "findings": {
+    "secrets": false,
+    "shell_injection": false,
+    "unsafe_deserialization": false,
+    "conflict": false
+  }
+}

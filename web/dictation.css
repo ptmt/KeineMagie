@@ -71,8 +71,10 @@
 .dictation-option-danger{border-bottom:0;padding-bottom:0}.dictation-options .dictation-delete{color:#b4232d}.dictation-options .dictation-modes{flex-wrap:wrap}
 @media(prefers-color-scheme:dark){.dictation-page dialog.dictation-options{background:#222226;color:#ededf0;border-color:#55555d}.dictation-option-section{border-color:#44444d}.dictation-options .dictation-delete{color:#ff969f}.dictation-options .dictation-disclosure{color:#babac2}.dictation-options .dictation-modes{background:#36363d}.dictation-options .dictation-modes button{color:#ededf0}.dictation-options .dictation-modes [aria-pressed=true]{background:#55555d;color:#fff}}
 .dictation-options-close{color:#202124!important}@media(prefers-color-scheme:dark){.dictation-options .dictation-options-close{color:#ededf0!important}}.dictation-options .dictation-disclosure summary{justify-content:flex-start;font-size:inherit}
-.dictation-timeline .dictation-fragment{padding-left:28px}
-.dictation-timeline .dictation-sentence{font-weight:600;padding-top:8px}
+.dictation-timeline .dictation-fragments{display:flex;flex-wrap:wrap;gap:4px 16px;list-style:none;margin:4px 0 0;padding:0 0 0 12px;min-width:0}
+.dictation-timeline .dictation-fragment{padding:0;max-width:100%;font-weight:400;overflow-wrap:anywhere}
+.dictation-timeline .dictation-sentence{font-weight:600;padding-top:4px}
+.dictation-timeline .dictation-now{margin:0;min-height:0}
 .dictation-now,.dictation-phase-status{font-size:.8em;font-weight:400}
 @media(prefers-color-scheme:dark){
  .dictation-page:has(.dictation-timeline){color:#ededf0}

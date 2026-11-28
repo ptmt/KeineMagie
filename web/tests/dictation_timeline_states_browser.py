@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright,expect
 repo=Path(__file__).resolve().parents[2]
-out=repo/'docs/evidence/dictation-full-timeline';out.mkdir(parents=True,exist_ok=True)
+out=Path(os.environ.get('DICTATION_TIMELINE_STATES_EVIDENCE',repo/'docs/evidence/dictation-full-timeline'));out.mkdir(parents=True,exist_ok=True)
 results=[]
 with sync_playwright() as pw:
  for engine in ['chromium','webkit']:

@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/Projects/KeineMagie-compact-fragments/web/tests/dictation_compact_fragments_browser.py", line 33, in <module>
+    assert page.get_by_text('Fragment 2.1',exact=True).count()==0,'Singleton child must disappear'
+AssertionError: Singleton child must disappear
