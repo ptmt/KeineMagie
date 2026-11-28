@@ -27,6 +27,8 @@ class Handler(BaseHTTPRequestHandler):
             reset()
         elif self.path == "/fail":
             state["fail"] = True
+        elif self.path == "/unauthorized":
+            state["fail"] = "unauthorized"
         elif self.path == "/offline":
             state["fail"] = "offline"
         elif self.path == "/hold":
@@ -53,6 +55,8 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.close()
             self.close_connection = True
             return
+        if state["fail"] == "unauthorized":
+            return self.reply({}, 401)
         if state["fail"]:
             return self.reply({}, 503)
         item = next((x for x in state["items"] if self.path.split("?")[0].endswith("/" + x["id"])), None)

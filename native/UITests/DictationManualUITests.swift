@@ -74,6 +74,33 @@ final class DictationManualUITests:XCTestCase {
         }
         XCTAssertGreaterThan(lightest-darkest,100,"Next label must contrast with its real rendered button, not only exist in AX")
     }
+    @MainActor func testDeleteActivelyPlayingAttemptFromLibrary() throws {
+        continueAfterFailure = false
+        let app = try launch(titlePrefix:"GlobalDelete")
+        defer { app.terminate() }
+        let transport = app.buttons["dictation-manual-transport"]
+        transport.tap(); wait(transport,"label == 'Play' AND enabled == true")
+        transport.tap()
+        wait(transport,"label == 'Stop' AND enabled == true")
+        let player = app.buttons["dictation-player-open"]
+        let title = app.navigationBars.firstMatch.identifier
+        app.navigationBars.buttons.element(boundBy:0).tap()
+        wait(player,"value == 'Playing'")
+        let row = app.buttons.matching(identifier:"dictation-row").matching(NSPredicate(format:"label CONTAINS %@", "GlobalDelete")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:5))
+        XCTAssertEqual(player.value as? String,"Playing")
+        row.swipeLeft();app.buttons["dictation-swipe-delete"].firstMatch.tap()
+        app.buttons["Delete attempt"].tap()
+        wait(row,"exists == false",timeout:10)
+        XCTAssertFalse(player.exists,"Deleted attempt must not retain the global audio player")
+        sleep(3)
+        XCTAssertFalse(player.exists,"Late playback/release callbacks cannot resurrect deleted work")
+        shot(app,"active-audio-deleted-"+title)
+        app.terminate();app.launch();app.tabBars.buttons["Dictation"].tap()
+        XCTAssertTrue(app.buttons["dictation-add"].waitForExistence(timeout:10))
+        XCTAssertFalse(row.exists)
+        XCTAssertFalse(player.exists)
+    }
     @MainActor func testCompactFragmentsGeometry() throws {
         continueAfterFailure = false
         let app = try launch(titlePrefix:"Compact", theme:ProcessInfo.processInfo.environment["KM_COMPACT_THEME"], source:"Die kleine Katze schläft, weil sie sehr müde ist. Der Hund wartet. Heute lesen wir. Morgen gehen wir. Danach essen wir. Später ruhen wir. Dann kommt Anna. Jetzt trinken wir. Am Abend schlafen wir.")

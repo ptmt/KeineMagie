@@ -1,0 +1,9 @@
+{
+  "base": "09d7f50fbd5b1a5b73a4708c9c96914820149a49",
+  "integrated_head": "9c629e6d6614124b1865014b1e30584361429d1e",
+  "security_findings": [],
+  "server_core_unchanged": true,
+  "independent_model_review": false,
+  "scope_review": "Compact grouping preserves phase anchors/legacy IDs/planned-ended semantics; swipe captures ID/generation, holds row/draft until acknowledgement, fences owner, uses no paid-generation call; actual audio/401 additional acceptance running.",
+  "review_mode": "Delegated one-shot reviewer; no additional paid model invocation."
+}

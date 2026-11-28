@@ -74,6 +74,26 @@ import XCTest
         shot(app, "offline-delete-retained")
     }
 
+    func testActualHTTP401RevokesIdentityWithoutDeletingServerWork() async throws {
+        _ = try await control("reset", method: "POST")
+        _ = try await control("unauthorized", method: "POST")
+        let app = launch()
+        let rows = app.buttons.matching(identifier: "dictation-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15))
+        rows.element(boundBy: 1).swipeLeft()
+        app.buttons["dictation-swipe-delete"].firstMatch.tap()
+        app.buttons["Delete attempt"].tap()
+        let revoked = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.tabBars.buttons["Dictation"])
+        await fulfillment(of: [revoked], timeout: 10)
+        XCTAssertFalse(rows.firstMatch.exists)
+        let state = try await control("state")
+        XCTAssertEqual((state["items"] as? [[String: Any]])?.count, 3)
+        let requests = try await deletes()
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertTrue(requests[0].contains("swipe-2"))
+        shot(app, "actual-401-owner-revoked")
+    }
+
     func testBusyRowAndLogoutFenceLateDeletion() async throws {
         _ = try await control("reset", method: "POST")
         _ = try await control("hold", method: "POST")
