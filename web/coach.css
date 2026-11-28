@@ -34,3 +34,7 @@
 .coach-activity-detail{position:absolute;z-index:4;inset-inline-start:0;top:38px;max-width:calc(100vw - 48px);width:300px;box-sizing:border-box;padding:16px;border:1px solid #8885;border-radius:14px;background:Canvas;color:CanvasText;box-shadow:0 8px 24px #0003;white-space:pre-line}.coach-activity-detail[hidden]{display:none}.coach-activity-detail p{margin:0 0 8px;line-height:1.5}
 @media(max-width:500px){.coach-bubble{max-width:94%;padding:11px 13px}.coach-header h1{font-size:1.2rem}.coach-messages{padding-top:16px}}
 @media(prefers-reduced-motion:reduce){.coach-page *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.coach-skeleton{display:flex;flex-direction:column;gap:14px;animation:coach-fade .4s ease-out .45s both}.coach-skeleton span{display:block;height:44px;width:58%;border-radius:20px 20px 20px 6px;background:linear-gradient(90deg,var(--soft) 0%,color-mix(in srgb,var(--soft) 40%,var(--paper)) 50%,var(--soft) 100%);background-size:200% 100%;animation:coach-shimmer 1.6s linear infinite}.coach-skeleton span.coach-user{align-self:flex-end;width:36%;border-radius:20px 20px 6px 20px}.coach-skeleton span:last-child{width:72%;height:72px}
+@keyframes coach-fade{from{opacity:0}to{opacity:1}}
+@keyframes coach-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(prefers-reduced-motion:reduce){.coach-skeleton,.coach-skeleton span{animation:none!important}}

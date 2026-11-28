@@ -255,6 +255,7 @@ function renderRoute(focus = false) {
   const effectiveHash = episodeLocation(location.pathname, location.hash) ? '#podcasts' : location.hash;
   const selected = sectionLinks.find(link => link.hash === effectiveHash || (link.hash === '#podcasts' && effectiveHash.startsWith('#podcasts/'))) || sectionLinks[0];
   const next = selected.hash.slice(1);
+  if (document.documentElement) document.documentElement.dataset.route = next;
   for (const link of sectionLinks) {
     $(link.hash.slice(1)).hidden = link !== selected;
     if (link === selected) link.setAttribute('aria-current', 'page');
@@ -365,7 +366,8 @@ function updateInput() {
   if ($('translate-label')) setText('translate-label', busy ? 'Wird übersetzt …' : 'Übersetzen');
 }
 function renderConnection() {
-  coach.identity(session);
+  document.documentElement?.toggleAttribute?.('data-checking', !identityKnown && !sessionError);
+  coach.identity(session, {checking: !identityKnown && !sessionError});
   dictation.identity(session);
   podcasts.identity(session, {checking,config,error:sessionError});
   const signedIn = !!session?.user?.id;
