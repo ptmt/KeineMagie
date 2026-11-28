@@ -79,6 +79,12 @@ actor SimulatorSessionFixture {
     private var followupAttempts = 0
     private var followupRequestID: String?
     func send(_ request: URLRequest) async throws -> AuthResponse {
+        if mode == "dictation-swipe", let path = request.url?.path,
+           path.hasPrefix("/v1/learning/dictations") {
+            var local = request
+            local.url = URL(string: "http://127.0.0.1:18884" + path)
+            return try await AuthClient.network(local)
+        }
         if mode == "translation-deadline", request.url?.path == "/v1/translations", request.httpMethod == "POST" {
             let server = try SimulatorTranslationDeadlineServer()
             var local = request

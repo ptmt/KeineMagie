@@ -33,6 +33,9 @@ struct DictationView: View {
     @State private var saveFence = DictationSaveFence()
     @State private var draftVersion = 0
     @State private var confirmDelete = false
+    @State private var deleteTarget: String?
+    @State private var deleteGeneration: Int?
+    @State private var deleting: Set<String> = []
     @State private var confirmReveal = false
     @State private var originalVisible: String?
     @State private var completeAttempt = false
@@ -76,7 +79,16 @@ struct DictationView: View {
                     ForEach(items) { item in
                         Button { if let cached = model.dictationDrafts.record(item.id) { record = cached; path = [cached.id] }; perform { api, current in let value = try await api.dictation(id: item.id); if current() { try accept(value) } } } label: {
                             VStack(alignment: .leading) { Text(item.title); Text(AppL10n.text(item.checked ? "Checked" : "In progress")).font(.caption).foregroundStyle(.secondary) }
-                        }.accessibilityIdentifier("dictation-row").disabled(busy || saving)
+                        }.accessibilityIdentifier("dictation-row")
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if model.session.canWrite && !busy && !saving && !deleting.contains(item.id) {
+                                // No destructive role: keep the row until server acknowledgement.
+                                Button("history.delete", systemImage: "trash") { requestDelete(item.id) }
+                                    .tint(.red)
+                                    .accessibilityIdentifier("dictation-swipe-delete")
+                            }
+                        }
+                        .disabled(busy || saving || deleting.contains(item.id))
                     }
                     ForEach(model.dictationDrafts.recoveries) { recovery in
                         VStack(alignment: .leading) {
@@ -108,11 +120,12 @@ struct DictationView: View {
                 .navigationDestination(for: String.self) { id in
                     if let value = record, value.id == id {
                         practice(value)
+                            .disabled(deleting.contains(value.id))
                             .navigationTitle(value.title)
                             .navigationBarTitleDisplayMode(.inline)
                             .toolbar(.visible, for: .navigationBar)
                             .toolbar {
-                                ToolbarItem(placement: .topBarTrailing) { attemptMenu(value) }
+                                ToolbarItem(placement: .topBarTrailing) { attemptMenu(value).disabled(deleting.contains(value.id)) }
                             }
                     }
                 }
@@ -178,14 +191,10 @@ struct DictationView: View {
         }
         .confirmationDialog("Delete this attempt and its draft?", isPresented: $confirmDelete) {
             Button("Delete attempt", role: .destructive) {
-                guard let value = record else { return }
-                save { perform { api, current in
-                    guard let latest = record else { return }
-                    try await api.deleteDictation(id:value.id,revision:latest.revision)
-                    guard current() else { return }
-                    try model.dictationDrafts.remove(value.id); record = nil
-                    items.removeAll { $0.id == value.id }
-                } }
+                guard let id = deleteTarget, deleteGeneration == model.session.generation else { return }
+                deleteTarget = nil
+                if record?.id == id { save { deleteAttempt(id) } }
+                else { deleteAttempt(id) }
             }
         }
         .sheet(isPresented: $showAdd) {
@@ -334,7 +343,7 @@ struct DictationView: View {
             let next = try await api.dictation(id:value.id,action:"attempts",method:"POST",body:body)
             guard current() else { return };try model.dictationDrafts.finishAttempt(source:value.id,value:next);record = model.dictationDrafts.record(next.id)
         } } }.disabled(busy || saving || !model.session.canWrite)
-        Button("Delete attempt",role:.destructive) { confirmDelete = true }.disabled(busy || saving || !model.session.canWrite)
+        Button("Delete attempt",role:.destructive) { requestDelete(value.id) }.disabled(busy || saving || deleting.contains(value.id) || !model.session.canWrite)
         if !(value.text != nil && (value.assisted || originalVisible == value.id)) {
             Button("Show original") {
                 if value.checked {originalVisible=value.id;menuAXFocused=true;menuFocused=true}
@@ -343,6 +352,45 @@ struct DictationView: View {
         }
         } label: {Label("More options", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width:44,height:44)}
         .accessibilityIdentifier("dictation-menu").accessibilityFocused($menuAXFocused).focused($menuFocused)
+    }
+    private func requestDelete(_ id: String) {
+        guard model.session.canWrite, !busy, !saving, !deleting.contains(id) else { return }
+        deleteTarget = id; deleteGeneration = model.session.generation; confirmDelete = true
+    }
+    private func deleteAttempt(_ id: String) {
+        guard model.session.canWrite, !deleting.contains(id),
+              let value = model.dictationDrafts.record(id) ?? items.first(where: { $0.id == id }),
+              let api = try? model.podcastAPI() else { return }
+        let generation = model.session.generation
+        deleting.insert(id); error = nil
+        if playbackSession.attemptID == id { playbackSession.interrupt() }
+        Task { @MainActor in
+            let current = { model.session.generation == generation && model.session.canWrite }
+            defer { if current() { deleting.remove(id) } }
+            do {
+                guard current(), !Task.isCancelled else { return }
+                try await model.dictationDrafts.flush(id: id) { id, body in
+                    try await api.dictation(id: id, method: "PUT", body: body)
+                }
+                guard current() else { return }
+                let revision = model.dictationDrafts.record(id)?.revision ?? value.revision
+                try await api.deleteDictation(id: id, revision: revision)
+                guard current() else { return }
+                try model.dictationDrafts.remove(id)
+                items.removeAll { $0.id == id }
+                if record?.id == id { record = nil }
+            } catch {
+                guard current() else { return }
+                if case APIError.http(401) = error {
+                    model.session.rejectUnauthorized(); model.resetSessionContent(); clear()
+                } else if case APIError.http(409) = error {
+                    await resolveConflict(id: id, api: api, current: current)
+                } else {
+                    // Retain the exact row and durable draft until acknowledgement.
+                    self.error = AppL10n.text("Could not complete. Check your connection or speech-engine availability, then retry.")
+                }
+            }
+        }
     }
     private func editDraft(_ draft: String) {
         record?.draft = String(draft.prefix(2400))
@@ -373,10 +421,11 @@ struct DictationView: View {
             }
         } else {player.stop(resetTiming:event != .ended);record?.transition(event);if let record {do {try model.dictationDrafts.update(record)} catch {self.error=AppL10n.text("Not saved. Retry before leaving.")}};save()}
     }
-    private func clear() { originalVisible=nil;epoch += 1;saveFence.reset();task?.cancel();saveTask?.cancel();path=[];items=[];speechSpend=nil;record=nil;title="";original="";error=nil;busy=false;loaded=false;historyConfirmed=false;showAdd=false }
+    private func clear() { confirmDelete=false;deleteTarget=nil;deleteGeneration=nil;deleting=[];originalVisible=nil;epoch += 1;saveFence.reset();task?.cancel();saveTask?.cancel();path=[];items=[];speechSpend=nil;record=nil;title="";original="";error=nil;busy=false;loaded=false;historyConfirmed=false;showAdd=false }
     private func saveAddForm() { do { try model.dictationDrafts.editAdd(title:title,original:original) } catch { self.error=AppL10n.text("Not saved. Retry before leaving.") } }
     private func accept(_ value: DictationRecord) throws { try model.dictationDrafts.accept(value);record = model.dictationDrafts.record(value.id);path=[value.id] }
     private func load() {
+        guard deleting.isEmpty else { return }
         do { try model.hydrateDictations();title=model.dictationDrafts.addForm.title;original=model.dictationDrafts.addForm.original;items = model.dictationDrafts.records;loaded = true } catch { self.error = AppL10n.text("Not saved. Retry before leaving.");return }
         perform { api, current in let history = try await api.dictations(); let value=history.items; if current() { speechSpend=history.speechSpend; try model.dictationDrafts.reconcile(value);items = value; loaded = true;historyConfirmed = true;if let selected=record,model.dictationDrafts.record(selected.id)==nil {player.stop();record=nil} } }
     }
