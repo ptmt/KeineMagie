@@ -64,7 +64,7 @@ struct PodcastLibraryView: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(subscription.title.isEmpty ? subscription.url : subscription.title).fontWeight(.semibold)
                                     if let date = subscription.lastRefresh {
-                                        (Text("podcast.refresh.updated") + Text(" ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
+                                        (Text("podcast.refresh.updated") + Text(verbatim: " ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                     if subscription.refreshError != nil { Text("podcast.refresh.failed").font(.caption).foregroundStyle(.secondary) }
@@ -207,7 +207,7 @@ struct PodcastLibraryView: View {
             if let feed {
             if let message { Text(message).foregroundStyle(.secondary).accessibilityIdentifier("podcast.error") }
             if let date = feed.lastRefresh {
-                (Text("podcast.refresh.updated") + Text(" ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
+                (Text("podcast.refresh.updated") + Text(verbatim: " ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if feed.refreshError != nil { Text("podcast.refresh.failed").font(.caption).foregroundStyle(.secondary) }
