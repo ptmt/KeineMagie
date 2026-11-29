@@ -252,6 +252,16 @@ actor SimulatorSessionFixture {
             let items: [[String: Any]] = read > 1 ? [record] : []
             return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["items": items, "tts_available": false, "languages": ["de"]]), status: 200)
         }
+        if mode == "spoken-local", let path = request.url?.path,
+           path == "/v1/auth/session" || path == "/v1/provider" || path.hasPrefix("/v1/learning/coach") || path == "/v1/learning/activity",
+           let raw = ProcessInfo.processInfo.environment["KM_SPOKEN_FIXTURE_URL"], let base = URL(string: raw),
+           base.scheme == "http", base.host == "127.0.0.1", base.path.isEmpty,
+           let token = ProcessInfo.processInfo.environment["KM_SPOKEN_FIXTURE_TOKEN"] {
+            var local = request
+            local.url = URL(string: raw + path + (request.url?.query.map { "?" + $0 } ?? ""))
+            local.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            return try await AuthClient.network(local)
+        }
         if mode == "dictation-local", let path = request.url?.path,
            (path.hasPrefix("/v1/learning/dictations") || path == "/v1/auth/session"),
            let token = ProcessInfo.processInfo.environment["KM_DICTATION_FIXTURE_TOKEN"] {

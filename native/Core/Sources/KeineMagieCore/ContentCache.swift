@@ -41,7 +41,7 @@ public actor ContentCache {
     public func remove(session: ContentCacheSession) throws {
         try fence.lock.withLock {
             guard fence.current[session.scope] == session.id else { return }
-            for dataset in ["history", "podcasts", "learning", "coach", "dictation", "translation-discussions"] {
+            for dataset in ["history", "podcasts", "learning", "coach", "coach-answer-drafts", "coach-spoken-previews", "dictation", "translation-discussions"] {
                 let url = path(dataset: dataset, server: session.server, owner: session.owner)
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
                 revisions[session.scope + "\u{0}" + dataset] = nil
@@ -52,6 +52,22 @@ public actor ContentCache {
         let key = Data((server + "\u{0}" + owner + "\u{0}" + dataset).utf8)
         let digest = SHA256.hash(data: key).map { String(format: "%02x", $0) }.joined()
         return root.appendingPathComponent(digest + ".json")
+    }
+    /// Remove the unpublished legacy preview format, which had no expiry. The
+    /// exact shape is required so unrelated owner caches remain untouched.
+    public nonisolated func purgeLegacySpokenPreviews() throws {
+        try fence.lock.withLock {
+            guard FileManager.default.fileExists(atPath: root.path) else { return }
+            for url in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) where url.pathExtension == "json" {
+                guard let data = try? Data(contentsOf: url),
+                      let map = try? JSONSerialization.jsonObject(with: data) as? [String: Any], !map.isEmpty else { continue }
+                let legacy = map.values.allSatisfy { value in
+                    guard let item = value as? [String: Any] else { return false }
+                    return Set(item.keys) == Set(["transcript", "preview", "revision"]) && item["transcript"] is String && item["preview"] is String && item["revision"] is NSNumber
+                }
+                if legacy { try FileManager.default.removeItem(at: url) }
+            }
+        }
     }
     /// Synchronous small journal writes close the debounce/termination loss window.
     /// Caller is the session-owned MainActor store; the same lease lock fences logout.

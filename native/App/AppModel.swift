@@ -165,12 +165,52 @@ final class AppModel {
             return nil
         }
     }
+    let spokenRecordings = SpokenRecordingStore(root: URL.applicationSupportDirectory.appendingPathComponent("SpokenRecordings"))
+    private(set) var coachSpokenPreviews: [String: SpokenPreviewDraft] = [:]
+    private(set) var coachAnswerDrafts: [String: String] = [:]
+    func spokenPreview(for record: SpokenAnswerRecord) throws -> SpokenPreviewDraft? {
+        guard let owner = session.user?.id else { return nil }
+        let saved = try spokenRecordings.loadPreview(origin: session.serverURL, owner: owner, exercise: record.id)
+        coachSpokenPreviews[record.id] = saved
+        return saved
+    }
+    func forgetSpokenPreview(for id: String) { coachSpokenPreviews[id] = nil }
+    func removeSpokenPreview(for id: String) throws {
+        guard let owner = session.user?.id else { return }
+        try spokenRecordings.remove(origin: session.serverURL, owner: owner, exercise: id)
+        coachSpokenPreviews[id] = nil
+    }
+    func saveSpokenPreview(_ preview: String, record: SpokenAnswerRecord, revision: Int) throws {
+        guard session.canWrite, let owner = session.user?.id, preview.unicodeScalars.count <= 2000 else { throw APIError.invalidResponse }
+        let formatter = ISO8601DateFormatter(); formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let deadline = formatter.date(from: record.expiresAt) ?? ISO8601DateFormatter().date(from: record.expiresAt) ?? Date().addingTimeInterval(86400)
+        let prior = try spokenRecordings.loadPreview(origin: session.serverURL, owner: owner, exercise: record.id)
+        let value = SpokenPreviewDraft(transcript: record.transcript, preview: preview, revision: revision, expiresAt: min(prior?.expiresAt ?? deadline, deadline), serverPreview: revision == record.revision ? record.preview : prior?.serverPreview)
+        try spokenRecordings.savePreview(value, origin: session.serverURL, owner: owner, exercise: record.id)
+        coachSpokenPreviews = coachSpokenPreviews.filter { $0.value.expiresAt > Date() }
+        coachSpokenPreviews[record.id] = value
+    }
+    func reportCoachDraftFailure() { coachError = AppL10n.text("coach.error.storage") }
+    func coachAnswerDraft(for id: String) -> String { coachAnswerDrafts[id] ?? "" }
+    func saveCoachAnswerDraft(_ text: String, for id: String) throws {
+        guard session.canWrite, text.unicodeScalars.count <= 2000, coachAnswerDrafts.count < 250 || coachAnswerDrafts[id] != nil else { throw APIError.invalidResponse }
+        var next = coachAnswerDrafts; next[id] = text
+        if let lease = cacheSession() { try contentCache.saveImmediately(JSONEncoder().encode(next), dataset: "coach-answer-drafts", session: lease) }
+        coachAnswerDrafts = next
+    }
     private func scopeCoach() {
         let scope = session.serverURL + "\u{0}" + (session.user?.id ?? "")
         guard coachOwnerScope != scope else { return }
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
         coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachDraft = ""; coachHydratedGeneration = nil
+        coachAnswerDrafts = [:]; coachSpokenPreviews = [:]
+        try? SpokenRecordingStore.sweepAbandonedCaptures(in: .temporaryDirectory)
+        try? spokenRecordings.sweep()
+        try? contentCache.purgeLegacySpokenPreviews()
+        if cacheEnabled, let owner = session.user?.id,
+           let data = try? contentCache.loadImmediately(dataset: "coach-answer-drafts", server: session.serverURL, owner: owner),
+           let saved = try? JSONDecoder().decode([String: String].self, from: data) { coachAnswerDrafts = saved }
         coachOwnerScope = scope
     }
     private var coachReadOnlyRecovery = false
@@ -180,6 +220,8 @@ final class AppModel {
         return permitted
     }
     func loadCoach(replacingRead: Bool = false) async {
+        try? SpokenRecordingStore.sweepAbandonedCaptures(in: .temporaryDirectory)
+        try? spokenRecordings.sweep()
         guard session.phase == .signedIn else { return }
         scopeCoach()
         // A restarted view task owns a fresh read even while its canceled predecessor
@@ -1128,6 +1170,7 @@ final class AppModel {
     }
     func resetSessionContent() {
         resetShortcuts()
+        coachAnswerDrafts = [:]; coachSpokenPreviews = [:]
         closeTranslationDiscussion(); discussionID = nil; discussionDrafts = [:]
         discussionHydratedGeneration = nil; followupError = nil; appliedProposalID = nil; localTranslation = nil
         outboxLease.invalidate()

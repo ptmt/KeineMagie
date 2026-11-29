@@ -234,6 +234,10 @@ func (cfg *serverConfig) handleLearning(w http.ResponseWriter, r *http.Request) 
 		writeJSON(w, 200, cfg.activityRange(owner, start, loc, days))
 		return
 	}
+	if r.URL.Path == "/v1/learning/coach/spoken" {
+		cfg.coachSpokenHTTP(w, r, owner)
+		return
+	}
 	if r.URL.Path == "/v1/learning/coach" {
 		cfg.coachHTTP(w, r, owner)
 		return

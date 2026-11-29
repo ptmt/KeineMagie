@@ -38,3 +38,12 @@
 @keyframes coach-fade{from{opacity:0}to{opacity:1}}
 @keyframes coach-shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
 @media(prefers-reduced-motion:reduce){.coach-skeleton,.coach-skeleton span{animation:none!important}}
+
+.coach-spoken-dialog { color:var(--ink); background:var(--surface,Canvas); border:1px solid var(--line,#888); border-radius:18px; width:min(36rem,calc(100vw - 2rem)); max-height:85dvh; overflow:auto; padding:20px; }
+.coach-spoken-dialog::backdrop { background:#0008; }
+.coach-spoken-dialog h2 { font-size:1.2rem; margin:0 0 12px; }
+.coach-spoken-dialog label,.coach-spoken-dialog audio,.coach-spoken-dialog textarea { display:block; width:100%; margin-block:8px; }
+.coach-spoken-dialog button { min-height:44px; margin-inline-end:8px; }
+.coach-spoken-dialog textarea { box-sizing:border-box; font:inherit; }
+.coach-spoken-dialog p { white-space:pre-wrap; overflow-wrap:anywhere; }
+.coach-spoken-dialog [hidden] { display:none; }

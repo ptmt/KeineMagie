@@ -33,6 +33,8 @@ type errorResponse struct {
 }
 
 type serverConfig struct {
+	spokenDecoder      string                                                               // Absolute bounded local media validator, never a provider.
+	spokenFixture      *spokenFixtureConfig                                                 // In-process synthetic protocol only.
 	podcastFeedContext context.Context                                                      // Runtime lifecycle; handler-only tests/embeds do not start a scheduler.
 	dictationSpeech    func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
 	provider           *providerService
@@ -77,6 +79,19 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := cfg.spokenSweepExpired(time.Now()); err != nil {
+		fmt.Fprintln(os.Stderr, "spoken cleanup unavailable")
+		os.Exit(1)
+	}
+	go func() {
+		ticker := time.NewTicker(time.Minute)
+		defer ticker.Stop()
+		for now := range ticker.C {
+			if cfg.spokenSweepExpired(now) != nil {
+				fmt.Fprintln(os.Stderr, "spoken cleanup failed")
+			}
+		}
+	}()
 	addr := listenAddress()
 	fmt.Printf("Diktat TTS server listening on %s\n", addr)
 	server := &http.Server{

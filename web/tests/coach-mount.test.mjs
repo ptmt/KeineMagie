@@ -98,3 +98,23 @@ test('profile and seen receipt changes preserve offset, explicit answer follows 
  const check=f.messages.querySelectorAll('button').find(b=>b.textContent==='Check');
  await check.onclick();await f.flush();assert.equal(f.messages.scrollTop,1400);
 });
+
+test('Coach offers a separate grounded spoken exercise with text fallback',async()=>{
+ const f=fixture({snapshot:{turns:[{id:'original',state:'completed',kind:'short_rephrase',prompt:'Explain your original intention.',message:'Use a full sentence.'}],observations:[]}});
+ f.controller.identity(f.session);await f.show();
+ const button=f.messages.querySelector('.coach-spoken-entry');assert.ok(button,'explicit spoken exercise entry');assert.equal(button.dataset.spokenTurn,'original');
+ assert.ok(f.messages.querySelector('input'),'text fallback remains available');
+});
+
+test('spoken intent offers closed privacy disclosure without requests',async()=>{
+ const {mountSpokenAnswer}=await import('../coach-spoken-view.mjs');const f=fixture();let calls=0;
+ mountSpokenAnswer({host:f.host,document:f.doc,locale:()=> 'en',api:{request:()=>{calls++;}},onApply:()=>{},onCreated:()=>{},unauthorized:()=>{}});
+ const disclosure=f.host.querySelectorAll('dialog').at(-1).querySelector('details');assert.ok(disclosure,'privacy explanation available at spoken intent');
+ assert.equal(disclosure.open===true,false);assert.match(disclosure.textContent,/OpenAI/);assert.match(disclosure.textContent,/24 hours/);assert.match(disclosure.textContent,/paid/i);assert.equal(calls,0);
+});
+
+test('spoken task keeps contextual target, full instructions and literal clue',async()=>{
+ const {spokenTaskContent}=await import('../coach-spoken-view.mjs');const f=fixture();
+ const task=spokenTaskContent({kind:'spoken_answer',original_kind:'context_translation',prompt:'Ich warte auf den Bus.',target_text:'warte',message:'Translate only the highlighted word into English.',clue:'<literal clue>'},f.doc);
+ assert.equal(task.querySelector('strong').textContent,'warte');assert.match(task.textContent,/Translate only the highlighted word into English\./);assert.match(task.textContent,/<literal clue>/);
+});

@@ -26,6 +26,7 @@ type coachSource struct {
 	AnswerLanguage string `json:"answer_language,omitempty"`
 }
 type coachResult struct {
+	OriginalKind     string   `json:"original_kind,omitempty"`
 	Clue             string   `json:"clue,omitempty"`
 	ClueKind         string   `json:"clue_kind,omitempty"`
 	ClueLanguage     string   `json:"clue_language,omitempty"`
@@ -87,14 +88,15 @@ type coachReceipt struct {
 	Digest string `json:"digest"`
 }
 type coachData struct {
-	DailyTimeZone string            `json:"daily_time_zone,omitempty"`
-	DailyClaims   []coachDailyClaim `json:"daily_claims,omitempty"`
-	LastVisit     *time.Time        `json:"last_visit,omitempty"`
-	LastNudge     *time.Time        `json:"last_nudge,omitempty"`
-	Events        []coachChatEvent  `json:"events,omitempty"`
-	Turns         []coachTurn       `json:"turns"`
-	Receipts      []coachReceipt    `json:"receipts"`
-	ResetAt       *time.Time        `json:"reset_at,omitempty"`
+	Spoken        []coachSpokenRecord `json:"spoken,omitempty"`
+	DailyTimeZone string              `json:"daily_time_zone,omitempty"`
+	DailyClaims   []coachDailyClaim   `json:"daily_claims,omitempty"`
+	LastVisit     *time.Time          `json:"last_visit,omitempty"`
+	LastNudge     *time.Time          `json:"last_nudge,omitempty"`
+	Events        []coachChatEvent    `json:"events,omitempty"`
+	Turns         []coachTurn         `json:"turns"`
+	Receipts      []coachReceipt      `json:"receipts"`
+	ResetAt       *time.Time          `json:"reset_at,omitempty"`
 }
 type coachStore struct{ lock *historyStore }
 
@@ -280,7 +282,10 @@ func coachView(d *coachData) map[string]any {
 				t["clue_kind"] = x.ClueKind
 				t["clue_language"] = x.ClueLanguage
 			}
-			if x.Kind == "context_translation" {
+			if x.Kind == "spoken_answer" {
+				t["original_kind"] = x.OriginalKind
+			}
+			if coachTaskKind(x) == "context_translation" {
 				t["target_text"] = x.TargetText
 				t["answer_language"] = x.AnswerLanguage
 			}

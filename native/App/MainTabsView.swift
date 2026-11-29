@@ -7,7 +7,12 @@ struct MainTabsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Binding var showSettings: Bool
-    @State private var selected = "translator"
+    @State private var selected: String = {
+        #if targetEnvironment(simulator)
+        if ProcessInfo.processInfo.environment["KM_SIMULATOR_SESSION_FIXTURE"] == "spoken-local" { return "coach" }
+        #endif
+        return "translator"
+    }()
     @State private var playback = DictationPlaybackCoordinator()
     @State private var dictationPath: [String] = []
     @State private var showPodcastAdd = false

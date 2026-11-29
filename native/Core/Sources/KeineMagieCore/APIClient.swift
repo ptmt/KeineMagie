@@ -186,3 +186,53 @@ public enum APIError: LocalizedError {
         }
     }
 }
+
+extension APIClient {
+    private func sendSpoken(_ request: URLRequest) async throws -> Data {
+        let response = try await transport(request)
+        guard (200..<300).contains(response.status) else {
+            if let value = try? JSONSerialization.jsonObject(with: response.data) as? [String: Any],
+               let code = value["code"] as? String, code.hasPrefix("coach_spoken_") {
+                throw SpokenAnswerServiceError(status: response.status, code: code)
+            }
+            throw APIError.http(response.status)
+        }
+        guard !response.data.isEmpty else { throw APIError.invalidResponse }
+        return response.data
+    }
+    public func spokenConfiguration() async throws -> SpokenAnswerConfiguration {
+        try JSONDecoder().decode(SpokenAnswerConfiguration.self, from: await sendSpoken(request(path: "v1/learning/coach/spoken", method: "GET")))
+    }
+    public func spokenRecord(id: String) async throws -> SpokenAnswerRecord {
+        guard id.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil else { throw APIError.invalidResponse }
+        var result = try request(path: "v1/learning/coach/spoken", method: "GET")
+        var parts = URLComponents(url: result.url!, resolvingAgainstBaseURL: false)!
+        parts.queryItems = [URLQueryItem(name: "id", value: id)]; result.url = parts.url
+        return try JSONDecoder().decode(SpokenAnswerRecord.self, from: await sendSpoken(result))
+    }
+    public func spokenAction(_ action: String, id: String, owner: String, turnID: String = "", preview: String = "", revision: Int = 0) async throws -> SpokenAnswerRecord {
+        var result = try request(path: "v1/learning/coach/spoken", method: "POST")
+        result.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        result.httpBody = try JSONSerialization.data(withJSONObject: ["action": action, "request_id": id, "owner_id": owner, "turn_id": turnID, "preview": preview, "revision": revision])
+        return try JSONDecoder().decode(SpokenAnswerRecord.self, from: await sendSpoken(result))
+    }
+    public func transcribeSpoken(id: String, owner: String, audio: Data) async throws -> SpokenAnswerRecord {
+        guard !audio.isEmpty, audio.count <= 2 << 20,
+              id.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil,
+              !owner.contains(where: { $0.isNewline }) else { throw APIError.invalidResponse }
+        var result = try request(path: "v1/learning/coach/spoken", method: "POST")
+        result.timeoutInterval = 45
+        let boundary = "KM003-" + UUID().uuidString
+        result.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data()
+        func append(_ value: String) { body.append(Data(value.utf8)) }
+        for (name, value) in [("request_id", id), ("owner_id", owner)] {
+            append("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n")
+        }
+        append("--\(boundary)\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"recording.wav\"\r\nContent-Type: audio/wav\r\n\r\n")
+        body.append(audio)
+        append("\r\n--\(boundary)--\r\n")
+        result.httpBody = body
+        return try JSONDecoder().decode(SpokenAnswerRecord.self, from: await sendSpoken(result))
+    }
+}

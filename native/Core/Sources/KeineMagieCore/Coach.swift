@@ -36,6 +36,8 @@ public struct CoachTurn: Codable, Sendable, Identifiable {
     public var clue: String? = nil
     public var clueKind: String? = nil
     public var clueLanguage: String? = nil
+    public var originalKind: String? = nil
+    public var taskKind: String? { kind == "spoken_answer" ? originalKind : kind }
     public var targetText: String? = nil
     public var answerLanguage: String? = nil
     public var isOffer: Bool?; public var sourceReveals: Int?; public var answerReveals: Int?; public var messageVersion: String?; public var seenVersion: String?
@@ -43,7 +45,7 @@ public struct CoachTurn: Codable, Sendable, Identifiable {
     public let assisted: Bool; public let language: String
     public let message: String?; public let kind: String?; public let prompt: String?; public let target: String?
     public let sourceID: String?; public let quote: String?; public let explanation: String?; public var attempt: CoachAttempt?
-    enum CodingKeys: String, CodingKey { case clue, clueKind = "clue_kind", clueLanguage = "clue_language", targetText = "target_text", answerLanguage = "answer_language", isOffer = "is_offer", sourceReveals = "source_reveals", answerReveals = "answer_reveals", messageVersion = "message_version", seenVersion = "seen_version", id, text, state, at, assisted, language, message, kind, prompt, target, sourceID = "source_id", quote, explanation, attempt }
+    enum CodingKeys: String, CodingKey { case originalKind = "original_kind", clue, clueKind = "clue_kind", clueLanguage = "clue_language", targetText = "target_text", answerLanguage = "answer_language", isOffer = "is_offer", sourceReveals = "source_reveals", answerReveals = "answer_reveals", messageVersion = "message_version", seenVersion = "seen_version", id, text, state, at, assisted, language, message, kind, prompt, target, sourceID = "source_id", quote, explanation, attempt }
 }
 extension CoachTurn {
     public var isVisible: Bool { isOffer != true && kind != "nudge" }

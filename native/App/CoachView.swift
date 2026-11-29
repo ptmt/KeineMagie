@@ -316,7 +316,8 @@ private struct CoachTurnView: View {
     let turn: CoachTurn
     @Binding var focusedAnswerID: String?
     @FocusState private var answerFocused: Bool
-    @State private var answer = ""
+    @State private var showSpokenAnswer = false
+    private var answer: String { model.coachAnswerDraft(for: turn.id) }
     @State private var confirmRecheck = false
     private var writable: Bool { model.session.canWrite && !model.coachBusy }
     private var masked: Bool { turn.masksAnswer(latestID: model.coach?.turns.last(where: \.isVisible)?.id) }
@@ -326,7 +327,7 @@ private struct CoachTurnView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(highlightedPrompt(prompt)).font(.body).textSelection(.enabled)
                         .accessibilityIdentifier("coach-prompt-" + turn.id)
-                        .accessibilityValue(turn.kind == "context_translation" ? turn.targetText ?? "" : "")
+                        .accessibilityValue(turn.taskKind == "context_translation" ? turn.targetText ?? "" : "")
                     if let message = turn.instructionText, turn.showsInstruction {
                         Text(message).font(.footnote).foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
                     }
@@ -337,7 +338,7 @@ private struct CoachTurnView: View {
                     if masked {
                         Button("coach.showAnswer") { model.sendCoach("reveal", text: "answer", turnID: turn.id) }.disabled(!writable)
                     } else if turn.attempt == nil {
-                        TextField("coach.answer", text: $answer, prompt: Text("coach.answer").foregroundStyle(CoachPalette.secondary), axis: .vertical).font(.title3).lineLimit(2...4)
+                        TextField("coach.answer", text: Binding(get: { answer }, set: { text in do { try model.saveCoachAnswerDraft(text, for: turn.id) } catch { model.reportCoachDraftFailure() } }), prompt: Text("coach.answer").foregroundStyle(CoachPalette.secondary), axis: .vertical).font(.title3).lineLimit(2...4)
                             .focused($answerFocused)
                             .onChange(of: answerFocused) { _, focused in
                                 if focused { focusedAnswerID = turn.id }
@@ -352,6 +353,8 @@ private struct CoachTurnView: View {
                             HStack(spacing: 32) { checkButton; Spacer(minLength: 0); skipButton }
                             VStack(alignment: .leading, spacing: 8) { checkButton; HStack { Spacer(); skipButton } }
                         }
+                        Button(SpokenCopy.text(0)) { showSpokenAnswer = true }
+                            .disabled(!writable).accessibilityIdentifier("coach-spoken-" + turn.id)
                         Color.clear.frame(height: 1).id("coach-answer-bottom-" + turn.id)
                     }
                     if turn.attempt == nil, (turn.sourceReveals ?? 0) > 0, let quote = turn.quote {
@@ -410,13 +413,14 @@ private struct CoachTurnView: View {
                 Text(LocalizedStringKey("coach." + turn.state)).font(.footnote).modifier(CoachAssistantBubble())
             }
         }
+        .sheet(isPresented: $showSpokenAnswer) { SpokenAnswerView(turn: turn) }
         .confirmationDialog("coach.assessment.confirm", isPresented: $confirmRecheck, titleVisibility: .visible) {
             Button("coach.assessment.recheck") { model.sendCoach("recheck", turnID: turn.id) }
         }
     }
     private func highlightedPrompt(_ prompt: String) -> AttributedString {
         var text = AttributedString(prompt)
-        if turn.kind == "context_translation", let target = turn.targetText, !target.isEmpty, let range = text.range(of: target) {
+        if turn.taskKind == "context_translation", let target = turn.targetText, !target.isEmpty, let range = text.range(of: target) {
             text[range].font = .body.bold()
             text[range].underlineStyle = .single
         }

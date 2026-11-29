@@ -1,0 +1,10 @@
+{
+  "source": "https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create",
+  "guide": "https://developers.openai.com/api/docs/guides/speech-to-text.md",
+  "checked_on": "2026-11-29",
+  "method": "POST",
+  "path": "/v1/audio/transcriptions",
+  "fields": {"model":"gpt-transcribe","response_format":"json","languages[]":"de"},
+  "required_file_field": "file",
+  "response": {"text":"Synthetic contract example","languages":[{"code":"de"}],"usage":{"type":"duration","seconds":1}}
+}

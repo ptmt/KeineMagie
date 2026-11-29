@@ -103,17 +103,19 @@ export async function startAppleLogin(api, csrf, signal) {
 
 export function createAPI(fetcher = globalThis.fetch.bind(globalThis)) {
   return {
-    async request(path, { method = 'GET', body, csrf, signal, onResponse, owner, activityOwner, passageOwner } = {}) {
+    async request(path, { method = 'GET', body, form, csrf, signal, onResponse, owner, activityOwner, passageOwner } = {}) {
+      const spokenQuery = /^\/v1\/learning\/coach\/spoken\?id=[A-Za-z0-9_-]{1,128}$/.test(path);
       const vocabularyQuery = /^\/v1\/learning\/vocabulary\?language=(?:de|ru)&job_id=[A-Za-z0-9_-]{1,200}$/.test(path);
       const activityQuery = /^\/v1\/learning\/activity\?start=\d{4}-\d{2}-\d{2}&time_zone=[A-Za-z0-9_+-]+(?:(?:%2F)[A-Za-z0-9_+-]+)*(?:&days=(?:[1-9]|[12]\d|3[01]))?$/.test(path);
-      if ((!/^\/v1\/[A-Za-z0-9/_-]+$/.test(path) && !vocabularyQuery && !activityQuery) || path.split('/').some(part => part === '.' || part === '..')) throw new Error('Only same-origin API paths are allowed');
+      if ((!/^\/v1\/[A-Za-z0-9/_-]+$/.test(path) && !vocabularyQuery && !activityQuery && !spokenQuery) || path.split('/').some(part => part === '.' || part === '..')) throw new Error('Only same-origin API paths are allowed');
       const headers = { Accept: 'application/json' };
       if (owner) headers['X-Translation-Owner'] = owner;
       if (activityOwner) headers['X-Activity-Owner'] = activityOwner;
       if (passageOwner) headers['X-Passage-Owner'] = passageOwner;
+      if (body !== undefined && form !== undefined) throw new Error('Choose one request body');
       if (body !== undefined) headers['Content-Type'] = 'application/json';
       if (csrf) headers['X-CSRF-Token'] = csrf;
-      const response = await fetcher(path, { method, headers, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const response = await fetcher(path, { method, headers, credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal, ...(form !== undefined ? {body: form} : body === undefined ? {} : { body: JSON.stringify(body) }) });
       onResponse?.({status:response.status});
       if (response.status === 204) return null;
       const value = await response.json().catch(() => null);

@@ -9,7 +9,7 @@ import (
 // Explicit public allowlist, never a general directory file server. Docker copies
 // exactly these runtime files; source, tests and credentials are never served.
 func publicWeb(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; img-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
@@ -25,7 +25,7 @@ func publicWeb(w http.ResponseWriter, r *http.Request) {
 		name = r.URL.Path[1:]
 	case "/profile-sync.mjs", "/translator-followup.mjs", "/translator-followup.css":
 		name = r.URL.Path[1:]
-	case "/coach.mjs", "/coach-state.mjs", "/coach-chat.mjs", "/coach-presentation.mjs", "/coach-activity.mjs", "/coach.css":
+	case "/coach-spoken.mjs", "/coach-spoken-view.mjs", "/coach.mjs", "/coach-state.mjs", "/coach-chat.mjs", "/coach-presentation.mjs", "/coach-activity.mjs", "/coach.css":
 		name = r.URL.Path[1:]
 	case "/dictation-assessment.mjs", "/dictation.mjs", "/dictation-playback.mjs", "/dictation-state.mjs", "/dictation-journal.mjs", "/dictation-cache.mjs", "/dictation-i18n.mjs", "/dictation.css":
 		name = r.URL.Path[1:]
