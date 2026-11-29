@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture} from './coach-mount-fixture.mjs';
+import {fixture,photoDecoder} from './coach-mount-fixture.mjs';
 test('context translation highlights only literal target without interpreting markup',async()=>{
  const prompt='Ich muss das Paket abholen.';
  const f=fixture({snapshot:{turns:[{id:'word',state:'completed',kind:'context_translation',prompt,target_text:'abholen',answer_language:'en',message:'Translate abholen into English.'}],observations:[]}});
@@ -36,7 +36,7 @@ test('composer menu includes every command and a detached old-owner command cann
  const actions=['reveal','progress','more','explain','practice'].map(action=>({action,turn_id:'exercise'}));
  const f=fixture({snapshot:{turns:[],observations:[],actions}});f.controller.identity(f.session);await f.show();
  const menu=f.host.querySelector('.coach-command-menu'),trigger=f.host.querySelector('.coach-menu-trigger');
- assert.equal(menu.children.length,5);const before=f.requests.length;trigger.onclick();assert.equal(f.requests.length,before);
+ assert.equal(menu.children.length,7);const before=f.requests.length;trigger.onclick();assert.equal(f.requests.length,before);
  const old=menu.children[0];f.controller.identity({user:{id:'different'},csrf_token:'synthetic'});await f.flush();
  const switched=f.requests.length;await old.onclick();assert.equal(f.requests.length,switched);assert.equal(menu.hidden,true);
  f.controller.identity(null);assert.ok(menu.children.every(b=>b.disabled));
@@ -117,4 +117,58 @@ test('spoken task keeps contextual target, full instructions and literal clue',a
  const {spokenTaskContent}=await import('../coach-spoken-view.mjs');const f=fixture();
  const task=spokenTaskContent({kind:'spoken_answer',original_kind:'context_translation',prompt:'Ich warte auf den Bus.',target_text:'warte',message:'Translate only the highlighted word into English.',clue:'<literal clue>'},f.doc);
  assert.equal(task.querySelector('strong').textContent,'warte');assert.match(task.textContent,/Translate only the highlighted word into English\./);assert.match(task.textContent,/<literal clue>/);
+});
+
+test('camera and file capture are explicit menu actions with preview removal before Send',async()=>{
+ const f=fixture({snapshot:{turns:[],observations:[],actions:[]}});f.controller.identity(f.session);await f.show();
+ const menu=f.host.querySelector('.coach-command-menu');
+ assert.ok(menu.children.find(b=>b.textContent==='Camera'),'camera action missing');
+ assert.ok(menu.children.find(b=>b.textContent==='Photo'),'library fallback missing');
+ const capture=f.host.querySelectorAll('input').find(e=>e.hasAttribute('data-camera'));assert.equal(capture.getAttribute('capture'),'environment');assert.equal(capture.getAttribute('accept'),'image/jpeg,image/png');
+ const preview=f.host.querySelector('.coach-photo-preview');assert.ok(preview);assert.equal(preview.hidden,true);
+});
+
+test('selecting a photo previews it without posting; explicit Send associates literal text and bytes',async()=>{
+ const f=fixture({snapshot:{turns:[],observations:[],actions:[]}});f.controller.identity(f.session);await f.show();
+ const bytes=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXjUAAAAASUVORK5CYII=','base64'));
+ const picker=f.host.querySelectorAll('input').find(e=>!e.hasAttribute('data-camera'));
+ photoDecoder(f.doc,bytes);
+ const before=f.requests.length;picker.files=[{type:'image/png',size:bytes.length,arrayBuffer:async()=>bytes.buffer}];await picker.onchange();
+ assert.equal(f.requests.length,before);assert.equal(f.host.querySelector('.coach-photo-preview').hidden,false);
+ const input=f.host.querySelector('textarea');input.value='  literal photo question  ';await f.host.querySelector('form').onsubmit({preventDefault(){}});
+ const request=f.requests.find(r=>r.body?.action==='message');assert.equal(request.body.image,Buffer.from(bytes).toString('base64'));assert.equal(request.body.text,'  literal photo question  ');
+ assert.equal(f.host.querySelector('.coach-photo-preview').hidden,true);
+});
+
+test('old-owner picker completion cannot attach a photo to a replacement owner',async()=>{
+ const f=fixture({snapshot:{turns:[],observations:[],actions:[]}});f.controller.identity(f.session);await f.show();
+ const old=f.host.querySelectorAll('input').find(e=>!e.hasAttribute('data-camera'));
+ f.controller.identity({user:{id:'replacement'},csrf_token:'synthetic'});await f.flush();
+ const bytes=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXjUAAAAASUVORK5CYII=','base64'));
+ old.files=[{type:'image/png',size:bytes.length,arrayBuffer:async()=>bytes.buffer}];await old.onchange();
+ assert.equal(f.host.querySelector('.coach-photo-preview').hidden,true);
+});
+
+test('owner replacement while draft persistence settles cannot send old literal text',async()=>{
+ const f=fixture({snapshot:{turns:[],observations:[],actions:[]}});f.controller.identity(f.session);await f.show();
+ f.host.querySelector('textarea').value='old owner private literal';
+ const sending=f.host.querySelector('form').onsubmit({preventDefault(){}});
+ f.controller.identity({user:{id:'replacement'},csrf_token:'synthetic'});
+ assert.doesNotMatch(f.messages.textContent,/old owner private literal/);
+ await sending;await f.flush();assert.equal(f.requests.filter(r=>r.body?.action==='message'&&r.body.owner_id==='replacement').length,0);
+});
+
+for(const change of ['remove','replace','expire'])test(`mounted send cannot dispatch photo after ${change} while persistence yields`,async()=>{
+ const f=fixture();f.controller.identity(f.session);await f.show();photoDecoder(f.doc);
+ const bytes=Uint8Array.from(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aXjUAAAAASUVORK5CYII=','base64'));
+ const select=async()=>{const picker=f.host.querySelectorAll('input').find(e=>!e.hasAttribute('data-camera'));picker.files=[{type:'image/png',size:bytes.length,arrayBuffer:async()=>bytes.buffer}];await picker.onchange();};
+ await select();assert.equal(f.host.querySelector('.coach-photo-preview').hidden,false);
+ const input=f.host.querySelector('textarea');input.value='literal';const sending=f.host.querySelector('form').onsubmit({preventDefault(){}});
+ const oldNow=Date.now;
+ try {
+  if(change==='remove')f.host.querySelector('.coach-photo-preview').querySelectorAll('button').find(b=>b.textContent==='Remove photo').onclick();
+  if(change==='replace')await select();
+  if(change==='expire')Date.now=()=>oldNow()+86400001;
+  await sending;assert.equal(f.requests.filter(r=>r.body?.action==='message').length,0);
+ }finally{Date.now=oldNow;}
 });

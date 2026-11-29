@@ -1,3 +1,4 @@
+import {createPhotoDraft,preparePhoto,photoLabel} from './coach-camera.mjs';
 import {spokenDraftStore,createSpokenAnswerJournal} from './coach-spoken.mjs';
 import {mountSpokenAnswer,spokenLabel} from './coach-spoken-view.mjs';
 import {mountCoachActivity} from './coach-activity.mjs';
@@ -32,6 +33,7 @@ export function coachSourceLink(id){
 export function mountCoach({host,api,locale,unauthorized,account,document:doc=globalThis.document}){
  const el=(tag,text,cls)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
  const l=i=>(words[locale()]||words.en)[i],target=t=>coachStrings['coach.target.'+t]?ct('coach.target.'+t,locale()):(targets[locale()]||targets.en)[['grammar','verb_government','vocabulary','word_order','register'].indexOf(t)]||t;
+ let composerGeneration=0;
  let checkingSession=false,optimistic=null,owner=null,signature='',answerDrafts=new Map(),turnCount=0,returnSource=null,showEarlier=0,follow=true,ownSend=false,latestScroll=false,wasVisible=false,historyNow=Date.now();
  const resize=()=>{if(host.hidden)return;const viewport=globalThis.visualViewport;host.style.height=Math.max(240,(viewport?.height||globalThis.innerHeight)-Math.max(0,host.getBoundingClientRect().top+(globalThis.scrollY||0))+ (viewport?.offsetTop||0)-12)+'px';};
  globalThis.visualViewport?.addEventListener('resize',resize);
@@ -42,7 +44,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  const profile=el('details',undefined,'coach-profile'),summary=el('summary'),profileContent=el('div');profile.append(summary,profileContent);
  const messages=el('div',undefined,'coach-messages');messages.setAttribute('role','log');messages.setAttribute('aria-live','polite');
  const status=el('p',undefined,'coach-status');status.setAttribute('role','status');
- const form=el('form',undefined,'coach-composer'),input=el('textarea');input.rows=1;input.maxLength=2000;input.id='coach-input';
+ const form=el('form',undefined,'coach-composer'),input=el('textarea');input.rows=1;input.value='';input.maxLength=2000;input.id='coach-input';
  const send=el('button');send.type='submit';form.append(input,send);host.append(header,messages,status,form);
  const checking=()=>{const e=el('span','•••','coach-checking');e.setAttribute('role','status');e.setAttribute('aria-label',pl('working',locale()));return e;};
  const answerJournal=globalThis.indexedDB?createSpokenAnswerJournal(spokenDraftStore()):null;
@@ -57,6 +59,16 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  quick.id='coach-command-menu';quick.hidden=true;quick.setAttribute('role','menu');
  const menuTrigger=button('+',()=>toggleMenu());menuTrigger.className='coach-menu-trigger';menuTrigger.setAttribute('aria-haspopup','menu');menuTrigger.setAttribute('aria-controls',quick.id);menuTrigger.setAttribute('aria-expanded','false');
  const composer=el('div',undefined,'coach-composer-shell');composer.append(menuTrigger,input,send,quick);form.append(composer);
+ const photoPreview=el('div',undefined,'coach-photo-preview');photoPreview.hidden=true;form.prepend(photoPreview);
+ const photoStorage=globalThis.indexedDB?spokenDraftStore():null;
+ const photo=createPhotoDraft(preparePhoto,()=>{renderPhoto();updateSend();},()=>Date.now(),photoStorage,text=>{if(!input.value){input.value=text;grow();}});
+ let pickerEpoch=0,cameraPicker,libraryPicker;
+ const picker=(camera,ticket)=>{const captured=owner,generation=composerGeneration;const e=el('input');e.type='file';e.hidden=true;e.setAttribute('accept','image/jpeg,image/png');if(camera){e.setAttribute('capture','environment');e.setAttribute('data-camera','');}form.append(e);e.onchange=async()=>{const file=e.files?.[0];e.value='';if(!file||owner!==captured||generation!==composerGeneration||ticket!==pickerEpoch||state.busy)return;try{await photo.select(file,()=>input.value);}catch(error){if(owner===captured&&ticket===pickerEpoch)status.textContent=error.message;}};return e;};
+ function replacePickers(){const ticket=++pickerEpoch;cameraPicker?.remove();libraryPicker?.remove();cameraPicker=picker(true,ticket);libraryPicker=picker(false,ticket);}
+ function openPicker(camera){replacePickers();(camera?cameraPicker:libraryPicker).click();}
+ replacePickers();
+ function renderPhoto(){photoPreview.replaceChildren();const value=photo.value;photoPreview.hidden=!value;if(!value)return;const image=el('img');image.src='data:'+(value.data.startsWith('iVBOR')?'image/png':'image/jpeg')+';base64,'+value.data;image.alt=photoLabel('photo',locale());const remove=button(photoLabel('remove',locale()),()=>{photo.clear();replacePickers();}),retake=button(photoLabel('retake',locale()),()=>openPicker(true));remove.disabled=retake.disabled=state.busy;photoPreview.append(image,remove,retake);}
+ const expiryTimer=globalThis.setInterval?.(()=>{renderPhoto();for(const t of state.value?.turns||[])if(t.image&&Date.parse(t.image.expires)<=Date.now()){delete t.image;signature='';render();}},60000);expiryTimer?.unref?.();
  actions.append(button(coachChatLabel('profile',locale()),()=>account('de')));
  let menuReturn=null,menuSelection=null,pointerOpen=false;
  function closeMenu(restore=false){quick.hidden=true;menuTrigger.setAttribute('aria-expanded','false');if(restore){const target=menuReturn?.isConnected?menuReturn:menuTrigger;target.focus({preventScroll:true});if(menuSelection&&target.setSelectionRange)target.setSelectionRange(...menuSelection);}pointerOpen=false;}
@@ -110,20 +122,22 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  messages.addEventListener('touchstart',e=>{messages.dataset.touch=String(e.touches[0].clientY);},{passive:true});
  messages.addEventListener('touchend',e=>{if(messages.scrollTop===0&&e.changedTouches[0].clientY-Number(messages.dataset.touch)>70)void state.load();},{passive:true});
  const cancelID=()=>state.pendingID||state.value?.turns?.find(t=>t.attempt?.assessment_state==='pending')?.attempt.id||state.value?.turns?.find(t=>t.state==='pending')?.id;
- let composerGeneration=0;
+
  form.onsubmit=async e=>{
   e.preventDefault();
   if(cancelID()){await state.act('cancel','',cancelID());return;}
   const draft=input.value,generation=composerGeneration;
+  let attachment;try{attachment=photo.submission(draft,locale());}catch(error){status.textContent=error.message;return;}
   if(!state.signedIn||state.busy||!draft.trim())return;
   ownSend=true;follow=true;optimistic=draft;input.value='';grow();
-  let success=false;try{success=await state.act('message',draft);}finally{optimistic=null;signature='';render();}
+  let success=false;try{const dispatch=()=>generation===composerGeneration?state.act('message',draft,'',attachment):false;success=attachment?await photo.dispatch(attachment,dispatch):await dispatch();}catch(error){status.textContent='Photo could not be saved. Try again.';}finally{if(generation===composerGeneration){optimistic=null;signature='';render();}}
   if(generation!==composerGeneration)return;
+  if(success&&attachment&&photo.value?.request_id===attachment.request_id)photo.clear();
   if(!success&&!input.value){input.value=draft;grow();}
   if(!host.hidden&&(doc.activeElement===input||doc.activeElement===send))input.focus({preventScroll:true});
  };
  const updateSend=()=>{send.disabled=!state.signedIn||(!cancelID()&&(state.busy||!input.value.trim()));};
- const grow=()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,140)+'px';updateSend();};input.oninput=grow;
+ const grow=()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,140)+'px';updateSend();};input.oninput=()=>{photo.text(input.value);grow();};
  let composing=false;
  input.addEventListener('compositionstart',()=>{composing=true;});
  input.addEventListener('compositionend',()=>{composing=false;});
@@ -142,12 +156,14 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   form.requestSubmit(send);
  });
  function render(){
+  renderPhoto();
   activity.sync(owner,JSON.stringify((state.value?.turns||[]).filter(t=>t.attempt?.assessment_state==='completed').map(t=>t.attempt.id)));
   summary.textContent=l(8);refresh.textContent=l(11);input.placeholder=l(1);input.setAttribute('aria-label',l(1));send.textContent=l(2);
   input.disabled=!state.signedIn;const pending=cancelID();send.className=pending?'coach-stop':'coach-send';send.textContent=pending?'■':'↑';send.setAttribute('aria-label',pending?({en:'Stop',de:'Stoppen',ru:'Остановить',es:'Detener',fr:'Arrêter'}[locale()]||'Stop'):l(2));updateSend();
   menuTrigger.setAttribute('aria-label',coachChatLabel('actions',locale()));quick.setAttribute('aria-label',coachChatLabel('actions',locale()));
   const focusedCommand=quick.hidden?-1:[...quick.children].indexOf(doc.activeElement);
-  quick.replaceChildren(...coachQuickActions(state.value).map(a=>{const actionOwner=owner;const b=button(a.action==='progress'?coachChatLabel('progressMenu',locale()):coachQuickLabel(a.action,locale()),async()=>{if(owner!==actionOwner||!state.signedIn||state.busy)return;closeMenu(true);ownSend=a.action!=='reveal';if(ownSend)follow=true;await state.act(a.action,a.action==='reveal'?'source':coachQuickLabel(a.action,locale()),a.turn_id);});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;return b;}));refresh.disabled=!state.signedIn||state.busy;
+  quick.replaceChildren(...coachQuickActions(state.value).map(a=>{const actionOwner=owner;const b=button(a.action==='progress'?coachChatLabel('progressMenu',locale()):coachQuickLabel(a.action,locale()),async()=>{if(owner!==actionOwner||!state.signedIn||state.busy)return;closeMenu(true);ownSend=a.action!=='reveal';if(ownSend)follow=true;await state.act(a.action,a.action==='reveal'?'source':coachQuickLabel(a.action,locale()),a.turn_id);});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;return b;}));for(const key of ['camera','photo']){const actionOwner=owner;const b=button(photoLabel(key,locale()),()=>{if(owner!==actionOwner||state.busy)return;closeMenu(true);openPicker(key==='camera');});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;quick.append(b);}
+  refresh.disabled=!state.signedIn||state.busy;
   const lastExercise=[...coachVisibleTurns(state.value?.turns||[])].reverse().find(t=>t.kind&&!['clarification','nudge'].includes(t.kind));
   const activeEarlier=lastExercise&&!lastExercise.attempt&&!coachRecentTurns([lastExercise],historyNow).length?lastExercise:null;
   if(activeEarlier){const open=button(pl('awaiting',locale()),()=>{const older=coachVisibleTurns(state.value?.turns||[]).filter(t=>!coachRecentTurns([t],historyNow).length),index=older.indexOf(activeEarlier);showEarlier=(Math.floor((older.length-index-1)/50)+1)*50;follow=false;render();[...messages.querySelectorAll('[data-turn]')].find(e=>e.dataset.turn===activeEarlier.id)?.scrollIntoView({block:'center'});});open.className='coach-active-earlier';open.setAttribute('role','menuitem');open.tabIndex=-1;open.addEventListener('click',()=>closeMenu(true));quick.append(open);}
@@ -165,7 +181,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   if(loading){const skeleton=el('div',undefined,'coach-skeleton');skeleton.dataset.key='skeleton';skeleton.setAttribute('aria-hidden','true');for(const cls of ['','coach-user',''])skeleton.append(el('span',undefined,cls));nextMessages.append(skeleton);}
   else if(!coachVisibleTurns(state.value?.turns||[]).length&&!optimistic){const bubble=el('div',undefined,'coach-bubble');bubble.append(el('p',state.signedIn?l(0):l(26)));nextMessages.append(bubble);}
   for(const turn of coachHistoryWindow(state.value?.turns||[],historyNow,showEarlier)){
-   if(turn.text){const user=el('div',turn.text,'coach-bubble coach-user');user.dataset.key='user:'+turn.id;nextMessages.append(user);}
+   if(turn.text){const user=el('div',turn.text,'coach-bubble coach-user');user.dataset.key='user:'+turn.id;if(turn.image&&Date.parse(turn.image.expires)>Date.now()){const image=el('img');image.className='coach-photo';image.src='data:image/jpeg;base64,'+turn.image.data;image.alt=photoLabel('photo',locale());const captured=owner;user.append(image,button(photoLabel('remove',locale()),()=>{if(owner===captured)void state.act('delete_image','',turn.id);}));}nextMessages.append(user);}
    let answerBubble=null,resultBubble=null,answerEditor=null;
    const bubble=el('div',undefined,'coach-bubble');bubble.dataset.turn=turn.id;bubble.dataset.key='coach:'+turn.id;
    if(coachUnread(turn))bubble.classList.add('coach-unread');
@@ -250,5 +266,5 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='visible')enter();else entered=false;});
  render();
  function enter(){if(host.hidden||!state.signedIn){entered=false;return;}if(doc.visibilityState!=='visible')return;activity.refresh();if(!entered){entered=true;void state.act('entry');}else void state.load();}
- return {identity(session,options={}){spoken.identity(session);const id=session?.user?.id||null;checkingSession=!!options.checking&&!id;if(id!==owner){composerGeneration++;composing=false;closeMenu(false);owner=id;answerJournal?.identity(id);draftRestores.clear();input.value='';answerDrafts.clear();signature='';returnSource=null;hydrated=false;showEarlier=false;follow=true;known.clear();seeing.clear();entered=false;}state.identity(session);enter();},route(){if(!host.hidden&&!wasVisible){historyNow=Date.now();showEarlier=false;hydrated=false;follow=true;signature='';render();}wasVisible=!host.hidden;if(host.hidden){entered=false;closeMenu(false);spoken.close();}resize();enter();if(!host.hidden&&returnSource){const link=[...messages.querySelectorAll('[data-coach-source]')].find(e=>e.dataset.coachSource===returnSource);link?.closest('details')?.setAttribute('open','');link?.focus({preventScroll:true});}},localize(){signature='';render();grow();}};
+ return {identity(session,options={}){spoken.identity(session);const id=session?.user?.id||null;checkingSession=!!options.checking&&!id;if(id!==owner){composerGeneration++;optimistic=null;composing=false;closeMenu(false);owner=id;void photo.identity(id).catch(()=>{if(owner===id)status.textContent='Photo draft could not be restored.';});replacePickers();answerJournal?.identity(id);draftRestores.clear();input.value='';answerDrafts.clear();signature='';returnSource=null;hydrated=false;showEarlier=false;follow=true;known.clear();seeing.clear();entered=false;}state.identity(session);enter();},route(){if(!host.hidden&&!wasVisible){historyNow=Date.now();showEarlier=false;hydrated=false;follow=true;signature='';render();}wasVisible=!host.hidden;if(host.hidden){entered=false;closeMenu(false);spoken.close();}resize();enter();if(!host.hidden&&returnSource){const link=[...messages.querySelectorAll('[data-coach-source]')].find(e=>e.dataset.coachSource===returnSource);link?.closest('details')?.setAttribute('open','');link?.focus({preventScroll:true});}},localize(){signature='';render();grow();}};
 }

@@ -26,6 +26,8 @@ final class SimulatorTranslationJournalProbe: @unchecked Sendable {
 /// Test transport only. Device builds do not contain this fixture.
 actor SimulatorSessionFixture {
     private let stableCoach = SimulatorCoachStableFixture()
+    private var cameraTurns: [[String: Any]] = []
+    private var cameraRequests: Set<String> = []
     private var coachAnswered = false
     private var coachAnswer = ""
     private var coachAttemptID = ""
@@ -339,6 +341,19 @@ actor SimulatorSessionFixture {
             return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["version":1,"time_zone":zone,"days":days,"sources":["coach":"retained","dictation":"retained","translator":"retained","podcasts":"unsupported"],"undated":1]), status:200)
         }
         if request.url?.path == "/v1/learning/coach" {
+            if mode == "coach-camera" {
+                if request.httpMethod == "POST", let body = request.httpBody {
+                    let input = try JSONDecoder().decode(CoachAction.self, from: body)
+                    if input.action == "message", let encoded = input.image, !cameraRequests.contains(input.requestID) {
+                        guard let data = Data(base64Encoded: encoded), data.count <= 512 * 1024,
+                              let image = UIImage(data: data), image.size.width <= 1024, image.size.height <= 1024 else { return AuthResponse(data: Data(), status: 400) }
+                        cameraRequests.insert(input.requestID)
+                        cameraTurns.append(["id": input.requestID, "text": input.text, "state": "completed", "at": Date().ISO8601Format(), "assisted": false, "language": "de", "kind": "clarification", "message": "Synthetic photo transport accepted. No real vision inference ran.", "image": ["data": encoded, "expires": Date().addingTimeInterval(86400).ISO8601Format()]])
+                    }
+                    if input.action == "delete_image", let index = cameraTurns.firstIndex(where: { $0["id"] as? String == input.turnID }) { cameraTurns[index]["image"] = nil }
+                }
+                return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["turns": cameraTurns, "observations": [], "actions": [], "model": "synthetic-only"]), status: 200)
+            }
             if mode == "coach-stable" { return try await stableCoach.send(request) }
             if !mode.hasPrefix("coach") { return AuthResponse(data: Data(#"{"turns":[],"observations":[],"model":"gpt-6.1-terra"}"#.utf8), status: 200) }
             if ProcessInfo.processInfo.environment["KM_SIMULATOR_COACH_DESIGN_ENTRY"] == "1", request.httpMethod == "GET", coachEntryCount == 0 {

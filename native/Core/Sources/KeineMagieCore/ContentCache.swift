@@ -24,6 +24,7 @@ public actor ContentCache {
     private var revisions: [String: (UUID, Int)] = [:]
     public init(root: URL = URL.applicationSupportDirectory.appendingPathComponent("ContentCache", isDirectory: true)) { self.root = root }
     public nonisolated func openSession(server: String, owner: String) -> ContentCacheSession {
+        try? purgeExpiredCoachPhotos()
         let session = ContentCacheSession(server: server, owner: owner, fence: fence)
         fence.lock.withLock { fence.current[session.scope] = session.id }
         return session
@@ -41,10 +42,25 @@ public actor ContentCache {
     public func remove(session: ContentCacheSession) throws {
         try fence.lock.withLock {
             guard fence.current[session.scope] == session.id else { return }
-            for dataset in ["history", "podcasts", "learning", "coach", "coach-answer-drafts", "coach-spoken-previews", "dictation", "translation-discussions"] {
+            for dataset in ["history", "podcasts", "learning", "coach", "coach-answer-drafts", "coach-photo-draft", "coach-spoken-previews", "dictation", "translation-discussions"] {
                 let url = path(dataset: dataset, server: session.server, owner: session.owner)
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
                 revisions[session.scope + "\u{0}" + dataset] = nil
+            }
+        }
+    }
+    /// Expired private photo drafts are reclaimed across abandoned owners on access.
+    public nonisolated func purgeExpiredCoachPhotos(now: Date = Date()) throws {
+        try fence.lock.withLock {
+            guard FileManager.default.fileExists(atPath: root.path) else { return }
+            for url in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: [.fileSizeKey]) where url.pathExtension == "json" {
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                // Frozen requests include a second base64 copy; JSON slash escaping
+                // can bring a bounded 512 KiB image record close to 3 MiB.
+                guard size <= 4 * 1024 * 1024, let data = try? Data(contentsOf: url),
+                      let map = try? JSONSerialization.jsonObject(with: data) as? [String: Any], map["kind"] as? String == "coach-camera-draft-v1" else { continue }
+                let deadline = (map["expiresAt"] as? NSNumber)?.doubleValue ?? 0
+                if !deadline.isFinite || deadline <= now.timeIntervalSince1970 { try FileManager.default.removeItem(at: url) }
             }
         }
     }

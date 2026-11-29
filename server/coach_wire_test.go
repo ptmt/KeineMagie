@@ -95,7 +95,18 @@ func TestCoachWireExport(t *testing.T) {
 		t.Fatal(err)
 	}
 	save("context-translation")
-	if f.calls.Load() != 2 {
+	f.reply = func(*http.Request) (string, error) {
+		return accountTranslationSSE(`{"message":"Synthetic camera wire answer.","kind":"clarification","prompt":"","target":"vocabulary.word_choice","source_id":"","quote":"","answers":[],"incorrect_answers":[],"explanation":""}`, true, "response.completed"), nil
+	}
+	if w := f.call(coachInput{Action: "message", RequestID: "camera-wire", Text: "  literal camera question  ", Locale: "en", Image: cameraPNG()}); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	save("camera")
+	if w := f.call(coachInput{Action: "delete_image", RequestID: "camera-delete", TurnID: "camera-wire", Locale: "en"}); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	save("camera-deleted")
+	if f.calls.Load() != 3 {
 		t.Fatal("GET inferred")
 	}
 }

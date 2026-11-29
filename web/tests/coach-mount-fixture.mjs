@@ -42,3 +42,14 @@ export function fixture({snapshot={turns:[],observations:[]},request}={}){
  async flush(){await tick();while(frames.length)frames.shift()();await tick();},
  async show(){host.hidden=false;controller.route();await this.flush();}};
 }
+
+// The Node DOM has no pixel decoder. Emulate only that platform boundary;
+// draft persistence, mounted event handlers, and transport remain production code.
+export function photoDecoder(doc,bytes=Uint8Array.of(255,216,255,217)){
+ const create=doc.createElement;
+ globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+ doc.createElement=tag=>tag!=='canvas'?create(tag):{
+  getContext:()=>({fillRect(){},drawImage(){}}),
+  toBlob:callback=>callback(new Blob([bytes],{type:'image/jpeg'}))
+ };
+}

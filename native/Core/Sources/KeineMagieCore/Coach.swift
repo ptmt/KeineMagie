@@ -1,6 +1,7 @@
 import Foundation
 
 public struct CoachAction: Codable, Sendable {
+    public let image: String?
     public let requestID: String
     public let action: String
     public let text: String
@@ -8,10 +9,10 @@ public struct CoachAction: Codable, Sendable {
     public let locale: String
     public let ownerID: String?
     public let timeZone: String?
-    public init(requestID: String = UUID().uuidString, action: String, text: String = "", turnID: String = "", locale: String, ownerID: String? = nil, timeZone: String? = nil) {
-        self.requestID = requestID; self.action = action; self.text = text; self.turnID = turnID; self.locale = locale; self.ownerID = ownerID; self.timeZone = timeZone
+    public init(requestID: String = UUID().uuidString, action: String, text: String = "", turnID: String = "", locale: String, ownerID: String? = nil, timeZone: String? = nil, image: String? = nil) {
+        self.image = image; self.requestID = requestID; self.action = action; self.text = text; self.turnID = turnID; self.locale = locale; self.ownerID = ownerID; self.timeZone = timeZone
     }
-    enum CodingKeys: String, CodingKey { case requestID = "request_id", action, text, turnID = "turn_id", locale, ownerID = "owner_id", timeZone = "time_zone" }
+    enum CodingKeys: String, CodingKey { case image, requestID = "request_id", action, text, turnID = "turn_id", locale, ownerID = "owner_id", timeZone = "time_zone" }
 }
 public struct CoachAssessment: Codable, Sendable {
     public let verdict: String; public let correctedAnswer: String; public let explanation: String; public let uncertaintyReason: String
@@ -33,6 +34,7 @@ public struct CoachAttempt: Codable, Sendable {
     enum CodingKeys: String, CodingKey { case id, answer, outcome, originalOutcome = "original_outcome", assisted, at, reviewedAt = "reviewed_at", excluded, assessmentState = "assessment_state", assessment, assessmentError = "assessment_error", sent, localRequest, localPriorAttemptID, localRetryAllowed }
 }
 public struct CoachTurn: Codable, Sendable, Identifiable {
+    public var image: CoachPhoto? = nil
     public var clue: String? = nil
     public var clueKind: String? = nil
     public var clueLanguage: String? = nil
@@ -45,7 +47,7 @@ public struct CoachTurn: Codable, Sendable, Identifiable {
     public let assisted: Bool; public let language: String
     public let message: String?; public let kind: String?; public let prompt: String?; public let target: String?
     public let sourceID: String?; public let quote: String?; public let explanation: String?; public var attempt: CoachAttempt?
-    enum CodingKeys: String, CodingKey { case originalKind = "original_kind", clue, clueKind = "clue_kind", clueLanguage = "clue_language", targetText = "target_text", answerLanguage = "answer_language", isOffer = "is_offer", sourceReveals = "source_reveals", answerReveals = "answer_reveals", messageVersion = "message_version", seenVersion = "seen_version", id, text, state, at, assisted, language, message, kind, prompt, target, sourceID = "source_id", quote, explanation, attempt }
+    enum CodingKeys: String, CodingKey { case image, originalKind = "original_kind", clue, clueKind = "clue_kind", clueLanguage = "clue_language", targetText = "target_text", answerLanguage = "answer_language", isOffer = "is_offer", sourceReveals = "source_reveals", answerReveals = "answer_reveals", messageVersion = "message_version", seenVersion = "seen_version", id, text, state, at, assisted, language, message, kind, prompt, target, sourceID = "source_id", quote, explanation, attempt }
 }
 extension CoachTurn {
     public var isVisible: Bool { isOffer != true && kind != "nudge" }
@@ -158,3 +160,45 @@ public enum CoachSourceTarget: Equatable, Sendable {
     }
 }
 public struct CoachServiceError: Error, Sendable { public let status: Int; public let message: String }
+
+
+/// Private preview stays in memory. Encoding snapshots for offline cache omits photo pixels.
+public struct CoachPhoto: Codable, Sendable {
+ public let data: String?
+ public let expires: Date
+ enum CodingKeys: String, CodingKey { case data, expires }
+ public init(from decoder: Decoder) throws {
+  let c = try decoder.container(keyedBy: CodingKeys.self)
+  data = try c.decodeIfPresent(String.self, forKey: .data)
+  let text = try c.decode(String.self, forKey: .expires)
+  guard let date = (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)) ?? (try? Date.ISO8601FormatStyle().parse(text)) else { throw DecodingError.dataCorruptedError(forKey: .expires, in: c, debugDescription: "Invalid photo expiry") }
+  expires = date
+ }
+ public func encode(to encoder: Encoder) throws {
+  var c = encoder.container(keyedBy: CodingKeys.self)
+  try c.encode(expires.ISO8601Format(), forKey: .expires)
+ }
+ public func bytes(now: Date = Date()) -> Data? { guard now < expires, let data else { return nil }; return Data(base64Encoded: data) }
+}
+public enum CoachPhotoError: Error { case ownerChanged, expired, questionChanged }
+public struct CoachPhotoDraft: Codable, Sendable {
+ public let ownerID: String
+ public let data: Data
+ public let expires: Date
+ public let requestID: String
+ private var question: String?
+ private var frozenRequest: CoachAction?
+ public init(ownerID: String, data: Data, now: Date = Date()) {
+  self.ownerID = ownerID; self.data = data; self.expires = now.addingTimeInterval(86400); self.requestID = UUID().uuidString
+ }
+ public mutating func submission(text: String, ownerID: String, locale: String, now: Date = Date()) throws -> CoachAction {
+  guard ownerID == self.ownerID else { throw CoachPhotoError.ownerChanged }
+  guard now < expires else { throw CoachPhotoError.expired }
+  guard question == nil || question == text else { throw CoachPhotoError.questionChanged }
+  if let frozenRequest { return frozenRequest }
+  question = text
+  let request = CoachAction(requestID: requestID, action: "message", text: text, locale: locale, ownerID: ownerID, image: data.base64EncodedString())
+  frozenRequest = request
+  return request
+ }
+}

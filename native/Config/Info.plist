@@ -29,7 +29,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nimm deine Coach-Antwort auf, höre sie an und sende sie erst nach deiner Auswahl zur Transkription. Du kannst deine Antwort auch schreiben.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Fotografiere deine geschriebene Diktatantwort, um den Text auf diesem Gerät zu erkennen und vor dem Einfügen zu bearbeiten. Fotos werden nicht gespeichert oder hochgeladen.</string>
+	<string>Nutze die Kamera zur lokalen Diktaterkennung oder füge ein Foto zu Coach hinzu. Coach sendet das Foto erst beim Tippen auf Senden.</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations~ipad</key>

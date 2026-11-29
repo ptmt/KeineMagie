@@ -423,3 +423,114 @@ extension CoachGate {
     model.resetSessionContent(); gate.replies.removeFirst().resume(); await seen.value
     #expect(model.coach == nil)
 }
+
+@Test @MainActor func cameraQuestionUsesRealBytesAndStableUnknownRetry() async throws {
+ let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+ defer { try? FileManager.default.removeItem(at: root) }
+ let gate = CoachGate(); let model = try await gate.model(root)
+ await model.loadCoach()
+ model.coachDraft = "  literal photo question  "
+ model.attachCoachPhoto(Data([1,2,3]), ownerID: model.session.user!.id, generation: model.session.generation)
+ gate.failPost = true
+ model.sendCoach("message", text: model.coachDraft)
+ while model.coachBusy { await Task.yield() }
+ #expect(model.coachPhoto != nil)
+ model.sendCoach("message", text: model.coachDraft)
+ while model.coachBusy { await Task.yield() }
+ #expect(gate.actions.count == 2)
+ #expect(gate.actions.first?.image == "AQID")
+ #expect(gate.actions.first?.text == "  literal photo question  ")
+ #expect(gate.actions.first?.requestID == gate.actions.last?.requestID)
+ model.attachCoachPhoto(Data([9]), ownerID: "other", generation: model.session.generation)
+ #expect(model.coachPhoto?.data == Data([1,2,3]))
+ model.resetSessionContent()
+ #expect(model.coachPhoto == nil)
+}
+
+@Test @MainActor func cameraDraftBeforeHistoryHydrationSurvivesSend() async throws {
+ let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+ defer { try? FileManager.default.removeItem(at: root) }
+ let gate = CoachGate(); let model = try await gate.model(root)
+ model.attachCoachPhoto(Data([4,5,6]), ownerID: model.session.user!.id, generation: model.session.generation)
+ model.sendCoach("message", text: "fresh question")
+ while model.coachBusy { await Task.yield() }
+ #expect(gate.actions.first?.image == "BAUG")
+}
+
+@Test @MainActor func expiredPhotoHistoryIsPurgedFromModelWithoutMountedView() async throws {
+ let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+ defer { try? FileManager.default.removeItem(at: root) }
+ let gate = CoachGate()
+ gate.bodyOverride = gate.body.replacingOccurrences(of: #""id":"saved""#, with: #""image":{"data":"AQID","expires":"2000-01-01T00:00:00Z"},"id":"saved""#)
+ let model = try await gate.model(root)
+ await model.loadCoach()
+ for _ in 0..<100 { await Task.yield() }
+ #expect(model.coach?.turns.first?.image == nil)
+}
+
+@Test @MainActor func cameraDraftReloadRestoresLiteralPairAndUnknownRequestIdentity() async throws {
+ let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+ defer { try? FileManager.default.removeItem(at: root) }
+ let gate = CoachGate(); let first = try await gate.model(root);await first.loadCoach()
+ first.coachDraft = "  literal reload draft  "
+ first.attachCoachPhoto(Data([4,5,6]),ownerID:first.session.user!.id,generation:first.session.generation)
+ gate.failPost = true;first.sendCoach("message",text:first.coachDraft)
+ while first.coachBusy { await Task.yield() }
+ let id = first.coachPhoto?.requestID
+ let second = try await gate.model(root);await second.loadCoach()
+ #expect(second.coachDraft == "  literal reload draft  ")
+ #expect(second.coachPhoto?.data == Data([4,5,6]))
+ #expect(second.coachPhoto?.requestID == id)
+ second.sendCoach("message",text:second.coachDraft)
+ while second.coachBusy { await Task.yield() }
+ #expect(gate.actions.first?.requestID == gate.actions.last?.requestID)
+}
+
+@Test @MainActor func oldPhotoAcknowledgementCannotClearReplacementPair() async throws {
+ let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+ defer { try? FileManager.default.removeItem(at: root) }
+ let gate = CoachGate(); let model = try await gate.model(root);await model.loadCoach()
+ model.coachDraft = " same literal question "
+ model.attachCoachPhoto(Data([1]),ownerID:model.session.user!.id,generation:model.session.generation)
+ gate.hold = true;model.sendCoach("message",text:model.coachDraft)
+ while gate.replies.isEmpty { await Task.yield() }
+ model.attachCoachPhoto(Data([2]),ownerID:model.session.user!.id,generation:model.session.generation)
+ gate.replies.removeFirst().resume()
+ while model.coachBusy { await Task.yield() }
+ #expect(model.coachPhoto?.data == Data([2]))
+ #expect(model.coachDraft == " same literal question ")
+}
+
+@Test @MainActor func cameraInvalidatedBeforeDispatchNeverPosts() async throws {
+ for change in ["remove", "replace", "expire"] {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: root) }
+  let gate = CoachGate(); let model = try await gate.model(root); await model.loadCoach()
+  let owner = model.session.user!.id
+  model.coachPhoto = CoachPhotoDraft(ownerID: owner, data: Data([1]), now: change == "expire" ? Date().addingTimeInterval(-86400 + 0.05) : Date())
+  model.sendCoach("message", text: "literal")
+  // sendCoach queues its task on the main actor. Invalidate the captured photo
+  // before that task can persist and dispatch, without running a UI host.
+  if change == "remove" { model.coachPhoto = nil }
+  if change == "replace" { model.coachPhoto = CoachPhotoDraft(ownerID: owner, data: Data([2])) }
+  if change == "expire" { usleep(100_000) }
+  while model.coachBusy { await Task.yield() }
+  #expect(gate.actions.isEmpty, "Invalidated photo dispatched: \(change)")
+ }
+}
+
+@Test @MainActor func cameraReloadReplaysFrozenLocaleAndCompleteRequest() async throws {
+ let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+ defer { try? FileManager.default.removeItem(at: root) }
+ let gate = CoachGate(); let first = try await gate.model(root); await first.loadCoach()
+ let owner = first.session.user!.id
+ var draft = CoachPhotoDraft(ownerID: owner, data: Data([4,5,6]))
+ let original = try draft.submission(text: "  literal  ", ownerID: owner, locale: "fr-CA")
+ first.coachDraft = "  literal  "; first.coachPhoto = draft
+ let restored = try await gate.model(root); await restored.loadCoach()
+ restored.sendCoach("message", text: restored.coachDraft)
+ while restored.coachBusy { await Task.yield() }
+ let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
+ #expect(gate.actions.count == 1)
+ #expect(try encoder.encode(gate.actions[0]) == encoder.encode(original))
+}

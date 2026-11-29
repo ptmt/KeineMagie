@@ -23,7 +23,22 @@ func openHistory(path string) (*historyStore, error) {
 	return s, err
 }
 func (s *historyStore) locked(fn func() error) error {
-	s.mu.Lock()
+	return s.lockedMode(false, fn)
+}
+
+// Opportunistic maintenance must never queue behind an active store.
+func (s *historyStore) tryLocked(fn func() error) error {
+	return s.lockedMode(true, fn)
+}
+
+func (s *historyStore) lockedMode(nonblocking bool, fn func() error) error {
+	if nonblocking {
+		if !s.mu.TryLock() {
+			return nil
+		}
+	} else {
+		s.mu.Lock()
+	}
 	defer s.mu.Unlock()
 	if err := os.MkdirAll(filepath.Dir(s.path), 0700); err != nil {
 		return err
@@ -36,7 +51,14 @@ func (s *historyStore) locked(fn func() error) error {
 	if err = f.Chmod(0600); err != nil {
 		return err
 	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	mode := syscall.LOCK_EX
+	if nonblocking {
+		mode |= syscall.LOCK_NB
+	}
+	if err = syscall.Flock(int(f.Fd()), mode); err != nil {
+		if nonblocking && (errors.Is(err, syscall.EWOULDBLOCK) || errors.Is(err, syscall.EAGAIN)) {
+			return nil
+		}
 		return err
 	}
 	defer syscall.Flock(int(f.Fd()), syscall.LOCK_UN)

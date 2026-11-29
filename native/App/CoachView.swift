@@ -25,6 +25,10 @@ struct CoachView: View {
     var isSelected = true
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private struct CameraPresentation: Identifiable {
+        let id = UUID(); let ownerID: String; let generation: Int; let library: Bool
+    }
+    @State private var cameraPresentation: CameraPresentation?
     @State private var nearBottom = true
     @State private var showEarlier = 0
     @State private var historyNow = Date()
@@ -79,7 +83,13 @@ struct CoachView: View {
                         }.padding().background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 18))
                     }
                     ForEach(CoachTurn.historyWindow(model.coach?.turns ?? [], now: historyNow, earlierLimit: showEarlier, pinnedID: pinnedTurnID)) { turn in
-                        if !turn.text.isEmpty { HStack { Spacer(minLength: 32); Text(turn.text).padding(14).foregroundStyle(CoachPalette.onColor).background(CoachPalette.user, in: RoundedRectangle(cornerRadius: 18)) } }
+                        if !turn.text.isEmpty { HStack { Spacer(minLength: 32); VStack(alignment: .trailing) {
+                            Text(turn.text)
+                            if let data = turn.image?.bytes(), let image = UIImage(data: data) {
+                                Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 160, maxHeight: 120).accessibilityLabel(Text("coach.photo")).accessibilityIdentifier("coach-photo-history-" + turn.id)
+                                Button("coach.photo.remove") { model.sendCoach("delete_image", turnID: turn.id, preserveDraft: true) }.disabled(model.coachBusy || !model.session.canWrite).accessibilityIdentifier("coach-photo-delete-" + turn.id)
+                            }
+                        }.padding(14).foregroundStyle(CoachPalette.onColor).background(CoachPalette.user, in: RoundedRectangle(cornerRadius: 18)) } }
                         CoachTurnView(turn: turn, focusedAnswerID: $focusedAnswerID)
                             .id(turn.id)
                             .transition(reduceMotion || !hydrated ? .identity : .opacity.combined(with: .move(edge: .bottom)))
@@ -118,6 +128,13 @@ struct CoachView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     historyControls(proxy: proxy)
+                    if let photo = model.coachPhoto, Date() < photo.expires, let image = UIImage(data: photo.data) {
+                        HStack {
+                            Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 120, maxHeight: 96).accessibilityLabel(Text("coach.photo")).accessibilityIdentifier("coach-photo-preview-image")
+                            Button("coach.photo.remove") { model.coachPhoto = nil }.disabled(model.coachBusy).accessibilityIdentifier("coach-photo-remove")
+                            Button("coach.photo.retake") { openCamera(library: false) }.disabled(model.coachBusy || !model.session.canWrite).accessibilityIdentifier("coach-photo-retake")
+                        }.accessibilityElement(children: .contain).accessibilityIdentifier("coach-photo-preview")
+                    }
                     VStack(spacing: 0) {
                         HStack(alignment: .bottom, spacing: 4) {
                             if !dynamicTypeSize.isAccessibilitySize { actionsMenu }
@@ -175,6 +192,19 @@ struct CoachView: View {
             await model.loadCoach(replacingRead: true)
             if !Task.isCancelled && model.session.canWrite && scenePhase == .active && presented && model.consumeCoachEntryPermission() { model.sendCoach("entry") }
         }
+         .sheet(item: $cameraPresentation) { presentation in
+            CoachCameraSheet(ownerID: presentation.ownerID, generation: presentation.generation, libraryFirst: presentation.library) { data, ownerID, generation in
+                guard cameraPresentation?.id == presentation.id else { return }
+                model.attachCoachPhoto(data, ownerID: ownerID, generation: generation)
+            }
+        }
+        .onChange(of: model.session.generation) { _, _ in cameraPresentation = nil; model.expireCoachPhotos() }
+        .task {
+            while !Task.isCancelled {
+                model.expireCoachPhotos()
+                try? await Task.sleep(for: .seconds(30))
+            }
+        }
         .refreshable { await Task { await model.loadCoach() }.value }
 
     }
@@ -203,6 +233,8 @@ struct CoachView: View {
     }
     private var actionsMenu: some View {
         Menu {
+            Button { openCamera(library: false) } label: { Label("coach.camera", systemImage: "camera") }.disabled(!model.session.canWrite || model.coachBusy).accessibilityIdentifier("coach-camera")
+            Button { openCamera(library: true) } label: { Label("coach.photo", systemImage: "photo") }.disabled(!model.session.canWrite || model.coachBusy).accessibilityIdentifier("coach-photo-library")
             ForEach(Array((model.coach?.quickActions ?? []).enumerated()), id: \.offset) { _, action in
                 Button {
                     followQuickReply = action.action != "reveal"
@@ -220,7 +252,11 @@ struct CoachView: View {
         .accessibilityLabel("coach.actions").accessibilityIdentifier("coach-actions")
         .accessibilityValue(motionContract)
         // Keep commands discoverable while busy/offline; only their execution is disabled.
-        .disabled(model.coach?.quickActions.isEmpty != false)
+
+    }
+    private func openCamera(library: Bool) {
+        guard model.session.canWrite, !model.coachBusy, let owner = model.session.user?.id else { return }
+        cameraPresentation = CameraPresentation(ownerID: owner, generation: model.session.generation, library: library)
     }
     private func actionSymbol(_ action: String) -> String {
         switch action {

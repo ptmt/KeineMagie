@@ -33,6 +33,7 @@ type errorResponse struct {
 }
 
 type serverConfig struct {
+	coachImageSweep    *coachImageSweep
 	spokenDecoder      string // Absolute bounded local media validator, never a provider.
 	spokenPaid         *spokenPaidConfig
 	spokenFixture      *spokenFixtureConfig                                                 // In-process synthetic protocol only.

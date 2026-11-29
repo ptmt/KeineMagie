@@ -142,11 +142,52 @@ final class AppModel {
     }
     private(set) var coachOwnSendRevision = 0
     private(set) var coachLoaded = false
-    private(set) var coach: CoachSnapshot?
+    private(set) var coach: CoachSnapshot? { didSet { scheduleCoachPrivacyExpiry() } }
     private(set) var coachError: String?
     private(set) var coachBusy = false
     private(set) var coachPendingID: String?
-    var coachDraft = ""
+    @ObservationIgnored private var coachPrivacyTask: Task<Void, Never>?
+    private struct CoachPhotoCache: Codable {
+        let kind: String
+        let expiresAt: TimeInterval
+        let photo: CoachPhotoDraft
+        let text: String
+    }
+    var coachPhoto: CoachPhotoDraft? { didSet {
+        scheduleCoachPrivacyExpiry()
+        do { try persistCoachPhoto() } catch { coachError = AppL10n.text("coach.error.storage") }
+    } }
+    private func persistCoachPhoto() throws {
+        let scope = session.serverURL + "\u{0}" + (session.user?.id ?? "")
+        guard cacheEnabled, coachOwnerScope == scope, let lease = cacheSession() else { return }
+        let data: Data
+        if let photo = coachPhoto {
+            data = try JSONEncoder().encode(CoachPhotoCache(kind: "coach-camera-draft-v1", expiresAt: photo.expires.timeIntervalSince1970, photo: photo, text: coachDraft))
+        } else { data = Data("null".utf8) }
+        try contentCache.saveImmediately(data, dataset: "coach-photo-draft", session: lease)
+    }
+    private func scheduleCoachPrivacyExpiry() {
+        coachPrivacyTask?.cancel()
+        let dates = (coach?.turns.compactMap { $0.image?.expires } ?? []) + [coachPhoto?.expires].compactMap { $0 }
+        guard let deadline = dates.min() else { coachPrivacyTask = nil; return }
+        coachPrivacyTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(max(0, deadline.timeIntervalSinceNow))) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.expireCoachPhotos()
+        }
+    }
+    func attachCoachPhoto(_ data: Data, ownerID: String, generation: Int) {
+        scopeCoach()
+        guard session.canWrite, session.user?.id == ownerID, session.generation == generation else { return }
+        coachPhoto = CoachPhotoDraft(ownerID: ownerID, data: data)
+    }
+    func expireCoachPhotos(now: Date = Date()) {
+        if let draft = coachPhoto, now >= draft.expires { coachPhoto = nil }
+        if let turns = coach?.turns {
+            for index in turns.indices where turns[index].image?.expires ?? .distantFuture <= now { coach?.turns[index].image = nil }
+        }
+    }
+    var coachDraft = "" { didSet { if coachPhoto != nil { do { try persistCoachPhoto() } catch { coachError = AppL10n.text("coach.error.storage") } } } }
     private var coachEpoch = 0
     private var coachReadID: UUID?
     private var coachTask: Task<Void, Never>?
@@ -203,7 +244,7 @@ final class AppModel {
         guard coachOwnerScope != scope else { return }
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
-        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachDraft = ""; coachHydratedGeneration = nil
+        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil
         coachAnswerDrafts = [:]; coachSpokenPreviews = [:]
         try? SpokenRecordingStore.sweepAbandonedCaptures(in: .temporaryDirectory)
         try? spokenRecordings.sweep()
@@ -212,6 +253,13 @@ final class AppModel {
            let data = try? contentCache.loadImmediately(dataset: "coach-answer-drafts", server: session.serverURL, owner: owner),
            let saved = try? JSONDecoder().decode([String: String].self, from: data) { coachAnswerDrafts = saved }
         coachOwnerScope = scope
+        if cacheEnabled, let owner = session.user?.id,
+           let data = try? contentCache.loadImmediately(dataset: "coach-photo-draft", server: session.serverURL, owner: owner),
+           let saved = try? JSONDecoder().decode(CoachPhotoCache.self, from: data), saved.kind == "coach-camera-draft-v1", saved.photo.ownerID == owner,
+           saved.expiresAt > Date().timeIntervalSince1970, saved.photo.expires > Date() {
+            coachDraft = saved.text
+            coachPhoto = saved.photo
+        }
     }
     private var coachReadOnlyRecovery = false
     func consumeCoachEntryPermission() -> Bool {
@@ -288,7 +336,15 @@ final class AppModel {
         let locale = Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init) ?? "en"
         let input: CoachAction
         var recoveringAssessment = false
-        if action == "recheck", let attempt = coach?.turns.first(where: { $0.id == turnID })?.attempt, let saved = attempt.localRequest {
+        if action == "message", var photo = coachPhoto, let ownerID = session.user?.id {
+            do {
+                input = try photo.submission(text: text, ownerID: ownerID, locale: ["de", "en", "ru", "es", "fr"].contains(locale) ? locale : "en")
+                coachPhoto = photo
+            } catch {
+                coachError = AppL10n.text("coach.photo.questionChanged")
+                return
+            }
+        } else if action == "recheck", let attempt = coach?.turns.first(where: { $0.id == turnID })?.attempt, let saved = attempt.localRequest {
             guard attempt.localRetryAllowed != false, saved.ownerID == nil || saved.ownerID == session.user?.id else {
                 coachError = AppL10n.text("coach.error.conflict")
                 return
@@ -323,6 +379,13 @@ final class AppModel {
                     }
                 }
                 guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.canWrite, action != "entry" || coachForeground else { return }
+                if input.image != nil {
+                    try persistCoachPhoto()
+                    expireCoachPhotos()
+                    guard let photo = coachPhoto, photo.requestID == input.requestID,
+                          photo.ownerID == session.user?.id, Date() < photo.expires,
+                          photo.data.base64EncodedString() == input.image else { return }
+                }
                 let value = try await client.coach(action: input)
                 guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.phase == .signedIn else { return }
                 // Match only this explicit assessment acknowledgement. Reads, local
@@ -335,7 +398,10 @@ final class AppModel {
                 }
                 coach = action == "reset" ? value : value.preservingUnacknowledged(from: coach, removing: action == "cancel" ? turnID : nil)
                 coachLoaded = true
-                if action == "message", !preserveDraft, coachDraft == text { coachDraft = "" }
+                if action == "message", !preserveDraft, coachDraft == text,
+                   (input.image == nil && coachPhoto == nil || coachPhoto?.requestID == input.requestID) {
+                    coachDraft = ""; if input.image != nil { coachPhoto = nil }
+                }
                 if let data = try? JSONEncoder().encode(coach) { await persist(data, dataset: "coach") }
             } catch {
                 guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.phase == .signedIn else { return }
@@ -1185,7 +1251,7 @@ final class AppModel {
         dictationChecking.removeAll();dictationDrafts.reset(); dictationHydratedGeneration = nil
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
-        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachDraft = ""; coachHydratedGeneration = nil; coachOwnerScope = nil
+        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil; coachOwnerScope = nil
         if let lease = cacheLease {
             lease.invalidate()
             Task { try? await contentCache.remove(session: lease) }

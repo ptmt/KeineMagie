@@ -1,2 +1,2 @@
 "NSLocalNetworkUsageDescription" = "Connecte le simulateur Debug à votre serveur local Keine Magie.";
-"NSCameraUsageDescription" = "Photographiez votre réponse écrite à la dictée pour reconnaître le texte sur cet appareil et le modifier avant de l’insérer. Les photos ne sont ni enregistrées ni envoyées.";
+"NSCameraUsageDescription" = "Utilisez la caméra pour reconnaître la dictée sur cet appareil ou joindre une photo à Coach. Coach transmet la photo uniquement en touchant Envoyer.";
