@@ -17,29 +17,49 @@ func (p *podcastService) runFeedScheduler(ctx context.Context) {
 	defer p.feedRunning.Store(false)
 	lock, e := os.OpenFile(p.store.lock.path+".feed-worker", os.O_CREATE|os.O_RDWR, 0600)
 	if e != nil {
+		p.lifecycle().fail(e)
 		return
 	}
 	defer lock.Close()
 	ticker := time.NewTicker(15 * time.Second)
 	defer ticker.Stop()
 	for {
+		select {
+		case <-p.lifecycle().stopping():
+			return
+		default:
+		}
 		if ctx.Err() != nil {
 			return
 		}
-		if syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == nil {
+		err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
 			// Election lock owns only this bounded batch; no subscription transaction
 			// or manual request needs it while the network is pending.
-			_ = p.refreshDue(ctx, time.Now())
-			syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+			err := p.refreshDue(ctx, time.Now())
+			if ctx.Err() == nil {
+				p.lifecycle().fail(err)
+			}
+			p.lifecycle().fail(syscall.Flock(int(lock.Fd()), syscall.LOCK_UN))
+		} else if err != syscall.EWOULDBLOCK && err != syscall.EAGAIN {
+			p.lifecycle().fail(err)
+			return
 		}
 		select {
 		case <-ctx.Done():
+			return
+		case <-p.lifecycle().stopping():
 			return
 		case <-ticker.C:
 		}
 	}
 }
 func (p *podcastService) refreshDue(ctx context.Context, now time.Time) error {
+	release, ok := p.lifecycle().admit()
+	if !ok {
+		return nil
+	}
+	defer release()
 	feeds, e := p.store.dueFeeds(now, 4)
 	if e != nil {
 		return e

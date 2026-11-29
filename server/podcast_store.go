@@ -59,6 +59,7 @@ type podcastData struct {
 }
 type podcastStore struct{ lock *historyStore }
 
+var errPodcastClaimInvalid = errors.New("job canceled or claim expired")
 var errPodcastNotFound = errors.New("podcast not found")
 var errPodcastLimit = errors.New("podcast limit reached")
 
@@ -483,6 +484,6 @@ func (s *podcastStore) update(job podcastJob) error {
 				return s.write(d)
 			}
 		}
-		return errors.New("job canceled or claim expired")
+		return errPodcastClaimInvalid
 	})
 }

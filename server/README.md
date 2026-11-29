@@ -2,6 +2,15 @@
 
 Go 1.22+ backend: German/Russian translation with durable history, plus the existing cached OpenAI TTS endpoint.
 
+## Admission and drain lifecycle
+
+Future binaries support a local signal/file maintenance protocol; see
+[the operator protocol and separate cb114fce bootstrap limitation](../docs/ADMISSION-DRAIN.md).
+SIGUSR1 fences and drains, then stays alive; SIGTERM/INT drains and stops.
+A persistent maintenance marker blocks replacement startup until explicitly
+cleared offline. Health and every other HTTP route close during maintenance.
+This has not been deployed and does not establish a safe first installation.
+
 ## Run locally
 
 ```sh

@@ -1,5 +1,10 @@
 # Deployment and release
 
+Future admission/drain support and its exact acknowledgment protocol are in
+[ADMISSION-DRAIN.md](ADMISSION-DRAIN.md). It has not been deployed and does **not**
+solve safe bootstrapping from `cb114fce`. Historical idle/lock checks below are
+not a substitute for that missing positive lifecycle acknowledgment.
+
 ## Resumable pipeline release — deployed (2026-11-11)
 
 - Source commit **`a33169ee9b3cb28c4b2ae44fdbcdbfe3d58d9123`**, pushed to main. Exact server-image CI [43013884714](https://github.com/ptmt/KeineMagie/actions/runs/43013884714) **success**, build/publish step verified. Local Linux arm64 backend **`sha256:e3d8289bca87df81235eaa5961a034573eddd22fc6e6850d2e3566d15217f45c`** was built from that committed source with network-disabled build steps; CI's registry artifact is separate. Worker **`sha256:a61794a3d7e74b63d9626c453f3b0bac1b9f9f1351b0bb6349ccf564bded9382`**, live source SHA256 **`bc89f04c9d766a85f30304ff3b7455d3620010c530e4432bb15cd03cefa7ab60`**, exact repository match. No native changes or TestFlight claim.

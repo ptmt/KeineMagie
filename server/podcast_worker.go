@@ -33,19 +33,32 @@ func newPodcasts(cfg *serverConfig) (*podcastService, error) {
 		return nil, e
 	}
 	p := &podcastService{cfg: cfg, store: s}
-	if cfg.podcastFeedContext != nil {
-		go p.runFeedScheduler(cfg.podcastFeedContext)
-	}
 	// Recognition is isolated from this sole auth/provider authority. There is
 	// deliberately no host-executable fallback, including on invalid config.
 	if endpoint := os.Getenv("PODCAST_WORKER_URL"); endpoint != "" {
 		p.remote, e = newPodcastRemote(endpoint, os.Getenv("PODCAST_WORKER_TOKEN_FILE"))
 	}
-	if p.remote == nil {
-		return p, nil
+	if e != nil {
+		cfg.lifecycle.fail(e)
 	}
-	go p.run(context.Background())
 	return p, nil
+}
+func (p *podcastService) startWorkers() {
+	if p.remote != nil {
+		p.cfg.lifecycle.checks = append(p.cfg.lifecycle.checks, func() error {
+			return p.remote.ready(context.Background())
+		})
+	}
+	p.cfg.lifecycle.start(func() { p.runFeedScheduler(context.Background()) })
+	if p.remote != nil {
+		p.cfg.lifecycle.start(func() { p.run(context.Background()) })
+	}
+}
+func (p *podcastService) lifecycle() *admissionLifecycle {
+	if p.cfg == nil {
+		return nil
+	}
+	return p.cfg.lifecycle
 }
 func (p *podcastService) ready() error {
 	if _, e := configuredPodcastLimits(); e != nil {
@@ -101,28 +114,45 @@ func (p *podcastService) run(ctx context.Context) {
 	// releases the lock. Recover interrupted claims immediately after ownership.
 	lock, e := os.OpenFile(p.store.lock.path+".worker", os.O_CREATE|os.O_RDWR, 0600)
 	if e != nil {
+		p.lifecycle().fail(e)
 		return
 	}
 	defer lock.Close()
 	for {
+		select {
+		case <-p.lifecycle().stopping():
+			return
+		default:
+		}
 		err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
 		if err == nil {
 			break
 		}
 		if err != syscall.EWOULDBLOCK && err != syscall.EAGAIN {
+			p.lifecycle().fail(err)
 			return
 		}
 		select {
 		case <-ctx.Done():
 			return
+		case <-p.lifecycle().stopping():
+			return
 		case <-time.After(time.Second):
 		}
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
-	if cleanupPodcastWorkspaces(filepath.Dir(p.store.lock.path)) != nil {
+	// Startup recovery is also a batch: a fenced standby cannot recover claims.
+	release, ok := p.lifecycle().admit()
+	if !ok {
 		return
 	}
-	if p.store.recoverInterrupted(time.Now()) != nil {
+	e = cleanupPodcastWorkspaces(filepath.Dir(p.store.lock.path))
+	if e == nil {
+		e = p.store.recoverInterrupted(time.Now())
+	}
+	p.lifecycle().fail(e)
+	release()
+	if e != nil {
 		return
 	}
 	p.running.Store(true)
@@ -133,28 +163,55 @@ func (p *podcastService) run(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-p.lifecycle().stopping():
+			return
 		case <-ticker.C:
-			if p.store.cleanupMedia(time.Now()) != nil {
-				continue
-			}
-			if p.remote == nil || p.remote.ready(ctx) != nil {
-				continue
-			}
-			j, e := p.store.claim(time.Now())
-			if e == nil && j.ID != "" {
-				p.process(ctx, j)
-			}
+			p.runBatch(ctx)
 		}
 	}
 }
+
+// The token spans claim, processing, durable settlement and all child work.
+// Maintenance stops later batches without canceling this one's context.
+func (p *podcastService) runBatch(ctx context.Context) {
+	release, ok := p.lifecycle().admit()
+	if !ok {
+		return
+	}
+	defer release()
+	if e := p.store.cleanupMedia(time.Now()); e != nil {
+		p.lifecycle().fail(e)
+		return
+	}
+	if p.remote == nil || p.remote.ready(ctx) != nil {
+		return
+	}
+	// Readiness can block across maintenance. It must not authorize a new
+	// durable claim after the fence; admit the claim separately.
+	claimRelease, ok := p.lifecycle().admit()
+	if !ok {
+		return
+	}
+	defer claimRelease()
+	j, e := p.store.claim(time.Now())
+	if e != nil {
+		p.lifecycle().fail(e)
+		return
+	}
+	if j.ID != "" {
+		p.process(ctx, j)
+	}
+}
+
 func (p *podcastService) process(parent context.Context, job podcastJob) {
 	ctx, cancel := context.WithTimeout(parent, podcastProcessingTimeout)
 	defer cancel()
 	// Cancellation is durable and observed during fetch/recognition, not just before publishing.
 	owner, claim := job.Owner, job.Claim // immutable goroutine capture
-	done := make(chan struct{})
-	defer close(done)
+	done, joined := make(chan struct{}), make(chan struct{})
+	defer func() { close(done); <-joined }()
 	go func() {
+		defer close(joined)
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
 		for {
@@ -165,6 +222,7 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 				return
 			case <-tick.C:
 				jobs, e := p.store.list(owner)
+				p.lifecycle().fail(e)
 				active := false
 				if e == nil {
 					for _, j := range jobs {
@@ -185,7 +243,7 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 		job.State = "queued"
 		job.ResumePending = true
 		job.Error = ""
-		_ = p.store.update(job)
+		p.settleJob(job)
 		return
 	}
 	if e != nil {
@@ -208,9 +266,17 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 		job.Error = ""
 		job.ErrorCode = ""
 	}
-	_ = p.store.update(job)
+	p.settleJob(job)
 	if job.State == "completed" {
-		_ = p.store.cleanupMedia(time.Now())
+		p.lifecycle().fail(p.store.cleanupMedia(time.Now()))
+	}
+}
+
+// Cancellation/retry/recovery invalidates a claim intentionally. Storage errors
+// still fence admission; an ordinary job outcome does not disable the service.
+func (p *podcastService) settleJob(job podcastJob) {
+	if err := p.store.update(job); !errors.Is(err, errPodcastClaimInvalid) {
+		p.lifecycle().fail(err)
 	}
 }
 func (p *podcastService) prepare(ctx context.Context, job *podcastJob) error {

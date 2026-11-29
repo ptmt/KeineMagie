@@ -116,7 +116,12 @@ func newHandler(cfg *serverConfig) (http.Handler, error) {
 	mux.HandleFunc("/v1/history", cfg.handleHistory)
 	mux.HandleFunc("/v1/history/", cfg.handleHistory)
 	mux.HandleFunc("/v1/translations", withCORS(func(w http.ResponseWriter, r *http.Request) { cfg.handleTranslations(history, w, r) }))
-	return browser.wrap(mux), nil
+	// Start only after every constructor has succeeded. Runtime work is joined
+	// by the same lifecycle that fences the outermost HTTP admission.
+	if cfg.lifecycle != nil {
+		podcasts.startWorkers()
+	}
+	return cfg.lifecycle.wrap(browser.wrap(mux)), nil
 }
 
 func (cfg *serverConfig) handleTranslations(history *historyStore, w http.ResponseWriter, r *http.Request) {

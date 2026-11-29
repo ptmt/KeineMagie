@@ -37,8 +37,13 @@ func dictationRealtime(ctx context.Context, cfg dictationOpenAIConfig, text, end
 	}
 	defer ws.Close()
 	ws.MaxPayloadBytes = 1 << 20
-	stop := context.AfterFunc(ctx, func() { ws.Close() })
-	defer stop()
+	closed := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() { defer close(closed); ws.Close() })
+	defer func() {
+		if !stop() {
+			<-closed
+		} // AfterFunc's stop alone does not join its callback.
+	}()
 	deadline, _ := ctx.Deadline()
 	ws.SetDeadline(deadline)
 	send := func(v any) error { return websocket.JSON.Send(ws, v) }

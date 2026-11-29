@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+var errPodcastFeedClaimInvalid = errors.New("feed refresh claim expired")
+
 const podcastRefreshTimeout = 30 * time.Second
 const podcastRefreshLease = 45 * time.Second
 const podcastRefreshCooldown = time.Minute
@@ -202,7 +204,7 @@ func (s *podcastStore) finishFeed(claim podcastStoredSubscription, result podcas
 				continue
 			}
 			if sub.RefreshClaim != claim.RefreshClaim || !sub.RefreshLease.After(now) {
-				return errors.New("feed refresh claim expired")
+				return errPodcastFeedClaimInvalid
 			}
 			sub.RefreshClaim = ""
 			sub.RefreshLease = time.Time{}
@@ -247,8 +249,18 @@ func (p *podcastService) refreshFeed(ctx context.Context, owner, id string, now 
 	return p.refreshFeedMode(ctx, owner, id, now, false)
 }
 func (p *podcastService) refreshFeedMode(ctx context.Context, owner, id string, now time.Time, automatic bool) (string, error) {
+	if automatic {
+		release, ok := p.lifecycle().admit()
+		if !ok {
+			return "maintenance", nil
+		}
+		defer release()
+	}
 	claim, state, e := p.store.claimFeed(owner, id, now, automatic)
 	if e != nil || state != "claimed" {
+		if automatic && !errors.Is(e, errPodcastNotFound) && !errors.Is(e, errPodcastFeedClaimInvalid) {
+			p.lifecycle().fail(e)
+		}
 		return state, e
 	}
 	ctx, cancel := context.WithTimeout(ctx, podcastRefreshTimeout)
@@ -258,6 +270,9 @@ func (p *podcastService) refreshFeedMode(ctx context.Context, owner, id string, 
 		result.err = errors.New("feed refresh interrupted")
 	}
 	if e = p.store.finishFeed(claim, result, time.Now()); e != nil {
+		if automatic && !errors.Is(e, errPodcastNotFound) && !errors.Is(e, errPodcastFeedClaimInvalid) {
+			p.lifecycle().fail(e)
+		}
 		return "", e
 	}
 	return "complete", result.err

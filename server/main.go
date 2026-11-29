@@ -11,9 +11,11 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -33,28 +35,28 @@ type errorResponse struct {
 }
 
 type serverConfig struct {
-	coachImageSweep    *coachImageSweep
-	spokenDecoder      string // Absolute bounded local media validator, never a provider.
-	spokenPaid         *spokenPaidConfig
-	spokenFixture      *spokenFixtureConfig                                                 // In-process synthetic protocol only.
-	podcastFeedContext context.Context                                                      // Runtime lifecycle; handler-only tests/embeds do not start a scheduler.
-	dictationSpeech    func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
-	provider           *providerService
-	authPath           string
-	appleClientID      string
-	appleHTTPClient    *http.Client
-	auth               *appleAuth
-	textModel          string
-	historyPath        string
-	apiKey             string
-	baseURL            string
-	model              string
-	voice              string
-	format             string
-	cacheDir           string
-	authToken          string
-	maxChars           int
-	httpClient         *http.Client
+	lifecycle       *admissionLifecycle
+	coachImageSweep *coachImageSweep
+	spokenDecoder   string // Absolute bounded local media validator, never a provider.
+	spokenPaid      *spokenPaidConfig
+	spokenFixture   *spokenFixtureConfig                                                 // In-process synthetic protocol only.
+	dictationSpeech func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
+	provider        *providerService
+	authPath        string
+	appleClientID   string
+	appleHTTPClient *http.Client
+	auth            *appleAuth
+	textModel       string
+	historyPath     string
+	apiKey          string
+	baseURL         string
+	model           string
+	voice           string
+	format          string
+	cacheDir        string
+	authToken       string
+	maxChars        int
+	httpClient      *http.Client
 }
 
 func main() {
@@ -72,39 +74,10 @@ func main() {
 		os.Exit(1)
 	}
 
-	feedContext, stopFeedScheduler := context.WithCancel(context.Background())
-	defer stopFeedScheduler()
-	cfg.podcastFeedContext = feedContext
-	mux, err := newHandler(cfg)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "history error: %v\n", err)
-		os.Exit(1)
-	}
-
-	if err := cfg.spokenSweepExpired(time.Now()); err != nil {
-		fmt.Fprintln(os.Stderr, "spoken cleanup unavailable")
-		os.Exit(1)
-	}
-	go func() {
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		for now := range ticker.C {
-			if cfg.spokenSweepExpired(now) != nil {
-				fmt.Fprintln(os.Stderr, "spoken cleanup failed")
-			}
-		}
-	}()
-	addr := listenAddress()
-	fmt.Printf("Diktat TTS server listening on %s\n", addr)
-	server := &http.Server{
-		Addr: addr, Handler: logRequests(mux),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
-		IdleTimeout:       60 * time.Second,
-		// No WriteTimeout: upstream inference/streaming may outlive body reads.
-	}
-	if err := server.ListenAndServe(); err != nil {
-		stopFeedScheduler()
+	signals := make(chan os.Signal, 8)
+	signal.Notify(signals, syscall.SIGUSR1, syscall.SIGTERM, os.Interrupt)
+	defer signal.Stop(signals)
+	if err := runServer(cfg, signals); err != nil {
 		fmt.Fprintf(os.Stderr, "server error: %v\n", err)
 		os.Exit(1)
 	}

@@ -627,26 +627,22 @@ func TestPodcastRefreshSchedulerLifecycle(t *testing.T) {
 	if p.feedRunning.Load() {
 		t.Fatal("handler-only constructor leaked scheduler")
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	cfg.podcastFeedContext = ctx
+	cfg.lifecycle = newAdmissionLifecycle()
 	p, e = newPodcasts(cfg)
 	if e != nil {
 		t.Fatal(e)
 	}
-	deadline := time.Now().Add(time.Second)
-	for !p.feedRunning.Load() && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
+	if p.feedRunning.Load() {
+		t.Fatal("constructor started untracked work")
 	}
-	if !p.feedRunning.Load() {
-		t.Fatal("server lifecycle did not start scheduler")
-	}
-	cancel()
-	deadline = time.Now().Add(time.Second)
-	for p.feedRunning.Load() && time.Now().Before(deadline) {
-		time.Sleep(time.Millisecond)
+	p.startWorkers()
+	cfg.lifecycle.fence()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := cfg.lifecycle.wait(ctx); err != nil {
+		t.Fatal(err)
 	}
 	if p.feedRunning.Load() {
-		t.Fatal("canceled server lifecycle leaked scheduler")
+		t.Fatal("fenced server lifecycle leaked scheduler")
 	}
 }
