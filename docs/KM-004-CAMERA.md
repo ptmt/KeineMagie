@@ -1,6 +1,6 @@
 # KM004 — Coach camera/photo candidate
 
-Base: `8563838e300b0593cfc37e007c8814504b58d1a4`. Isolated branch `feature/km004-camera`. **Unpublished; native runtime acceptance and shared-fixture integration review remain pending.** No paid inference or physical-camera test was performed.
+Standalone base: `8563838e300b0593cfc37e007c8814504b58d1a4`, branch `feature/km004-camera`. **Integrated with the approved NativeEpisode candidate; combined native runtime 24/24 passed. Unpublished: deployment admission/drain safety gate is blocked.** See [combined acceptance and publication boundary](CAMERA-EPISODE-INTEGRATION.md). The standalone checkpoint below is retained as provenance. No paid inference or physical-camera test was performed.
 
 ## Implemented
 
@@ -37,12 +37,12 @@ Receipts: `/Users/tinyserve/Projects/KeineMagie-km004-receipts/`. Earlier worker
 | Actual Go + browser | Chromium/WebKit × light/dark, 390×844: four passed. Preview decoded under production CSP; draft reload; failed A→B persistence with displayed/POST image equality; history deletion; lost acknowledgement + reload + changed locale retries without another inference. `closeout-browser-confirm/results.json` |
 | Independent review | Source approval, no findings. `independent-review-approval.json` |
 
-RED evidence includes schema/CSP, late-owner callbacks, durable identity, post-storage dispatch fences, locked foreign cleanup, maximum native draft expiry and mounted failed-save preview association. One earlier browser run reported a WebKit ResizeObserver notification; the unchanged full matrix rerun passed. No failing native runtime run is hidden: **zero native runtime tests have been executed**.
+RED evidence includes schema/CSP, late-owner callbacks, durable identity, post-storage dispatch fences, locked foreign cleanup, maximum native draft expiry and mounted failed-save preview association. At this standalone checkpoint native runtime had not run. Subsequent combined acceptance reproduced and fixed the ResizeObserver issue and completed native runtime; see [integration evidence](CAMERA-EPISODE-INTEGRATION.md).
 
 Browser screenshots: `closeout-browser-confirm/{chromium,webkit}-{light,dark}-{preview,sent}.png`. These are real running UI with explicitly generated synthetic images and synthetic provider output. They are not physical camera or real vision evidence.
 
 ## Remaining gates / publication
 
-Parent assigned iPhone17/SE pool to NativeEpisode. KM004 has occupied neither and must not start simulator runs until explicit handoff. `native/UITests/CoachCameraUITests.swift` contains two compiled opt-in tests with screenshot attachments. Simulator fixture mode `coach-camera` and `KM_SIMULATOR_COACH_PHOTO_FIXTURE=1` route a runtime-generated, orientation-checked image through the real normalizer/composer/AppModel and synthetic transport. Shared `SimulatorSessionFixture.swift` hook needs integration review against NativeEpisode before merge.
+Parent released the iPhone 17/SE pool and approved NativeEpisode for integration. Shared camera and Episode hooks are reconciled; the final combined runtime completed 24/24 outcomes and both simulators are shut down. See [combined verification and publication blocker](CAMERA-EPISODE-INTEGRATION.md).
 
-Still required: native small/normal-device light/dark runtime layout, navigation, selection/cancel/fallback, history removal and accessibility acceptance. Physical camera and real provider interpretation remain unverified; no unsolicited paid test is authorized. No deployment or Apple upload has occurred. Keep KM004 in progress and KM005 pending.
+Publication remains blocked by the unverified production admission/drain boundary, not by simulator availability. Physical camera and real provider interpretation remain unverified; no unsolicited paid test is authorized. No deployment or Apple upload occurred. KM005 remains pending.

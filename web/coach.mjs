@@ -91,12 +91,20 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  const atBottom=()=>messages.scrollHeight-messages.clientHeight-messages.scrollTop<80;
  function updateJump(){jump.hidden=atBottom();jump.textContent=pl('latest',locale());}
  function bottom(){manualScroll=false;messages.scrollTop=messages.scrollHeight;lastScroll=messages.scrollTop;updateJump();}
- let observedHeight=0;
+ let observedHeight=0,resizeFrame=0,resizeGrowth=false;
  const contentObserver=globalThis.ResizeObserver?new ResizeObserver(()=>{
-  const height=messages.scrollHeight,grew=height>observedHeight;observedHeight=height;
-  // Preserve reading intent across async row growth, but do not re-anchor for
-  // viewport/theme/receipt-only notifications or the initial observer delivery.
-  if(grew&&hydrated&&follow&&!host.hidden)bottom();else updateJump();
+  // Keep observed growth through receipt-only renders before the frame runs.
+  const height=messages.scrollHeight;resizeGrowth ||= height>observedHeight;observedHeight=height;
+  // Jump visibility and scrolling can resize observed content. Defer writes to
+  // the next frame rather than feeding another delivery in this observer cycle.
+  if(resizeFrame)return;
+  resizeFrame=requestAnimationFrame(()=>{
+   resizeFrame=0;
+   const height=messages.scrollHeight,grew=resizeGrowth||height>observedHeight;resizeGrowth=false;observedHeight=height;
+   // Re-read intent after scheduling: manual scrolling and owner/render changes
+   // must win over a late image decode.
+   if(grew&&hydrated&&follow&&!host.hidden)bottom();else updateJump();
+  });
  }):null;
  contentObserver?.observe(messages);
  let lastScroll=0,manualScroll=false;
@@ -266,5 +274,5 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='visible')enter();else entered=false;});
  render();
  function enter(){if(host.hidden||!state.signedIn){entered=false;return;}if(doc.visibilityState!=='visible')return;activity.refresh();if(!entered){entered=true;void state.act('entry');}else void state.load();}
- return {identity(session,options={}){spoken.identity(session);const id=session?.user?.id||null;checkingSession=!!options.checking&&!id;if(id!==owner){composerGeneration++;optimistic=null;composing=false;closeMenu(false);owner=id;void photo.identity(id).catch(()=>{if(owner===id)status.textContent='Photo draft could not be restored.';});replacePickers();answerJournal?.identity(id);draftRestores.clear();input.value='';answerDrafts.clear();signature='';returnSource=null;hydrated=false;showEarlier=false;follow=true;known.clear();seeing.clear();entered=false;}state.identity(session);enter();},route(){if(!host.hidden&&!wasVisible){historyNow=Date.now();showEarlier=false;hydrated=false;follow=true;signature='';render();}wasVisible=!host.hidden;if(host.hidden){entered=false;closeMenu(false);spoken.close();}resize();enter();if(!host.hidden&&returnSource){const link=[...messages.querySelectorAll('[data-coach-source]')].find(e=>e.dataset.coachSource===returnSource);link?.closest('details')?.setAttribute('open','');link?.focus({preventScroll:true});}},localize(){signature='';render();grow();}};
+ return {identity(session,options={}){spoken.identity(session);const id=session?.user?.id||null;checkingSession=!!options.checking&&!id;if(id!==owner){composerGeneration++;resizeGrowth=false;observedHeight=0;optimistic=null;composing=false;closeMenu(false);owner=id;void photo.identity(id).catch(()=>{if(owner===id)status.textContent='Photo draft could not be restored.';});replacePickers();answerJournal?.identity(id);draftRestores.clear();input.value='';answerDrafts.clear();signature='';returnSource=null;hydrated=false;showEarlier=false;follow=true;known.clear();seeing.clear();entered=false;}state.identity(session);enter();},route(){if(!host.hidden&&!wasVisible){historyNow=Date.now();showEarlier=false;hydrated=false;follow=true;signature='';render();}wasVisible=!host.hidden;if(host.hidden){entered=false;closeMenu(false);spoken.close();}resize();enter();if(!host.hidden&&returnSource){const link=[...messages.querySelectorAll('[data-coach-source]')].find(e=>e.dataset.coachSource===returnSource);link?.closest('details')?.setAttribute('open','');link?.focus({preventScroll:true});}},localize(){signature='';render();grow();}};
 }

@@ -2,7 +2,7 @@
 
 ## Status and preview
 
-**Runtime acceptance completed; NOT user/parent visually approved, NOT published.** The parent assigned the existing iPhone 17 + SE serial slot after AP relinquished it. Both borrowed simulators were shut down after attachment export; the pool is released for KM004. No devices were created, cloned or reset, and no other worker's run was killed.
+**Parent visually approved `d52bfbb`; integrated with KM004, combined runtime 24/24 passed; NOT published.** See [combined acceptance and blocked publication](CAMERA-EPISODE-INTEGRATION.md). The standalone evidence below remains provenance. The existing iPhone 17 + SE pool was reused serially for combined acceptance, appearance restored, and both simulators shut down after export. No devices were created, cloned or reset, and no other worker's run was killed.
 
 - Worktree: `/Users/tinyserve/Projects/KeineMagie-native-episode-review`, branch `candidate/native-episode-review`; resumed `85bced9ec597c9aa3abf8bb532de5391ccf767fa` on base `8563838e300b0593cfc37e007c8814504b58d1a4`.
 - **Actual before/after preview:** `/Users/tinyserve/Projects/KeineMagie-native-episode-receipts/preview/index.html`.
@@ -90,6 +90,4 @@ xcrun xcresulttool export attachments --path NEW_RESULT.xcresult --output-path N
 
 ## Remaining release gates and coordination
 
-**Parent must inspect the actual preview before any shipping.** No push, deployment, Apple upload or paid provider acceptance was performed. Physical-device/VoiceOver speech and real private-episode/provider behavior are not claimed.
-
-KM004 `db7d6c5dc762f35f19b88be509bdeac8e46bf95c` and its compiled cache were not changed or integrated. Read-only overlap inspection found shared `SimulatorSessionFixture.swift`: retain both Episode's actor/helper dispatch and KM004's camera state/coach-camera branch during integration; combined runtime checks belong to the parent. No generation API or global transport ownership change is needed. Local synthetic fixture servers were stopped after verification; the borrowed simulator pool is explicitly released for KM004.
+Parent inspected and approved the standalone actual preview, then authorized KM004 integration. Both shared fixture hooks are retained and combined runtime is verified. [Combined release notes](CAMERA-EPISODE-INTEGRATION.md) contain current evidence and the deployment admission/drain blocker. No push, deployment, Apple upload or paid provider acceptance occurred. Physical-device/VoiceOver speech and real private-episode/provider behavior are not claimed. The serial simulator pool is released again; originals and candidate caches were not changed.

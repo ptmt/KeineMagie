@@ -130,10 +130,13 @@ struct CoachView: View {
                     historyControls(proxy: proxy)
                     if let photo = model.coachPhoto, Date() < photo.expires, let image = UIImage(data: photo.data) {
                         HStack {
-                            Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: 120, maxHeight: 96).accessibilityLabel(Text("coach.photo")).accessibilityIdentifier("coach-photo-preview-image")
-                            Button("coach.photo.remove") { model.coachPhoto = nil }.disabled(model.coachBusy).accessibilityIdentifier("coach-photo-remove")
-                            Button("coach.photo.retake") { openCamera(library: false) }.disabled(model.coachBusy || !model.session.canWrite).accessibilityIdentifier("coach-photo-retake")
-                        }.accessibilityElement(children: .contain).accessibilityIdentifier("coach-photo-preview")
+                            Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? 48 : 120, maxHeight: 96).accessibilityLabel(Text("coach.photo")).accessibilityIdentifier("coach-photo-preview-image")
+                            let actions = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+                            actions {
+                                Button("coach.photo.remove") { model.coachPhoto = nil }.disabled(model.coachBusy).accessibilityIdentifier("coach-photo-remove")
+                                Button("coach.photo.retake") { openCamera(library: false) }.disabled(model.coachBusy || !model.session.canWrite).accessibilityIdentifier("coach-photo-retake")
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading).background(.background).accessibilityElement(children: .contain).accessibilityIdentifier("coach-photo-preview")
                     }
                     VStack(spacing: 0) {
                         HStack(alignment: .bottom, spacing: 4) {
