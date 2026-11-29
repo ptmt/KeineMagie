@@ -126,6 +126,7 @@ final class PassageGroupsUITests: XCTestCase {
         capture(app, "passage-last-original-index")
         app.sliders["episode-timeline"].adjust(toNormalizedSliderPosition: 0.5)
         XCTAssertFalse(app.staticTexts["Synthetic segment 2112"].isHittable)
+        app.buttons["episode-section-picker"].tap()
         app.buttons["episode-section-summary"].tap()
         XCTAssertTrue(app.buttons["episode-citation-2012"].firstMatch.waitForExistence(timeout: 5))
         app.buttons["episode-citation-2012"].firstMatch.tap()

@@ -43,13 +43,9 @@ final class PodcastUITests: XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
     @MainActor private func section(_ key: String, in app: XCUIApplication) {
+        app.buttons["episode-section-picker"].tap()
         let button = app.buttons["episode-section-" + key]
-        let strip = app.scrollViews.containing(.button, identifier: "episode-section-summary").firstMatch
-        for _ in 0..<5 {
-            if button.frame.minX >= 0 && button.frame.maxX <= app.frame.maxX - 52 { break }
-            if key == "transcript" { strip.swipeLeft() } else { strip.swipeRight() }
-        }
-        XCTAssertTrue(button.isHittable); button.tap()
+        XCTAssertTrue(button.waitForExistence(timeout: 3)); button.tap()
     }
     @MainActor func testProductionWireShapeShowsFeedAndPreparedTitle() {
         let app = launch("podcast-wire")
@@ -87,9 +83,9 @@ final class PodcastUITests: XCTestCase {
         let app = launch("podcast-timeline")
         let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "episode-1.mp3")).firstMatch
         XCTAssertTrue(episode.waitForExistence(timeout: 8)); episode.tap()
-        XCTAssertTrue(app.buttons["episode-section-summary"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["episode-section-picker"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.sliders["episode-timeline"].exists)
-        XCTAssertGreaterThanOrEqual(app.buttons["episode-profile"].frame.height, 43.99)
+        XCTAssertGreaterThanOrEqual(app.buttons["episode-section-picker"].frame.height, 43.99)
         app.sliders["episode-timeline"].adjust(toNormalizedSliderPosition: 0.5)
         XCTAssertFalse(app.staticTexts["Synthetic segment 0"].isHittable)
         screenshot(app, "synthetic-timeline-initial")
@@ -112,6 +108,7 @@ final class PodcastUITests: XCTestCase {
         section("vocabulary", in: app)
         XCTAssertTrue(app.staticTexts["Alltag"].waitForExistence(timeout: 5))
         screenshot(app, "synthetic-timeline-vocabulary")
+        section("recommendations", in: app)
         app.buttons["episode-profile"].tap()
         XCTAssertTrue(app.buttons["profile-cefr"].waitForExistence(timeout: 5))
         app.buttons["profile-cefr"].tap()
@@ -134,6 +131,7 @@ final class PodcastUITests: XCTestCase {
         XCTAssertTrue(episode.waitForExistence(timeout: 5)); episode.tap()
         section("summary", in: app)
         XCTAssertTrue(app.staticTexts["Synthetic saved summary"].waitForExistence(timeout: 5))
+        section("recommendations", in: app)
         app.buttons["episode-profile"].tap()
         XCTAssertTrue(app.buttons["profile-cefr"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
@@ -150,6 +148,7 @@ final class PodcastUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Synthetic saved summary"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Retry"].exists)
         screenshot(app, "synthetic-offline-saved-summary")
+        section("recommendations", in: app)
         app.buttons["episode-profile"].tap()
         XCTAssertTrue(app.buttons["profile-cefr"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["profile-cefr"].isEnabled)

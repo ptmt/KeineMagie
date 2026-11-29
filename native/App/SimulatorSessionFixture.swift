@@ -28,6 +28,7 @@ actor SimulatorSessionFixture {
     private let stableCoach = SimulatorCoachStableFixture()
     private var cameraTurns: [[String: Any]] = []
     private var cameraRequests: Set<String> = []
+    private let episodeReview = SimulatorEpisodeReviewFixture()
     private var coachAnswered = false
     private var coachAnswer = ""
     private var coachAttemptID = ""
@@ -86,6 +87,7 @@ actor SimulatorSessionFixture {
     private var followupAttempts = 0
     private var followupRequestID: String?
     func send(_ request: URLRequest) async throws -> AuthResponse {
+        if mode.hasPrefix("episode-review"), let response = try await episodeReview.send(request, mode: mode) { return response }
         if mode == "dictation-swipe", let path = request.url?.path,
            path.hasPrefix("/v1/learning/dictations") {
             var local = request

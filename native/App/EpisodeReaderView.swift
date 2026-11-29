@@ -4,52 +4,69 @@ import KeineMagieCore
 struct EpisodeReaderView: View {
     @Environment(AppModel.self) private var model
     let job: PodcastJob
-    @State private var section = "transcript"
-    @State private var query = ""
-    @State private var time = ""
-    @State private var timeline = 0.0
+    @Bindable var state: EpisodeReaderState
+    private let sections = ["summary", "vocabulary", "recommendations", "transcript"]
+    private var section: String { get { state.section } nonmutating set { state.section = newValue } }
+    private var visited: Set<String> { get { state.visited } nonmutating set { state.visited = newValue } }
+    private var query: String { state.query }
+    private var time: String { state.time }
+    private var timeline: Double { get { state.timeline } nonmutating set { state.timeline = newValue } }
+    private var selected: Int? { get { state.selected } nonmutating set { state.selected = newValue } }
+    private var match: Int { get { state.match } nonmutating set { state.match = newValue } }
+    private var returnSection: String? { get { state.returnSection } nonmutating set { state.returnSection = newValue } }
     private var timelineEnd: Double { job.segments.map(\.end).filter { $0.isFinite && $0 > 0 }.max() ?? 0 }
-    @State private var selected: Int?
-    init(job: PodcastJob, initialSegment: Int? = nil) {
-        self.job = job
-        _selected = State(initialValue: initialSegment.flatMap { job.segments.indices.contains($0) ? $0 : nil })
-    }
-    @State private var match = -1
     @State private var showProfile = false
-    @State private var returnSection: String?
     @FocusState private var editing: Bool
     private var learning: EpisodeLearning? { model.episodeLearning[job.id] }
     private var matches: [Int] { EpisodeNavigation.matches(query, segments: job.segments) }
     // Windowed rows keep 2113+ segments responsive; stable server array indices are the identity.
-    private var visible: Range<Int> {
-        let center = selected ?? 0
-        return max(0, center - 30)..<min(job.segments.count, max(100, center + 70))
-    }
+    private var visible: Range<Int> { state.visibleRange(segmentCount: job.segments.count) }
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 4) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 16) {
-                    ForEach(["summary", "vocabulary", "recommendations", "transcript"], id: \.self) { key in
-                        Button { editing = false; section = key } label: {
-                            Text(LocalizedStringKey("episode." + key)).font(.subheadline).fontWeight(section == key ? .semibold : .regular)
-                                .fixedSize(horizontal: true, vertical: true).frame(minHeight: 44)
-                        }.accessibilityIdentifier("episode-section-" + key)
-                            .accessibilityAddTraits(section == key ? .isSelected : [])
+            Menu {
+                Picker(selection: $state.section) {
+                    ForEach(sections, id: \.self) { key in
+                        Text(LocalizedStringKey("episode." + key)).tag(key)
+                            .accessibilityIdentifier("episode-section-" + key)
                     }
-                }.padding(.horizontal)
+                } label: { Text(LocalizedStringKey("episode." + section)) }
+            } label: {
+                HStack {
+                    Text(LocalizedStringKey("episode." + section)).font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+                }.foregroundStyle(.primary).padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .padding(.vertical, 4)
+                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+            }.accessibilityIdentifier("episode-section-picker")
+                .padding(.horizontal).padding(.vertical, 12)
+            ZStack {
+                // Keep visited native lists alive: section selection is not route leave.
+                ForEach(sections.filter { visited.contains($0) }, id: \.self) { key in
+                    Group {
+                        if key == "transcript" {
+                            if job.segments.isEmpty {
+                                ContentUnavailableView {
+                                    Label("episode.no.transcript", systemImage: "text.alignleft")
+                                }
+                            } else { transcript }
+                        } else { learningList(key) }
+                    }
+                    .opacity(section == key ? 1 : 0)
+                    .allowsHitTesting(section == key)
+                    .accessibilityHidden(section != key)
+                }
             }
-            Button { showProfile = true } label: { Image(systemName: "person.crop.circle").frame(width: 44, height: 44) }
-                .accessibilityLabel(Text("episode.profile")).accessibilityIdentifier("episode-profile")
-            }.padding(.trailing, 8)
-            if section == "transcript" { transcript } else { learningList }
         }
+        .onChange(of: section) { _, key in editing = false; visited.insert(key) }
         .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showProfile) { LearningProfileView(initialLanguage: job.sourceLanguage) }
         .task(id: "\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadEpisodeLearning(job) }
         .task(id: "passages-\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadPassageGroups(job) }
     }
-    private var learningList: some View {
+    private func learningList(_ section: String) -> some View {
         List {
             if let error = model.learningErrors[job.id] { Text(error).foregroundStyle(.secondary) }
             if section == "summary" {
@@ -75,6 +92,7 @@ struct EpisodeReaderView: View {
                 } else { Text("episode.not.loaded").foregroundStyle(.secondary) }
             } else {
                 Button("episode.profile") { showProfile = true }.frame(minHeight: 44)
+                    .accessibilityIdentifier("episode-profile")
                 let items = learning?.analysis?.result?.recommendations ?? []
                 if items.isEmpty { Text("episode.no.recommendations").foregroundStyle(.secondary) }
                 ForEach(items.indices, id: \.self) { index in
@@ -115,7 +133,7 @@ struct EpisodeReaderView: View {
                             Spacer()
                             Text(EpisodeNavigation.timestamp(timelineEnd)).monospacedDigit().foregroundStyle(.secondary)
                         }.font(.caption)
-                        Slider(value: $timeline, in: 0...timelineEnd, onEditingChanged: { changing in
+                        Slider(value: $state.timeline, in: 0...timelineEnd, onEditingChanged: { changing in
                             if !changing { editing = false; selected = EpisodeNavigation.index(at: EpisodeNavigation.timestamp(timeline), segments: job.segments) }
                         }).accessibilityLabel(Text("episode.time")).accessibilityIdentifier("episode-timeline").frame(minHeight: 44)
                     }
@@ -132,7 +150,7 @@ struct EpisodeReaderView: View {
                         .accessibilityIdentifier(studied ? "episode-studied" : "episode-mark-studied")
                 }
                 HStack {
-                    TextField("episode.search", text: $query).focused($editing).textInputAutocapitalization(.never)
+                    TextField("episode.search", text: $state.query).focused($editing).textInputAutocapitalization(.never)
                         .accessibilityIdentifier("episode-search").frame(minHeight: 44)
                     Button { moveMatch(-1) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
                         .accessibilityLabel(Text("episode.previous.match")).disabled(matches.isEmpty)
@@ -140,7 +158,7 @@ struct EpisodeReaderView: View {
                         .accessibilityLabel(Text("episode.next.match")).accessibilityIdentifier("episode-next-match").disabled(matches.isEmpty)
                 }
                 HStack {
-                    TextField("00:00", text: $time).focused($editing).keyboardType(.numbersAndPunctuation)
+                    TextField("00:00", text: $state.time).focused($editing).keyboardType(.numbersAndPunctuation)
                         .accessibilityLabel(Text("episode.time")).accessibilityIdentifier("episode-time").frame(minHeight: 44)
                     Button("episode.jump") { editing = false; selected = EpisodeNavigation.index(at: time, segments: job.segments) }
                         .frame(minHeight: 44).disabled(EpisodeNavigation.index(at: time, segments: job.segments) == nil).accessibilityIdentifier("episode-jump")
@@ -181,8 +199,8 @@ struct EpisodeReaderView: View {
                     if visible.upperBound < job.segments.count { Button("episode.next.segments") { selected = visible.upperBound }.frame(minHeight: 44) }
                     if job.segments.isEmpty { Text("episode.no.transcript").foregroundStyle(.secondary) }
                 }.listStyle(.plain)
-                    .onChange(of: selected) { _, value in if let value { timeline = job.segments[value].start; proxy.scrollTo(value, anchor: .top) } }
-                    .onAppear { if let selected { timeline = job.segments[selected].start; proxy.scrollTo(selected, anchor: .top) } }
+                    .onChange(of: selected) { _, value in if let value, job.segments.indices.contains(value) { timeline = job.segments[value].start; proxy.scrollTo(value, anchor: .top) } }
+                    .onAppear { if let selected, job.segments.indices.contains(selected) { timeline = job.segments[selected].start; proxy.scrollTo(selected, anchor: .top) } }
             }
         }.onChange(of: query) { _, _ in match = -1 }
     }

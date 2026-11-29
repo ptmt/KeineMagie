@@ -5,6 +5,7 @@ import ImageIO
 struct PodcastLibraryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @State private var readerSessions = EpisodeReaderSessions()
     @State private var url = ""
     @State private var source = "de"
     @State private var mode = "episode"
@@ -255,16 +256,48 @@ struct PodcastLibraryView: View {
     private func jobDetail(_ original: PodcastJob) -> some View {
         let job = jobs.first { $0.id == original.id } ?? original
         return VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text(model.podcasts.title(for: job))
-                    .font(.headline).accessibilityIdentifier("podcast-detail-title")
-                if job.active { ProgressView(value: job.displayProgress).accessibilityIdentifier("podcast-detail-progress") }
-                if job.state != "completed" { Text(verbatim: stateLabel(job.state)).font(.caption).foregroundStyle(.secondary) }
-                if ["failed", "canceled"].contains(job.state) { Button("podcast.retry") { Task { await action(job, "retry") } }.disabled(busy || !model.session.canWrite || !workerAvailable) }
-                if job.active { Button("podcast.cancel", role: .destructive) { Task { await action(job, "cancel") } }.disabled(busy || !model.session.canWrite) }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
-            EpisodeReaderView(job: job)
+                    .font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("podcast-detail-title")
+                if job.active {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 16) { preparationProgress(job); cancelPreparation(job) }
+                        VStack(alignment: .leading, spacing: 8) { preparationProgress(job); cancelPreparation(job) }
+                    }
+                } else if job.state != "completed" {
+                    HStack {
+                        Text(verbatim: stateLabel(job.state)).font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        if ["failed", "canceled"].contains(job.state) {
+                            Button("podcast.retry") { Task { await action(job, "retry") } }
+                                .buttonStyle(.bordered).frame(minHeight: 44)
+                                .disabled(busy || !model.session.canWrite || !workerAvailable)
+                        }
+                    }
+                }
+                if let message { Text(verbatim: message).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("podcast-detail-error") }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.top, 8)
+            EpisodeReaderView(job: job, state: readerSessions.state(for: job.id, generation: model.session.generation))
         }.navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
+    }
+    private func preparationProgress(_ job: PodcastJob) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: stateLabel(job.state)).font(.subheadline).foregroundStyle(.secondary)
+                .fixedSize(horizontal: true, vertical: false)
+            ProgressView(value: job.displayProgress)
+                .accessibilityLabel(Text(verbatim: stateLabel(job.state)))
+                .accessibilityIdentifier("podcast-detail-progress")
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func cancelPreparation(_ job: PodcastJob) -> some View {
+        Button("podcast.cancel", role: .cancel) {
+            let generation = model.session.generation
+            Task { await action(job, "cancel", expectedGeneration: generation) }
+        }
+            .buttonStyle(.bordered).frame(minHeight: 44)
+            .disabled(busy || !model.session.canWrite)
+            .accessibilityIdentifier("podcast-detail-cancel")
     }
     private func stateLabel(_ state: String) -> String {
         switch state {
@@ -327,8 +360,9 @@ struct PodcastLibraryView: View {
             message = nil; await refresh()
         } catch { if isCurrent(generation) { message = AppL10n.text("podcast.source.failed") } }
     }
-    @MainActor private func action(_ job: PodcastJob, _ action: String) async {
-        guard model.session.canWrite, !busy else { return }
+    @MainActor private func action(_ job: PodcastJob, _ action: String, expectedGeneration: Int? = nil) async {
+        guard model.session.canWrite, !busy,
+              expectedGeneration == nil || expectedGeneration == model.session.generation else { return }
         let generation = model.session.generation
         busy = true; defer { if isCurrent(generation) { busy = false } }
         do {
