@@ -1,0 +1,15 @@
+{
+  "source": "cb114fce341425b741f54c9478dd70c3e1a14806",
+  "passed": 7,
+  "failed": 0,
+  "simulator": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+  "clones_created": 0,
+  "physical_microphone": false,
+  "synthetic_provider": true,
+  "owned_boot_shutdown": true,
+  "main_thread_audio_warning_retained": true,
+  "screenshots_inspected": [
+    "spoken-native-transcription-preview",
+    "chromium-390-light-preview"
+  ]
+}

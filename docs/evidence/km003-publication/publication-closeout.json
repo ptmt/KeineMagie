@@ -1,0 +1,102 @@
+{
+  "status": "published_backend_web_and_uploaded_to_Apple",
+  "source": "cb114fce341425b741f54c9478dd70c3e1a14806",
+  "server_ci_run": 46289795653,
+  "server_ci_job": 141430570478,
+  "native_push_validation": 46289795602,
+  "image": "sha256:78a8ff8598aa96d67b1e2b83d07b8ca24f90f2ae7208f011eabb386eb971bc6b",
+  "deployed_at_utc": "2026-11-29T17:42:23.610311+00:00",
+  "public_assets_exact": 35,
+  "https": {
+    "/health": 200,
+    "/v1/learning/dictations": 401,
+    "/v1/web/session": 401,
+    "/v1/learning/coach/spoken": 401
+  },
+  "coach_monthly_usd": 10,
+  "coach_monthly_micro_usd": 10000000,
+  "calendar": "UTC calendar month",
+  "explicit_existing_billed_key_route": true,
+  "dictation_monthly_usd_unchanged": 10,
+  "coach_ledger_isolated": true,
+  "coach_ledger_created_for_acceptance": false,
+  "durable_files_preserved": 77,
+  "original_files_preserved": 655,
+  "original_head_status_unchanged": true,
+  "km002_preserved": true,
+  "apple": {
+    "source": "cb114fce341425b741f54c9478dd70c3e1a14806",
+    "run": 46291159064,
+    "event": "workflow_dispatch",
+    "dispatch_count": 1,
+    "conclusion": "success",
+    "validate_job": 141434850339,
+    "upload_job": 141436746177,
+    "marketing_version": "1.0",
+    "build": "2875.90.23",
+    "markers": [
+      {
+        "utc": "2026-11-29T17:52:45.5813000Z",
+        "marker": "ARCHIVE SUCCEEDED"
+      },
+      {
+        "utc": "2026-11-29T17:52:50.7634830Z",
+        "marker": "EXPORT SUCCEEDED"
+      },
+      {
+        "utc": "2026-11-29T17:55:16.4191510Z",
+        "marker": "UPLOAD SUCCEEDED"
+      },
+      {
+        "utc": "2026-11-29T17:55:16.4385920Z",
+        "marker": "Apple upload command succeeded"
+      }
+    ],
+    "warning_90725_present": true,
+    "apple_upload_verified": true,
+    "processing_verified": false,
+    "tester_availability_verified": false,
+    "physical_install_verified": false,
+    "verified_at_utc": "2026-11-29T17:56:04.700854+00:00"
+  },
+  "verification": {
+    "fresh_node_passed": 227,
+    "fresh_node_skipped": 1,
+    "fresh_native_release_ui_passed": 7,
+    "local_browser_full_flows": 4,
+    "live_https_assets_browser_full_flows": 4,
+    "actual_registry_offline_top_level_passed": 5,
+    "actual_registry_offline_subtests_passed": 17,
+    "reviewed_candidate_source_hashes_match": true,
+    "paid_provider_calls": 0,
+    "simulators_created_or_cloned": 0,
+    "owned_simulator_shutdown": true,
+    "fixtures_stopped": true
+  },
+  "limits": [
+    "No physical microphone acceptance",
+    "No live OpenAI recognition/entitlement/billing acceptance",
+    "No authenticated production owner transcription probe",
+    "Apple processing/tester availability/device installation unverified"
+  ],
+  "backup": "/Users/tinyserve/Library/Application Support/tinyserve/services/keinemagie/deployment/km003-release-20261129T174221Z",
+  "recovery_compose": "/Users/tinyserve/Library/Application Support/tinyserve/services/keinemagie/deployment/km003-release-20261129T174221Z/compose.policy-safe-recovery.yml",
+  "docs": "/Users/tinyserve/Projects/KeineMagie-km003-production/docs/KM-003-PUBLICATION.md",
+  "evidence_dir": "/Users/tinyserve/Projects/KeineMagie-km003-production/docs/evidence/km003-publication",
+  "receipt_dir": "/Users/tinyserve/Projects/KeineMagie-km003-receipts",
+  "receipt_files": [
+    "publication-deployment.json",
+    "publication-runtime-readback.json",
+    "publication-apple.json",
+    "publication-public-assets.json",
+    "publication-review.json",
+    "publication-original-preserved.json",
+    "publication-native-verification.json",
+    "publication-todo-scope.json",
+    "publication-cleanup.json"
+  ],
+  "todo_only_KM003_updated": true,
+  "obsidian_updated": true,
+  "KM004_started": false,
+  "verified_at_utc": "2026-11-29T17:57:42.759801+00:00"
+}

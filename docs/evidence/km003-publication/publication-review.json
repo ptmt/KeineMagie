@@ -1,0 +1,28 @@
+{
+  "source": "cb114fce341425b741f54c9478dd70c3e1a14806",
+  "product_code_changed_since_reviewed_candidate": false,
+  "existing_independent_review": "production-independent-final-review.txt; same verified source hashes",
+  "activation_review": "Operator scoped review of existing lifecycle helper and five explicit Coach selectors; no new independent code review claimed",
+  "cap_micro_usd": 10000000,
+  "distinct_ledger_verified": true,
+  "dictation_unchanged": true,
+  "fresh_locked_data_count": 77,
+  "historical_data_restore": false,
+  "old_writer_restart_disabled": true,
+  "local_node": {
+    "tests": 228,
+    "pass": 227,
+    "fail": 0,
+    "skipped": 1
+  },
+  "fresh_native_passed": 7,
+  "local_browser_flows": 4,
+  "live_assets_browser_flows": 4,
+  "browser_cancellation_cases_per_matrix": 2,
+  "paid_calls": 0,
+  "physical_microphone_tested": false,
+  "live_authenticated_owner_transcription_tested": false,
+  "instrumentation_issue": "WebKit Playwright intercepted multipart framing omitted Blob bytes; original Request arrayBuffer forwarded to loopback in external harness only. Full matrix passed unchanged assertions; RED receipts retained.",
+  "key_metadata_issue": "Initial host stat on Docker named-volume path was inapplicable. Corrected with read-only same-UID Docker metadata probe; no key contents read.",
+  "timestamp_utc": "2026-11-29T17:49:05.249308+00:00"
+}

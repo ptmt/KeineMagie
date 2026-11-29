@@ -1,0 +1,35 @@
+{
+  "source": "cb114fce341425b741f54c9478dd70c3e1a14806",
+  "run": 46291159064,
+  "event": "workflow_dispatch",
+  "dispatch_count": 1,
+  "conclusion": "success",
+  "validate_job": 141434850339,
+  "upload_job": 141436746177,
+  "marketing_version": "1.0",
+  "build": "2875.90.23",
+  "markers": [
+    {
+      "utc": "2026-11-29T17:52:45.5813000Z",
+      "marker": "ARCHIVE SUCCEEDED"
+    },
+    {
+      "utc": "2026-11-29T17:52:50.7634830Z",
+      "marker": "EXPORT SUCCEEDED"
+    },
+    {
+      "utc": "2026-11-29T17:55:16.4191510Z",
+      "marker": "UPLOAD SUCCEEDED"
+    },
+    {
+      "utc": "2026-11-29T17:55:16.4385920Z",
+      "marker": "Apple upload command succeeded"
+    }
+  ],
+  "warning_90725_present": true,
+  "apple_upload_verified": true,
+  "processing_verified": false,
+  "tester_availability_verified": false,
+  "physical_install_verified": false,
+  "verified_at_utc": "2026-11-29T17:56:04.700854+00:00"
+}

@@ -1,0 +1,13 @@
+{
+  "removed_owned_regenerable_paths": {
+    "/Users/tinyserve/.hermes/cache/scratch/km003-publication-grant.xcresult": 66490368,
+    "/Users/tinyserve/.hermes/cache/scratch/km003-publication-denied.xcresult": 54329344,
+    "/Users/tinyserve/.hermes/cache/scratch/km003-publication-venv": 149110784,
+    "/Users/tinyserve/.hermes/cache/scratch/km003/browsers": 305995776,
+    "/Users/tinyserve/.hermes/cache/scratch/km003/runtime": 229376
+  },
+  "deleted_paths_allocated_bytes_before_removal": 576155648,
+  "summaries_and_screenshots_retained": true,
+  "original_worktrees_backups_and_shared_simulators_not_deleted": true,
+  "timestamp_utc": "2026-11-29T17:51:11.844665+00:00"
+}

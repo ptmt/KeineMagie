@@ -1,0 +1,108 @@
+{
+  "conclusion": "success",
+  "databaseId": 46289795653,
+  "event": "push",
+  "headSha": "cb114fce341425b741f54c9478dd70c3e1a14806",
+  "jobs": [
+    {
+      "completedAt": "2026-11-29T17:40:58Z",
+      "conclusion": "success",
+      "databaseId": 141430570478,
+      "name": "build",
+      "startedAt": "2026-11-29T17:28:41Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-11-29T17:28:44Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-11-29T17:28:42Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:28:56Z",
+          "conclusion": "success",
+          "name": "Checkout",
+          "number": 2,
+          "startedAt": "2026-11-29T17:28:44Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:29:06Z",
+          "conclusion": "success",
+          "name": "Set up Docker Buildx",
+          "number": 3,
+          "startedAt": "2026-11-29T17:28:56Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:29:07Z",
+          "conclusion": "success",
+          "name": "Log in to GHCR",
+          "number": 4,
+          "startedAt": "2026-11-29T17:29:06Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:29:08Z",
+          "conclusion": "success",
+          "name": "Extract metadata",
+          "number": 5,
+          "startedAt": "2026-11-29T17:29:07Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:40:43Z",
+          "conclusion": "success",
+          "name": "Build image",
+          "number": 6,
+          "startedAt": "2026-11-29T17:29:08Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:40:44Z",
+          "conclusion": "success",
+          "name": "Post Build image",
+          "number": 9,
+          "startedAt": "2026-11-29T17:40:43Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:40:45Z",
+          "conclusion": "success",
+          "name": "Post Log in to GHCR",
+          "number": 10,
+          "startedAt": "2026-11-29T17:40:44Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:40:56Z",
+          "conclusion": "success",
+          "name": "Post Set up Docker Buildx",
+          "number": 11,
+          "startedAt": "2026-11-29T17:40:45Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:40:56Z",
+          "conclusion": "success",
+          "name": "Post Checkout",
+          "number": 12,
+          "startedAt": "2026-11-29T17:40:56Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-29T17:40:56Z",
+          "conclusion": "success",
+          "name": "Complete job",
+          "number": 13,
+          "startedAt": "2026-11-29T17:40:56Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/ptmt/KeineMagie/actions/runs/46289795653/job/141430570478"
+    }
+  ],
+  "status": "completed"
+}

@@ -1,6 +1,6 @@
 # KM003 — production-readiness continuation
 
-**Status: blocked on an explicit transcription spending limit, not on creating a new OpenAI project/key.** This is a tested local patch, not a finished published feature. Incremental publication is authorized once usable; no unusable gated spoken exercise has been released.
+**Spending authorization received:** separate Coach transcription **$10 per UTC calendar month** (`10000000` microUSD), using the existing billed OpenAI credential route. Dictation's independent $10/month allowance is unchanged. The backend/web are deployed and iOS 1.0 (2875.90.23) is uploaded to Apple; see `KM-003-PUBLICATION.md` for the exact completed release boundaries. This does not authorize unsolicited paid acceptance calls.
 
 ## Integration and preservation
 
@@ -32,8 +32,10 @@ Receipts: `/Users/tinyserve/Projects/KeineMagie-km003-receipts/production-*`.
 
 The local Docker CLI initially lacked buildx; legacy builds failed before building. A task-local official buildx 0.39.1 binary was verified against its GitHub release asset digest and used without changing global Docker configuration or bypassing tool approval. The worker sandbox could not bind loopback; host/container reruns resolved that test-environment limitation. Original failures are retained, not counted as successes.
 
-## Remaining decision and release boundary
+## Authorized activation and release boundary
 
-Names/presence-only inspection confirms an existing OpenAI key-file selector and secret mount. No Coach policy selectors are configured. **What separate monthly limit in USD is authorized for Coach transcription using the existing billed OpenAI project, leaving Dictation's $10/month scope unchanged?** The existing mounted project key can be selected explicitly by the operator; do not ask the user to create another key merely because this feature has a separate spending policy.
+The user authorized **$10 per UTC calendar month separately for Coach transcription**, using the existing mounted billed OpenAI key. No new project/key is required, and Dictation's independent $10/month policy remains untouched. The official $0.0045/minute model rate was rechecked before activation; this remains conservative application accounting rather than an invoice guarantee.
 
-After that decision, apply only the explicit approved policy and existing key-file selector through the established deployment lifecycle, verify exact configuration/data preservation and the published artifact, and then publish the usable feature under the existing incremental-release authorization. Recovery must remain policy-aware: preserve the new ledger and spoken identities; never restore historical data or run an older typed writer that discards spoken fields. This continuation does not authorize a live paid acceptance call. Physical microphone capture and live provider recognition/permission/billing remain unverified, as previously documented. No production configuration change, paid call, push, deployment or TestFlight upload occurred here.
+The tested candidate was published via normal non-force push and registry CI, then the backend was replaced through the existing Compose lifecycle with only the pinned image and five explicit Coach selectors changed. Fresh store/account locks, private backups, byte-preservation checks and policy-aware forward recovery protect existing jobs, budgets and holds. No ledger was reset or initialized merely for acceptance. See [publication receipts](KM-003-PUBLICATION.md) for the exact deployed image, configuration readback, public assets and Apple upload boundary.
+
+Physical microphone capture and live provider recognition/permission/billing remain unverified. Neither spending authorization nor publication authorizes an unsolicited paid acceptance call. Production guest probes and live-assets synthetic API/browser tests are explicitly distinct from an authenticated owner inference test.
