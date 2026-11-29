@@ -1,0 +1,100 @@
+{
+  "timestamp_utc": "2026-11-29T16:27:31.803819+00:00",
+  "status": "blocked_on_explicit_transcription_monthly_limit",
+  "base": "dbd3d27ddee8c8d39a44452150c64ae374d9d67a",
+  "candidate": "633277674fa1091115225072f763fbb4236899fc",
+  "go_race_top_level": {
+    "pass": 445,
+    "skip": 25
+  },
+  "go_race_including_subtests": {
+    "pass": 908,
+    "skip": 25
+  },
+  "go_vet": "passed",
+  "node": {
+    "pass": 227,
+    "skip": 1,
+    "fail": 0
+  },
+  "swift": {
+    "xctest_pass": 126,
+    "xctest_skip": 6,
+    "swift_testing_pass": 89
+  },
+  "native_ci": {
+    "pass": 78,
+    "skip": 1
+  },
+  "native_release_build": "succeeded generic simulator destination; no simulator boot/clone",
+  "container": {
+    "image": "sha256:ecc9cf1233efd97f34132656b8b6f216581540936f9579a18a9ea62d7824cdd0",
+    "architecture": "linux/arm64",
+    "top_level_pass": 5,
+    "subtests_pass": 17,
+    "network": "none (synthetic provider uses container loopback)",
+    "health": 200,
+    "protected_spoken": 401,
+    "generated_audio_only": true
+  },
+  "review": "Independent full review plus scoped re-reviews; all reported findings fixed, last re-review PASS",
+  "paid_transcription_calls": 0,
+  "production_enabled": false,
+  "pushed": false,
+  "deployed": false,
+  "apple_uploaded": false,
+  "existing_project_key_reusable": true,
+  "configuration_audit": "names/presence only; existing key-file selector and mount; no Coach selectors",
+  "remaining_question": "What separate monthly limit in USD is authorized for Coach transcription using the existing billed OpenAI project, leaving Dictation’s $10/month scope unchanged?",
+  "preservation": {
+    "original_files": 655,
+    "changed": [],
+    "original_head_and_status_unchanged": true,
+    "dictation_source_unchanged": true,
+    "km002_podcast_source_unchanged": true
+  },
+  "limitations": [
+    "No live OpenAI transcription/entitlement/billing test",
+    "No physical microphone capture test",
+    "No fresh browser/native UI runtime matrix in backend-only readiness continuation; previous candidate matrix remains historical"
+  ],
+  "verified_source_sha256": {
+    "server/Dockerfile": "ef918b6603d922d3780d416a0230a3b90f66901de21368f501fba37900f2972e",
+    "server/coach_spoken.go": "c2feb0cbea57fade5a7d3673bc11beb8426b8abaa5fff55de41775a806574373",
+    "server/coach_spoken_budget.go": "ae102e0289f42535fc41de6207520423f7125313fbd0c36094bcb2cc083f2646",
+    "server/coach_spoken_budget_test.go": "485c3a2a36f790016dcb335c508aa055db2ba569bd2369625240622a89f4eebb",
+    "server/coach_spoken_config.go": "47744cfb2d3e359414623473fa73193fc9882c76acf5ffdf5394cc4c406fcf79",
+    "server/coach_spoken_config_test.go": "30a03c66fec589b6f49d031e70851080c5abbec3eb3a822b76de961407f159cc",
+    "server/coach_spoken_container_test.go": "761c5ee2905f7c2dedcaca8ce8fd5ae16b48af3112b609fcbcb9c0be7e0a1e2b",
+    "server/coach_spoken_decoder_test.go": "692fcf17b00ab5f0a5793f29ded34c96385c72acee565cb0ea089e5f2edd3a95",
+    "server/coach_spoken_fault_test.go": "b1d07e7dd97d11bf8229443c035a0c4919a8579e2cd56b3e1cffdce813628d4d",
+    "server/coach_spoken_media.go": "112e03c4fe1dbad53fd39a3abe532d7b37ed1bc21f1aa04102e31c86301354a1",
+    "server/coach_spoken_retention.go": "39068329034b2e80668e35113c4621550549f704a454e6ea4fd35af8221f10cf",
+    "server/coach_spoken_review_test.go": "eae0f38fdda52d80997d806655ba5042c5b159b60a3638fb6ee2aacb3dcb3193",
+    "server/coach_spoken_runtime_test.go": "b8489ae972563a5818473e602eb844104396dce29dc219c9f948a192c4435c9b",
+    "server/coach_spoken_test.go": "d7cb90c2c4e5942ff1f2609f62d2532930547ddcad3e59a5f4257608f90f0e53",
+    "server/coach_spoken_transport.go": "210f7d70fd9035b2dfd3adf6c3915f3c2691c3fc94a480adc8fb575d62b6c66f",
+    "server/main.go": "8de8d35fb2a2ff10e4f361ec6392e6b2fcea0321ffb9ee9ed057181c2230b4d4"
+  },
+  "receipts": [
+    "production-go-race-verified.jsonl",
+    "production-go-vet-verified.log",
+    "production-container-verified.log",
+    "production-image-health.log",
+    "production-node.log",
+    "production-swift.log",
+    "production-native-ci.log",
+    "production-native-build.log",
+    "production-review-red.log",
+    "production-review-green.log",
+    "production-headroom-red.log",
+    "production-critical-final.log",
+    "production-duration-red.log",
+    "production-duration-green.log",
+    "production-independent-review.txt",
+    "production-independent-rereview.txt",
+    "production-independent-headroom-review.txt",
+    "production-independent-final-review.txt",
+    "production-config-presence.json"
+  ]
+}

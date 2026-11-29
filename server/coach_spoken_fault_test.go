@@ -31,6 +31,7 @@ func TestSpokenDurableTransitionFaultCuts(t *testing.T) {
 	}
 	modified := strings.Replace(string(source), `if record.State != "prepared" {`, cut("prepared")+`if record.State != "prepared" {`, 1)
 	modified = strings.Replace(modified, `transcript, usage, code := spokenTranscribe(`, cut("dispatch_intent")+`transcript, usage, code := spokenTranscribe(`, 1)
+	modified = strings.Replace(modified, `v.State = "dispatched"`, cut("budget_intent")+`v.State = "dispatched"`, 1)
 	if modified == string(source) {
 		t.Fatal("fault cut overlay did not match production transitions")
 	}
@@ -45,7 +46,7 @@ func TestSpokenDurableTransitionFaultCuts(t *testing.T) {
 	if output, e := build.CombinedOutput(); e != nil {
 		t.Fatalf("fault build %v %s", e, output)
 	}
-	for _, phase := range []string{"prepared", "dispatch_intent"} {
+	for _, phase := range []string{"prepared", "budget_intent", "dispatch_intent"} {
 		t.Run(phase, func(t *testing.T) {
 			f := newAssessmentFixture(t)
 			spokenJSON(f, `{"action":"start","request_id":"crash","turn_id":"one"}`)
@@ -107,7 +108,17 @@ func TestSpokenDurableTransitionFaultCuts(t *testing.T) {
 			if phase == "dispatch_intent" {
 				wantCalls = 0
 			}
-			if w.Code != 200 || calls.Load() != wantCalls {
+			wantStatus := 200
+			if phase == "budget_intent" {
+				wantCalls, wantStatus = 0, 409
+			}
+			if phase != "prepared" {
+				ledger, err := f.cfg.spokenBudgetRead()
+				if err != nil || len(ledger.Attempts) != 1 || ledger.Attempts[0].Charged != 4500 || ledger.Attempts[0].State != "intent" {
+					t.Fatalf("crash lost conservative financial intent: %v", err)
+				}
+			}
+			if w.Code != wantStatus || calls.Load() != wantCalls {
 				t.Fatalf("unsafe cut continuation %d calls %d want %d %s", w.Code, calls.Load(), wantCalls, w.Body.String())
 			}
 		})

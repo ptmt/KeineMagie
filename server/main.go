@@ -33,7 +33,8 @@ type errorResponse struct {
 }
 
 type serverConfig struct {
-	spokenDecoder      string                                                               // Absolute bounded local media validator, never a provider.
+	spokenDecoder      string // Absolute bounded local media validator, never a provider.
+	spokenPaid         *spokenPaidConfig
 	spokenFixture      *spokenFixtureConfig                                                 // In-process synthetic protocol only.
 	podcastFeedContext context.Context                                                      // Runtime lifecycle; handler-only tests/embeds do not start a scheduler.
 	dictationSpeech    func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
@@ -177,6 +178,8 @@ func loadConfig() (*serverConfig, error) {
 	client := &http.Client{Timeout: 60 * time.Second}
 
 	return &serverConfig{
+		spokenDecoder: os.Getenv("COACH_TRANSCRIPTION_DECODER"),
+		spokenPaid:    spokenLoadConfig(os.Getenv),
 		authPath:      getenv("AUTH_PATH", "data/auth.json"),
 		appleClientID: getenv("APPLE_CLIENT_ID", "de.keinemagie.app"),
 		apiKey:        apiKey,

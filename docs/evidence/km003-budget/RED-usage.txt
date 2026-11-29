@@ -1,0 +1,7 @@
+Command: go test -C server -run TestSpokenBudgetUsageStrict -count=1
+Expected behavioral RED before quoted-number fix:
+--- FAIL: TestSpokenBudgetUsageStrict (0.00s)
+    coach_spoken_budget_test.go:84: accepted {"type":"duration","seconds":"1"}
+FAIL
+exit status 1
+FAIL	diktat/server	0.271s

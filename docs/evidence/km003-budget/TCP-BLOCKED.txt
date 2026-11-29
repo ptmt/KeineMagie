@@ -1,0 +1,18 @@
+Command: go test -C server -run ^TestSpokenBudgetTCPReceiptBeforePublication$ -count=1
+Environment failure; no provider requests were possible:
+--- FAIL: TestSpokenBudgetTCPReceiptBeforePublication (0.37s)
+    --- FAIL: TestSpokenBudgetTCPReceiptBeforePublication/invalid_text (0.06s)
+        coach_spoken_budget_test.go:104: synthetic local TCP fixture unavailable: listen tcp 127.0.0.1:0: bind: operation not permitted
+    --- FAIL: TestSpokenBudgetTCPReceiptBeforePublication/missing_usage (0.06s)
+        coach_spoken_budget_test.go:104: synthetic local TCP fixture unavailable: listen tcp 127.0.0.1:0: bind: operation not permitted
+    --- FAIL: TestSpokenBudgetTCPReceiptBeforePublication/duplicate_usage (0.06s)
+        coach_spoken_budget_test.go:104: synthetic local TCP fixture unavailable: listen tcp 127.0.0.1:0: bind: operation not permitted
+    --- FAIL: TestSpokenBudgetTCPReceiptBeforePublication/non200_usage (0.06s)
+        coach_spoken_budget_test.go:104: synthetic local TCP fixture unavailable: listen tcp 127.0.0.1:0: bind: operation not permitted
+    --- FAIL: TestSpokenBudgetTCPReceiptBeforePublication/cancel (0.06s)
+        coach_spoken_budget_test.go:104: synthetic local TCP fixture unavailable: listen tcp 127.0.0.1:0: bind: operation not permitted
+    --- FAIL: TestSpokenBudgetTCPReceiptBeforePublication/revoke (0.06s)
+        coach_spoken_budget_test.go:104: synthetic local TCP fixture unavailable: listen tcp 127.0.0.1:0: bind: operation not permitted
+FAIL
+exit status 1
+FAIL	diktat/server	0.656s

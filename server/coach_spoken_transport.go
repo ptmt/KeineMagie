@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"math"
 	"mime/multipart"
 	"net/http"
 	"net/url"
@@ -19,12 +18,9 @@ import (
 	"time"
 )
 
-// Deliberately non-environment-configurable. Until separate budget authorization
-// exists, this transport can only send an unmistakably synthetic credential to
-// loopback. No production key loader and no subscription fallback.
-// The OpenAI file transport is independent of admission. The application has
-// no authorized production transcription budget and never constructs this with
-// a real key. Empty endpoint means the official HTTPS endpoint, with no fallback.
+// Production construction requires a separate explicit transcription policy
+// and key-file selector. Synthetic fixtures remain loopback-only. An empty
+// endpoint selects the official HTTPS transcription endpoint without fallback.
 type spokenOpenAIConfig struct {
 	key, endpoint string
 	client        *http.Client
@@ -227,7 +223,7 @@ func spokenInspect(b []byte) (string, float64, error) {
 	return "audio/wav", seconds, nil
 }
 func (cfg *serverConfig) spokenUpload(w http.ResponseWriter, r *http.Request, owner string) {
-	if !cfg.spokenFixture.valid() {
+	if !cfg.spokenAvailable() {
 		coachFailure(w, 503, "spoken_configuration_required", "Transcription configuration required")
 		return
 	}
@@ -272,6 +268,11 @@ func (cfg *serverConfig) spokenProducer(owner, id string) *historyStore {
 	return &historyStore{path: filepath.Join(filepath.Dir(cfg.historyPath), "spoken-producers", sessionHash(owner)+"-"+sessionHash(id))}
 }
 func (cfg *serverConfig) spokenProcessUpload(w http.ResponseWriter, r *http.Request, owner, id string, b []byte, mime string, seconds float64) {
+	transport, monthly, ok := cfg.spokenTransport()
+	if !ok {
+		coachFailure(w, 503, "spoken_configuration_required", "Transcription configuration required")
+		return
+	}
 	sum := sha256.Sum256(b)
 	digest := hex.EncodeToString(sum[:])
 	dispatch := false
@@ -320,7 +321,7 @@ func (cfg *serverConfig) spokenProcessUpload(w http.ResponseWriter, r *http.Requ
 	// this commit is UNKNOWN and cannot cause any duplicate provider request.
 	e = cfg.coachWrite(r, owner, func(d *coachData) error {
 		v := spokenFind(d, id)
-		if v == nil || v.State != "prepared" {
+		if v == nil || v.State != "prepared" || !time.Now().Before(v.ExpiresAt) {
 			return errCoachConflict
 		}
 		if r.Context().Err() != nil {
@@ -331,12 +332,30 @@ func (cfg *serverConfig) spokenProcessUpload(w http.ResponseWriter, r *http.Requ
 			record = *v
 			return nil
 		}
+		if e := cfg.spokenBudgetIntent(owner, id, seconds, monthly, time.Now()); e != nil {
+			if errors.Is(e, errSpokenBudget) || errors.Is(e, errSpokenDuplicate) {
+				return e
+			}
+			return errSpokenLedger
+		}
 		v.State = "dispatched"
 		record = *v
 		dispatch = true
 		return nil
 	})
 	if e != nil {
+		if errors.Is(e, errSpokenBudget) {
+			coachFailure(w, 429, "spoken_budget_exhausted", "Transcription monthly budget unavailable")
+			return
+		}
+		if errors.Is(e, errSpokenDuplicate) {
+			coachFailure(w, 409, "spoken_identity_attempted", "Recording identity already attempted; no retry")
+			return
+		}
+		if errors.Is(e, errSpokenLedger) {
+			coachFailure(w, 503, "spoken_budget_unavailable", "Transcription ledger unavailable")
+			return
+		}
 		coachError(w, e)
 		return
 	}
@@ -344,7 +363,12 @@ func (cfg *serverConfig) spokenProcessUpload(w http.ResponseWriter, r *http.Requ
 		writeJSON(w, 200, record)
 		return
 	}
-	transcript, usage, code := spokenTranscribe(r.Context(), spokenOpenAIConfig{key: cfg.spokenFixture.key, endpoint: cfg.spokenFixture.endpoint, client: cfg.spokenFixture.client}, b, mime, record.Language)
+	transcript, usage, code := spokenTranscribe(r.Context(), transport, b, mime, record.Language, func(usage json.RawMessage) error { return cfg.spokenBudgetSettle(owner, id, usage) })
+	if code == "budget_unavailable" {
+		coachFailure(w, 503, "spoken_budget_unavailable", "Transcription receipt unavailable; no retry")
+		return
+	}
+
 	e = cfg.coachWrite(r, owner, func(d *coachData) error {
 		v := spokenFind(d, id)
 		if v == nil {
@@ -405,7 +429,7 @@ func (cfg *serverConfig) spokenProcessUpload(w http.ResponseWriter, r *http.Requ
 	}
 	writeJSON(w, 200, record)
 }
-func spokenTranscribe(parent context.Context, c spokenOpenAIConfig, b []byte, mime string, language string) (string, json.RawMessage, string) {
+func spokenTranscribe(parent context.Context, c spokenOpenAIConfig, b []byte, mime string, language string, receipts ...func(json.RawMessage) error) (string, json.RawMessage, string) {
 	if c.endpoint == "" {
 		c.endpoint = "https://api.openai.com/v1/audio/transcriptions"
 	}
@@ -470,23 +494,77 @@ func spokenTranscribe(parent context.Context, c spokenOpenAIConfig, b []byte, mi
 		return "", nil, "unknown"
 	}
 	var result struct {
-		Text  string          `json:"text"`
+		Text  json.RawMessage `json:"text"`
 		Usage json.RawMessage `json:"usage"`
 	}
-	if json.Unmarshal(raw, &result) != nil {
+	fields, err := spokenResponseFields(raw)
+	if err != nil {
 		return "", nil, "invalid_response"
 	}
-	var duration struct {
+	result.Text, result.Usage = fields["text"], fields["usage"]
+
+	// Persist the independent monetary receipt before interpreting transcript
+	// content, or attempting any auth-fenced/source-fenced publication.
+	for _, receipt := range receipts {
+		if e := receipt(result.Usage); e != nil {
+			return "", result.Usage, "budget_unavailable"
+		}
+	}
+	// Local records retain only safe duration metadata; extra provider fields
+	// never become a monetary refund or private content in a cancellation row.
+	var safe struct {
 		Type    string   `json:"type"`
 		Seconds *float64 `json:"seconds"`
 	}
-	if json.Unmarshal(result.Usage, &duration) == nil && duration.Type == "duration" && duration.Seconds != nil && !math.IsNaN(*duration.Seconds) && !math.IsInf(*duration.Seconds, 0) && *duration.Seconds >= 0 {
-		result.Usage, _ = json.Marshal(duration)
+	if json.Unmarshal(result.Usage, &safe) == nil && safe.Type == "duration" && safe.Seconds != nil {
+		normalized, err := json.Marshal(safe)
+		if _, valid := spokenUsageCharge(normalized); err == nil && valid {
+			result.Usage = normalized
+		} else {
+			result.Usage = nil
+		}
 	} else {
 		result.Usage = nil
 	}
-	if strings.TrimSpace(result.Text) == "" || runeCount(result.Text) > 2000 {
+	var text string
+	if json.Unmarshal(result.Text, &text) != nil || strings.TrimSpace(text) == "" || runeCount(text) > 2000 {
 		return "", result.Usage, "invalid_response"
 	}
-	return result.Text, result.Usage, ""
+	return text, result.Usage, ""
+}
+
+// The envelope may include documented provider fields, but ambiguous keys are
+// never a receipt. Usage itself uses the exact, bounded duration schema.
+func spokenResponseFields(raw []byte) (map[string]json.RawMessage, error) {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	token, e := d.Token()
+	if e != nil || token != json.Delim('{') {
+		return nil, errors.New("invalid response")
+	}
+	fields := map[string]json.RawMessage{}
+	seen := map[string]bool{}
+	for d.More() {
+		key, e := d.Token()
+		if e != nil {
+			return nil, e
+		}
+		s, ok := key.(string)
+		lower := strings.ToLower(s)
+		if !ok || seen[lower] || len(seen) >= 128 || ((lower == "usage" || lower == "text") && lower != s) {
+			return nil, errors.New("ambiguous response")
+		}
+		seen[lower] = true
+		var value json.RawMessage
+		if e = d.Decode(&value); e != nil {
+			return nil, e
+		}
+		fields[s] = value
+	}
+	if _, e = d.Token(); e != nil {
+		return nil, e
+	}
+	if _, e = d.Token(); e != io.EOF {
+		return nil, errors.New("trailing response")
+	}
+	return fields, nil
 }

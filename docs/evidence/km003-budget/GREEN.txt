@@ -1,0 +1,13 @@
+Final selected budget/config/spoken/KM002 regression command:
+GOCACHE=/tmp/km003-budget-gocache go test -C server -run 'TestSpoken(BudgetConcurrent|BudgetStrict|BudgetNested|BudgetInteger|BudgetMissing|BudgetUsage|BudgetActual|BudgetTerminal|BudgetRuntime|Config|ConfigurationRequired|StartsGrounded|BoundsAndFencing|KeepsExplicit|AuthenticationCSRF|ProvenNeverSent|RejectsAmbiguous)|TestPodcast(HourlyRefreshRestartLeaseAndBacklog|RefreshAtomicClaimAndRestartCooldown|RefreshSchedulerLifecycle|RefreshQueuedBatchGetsFreshLease)' -race -count=1
+PASS
+ok  	diktat/server	4.932s
+
+Existing spoken regression command:
+GOCACHE=/tmp/km003-budget-gocache go test -C server -run '^TestSpoken(SyntheticMultipartImmutableTranscriptAndDuplicate|LateProviderCannotPublishAfterCancel|ProviderFailuresAreDurableAndNeverRetried|RevokedOwnerCannotPublishLateResult|InvalidTranscriptRetainsReportedUsage|LateProviderCannotResurrectExpiredContent|PreparedAndNeverSentRecoveryIsSafe|CanceledCompletionRetainsOnlySafeUsageMetadata)$' -race -count=1
+PASS
+ok  	diktat/server	3.408s
+
+git diff --check: PASS
+Scope: local synthetic/unit regressions only. No paid calls, commits, push or deployment.
+TCP integration is blocked, not GREEN; see TCP-BLOCKED.txt.

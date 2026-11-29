@@ -1,4 +1,6 @@
-# KM003 — Coach spoken answers (local candidate)
+# KM003 — Coach spoken answers (original local candidate)
+
+> Historical candidate evidence. The current implementation and remaining authorization decision are in [KM-003-PRODUCTION-READINESS.md](KM-003-PRODUCTION-READINESS.md) and [KM-003-BUDGET.md](KM-003-BUDGET.md). Decoder packaging and durable admission/settlement are now implemented and tested locally. A new OpenAI project/key is **not** required; the existing authorized project can serve through an explicit key-file selector. No transcription spending limit has been authorized or enabled. Statements below about missing implementation or separate credentials describe the superseded candidate, not the current readiness patch.
 
 This candidate starts from `f5d0dc228d700c9fc4f04e23bc68d5e9be913b81` in the isolated KM003 worktree. Local implementation, verification and a scoped commit are authorized; push, deployment, paid inference, production mutation and credential extraction are not. Receipts are retained in `/Users/tinyserve/Projects/KeineMagie-km003-receipts`. The parent closeout updates only KM-003 in the queue and the project overview; other task/release changes are preserved.
 

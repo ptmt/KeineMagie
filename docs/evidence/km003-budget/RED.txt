@@ -1,0 +1,15 @@
+Command: go test -C server -run ^TestSpokenBudget -count=1
+Expected RED before implementation (missing API):
+# diktat/server [diktat/server.test]
+./coach_spoken_budget_test.go:18:72: cfg.spokenBudgetIntent undefined (type *serverConfig has no field or method spokenBudgetIntent)
+./coach_spoken_budget_test.go:20:16: cfg.spokenBudgetRead undefined (type *serverConfig has no field or method spokenBudgetRead)
+./coach_spoken_budget_test.go:23:13: restart.spokenBudgetIntent undefined (type *serverConfig has no field or method spokenBudgetIntent)
+./coach_spoken_budget_test.go:23:78: undefined: errSpokenDuplicate
+./coach_spoken_budget_test.go:24:16: restart.spokenBudgetSettle undefined (type *serverConfig has no field or method spokenBudgetSettle)
+./coach_spoken_budget_test.go:25:16: restart.spokenBudgetSettle undefined (type *serverConfig has no field or method spokenBudgetSettle)
+./coach_spoken_budget_test.go:26:15: cfg.spokenBudgetRead undefined (type *serverConfig has no field or method spokenBudgetRead)
+./coach_spoken_budget_test.go:30:113: cfg.spokenBudgetPath undefined (type *serverConfig has no field or method spokenBudgetPath)
+./coach_spoken_budget_test.go:31:9: cfg.spokenBudgetIntent undefined (type *serverConfig has no field or method spokenBudgetIntent)
+./coach_spoken_budget_test.go:36:12: cfg.spokenBudgetIntent undefined (type *serverConfig has no field or method spokenBudgetIntent)
+./coach_spoken_budget_test.go:36:12: too many errors
+FAIL	diktat/server [build failed]

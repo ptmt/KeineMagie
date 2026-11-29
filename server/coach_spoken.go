@@ -63,19 +63,19 @@ func (cfg *serverConfig) coachSpokenHTTP(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if r.Method == "GET" {
-		writeJSON(w, 200, map[string]any{"configuration_required": !cfg.spokenFixture.valid(), "model": "gpt-transcribe", "max_seconds": spokenMaxSeconds, "max_bytes": spokenMaxBytes})
+		writeJSON(w, 200, map[string]any{"error_code": cfg.spokenBudgetStatus(), "configuration_required": !cfg.spokenAvailable(), "model": "gpt-transcribe", "max_seconds": spokenMaxSeconds, "max_bytes": spokenMaxBytes})
 		return
 	}
 	if r.Method != "POST" {
 		coachFailure(w, 405, "invalid", "method not allowed")
 		return
 	}
-	if r.Header.Get("Content-Type") != "application/json" && cfg.spokenFixture != nil {
+	if r.Header.Get("Content-Type") != "application/json" && cfg.spokenAvailable() {
 		cfg.spokenUpload(w, r, owner)
 		return
 	}
 	if r.Header.Get("Content-Type") != "application/json" {
-		coachFailure(w, 503, "spoken_configuration_required", "Transcription requires a separately authorized API project and budget. You can type your answer.")
+		coachFailure(w, 503, "spoken_configuration_required", "Transcription requires explicit provider, model, key file and monthly budget policy. You can type your answer.")
 		return
 	}
 	var in coachSpokenInput
