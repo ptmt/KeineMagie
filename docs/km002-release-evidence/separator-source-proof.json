@@ -1,0 +1,16 @@
+{
+  "base": "11b96af5f0cfb62c1b27d8bf1af768101a52b093",
+  "release_sha": "3a115077b8fde7566343bed3b83af265db623b86",
+  "changed_files": [
+    "native/App/PodcastLibraryView.swift"
+  ],
+  "separators": 2,
+  "literal_codepoint": "U+0020",
+  "byte_equivalent_after_initializer_label_normalization": true,
+  "localization_gate_unchanged": true,
+  "all_other_tracked_source_identical": true,
+  "old_view_sha256": "59d588cbbd13e718d66918ff48005f2223cffdd04925739c1180c783039c08a9",
+  "new_view_sha256": "ace1b45858652b388f5e9390c665f7fad90272dd06702fdb05813930f6d1f2a7",
+  "new_runtime_simulator_used": false,
+  "prior_ui_receipts_reused_for_unchanged_behavior": true
+}

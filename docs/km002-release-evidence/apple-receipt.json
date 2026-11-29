@@ -1,0 +1,17 @@
+{
+  "run": 46271427105,
+  "source_sha": "3a115077b8fde7566343bed3b83af265db623b86",
+  "conclusion": "success",
+  "validation_job": 141373800844,
+  "upload_job": 141375793284,
+  "job_started_at": "2026-11-29T14:21:03Z",
+  "job_completed_at": "2026-11-29T14:26:22Z",
+  "marketing_version_from_source": "1.0",
+  "archived_build_number": "2874.64.96",
+  "apple_upload_success": "2026-11-29T14:26:16.8263470Z UPLOAD SUCCEEDED with no errors, 1 warning",
+  "warning_code": 90725,
+  "dispatch_count": 1,
+  "processing_verified": false,
+  "tester_availability_verified": false,
+  "physical_install_verified": false
+}

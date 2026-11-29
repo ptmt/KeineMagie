@@ -1,4 +1,6 @@
-# KM-002 feed refresh — local implementation and acceptance report
+# KM-002 feed refresh — implementation and acceptance history
+
+**Published 29 November 2026:** release source `3a115077b8fde7566343bed3b83af265db623b86`; backend/web verified, Apple upload succeeded for build `2874.64.96` in run `46271427105`. See [publication receipts and boundaries](KM-002-PUBLICATION.md). The missing November 24 episode is confirmed in the persisted feed after metadata-only scheduler execution. The local-only/pending-review statements below describe the earlier implementation stage, not current publication status.
 
 2026-11-29. Worktree: `/Users/tinyserve/Projects/KeineMagie-km002-feed-refresh`.
 Branch: `feature/km002-feed-refresh`, based on freshly verified remote main

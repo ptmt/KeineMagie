@@ -1,0 +1,32 @@
+{
+  "episodes_total": 50,
+  "feeds": [
+    {
+      "dated_after_refresh_day": 0,
+      "dated_newer_than_saved_refresh": 0,
+      "earliest_published_date": "2024-06-23",
+      "external_audio_urls": 117,
+      "external_audio_urls_absent_from_store": 67,
+      "external_entries": 117,
+      "first50_urls_absent_from_store": 0,
+      "http_status": 200,
+      "latest_published_date": "2026-11-24",
+      "missing_dates": 0,
+      "refreshed_date": "2026-11-29",
+      "refreshed_timestamp": "2026-11-29T14:10:27.403351667Z",
+      "stored_count": 50,
+      "stored_latest_published_date": "2026-11-24"
+    }
+  ],
+  "job_states": {
+    "completed": 1
+  },
+  "refresh_dates": [
+    [
+      "2026-11-29",
+      1
+    ]
+  ],
+  "store_sha256": "6f14df4b0f0b4bebe7e1aa4f5cee51b92bbc69eae1016b2d8ae8401121546c70",
+  "subscriptions": 1
+}

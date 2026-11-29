@@ -1,0 +1,24 @@
+{
+  "applied": true,
+  "source_sha": "3a115077b8fde7566343bed3b83af265db623b86",
+  "ci_run": 46271126431,
+  "backend_image": "sha256:fcb27fdb67b6c71488a6029f9d0af3aa51009aec362345931f82e3053aa19f7b",
+  "registry_digests": [
+    "ghcr.io/ptmt/diktat-server@sha256:fcb27fdb67b6c71488a6029f9d0af3aa51009aec362345931f82e3053aa19f7b"
+  ],
+  "backend_container": "658b1c676c6131509d4fbe6b621da054e71a57be96bc2c916a93c760a4794479",
+  "worker_image": "sha256:a61794a3d7e74b63d9626c453f3b0bac1b9f9f1351b0bb6349ccf564bded9382",
+  "worker_and_unrelated_ids_preserved": true,
+  "config_resources_mounts_networks_secrets_preserved": true,
+  "all_nonruntime_files_byte_preserved": 77,
+  "changed_files": [],
+  "https": {
+    "/health": 200,
+    "/v1/learning/dictations": 401,
+    "/v1/web/session": 401
+  },
+  "paid_generation_tested": false,
+  "backup": "/Users/tinyserve/Library/Application Support/tinyserve/services/keinemagie/deployment/km002-release-20261129T141025Z",
+  "forward_recovery_compose": "/Users/tinyserve/Library/Application Support/tinyserve/services/keinemagie/deployment/km002-release-20261129T141025Z/compose.policy-safe-recovery.yml",
+  "verified_at_utc": "2026-11-29T14:10:27.720225+00:00"
+}
