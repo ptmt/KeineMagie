@@ -3,6 +3,7 @@ import KeineMagieCore
 
 struct EpisodeReaderView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let job: PodcastJob
     @Bindable var state: EpisodeReaderState
     private let sections = ["summary", "vocabulary", "recommendations", "transcript"]
@@ -43,21 +44,11 @@ struct EpisodeReaderView: View {
             }.accessibilityIdentifier("episode-section-picker")
                 .padding(.horizontal).padding(.vertical, 12)
             ZStack {
-                // Keep visited native lists alive: section selection is not route leave.
-                ForEach(sections.filter { visited.contains($0) }, id: \.self) { key in
-                    Group {
-                        if key == "transcript" {
-                            if job.segments.isEmpty {
-                                ContentUnavailableView {
-                                    Label("episode.no.transcript", systemImage: "text.alignleft")
-                                }
-                            } else { transcript }
-                        } else { learningList(key) }
-                    }
-                    .opacity(section == key ? 1 : 0)
-                    .allowsHitTesting(section == key)
-                    .accessibilityHidden(section != key)
-                }
+                // Stable visited slots retain each native list and its reading position.
+                panel("transcript")
+                panel("summary")
+                panel("vocabulary")
+                panel("recommendations")
             }
         }
         .onChange(of: section) { _, key in editing = false; visited.insert(key) }
@@ -65,6 +56,19 @@ struct EpisodeReaderView: View {
         .sheet(isPresented: $showProfile) { LearningProfileView(initialLanguage: job.sourceLanguage) }
         .task(id: "\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadEpisodeLearning(job) }
         .task(id: "passages-\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadPassageGroups(job) }
+    }
+    @ViewBuilder private func panel(_ key: String) -> some View {
+        if visited.contains(key) {
+            EpisodeMountedPanel(active: section == key, content:
+                VStack(spacing: 0) {
+                    if key == "transcript" {
+                        if job.segments.isEmpty {
+                            ContentUnavailableView { Label("episode.no.transcript", systemImage: "text.alignleft") }
+                        } else { transcript }
+                    } else { learningList(key) }
+                }.environment(model)
+            )
+        }
     }
     private func learningList(_ section: String) -> some View {
         List {
@@ -123,8 +127,7 @@ struct EpisodeReaderView: View {
             }.buttonStyle(.borderless).accessibilityIdentifier("episode-citation-\(value.segmentID)")
         }
     }
-    private var transcript: some View {
-        VStack(spacing: 0) {
+    @ViewBuilder private var transcriptTools: some View {
             VStack(spacing: 4) {
                 if timelineEnd > 0 {
                     VStack(spacing: 0) {
@@ -151,7 +154,7 @@ struct EpisodeReaderView: View {
                 }
                 HStack {
                     TextField("episode.search", text: $state.query).focused($editing).textInputAutocapitalization(.never)
-                        .accessibilityIdentifier("episode-search").frame(minHeight: 44)
+                        .accessibilityIdentifier("episode-search").accessibilityHidden(section != "transcript").frame(minHeight: 44)
                     Button { moveMatch(-1) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
                         .accessibilityLabel(Text("episode.previous.match")).disabled(matches.isEmpty)
                     Button { moveMatch(1) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
@@ -172,8 +175,13 @@ struct EpisodeReaderView: View {
                     Button("podcast.retry") { Task { await model.loadPassageGroups(job) } }.frame(minHeight: 44)
                 }.padding(.horizontal)
             }
+    }
+    private var transcript: some View {
+        VStack(spacing: 0) {
+            if !dynamicTypeSize.isAccessibilitySize { transcriptTools }
             ScrollViewReader { proxy in
                 List {
+                    if dynamicTypeSize.isAccessibilitySize { transcriptTools }
                     if let returnSection { Button("episode.return") { section = returnSection; self.returnSection = nil }.frame(minHeight: 44) }
                     if visible.lowerBound > 0 { Button("episode.previous.segments") { selected = max(0, visible.lowerBound - 70) }.frame(minHeight: 44) }
                     ForEach(Array(visible), id: \.self) { index in
@@ -187,6 +195,7 @@ struct EpisodeReaderView: View {
                             highlighted(segment.text).textSelection(.enabled)
                             if let translation = segment.translation { highlighted(translation).foregroundStyle(.secondary).textSelection(.enabled) }
                         }.padding(.vertical, 4).listRowBackground(selected == index ? Color.accentColor.opacity(0.1) : nil)
+                            .background(EpisodeRowMarker(index: index))
                             .id(index).accessibilityIdentifier("episode-segment-\(index)")
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 // Native swipe buttons can ignore SwiftUI disabled styling.
@@ -199,8 +208,16 @@ struct EpisodeReaderView: View {
                     if visible.upperBound < job.segments.count { Button("episode.next.segments") { selected = visible.upperBound }.frame(minHeight: 44) }
                     if job.segments.isEmpty { Text("episode.no.transcript").foregroundStyle(.secondary) }
                 }.listStyle(.plain)
-                    .onChange(of: selected) { _, value in if let value, job.segments.indices.contains(value) { timeline = job.segments[value].start; proxy.scrollTo(value, anchor: .top) } }
-                    .onAppear { if let selected, job.segments.indices.contains(selected) { timeline = job.segments[selected].start; proxy.scrollTo(selected, anchor: .top) } }
+                    .background(EpisodeListPositionObserver(state: state, active: section == "transcript", revision: state.navigationRevision) { index in
+                        proxy.scrollTo(min(max(0, index), max(0, job.segments.count - 1)), anchor: .top)
+                    })
+                    .onChange(of: state.navigationRevision) { _, _ in
+                        if let value = selected, job.segments.indices.contains(value) { timeline = job.segments[value].start; proxy.scrollTo(value, anchor: .top) }
+                    }
+                    .onChange(of: section) { _, value in
+                        if value == "transcript", state.transcriptPosition == nil, let selected { proxy.scrollTo(selected, anchor: .top) }
+                    }
+                    .onAppear { if state.transcriptPosition == nil, let selected, job.segments.indices.contains(selected) { timeline = job.segments[selected].start; proxy.scrollTo(selected, anchor: .top) } }
             }
         }.onChange(of: query) { _, _ in match = -1 }
     }
@@ -234,6 +251,168 @@ struct EpisodeReaderView: View {
             Label(starred ? "episode.passage.unsave" : "episode.passage.save", systemImage: starred ? "star.slash" : "star")
                 .frame(minHeight: 44)
         }.tint(.gray).disabled(!canSavePassage).accessibilityIdentifier("episode-star-\(index)")
+    }
+}
+
+/// Keep native controls mounted while excluding the inactive host from hit testing and AX.
+private struct EpisodeMountedPanel<Content: View>: UIViewControllerRepresentable {
+    let active: Bool
+    let content: Content
+    func makeUIViewController(context: Context) -> Container { Container(content: content) }
+    func updateUIViewController(_ container: Container, context: Context) {
+        container.host.rootView = content
+        container.view.isHidden = !active
+        container.view.isUserInteractionEnabled = active
+        container.view.accessibilityElementsHidden = !active
+        container.view.accessibilityElements = active ? nil : []
+    }
+    final class Container: UIViewController {
+        let host: UIHostingController<Content>
+        init(content: Content) {
+            host = UIHostingController(rootView: content)
+            super.init(nibName: nil, bundle: nil)
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+        override func viewDidLoad() {
+            super.viewDidLoad()
+            view.backgroundColor = .clear
+            host.safeAreaRegions = []
+            host.view.backgroundColor = .clear
+            addChild(host)
+            host.view.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(host.view)
+            NSLayoutConstraint.activate([
+                host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+                host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                host.view.topAnchor.constraint(equalTo: view.topAnchor),
+                host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            ])
+            host.didMove(toParent: self)
+        }
+    }
+}
+
+/// A non-layout marker binds native geometry to the stable server segment index.
+private struct EpisodeRowMarker: UIViewRepresentable {
+    let index: Int
+    func makeUIView(context: Context) -> Marker { Marker() }
+    func updateUIView(_ view: Marker, context: Context) { view.index = index }
+    final class Marker: UIView {
+        var index = 0
+        override init(frame: CGRect) { super.init(frame: frame); isUserInteractionEnabled = false; accessibilityElementsHidden = true }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    }
+}
+
+/// Observe the native List without replacing its delegate, gestures or row actions.
+private struct EpisodeListPositionObserver: UIViewRepresentable {
+    let state: EpisodeReaderState
+    let active: Bool
+    let revision: Int
+    let scrollTo: (Int) -> Void
+    func makeUIView(context: Context) -> Probe { Probe(state: state, scrollTo: scrollTo) }
+    func updateUIView(_ view: Probe, context: Context) {
+        view.scrollTo = scrollTo
+        view.update(active: active, revision: revision)
+    }
+    static func dismantleUIView(_ view: Probe, coordinator: ()) { view.detach() }
+    final class Probe: UIView {
+        let state: EpisodeReaderState
+        var scrollTo: (Int) -> Void
+        private var active = true
+        private var revision: Int
+        private var ticket = 0
+        private weak var list: UICollectionView?
+        private var observation: NSKeyValueObservation?
+        private var restoring = false
+        init(state: EpisodeReaderState, scrollTo: @escaping (Int) -> Void) {
+            self.state = state; self.scrollTo = scrollTo; revision = state.navigationRevision
+            super.init(frame: .zero); isUserInteractionEnabled = false; accessibilityElementsHidden = true
+        }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if window != nil { DispatchQueue.main.async { [weak self] in self?.attach() } }
+            else { cancelRestore() }
+        }
+        func detach() { cancelRestore(); observation = nil; list = nil }
+        private func cancelRestore() { ticket &+= 1; restoring = false }
+        func update(active value: Bool, revision newRevision: Int) {
+            let returning = value && !active
+            if !value || revision != newRevision { cancelRestore() }
+            active = value; revision = newRevision
+            if returning { beginRestore() }
+        }
+        private func collection(in view: UIView) -> UICollectionView? {
+            if let list = view as? UICollectionView { return list }
+            for child in view.subviews { if let list = collection(in: child) { return list } }
+            return nil
+        }
+        private func attach() {
+            guard window != nil, list == nil else { return }
+            var ancestor = superview
+            while let view = ancestor {
+                if let found = collection(in: view) {
+                    list = found
+                    observation = found.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+                        MainActor.assumeIsolated { self?.record() }
+                    }
+                    beginRestore()
+                    return
+                }
+                ancestor = view.superview
+            }
+        }
+        private func markers(in view: UIView) -> [EpisodeRowMarker.Marker] {
+            if let marker = view as? EpisodeRowMarker.Marker { return [marker] }
+            return view.subviews.flatMap { markers(in: $0) }
+        }
+        private func beginRestore() {
+            guard active, list != nil, let saved = state.transcriptPosition else { return }
+            cancelRestore(); restoring = true
+            let token = ticket, intent = state.navigationRevision
+            // ScrollViewProxy must not be invoked during updateUIView's render pass.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.ticket == token, self.active,
+                      self.state.navigationRevision == intent, self.state.transcriptPosition == saved,
+                      self.window != nil, let list = self.list,
+                      !list.isDragging, !list.isTracking, !list.isDecelerating else { return }
+                if let segment = saved.segment { self.scrollTo(segment) }
+                DispatchQueue.main.async { [weak self] in self?.restore(saved, token: token, revision: intent, remaining: 4) }
+            }
+        }
+        private func restore(_ saved: EpisodeListPosition, token: Int, revision: Int, remaining: Int) {
+            guard ticket == token, active, state.navigationRevision == revision,
+                  state.transcriptPosition == saved, window != nil, let list,
+                  !list.isDragging, !list.isTracking, !list.isDecelerating else {
+                if ticket == token { cancelRestore() }
+                return
+            }
+            list.layoutIfNeeded()
+            var y = saved.contentOffset
+            if let segment = saved.segment,
+               let marker = markers(in: list).first(where: { $0.index == segment }) {
+                y = marker.convert(marker.bounds, to: list).minY - saved.distanceFromTop
+            }
+            let lower = -list.adjustedContentInset.top
+            let upper = max(lower, list.contentSize.height - list.bounds.height + list.adjustedContentInset.bottom)
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: min(upper, max(lower, y))), animated: false)
+            if remaining > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.restore(saved, token: token, revision: revision, remaining: remaining - 1) }
+            } else { restoring = false }
+        }
+        private func record() {
+            guard active, window != nil, let list, list.bounds.height > 0,
+                  list.isDragging || list.isDecelerating || list.isTracking else { return }
+            if restoring { cancelRestore() }
+            let top = list.contentOffset.y + list.adjustedContentInset.top
+            let rows = markers(in: list).map { ($0.index, $0.convert($0.bounds, to: list)) }
+                .filter { $0.1.maxY > top && $0.1.minY < list.bounds.maxY }
+                .sorted { $0.1.minY < $1.1.minY }
+            state.transcriptPosition = EpisodeListPosition(segment: rows.first?.0,
+                distanceFromTop: (rows.first?.1.minY ?? list.contentOffset.y) - list.contentOffset.y,
+                contentOffset: list.contentOffset.y)
+        }
     }
 }
 

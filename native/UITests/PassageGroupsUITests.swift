@@ -126,9 +126,13 @@ final class PassageGroupsUITests: XCTestCase {
         capture(app, "passage-last-original-index")
         app.sliders["episode-timeline"].adjust(toNormalizedSliderPosition: 0.5)
         XCTAssertFalse(app.staticTexts["Synthetic segment 2112"].isHittable)
+        let beforeSection = try await control("state")["requests"] as! [[String: Any]]
+        let episodeReadsBefore = beforeSection.filter { ($0["path"] as? String)?.contains("/v1/learning/episodes/") == true }.count
         app.buttons["episode-section-picker"].tap()
-        app.buttons["episode-section-summary"].tap()
+        app.buttons["Summary"].tap()
         XCTAssertTrue(app.buttons["episode-citation-2012"].firstMatch.waitForExistence(timeout: 5))
+        let afterSection = try await control("state")["requests"] as! [[String: Any]]
+        XCTAssertEqual(afterSection.filter { ($0["path"] as? String)?.contains("/v1/learning/episodes/") == true }.count, episodeReadsBefore, "Section navigation must not issue learning requests")
         app.buttons["episode-citation-2012"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Synthetic segment 2012 needle"].waitForExistence(timeout: 5))
         capture(app, "passage-original-citation")
@@ -137,7 +141,7 @@ final class PassageGroupsUITests: XCTestCase {
         for _ in 0..<20 { if app.buttons["Back to source"].isHittable { break }; list.swipeDown() }
         XCTAssertTrue(app.buttons["Back to source"].isHittable); app.buttons["Back to source"].tap()
         XCTAssertTrue(app.staticTexts["Synthetic saved summary"].exists)
-        for _ in 0..<2 {
+        for visit in 0..<2 {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic passage acceptance")).firstMatch
             XCTAssertTrue(episode.waitForExistence(timeout: 5))
@@ -146,6 +150,13 @@ final class PassageGroupsUITests: XCTestCase {
             XCTAssertTrue(episode.label.contains("Ready"))
             capture(app, "passage-library-three-stars-not-groups")
             episode.tap()
+            if visit == 0 {
+                // Back/reentry now retains Summary instead of resetting to Transcript.
+                XCTAssertTrue(app.staticTexts["Synthetic saved summary"].exists)
+                XCTAssertFalse(app.textFields["episode-time"].exists)
+                app.buttons["episode-section-picker"].tap()
+                app.buttons["Transcript"].tap()
+            }
             jump(app, 2012)
             XCTAssertTrue(app.images["Favorite"].firstMatch.exists)
         }

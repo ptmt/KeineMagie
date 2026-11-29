@@ -31,7 +31,7 @@ actor SimulatorEpisodeReviewFixture {
                 return try response(["items": [], "worker_available": true])
             }
             let ready = mode == "episode-review-ready"
-            let state = canceled ? "canceled" : ready ? "completed" : mode == "episode-review-error" ? "failed" : "downloading"
+            let state = canceled ? "canceled" : (ready || mode == "episode-review-empty") ? "completed" : mode == "episode-review-error" ? "failed" : "downloading"
             let segments: [[String: Any]] = ready ? (0..<120).map { ["start": $0 * 10, "end": $0 * 10 + 8, "text": "Synthetic passage \($0)", "translation": "Синтетический перевод \($0)"] } : []
             return try response(["items": [["id": "synthetic-episode-review", "title": "Montag ist frei", "url": "https://audio.example/synthetic.mp3", "source_language": "de", "target_language": "ru", "state": state, "progress": ready ? 100 : 5, "segments": segments]], "worker_available": true])
         }

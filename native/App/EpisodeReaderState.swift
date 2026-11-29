@@ -8,14 +8,25 @@ import Observation
     var query = ""
     var time = ""
     var timeline = 0.0
-    var selected: Int?
+    var selected: Int? {
+        didSet { transcriptPosition = nil; navigationRevision &+= 1 }
+    }
+    var navigationRevision = 0
     var match = -1
     var returnSection: String?
+    // UIKit list position is independent of search/citation selection.
+    @ObservationIgnored var transcriptPosition: EpisodeListPosition?
     func visibleRange(segmentCount: Int) -> Range<Int> {
         let count = max(0, segmentCount)
         let center = min(max(0, selected ?? 0), max(0, count - 1))
         return max(0, center - 30)..<min(count, max(100, center + 70))
     }
+}
+
+struct EpisodeListPosition: Equatable {
+    let segment: Int?
+    let distanceFromTop: Double
+    let contentOffset: Double
 }
 
 /// Owned by the podcast library, not a destination that disappears on Back.

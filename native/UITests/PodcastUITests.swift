@@ -44,7 +44,7 @@ final class PodcastUITests: XCTestCase {
     }
     @MainActor private func section(_ key: String, in app: XCUIApplication) {
         app.buttons["episode-section-picker"].tap()
-        let button = app.buttons["episode-section-" + key]
+        let button = app.collectionViews.buttons[key.prefix(1).uppercased() + key.dropFirst()]
         XCTAssertTrue(button.waitForExistence(timeout: 3)); button.tap()
     }
     @MainActor func testProductionWireShapeShowsFeedAndPreparedTitle() {

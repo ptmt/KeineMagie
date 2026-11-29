@@ -99,7 +99,7 @@ final class PodcastOverviewUITests: XCTestCase {
         app.buttons["episode-next-match"].tap()
         XCTAssertTrue(app.staticTexts["Synthetic second passage"].exists)
         app.buttons["episode-section-picker"].tap()
-        app.buttons["episode-section-recommendations"].tap()
+        app.buttons["Recommendations"].tap()
         app.buttons["episode-profile"].tap()
         XCTAssertTrue(app.buttons["profile-cefr"].waitForExistence(timeout: 5))
         shot(app, "overview-reader-profile")

@@ -12,9 +12,17 @@ class EpisodeCompositionTests(unittest.TestCase):
         source = (ROOT / 'App/EpisodeReaderView.swift').read_text()
         self.assertIn('Picker(selection:', source, 'Four long titles belong in a native menu')
         self.assertIn('episode-section-picker', source)
-        self.assertIn('.accessibilityHidden(section != key)', source)
-        self.assertIn('.allowsHitTesting(section == key)', source)
+        self.assertIn('container.view.accessibilityElementsHidden = !active', source)
+        self.assertIn('container.view.isUserInteractionEnabled = active', source)
+        self.assertIn('container.view.accessibilityElements = active ? nil : []', source)
         self.assertNotIn('ScrollView(.horizontal', source)
+
+    def test_scroll_restore_uses_stable_passage_and_intent_fence(self):
+        source = (ROOT / 'App/EpisodeReaderView.swift').read_text()
+        self.assertIn('EpisodeRowMarker(index: index)', source)
+        self.assertIn('state.navigationRevision == revision', source)
+        self.assertIn('!list.isDragging', source)
+        self.assertNotIn('IndexPath(item: saved.item', source)
 
     def test_preparation_has_adaptive_compact_status(self):
         source = (ROOT / 'App/PodcastLibraryView.swift').read_text()

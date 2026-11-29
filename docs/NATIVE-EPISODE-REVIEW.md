@@ -1,73 +1,95 @@
-# Native Episode candidate — isolated UI correction
+# Native Episode — runtime-verified local candidate
 
-## Status
+## Status and preview
 
-**Local candidate built; NOT visually accepted, NOT published.** Native runtime before/after captures and UI execution are pending an explicit serial simulator handoff from the parent after AnyProgress worker `sa-0-dee0af6c`. KM004 worker remains independent. No simulator was booted, created, cloned, reset or shut down by this task.
+**Runtime acceptance completed; NOT user/parent visually approved, NOT published.** The parent assigned the existing iPhone 17 + SE serial slot after AP relinquished it. Both borrowed simulators were shut down after attachment export; the pool is released for KM004. No devices were created, cloned or reset, and no other worker's run was killed.
 
-Worktree: `/Users/tinyserve/Projects/KeineMagie-native-episode-review`, branch `candidate/native-episode-review`.
-Verified base: `origin/main` at `8563838e300b0593cfc37e007c8814504b58d1a4`; application source milestone `cb114fce341425b741f54c9478dd70c3e1a14806`. The original dirty checkout's local main is older (`df309d4`), so the isolated branch was fast-forwarded to the verified remote-tracking main before implementation. No other worker's uncommitted files were copied or cherry-picked. No AGENTS.md was found in this checkout or its searched ancestors.
+- Worktree: `/Users/tinyserve/Projects/KeineMagie-native-episode-review`, branch `candidate/native-episode-review`; resumed `85bced9ec597c9aa3abf8bb532de5391ccf767fa` on base `8563838e300b0593cfc37e007c8814504b58d1a4`.
+- **Actual before/after preview:** `/Users/tinyserve/Projects/KeineMagie-native-episode-receipts/preview/index.html`.
+- **32 paired conditions / 64 unmodified PNGs:** iPhone 17 and SE 3 × light/dark × default/accessibility XXXL × downloading/completed-empty/populated/error. The gallery also links focused interaction captures. All fixtures are explicitly **imaginary synthetic data**, not a private episode or a live provider result.
+- `preview/selected-pairs.json` identifies the exact chosen source attachments; `preview/image-receipts.json` hashes the raw copies. Contact sheets are labeled, scaled derivatives for inspection, not replacement app screenshots.
 
-## Actual implementation and dataflow
+## Implementation and retained contract
 
-The complained screen is **SwiftUI**, not a WebView diagnosis from pixels:
+The complained screen is SwiftUI, not a WebView. The existing root Podcasts `NavigationStack` and native interactive Back gesture remain. The detail resolves current jobs by identity; owner/generation request APIs are unchanged.
 
-- `MainTabsView.navigationTab` owns the Podcasts `NavigationStack`. The existing native Back/interactive-pop path is retained.
-- `PodcastLibraryView.jobDetail` resolves the latest job by ID from `PodcastStore.jobs`, falling back to the destination's original job. Root polling refreshes active jobs. The visible title uses saved episode metadata/subscription metadata before filename fallback.
-- `EpisodeReaderView` owns transcript controls and learning presentation. `loadEpisodeLearning` performs saved-analysis and vocabulary GETs; `loadPassageGroups` reads groups. Both retain AppModel's session-generation/request fences. No analysis-generation call was added.
-- Cancel still calls the existing `PodcastAPI.action(id:action:)`, followed by refresh, with the original post-response generation fence. The detail button additionally captures the generation **before** starting its Task, preventing an old destination tap from adopting a new owner at task admission.
-- The strip's person icon actually opens the **learning/CEFR profile**, not account settings. Its duplicate strip placement is removed; the existing Recommendations profile action remains. Root Settings/Coach profile are unchanged.
-- Root `DictationPlaybackCoordinator`, accessory, navigation path and media interruption rules are untouched. No autoplay or preparation is attached to section selection.
+- Compact native progress/status and bordered Cancel, with a vertical `ViewThatFits` fallback; existing explicit Retry remains. Cancel captures session generation before Task admission as well as retaining the existing completion fence.
+- Four existing localized section names in a native Menu/Picker instead of clipped link-like tabs. The learning/CEFR profile remains in Recommendations; account settings and Coach profile are unaffected.
+- Empty transcript uses `ContentUnavailableView`, without search, timestamp, timeline or match controls. Completed-empty is a separate fixture, not another downloading state.
+- Populated transcript retains original segment identities/windowing, translations, text selection, search, timeline/jump, citations, stars/groups and explicit study/activity semantics. No inference or preparation is added to section navigation.
+- Visited Lists remain mounted. An ordinary UIView containment boundary around the hosting child excludes inactive descendants from native AX and hit testing; opacity alone did not suffice in runtime tests.
+- Library-owned, generation-scoped state retains section, search/match, selected segment, time draft, timeline and citation return state across Back/reentry. Root playback ownership and dictation drafts remain untouched.
+- **Arbitrary transcript free-scroll is separate from selection:** stable segment geometry plus a real viewport offset survives section changes and native swipe Back/reentry. It does not pretend that the selected citation is the reading position. Collection index paths are not persisted.
+- Every explicit selection assignment, including the same citation ID, clears old scroll restoration and advances navigation intent. Deferred restoration is fenced by intent, snapshot, lifecycle, active panel and native dragging/deceleration. Proxy scrolling is deferred outside `updateUIView` to avoid the reproduced render-pass crash.
+- At accessibility sizes, transcript tools scroll with the native List rather than consuming the reading viewport. Maximum-size menu/content naturally scrolls; the test requires the entire original passage text inside the visible reading region, not merely an AX element below the screen.
 
-## Candidate composition
+## Measured acceptance
 
-- Episode title has one prominent content heading below the existing inline native navigation title.
-- Active preparation has a compact native progress/status group alongside a bordered Cancel; `ViewThatFits` allows a vertical fallback. Failure/cancelled state retains the existing explicit Retry workflow.
-- Four localized section titles live in one native `Menu`/`Picker`, rather than a clipped horizontal strip. No new localization keys or raw helper copy were added.
-- Empty Transcript uses `ContentUnavailableView` and does not instantiate search, match arrows, timestamp jump, timeline or the inapplicable transcript-navigation paragraph.
-- Available Transcript preserves its existing search, timeline/jump, text selection, translations, citations, stars, study action and bounded row window.
-- Visited section Lists remain mounted; inactive sections are non-hit-testing and hidden from accessibility. A library-owned, generation-scoped state cache retains section, search text, match, selected segment, time draft, timeline and citation return section across Back/reentry. Indices are bounded against current segment data.
+Receipts root: `/Users/tinyserve/Projects/KeineMagie-native-episode-receipts/`.
 
-## Real local verification
+| Receipt set | Executed | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Reviewed candidate iPhone 17/light | 20 | 17 | 3 | 0 |
+| Reviewed candidate iPhone 17/dark | 1 | 1 | 0 | 0 |
+| Reviewed candidate SE/light | 12 | 11 | 1 | 0 |
+| Reviewed candidate SE/dark | 1 | 1 | 0 | 0 |
+| Final focused iPhone 17 supplement | 5 | 5 | 0 | 0 |
+| Final focused SE supplement | 3 | 3 | 0 | 0 |
+| Selected baseline capture runs | 4 | 4 | 0 | 0 |
 
-Receipts: `/Users/tinyserve/Projects/KeineMagie-native-episode-receipts/`.
+**All 34 distinct candidate device/theme/test outcomes are now passing**, after the 8/8 focused supplement resolved all four initial failures. This is not a claim that the initial 34-test matrix was wholly green: its 30/34 result and every failed receipt remain preserved. `acceptance-runtime-summary.json` enumerates each final outcome and its actual run. Production source was unchanged between that matrix and the supplement; only three UI-test harness files changed:
 
-- Baseline **Release build-for-testing succeeded** before presentation changes, with a synthetic `Montag ist frei` downloading + empty-transcript fixture. This is a built baseline, **not a captured runtime baseline**.
-- Candidate final Release build-for-testing succeeded (including UI test compilation).
-- Four source-level regression checks were observed RED then GREEN: empty controls, native chooser/mounted panels, adaptive status, admission-generation capture. These are structural guards, **not native UI acceptance**.
-- Compiled/executed `episode_reader_state_harness.swift` passed state identity, per-episode separation, generation purge and empty/shrunken/out-of-range transcript windows. Initial missing-type/member compile failures are retained separately; they are not claimed as behavioral UI RED evidence.
-- Full Swift Core: XCTest executed **132**, **6 skipped**, **0 failures**; Swift Testing **89 passed**.
-- `git diff --check` passed.
-- Original dirty-file preservation: fresh manifest **309 files**, all hashes identical at verification. No original files were edited. This is a dirty/untracked-file snapshot, not the older release's differently scoped 655-file manifest.
-- Official Apple Menu, ContentUnavailableView and ProgressView documentation was consulted; native APIs also compiled against the installed SDK. Apple documents ContentUnavailableView from iOS 17, compatible with the project's minimum target. Initial configured web extraction failed; official documentation JSON retrieval succeeded.
+1. Maximum-text drags moved to the list gutter rather than child fields/slider. Original full-visibility/bounds assertions stayed intact; both devices then passed and produced real reading captures.
+2. PassageGroups now asserts that Back/reentry retains Summary, then explicitly chooses Transcript. The old test assumed the reset this change intentionally removes. All original persistence, owner, star/index and HTTP assertions remain.
+3. Podcast menu choices are scoped to the native menu collection, avoiding ambiguity between its Transcript item and the current Transcript picker label.
 
-## Pending gates — do not release
+Coverage includes preparing/empty/error, Cancel and failed Cancel, late owner replacement, search/citation/section/tab/Back retention, real swipe-back free-scroll (within 3 points), repeated same-ID citation overriding free-scroll, profile save and offline cache. Production-loopback passage tests cover original indices through 2112, group bridge/split, search, native swipe/context actions in five locales, failed writes/revocation and explicit study/activity. The section-change HTTP assertion verifies no new episode-learning requests. The real synthetic-media global-player test verifies playback/time continuity across tabs, Stop, playback ownership and retained draft.
 
-1. Parent must explicitly hand off one existing simulator slot. AP and KM004 ownership must be rechecked; no clones or shutdown of another owner's device.
-2. Execute the preserved **baseline** first, export and inspect `episode-preparing` attachment. Its empty-tools/native-picker assertions are expected to fail. Then run the same candidate test and inspect the whole-screen composition before the longer suite.
-3. Capture normal/small light/dark and maximum Dynamic Type. Inspect the real menu labels, status/cancel targets, empty-state hierarchy, tab safe area and populated transcript. Geometry alone is not approval.
-4. Run `NativeEpisodeReviewUITests` (preparing, maximum text, ready/search/sections/tab switch/Back/reentry, Cancel, failed state, failed Cancel, late owner replacement), plus existing Podcast timeline/citation/profile/offline tests and PassageGroups tests. The migrated tests now open the native picker; their underlying outcomes were not removed.
-5. Verify actual native swipe-back, all hidden-panel AX descendants, native scroll retention, exact citation return, and global player continuity with the existing real synthetic-media suite. **Arbitrary free-scroll offset after route destruction is not yet implemented/proven by the selected-segment cache.** This needs runtime investigation rather than a claim that mounted section Lists solve Back/reentry automatically.
-6. Final independent scoped review, parent inspection of before/after screenshots and integration coordination with KM004 are still required. Only the two-line simulator transport hook overlaps a likely shared fixture file; do not import another worker's uncommitted work.
+Additional verification:
+- Final Release `build-for-testing` succeeded, including all changed UI tests.
+- Five source composition checks passed; compiled state harness passed identity, per-episode separation, generation purge, range handling and repeated navigation.
+- Earlier unchanged-Core receipt retained: XCTest 132 executed / 6 skipped / 0 failures; Swift Testing 89 passed. Not rerun as unrelated work during runtime closure.
+- Real RED evidence retained: baseline empty-controls/chooser assertions, `scroll-red.xcresult`, `repeated-citation-red.xcresult`, repeated-navigation state and stable-anchor/intent-fence source checks. `reviewed-scroll-green2.xcresult` separately passed the three focused navigation/scroll tests after the render-pass fix.
+- Independent reviews: `independent-runtime-review.txt` identified the intent/anchor/fence defects; `independent-final-review.txt` verified their source fixes and actual scroll frames. `independent-acceptance-review.txt` independently checked current hashes, matrix/failure receipts, normal 5/5 and actual images; it found no concrete product blocker or weakened assertions. Its remaining SE verification condition was subsequently closed by `acceptance-small.xcresult` (3/3), with the full reading screenshot inspected locally.
+- `git diff --check` passed. Both fresh original-checkout manifests still match **309/309** dirty/untracked files; nothing was restored or edited there.
 
-## Preserved executable artifacts and resume commands
+## Source and executable provenance
 
-Baseline xctestrun:
-`/Users/tinyserve/.hermes/cache/scratch/episode-baseline-build/Build/Products/KeineMagie_iphonesimulator27.2-arm64-x86_64.xctestrun`
+- `reviewed-runtime-source-hashes.json`: source used for the full reviewed matrix.
+- `acceptance-source-hashes.json`: final scoped source/test/document hashes; application source remains identical to the reviewed matrix.
+- `binary-artifact-hashes.json`: SHA-256 and byte counts for preserved original baseline, differential baseline, reviewed candidate and final acceptance runners/app/test executables.
+- `differential-baseline-source.json`: same fixture/test infrastructure, with reader and library presentation restored from exact base `8563838e300b0593cfc37e007c8814504b58d1a4` in scratch. This makes the state captures comparable without replacing baseline UI with candidate UI.
+- `original-preservation-final.json`, `acceptance-runtime-summary.json`, `closeout.json`: preservation, exact final outcomes and final commit/pool receipts.
 
-Candidate xctestrun:
-`/Users/tinyserve/.hermes/cache/scratch/episode-candidate-build/Build/Products/KeineMagie_iphonesimulator27.2-arm64-x86_64.xctestrun`
+## Preserved runners and reproducible commands
 
-After explicit slot handoff, substitute the approved existing UDID; never use an ambiguous `booted` destination:
+All runner filenames below are `Build/Products/KeineMagie_iphonesimulator27.2-arm64-x86_64.xctestrun` under `/Users/tinyserve/.hermes/cache/scratch/`:
+
+- `episode-baseline-build/`: original pre-change baseline, including common preparing RED test.
+- `episode-differential-build/`: baseline presentation plus current four-state screenshot harness.
+- `episode-reviewed-build/`: final production source/full reviewed matrix runner.
+- `episode-acceptance-build/`: same production source with final corrected test harness.
+
+Existing approved UDIDs: iPhone 17 `93E1113F-6736-4CCB-827D-0E2F1C3876EA`; SE 3 `56A70197-59DE-4410-9E76-25272244E9C8`. Reacquire the parent slot before any future run; it is now released. Never use an ambiguous `booted` destination or overwrite archived result bundles.
 
 ```sh
-xcodebuild test-without-building -xctestrun BASELINE_XCTESTRUN \
+# From the review worktree; build into a deliberately selected cache.
+xcodebuild build-for-testing -project native/KeineMagie.xcodeproj \
+  -scheme KeineMagie -configuration Release \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath NEW_BUILD_CACHE
+xcodebuild test-without-building -xctestrun APPROVED_RUNNER \
   -destination 'platform=iOS Simulator,id=APPROVED_UDID' \
   -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
-  -only-testing:KeineMagieUITests/NativeEpisodeReviewUITests/testPreparingHasNativeChooserAndNoEmptyTools \
-  -resultBundlePath /Users/tinyserve/Projects/KeineMagie-native-episode-receipts/baseline.xcresult
-# Repeat against CANDIDATE_XCTESTRUN with a fresh result path, inspect captures,
-# then run the complete class and existing regression gates serially.
-xcrun xcresulttool export attachments --path RESULT.xcresult --output-path ATTACHMENTS
+  -only-testing:KeineMagieUITests/NativeEpisodeReviewUITests \
+  -resultBundlePath NEW_RESULT.xcresult
+xcrun xcresulttool get test-results summary --path NEW_RESULT.xcresult
+xcrun xcresulttool export attachments --path NEW_RESULT.xcresult --output-path NEW_ATTACHMENTS
 ```
 
-The baseline binary contains the initial four UI tests; the candidate contains the expanded suite. Use the common preparing test for differential captures. Scratch artifacts can expire after inactivity: preserve or rebuild deliberately, never overwrite the baseline with candidate source. No credentials, production jobs, provider requests, release push or Apple upload were used.
+`run_reviewed_matrix.py` and `run_acceptance_supplement.py` in receipts preserve exact selections, themes, simulator handling and fixture environment. Use fresh result names for another execution. `export_preview.py` regenerates the raw-image gallery. Scratch build caches can expire; durable xcresults, screenshots and hashes are outside scratch.
+
+## Remaining release gates and coordination
+
+**Parent must inspect the actual preview before any shipping.** No push, deployment, Apple upload or paid provider acceptance was performed. Physical-device/VoiceOver speech and real private-episode/provider behavior are not claimed.
+
+KM004 `db7d6c5dc762f35f19b88be509bdeac8e46bf95c` and its compiled cache were not changed or integrated. Read-only overlap inspection found shared `SimulatorSessionFixture.swift`: retain both Episode's actor/helper dispatch and KM004's camera state/coach-camera branch during integration; combined runtime checks belong to the parent. No generation API or global transport ownership change is needed. Local synthetic fixture servers were stopped after verification; the borrowed simulator pool is explicitly released for KM004.

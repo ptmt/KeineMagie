@@ -23,6 +23,11 @@ import Foundation
         precondition(first.visibleRange(segmentCount: 120) == 0..<100)
         first.selected = 75
         precondition(first.visibleRange(segmentCount: 120) == 45..<120)
-        print("PASS: same-episode state identity, separate episode, owner-generation purge")
+        first.transcriptPosition = EpisodeListPosition(segment: 85, distanceFromTop: -17.5, contentOffset: 4200)
+        let revision = first.navigationRevision
+        first.selected = 75 // An explicit repeated citation is still navigation.
+        precondition(first.navigationRevision != revision, "Queued restoration must lose its captured navigation revision")
+        precondition(first.transcriptPosition == nil, "Repeated same-ID navigation must invalidate free-scroll restoration")
+        print("PASS: same-episode state identity, separate episode, owner-generation purge, repeated navigation")
     }
 }
