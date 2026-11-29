@@ -34,6 +34,13 @@ struct PodcastLibraryView: View {
                 Text(verbatim: error).foregroundStyle(.secondary).accessibilityIdentifier("podcast.error")
                 Button("podcast.retry") { Task { await refresh() } }
             }
+            if model.podcasts.feedRefreshing || subscriptions.contains(where: \.refreshing) {
+                Label("podcast.refresh.pending", systemImage: "arrow.clockwise").font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("podcast.refresh.pending")
+            }
+            if let error = model.podcasts.feedRefreshMessage {
+                Text(verbatim: error).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("podcast.refresh.error")
+            }
             if !shared.isEmpty {
                 Section("podcast.shared") {
                     ForEach(shared) { item in
@@ -56,6 +63,11 @@ struct PodcastLibraryView: View {
                                 PodcastArtwork(subscription: subscription, client: { try api() })
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(subscription.title.isEmpty ? subscription.url : subscription.title).fontWeight(.semibold)
+                                    if let date = subscription.lastRefresh {
+                                        (Text("podcast.refresh.updated") + Text(" ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if subscription.refreshError != nil { Text("podcast.refresh.failed").font(.caption).foregroundStyle(.secondary) }
                                     if let author = subscription.author, !author.isEmpty {
                                         Text(author).font(.subheadline).foregroundStyle(.secondary)
                                     }
@@ -105,7 +117,7 @@ struct PodcastLibraryView: View {
             }
         }
         .sheet(isPresented: $showAdd, onDismiss: { addError = nil; selectedShare = nil; url = "" }) { [workerAvailable] in addSheet(workerAvailable: workerAvailable) }
-        .refreshable { await Task { await refresh() }.value }
+        .refreshable { await Task { await model.refreshPodcastFeeds() }.value }
         .task { loadInbox() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { loadInbox() } }
     }
@@ -194,6 +206,11 @@ struct PodcastLibraryView: View {
         return AnyView(List {
             if let feed {
             if let message { Text(message).foregroundStyle(.secondary).accessibilityIdentifier("podcast.error") }
+            if let date = feed.lastRefresh {
+                (Text("podcast.refresh.updated") + Text(" ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if feed.refreshError != nil { Text("podcast.refresh.failed").font(.caption).foregroundStyle(.secondary) }
             if feed.episodes.isEmpty { Text("podcast.empty").foregroundStyle(.secondary) }
             ForEach(feed.episodes.filter { episodeID == nil || $0.id == episodeID }) { episode in
                 VStack(alignment: .leading, spacing: 6) {
@@ -228,7 +245,7 @@ struct PodcastLibraryView: View {
                 }.padding(.vertical, 4)
             }
             Section {
-                Button("podcast.feed.refresh") { Task { await subscriptionAction(feed, "refresh") } }.disabled(busy || !model.session.canWrite)
+                Button("podcast.feed.refresh") { Task { await subscriptionAction(feed, "refresh") } }.disabled(busy || model.podcasts.feedRefreshing || !model.session.canWrite)
                 if episodeID != nil { NavigationLink("podcast.all.episodes") { feedDetail(id) } }
                 if busy { ProgressView().accessibilityIdentifier("podcast.feed.busy") }
             }

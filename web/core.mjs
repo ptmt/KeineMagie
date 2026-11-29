@@ -140,15 +140,15 @@ export function latestPodcastEpisodes(feed) {
 
 // Owner-scoped in-memory library. No credentials, URLs or transcripts are persisted.
 export function createPodcasts({api, changed = () => {}, unauthorized = () => {}, visible = () => true, schedule = setTimeout, unschedule = clearTimeout} = {}) {
-  const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', pending:new Set(), route:{kind:'library'}};
-  let session = null, epoch = 0, active = false, timer = null, rounds = 0, loading = null;
+  const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', refreshError:'', refreshing:false, pending:new Set(), route:{kind:'library'}};
+  let session = null, epoch = 0, active = false, timer = null, rounds = 0, loading = null, refreshFlight = null;
   const controllers = new Set();
   function stop() { unschedule(timer); timer = null; }
   function emit() { changed(state); }
   function identity(value) {
     if (session?.user?.id !== value?.user?.id) {
-      epoch++; inflight.clear(); detailCache.clear(); stop(); controllers.forEach(c => c.abort()); controllers.clear(); loading = null;
-      state.feeds = []; state.jobs = []; state.pending = new Set(); state.error = ''; state.worker = false;
+      epoch++; inflight.clear(); detailCache.clear(); stop(); controllers.forEach(c => c.abort()); controllers.clear(); loading = null; refreshFlight = null; state.refreshing = false;
+      state.feeds = []; state.jobs = []; state.pending = new Set(); state.error = ''; state.refreshError = ''; state.worker = false;
       state.limits = null;
       state.phase = value?.user?.id ? 'idle' : 'guest'; rounds = 0;
     }
@@ -184,7 +184,35 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     })();
     loading = task; return task;
   }
-  function poll() { stop(); if (active && visible() && session && !state.error && rounds < 120 && state.jobs.some(j => isActive(j))) timer = schedule(async () => { rounds++; await load(); }, 5000); }
+  function refreshAll(id) {
+    if (refreshFlight) return refreshFlight;
+    if (!session?.user?.id || !session.csrf_token) return Promise.resolve();
+    const run = epoch;
+    state.refreshing = true; state.error = ''; stop(); emit();
+    const task = (async () => {
+      let failure = '';
+      try {
+        // Drain an older snapshot before discovery; polling stays read-only.
+        if (loading) await loading;
+        if (run !== epoch) return;
+        const path = id ? `/v1/podcasts/subscriptions/${apiID(id)}/refresh` : '/v1/podcasts/subscriptions/refresh';
+        const result = await request(path, {method:'POST', body:{}});
+        if (result.failed > 0) failure = 'Feeds konnten nicht aktualisiert werden. Gespeicherte Folgen bleiben verfügbar.';
+      } catch (error) {
+        if (error.name !== 'AbortError') failure = 'Feeds konnten nicht aktualisiert werden. Gespeicherte Folgen bleiben verfügbar.';
+      }
+      if (run !== epoch) return;
+      // Reload even on partial discovery failure; keep cached rows if GET fails.
+      if (loading) await loading;
+      if (run !== epoch) return;
+      await load();
+      if (run === epoch) state.refreshError = failure;
+    })().finally(() => {
+      if (run === epoch) { refreshFlight = null; state.refreshing = false; emit(); poll(); }
+    });
+    refreshFlight = task; return task;
+  }
+  function poll() { stop(); if (active && visible() && session && !state.refreshing && !state.error && rounds < 120 && (state.jobs.some(j => isActive(j)) || state.feeds.some(f => f.refreshing === true))) timer = schedule(async () => { rounds++; await load(); }, 5000); }
   async function activate(hash) {
     active = hash === '#podcasts' || hash.startsWith('#podcasts/'); stop();
     state.route = parsePodcastRoute(hash); emit();
@@ -224,7 +252,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   async function detail(id) {
     const value = await request(`/v1/podcasts/${apiID(id)}`); detailCache.set(id,value); saveJob(value); emit(); return value;
   }
-  return {state, identity, activate, pause, load, preparation, directJobs, prepare, detail,
+  return {state, identity, activate, pause, load, refreshAll, preparation, directJobs, prepare, detail,
     importURL(url,source_language='de') { return mutation(`${session?.user?.id}:import:${url}`, '/v1/podcasts', {method:'POST',body:{url,source_language}}, saveJob); },
     subscribe(url) { return mutation(`${session?.user?.id}:subscribe`, '/v1/podcasts/subscriptions', {method:'POST',body:{url}}, value => value); },
     refresh(id) { return mutation(`${session?.user?.id}:refresh:${id}`, `/v1/podcasts/subscriptions/${apiID(id)}/refresh`, {method:'POST',body:{}}); },

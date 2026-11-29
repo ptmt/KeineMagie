@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -19,10 +20,19 @@ type podcastSubscription struct {
 	ArtworkURL         string           `json:"artwork_url,omitempty"`
 	LatestEpisodeTitle string           `json:"latest_episode_title,omitempty"`
 	RefreshedAt        time.Time        `json:"refreshed_at"`
+	RefreshError       string           `json:"refresh_error,omitempty"`
+	Refreshing         bool             `json:"refreshing,omitempty"`
 }
 type podcastStoredSubscription struct {
 	podcastSubscription
-	Owner string `json:"owner"`
+	Owner         string    `json:"owner"`
+	NextRefresh   time.Time `json:"next_refresh,omitempty"`
+	CooldownUntil time.Time `json:"refresh_cooldown_until,omitempty"`
+	RefreshLease  time.Time `json:"refresh_lease,omitempty"`
+	RefreshClaim  string    `json:"refresh_claim,omitempty"`
+	Failures      int       `json:"refresh_failures,omitempty"`
+	ETag          string    `json:"feed_etag,omitempty"`
+	LastModified  string    `json:"feed_last_modified,omitempty"`
 }
 
 func (s *podcastStore) subscriptions(owner string) ([]podcastSubscription, error) {
@@ -35,6 +45,7 @@ func (s *podcastStore) subscriptions(owner string) ([]podcastSubscription, error
 		for _, sub := range d.Subscriptions {
 			if sub.Owner == owner {
 				view := sub.podcastSubscription
+				view.Refreshing = sub.RefreshClaim != "" && sub.RefreshLease.After(time.Now())
 				view.Episodes = append([]podcastEpisode(nil), view.Episodes...)
 				for i := range view.Episodes {
 					ep := &view.Episodes[i]
@@ -83,26 +94,11 @@ func (s *podcastStore) saveSubscription(owner, id string, discovery podcastDisco
 			}
 			count++
 			if (id != "" && sub.ID == id) || (id == "" && sub.URL == discovery.URL) {
-				// Keep bounded prior metadata across sliding feed windows, deduplicating both
-				// GUID and enclosure. Discovery never reserves pipeline or translation quota.
-				merged := []podcastEpisode{}
-				ids, urls := map[string]bool{}, map[string]bool{}
-				for _, batch := range [][]podcastEpisode{discovery.Episodes, sub.Episodes} {
-					for _, ep := range batch {
-						if !ids[ep.ID] && len(merged) < podcastFeedEpisodes {
-							merged = append(merged, ep)
-							ids[ep.ID] = true
-							urls[ep.URL] = true
-						}
-					}
-				}
-				sub.URL = discovery.URL
-				sub.Title = discovery.Title
-				sub.Author = discovery.Author
-				sub.ArtworkURL = discovery.ArtworkURL
-				sub.LatestEpisodeTitle = discovery.LatestEpisodeTitle
-				sub.Episodes = merged
-				sub.RefreshedAt = now.UTC()
+				sub.podcastSubscription = mergePodcastDiscovery(sub.podcastSubscription, discovery, now)
+				sub.NextRefresh = now.Add(time.Hour)
+				sub.ETag = discovery.ETag
+				sub.LastModified = discovery.LastModified
+
 				out = sub.podcastSubscription
 				return s.write(d)
 			}
@@ -114,7 +110,7 @@ func (s *podcastStore) saveSubscription(owner, id string, discovery podcastDisco
 			return errPodcastLimit
 		}
 		out = podcastSubscription{ID: randomAuthToken(), URL: discovery.URL, Title: discovery.Title, Author: discovery.Author, Episodes: discovery.Episodes, ArtworkURL: discovery.ArtworkURL, LatestEpisodeTitle: discovery.LatestEpisodeTitle, RefreshedAt: now.UTC()}
-		d.Subscriptions = append(d.Subscriptions, podcastStoredSubscription{podcastSubscription: out, Owner: owner})
+		d.Subscriptions = append(d.Subscriptions, podcastStoredSubscription{podcastSubscription: out, Owner: owner, NextRefresh: now.Add(time.Hour), ETag: discovery.ETag, LastModified: discovery.LastModified})
 		return s.write(d)
 	})
 	return out, e
@@ -205,6 +201,43 @@ func (p *podcastService) handleSources(w http.ResponseWriter, r *http.Request, o
 	if suffix != "/subscriptions" && !strings.HasPrefix(suffix, "/subscriptions/") {
 		return false
 	}
+	if suffix == "/subscriptions/refresh" && r.Method == "POST" {
+		subs, e := p.store.subscriptions(owner)
+		if e != nil {
+			writeError(w, 503, "podcast store unavailable")
+			return true
+		}
+		failed, pending := 0, 0
+		var mu sync.Mutex
+		var wg sync.WaitGroup
+		slots := make(chan struct{}, 3)
+		for _, sub := range subs {
+			if r.Context().Err() != nil {
+				mu.Lock()
+				failed++
+				mu.Unlock()
+				break
+			}
+			slots <- struct{}{}
+			wg.Add(1)
+			go func(sub podcastSubscription) {
+				defer wg.Done()
+				defer func() { <-slots }()
+				result, err := p.refreshFeed(r.Context(), owner, sub.ID, time.Now())
+				mu.Lock()
+				defer mu.Unlock()
+				if err != nil {
+					failed++
+				}
+				if result == "pending" {
+					pending++
+				}
+			}(sub)
+		}
+		wg.Wait()
+		writeJSON(w, 200, map[string]int{"failed": failed, "pending": pending})
+		return true
+	}
 	parts := strings.Split(strings.TrimPrefix(suffix, "/subscriptions"), "/")
 	if suffix == "/subscriptions" {
 		switch r.Method {
@@ -213,7 +246,7 @@ func (p *podcastService) handleSources(w http.ResponseWriter, r *http.Request, o
 			if e != nil {
 				writeError(w, 503, "podcast store unavailable")
 			} else {
-				writeJSON(w, 200, map[string]any{"items": subs, "refresh_mode": "manual"})
+				writeJSON(w, 200, map[string]any{"items": subs, "refresh_mode": "hourly"})
 			}
 		case "POST":
 			raw, e := podcastDecodeURL(w, r)
@@ -258,25 +291,20 @@ func (p *podcastService) handleSources(w http.ResponseWriter, r *http.Request, o
 		return true
 	}
 	if len(parts) == 3 && parts[2] == "refresh" && r.Method == "POST" {
-		// Bound repeated manual polling independently from read/progress polling.
-		if !p.cfg.provider.allow(owner+"podcast-feed-refresh", 6) {
-			writeError(w, 429, "feed refresh rate limited")
-			return true
-		}
-		found, e := p.discover(r.Context(), sub.URL)
-		if e != nil {
-			writeError(w, 400, e.Error())
-			return true
-		}
-		if r.Context().Err() != nil {
-			writeError(w, 408, "request canceled")
-			return true
-		}
-		sub, e = p.store.saveSubscription(owner, sub.ID, found, time.Now())
-		if e != nil {
-			podcastHTTPError(w, e)
+		state, err := p.refreshFeed(r.Context(), owner, sub.ID, time.Now())
+		if err != nil {
+			writeError(w, 502, "feed refresh failed; saved episodes retained")
 		} else {
-			writeJSON(w, 200, sub)
+			latest, err := p.store.subscription(owner, sub.ID)
+			if err != nil {
+				podcastHTTPError(w, err)
+			} else {
+				status := 200
+				if state == "pending" {
+					status = 202
+				}
+				writeJSON(w, status, latest)
+			}
 		}
 		return true
 	}

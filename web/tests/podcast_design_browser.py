@@ -31,8 +31,7 @@ try:
   assert page.locator('[data-feed-actions]').evaluate('(el)=>el.open')
   assert page.locator('[data-feed-actions]').get_by_role('button',name='Отписаться',exact=True).is_visible()
   page.keyboard.press('Escape');page.select_option('[data-interface-language]','en')
-  page.locator('[data-feed-actions] summary').click()
-  page.locator('[data-feed-actions]').get_by_role('button',name='Refresh feed',exact=True).click()
+  page.locator('.podcast-feed-controls').get_by_role('button',name='Refresh',exact=True).click()
   assert len([c for c in STATE['calls'] if c['method']=='POST' and c['path'].endswith('/refresh')])==1
   assert not [c for c in STATE['calls'] if c['method']=='POST' and c['path']=='/v1/podcasts']
   for state in ['queued','transcribing','translating','failed','canceled','completed']:

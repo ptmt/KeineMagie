@@ -129,6 +129,16 @@ public struct PodcastSubscription: Codable, Sendable, Identifiable {
     public let artworkURL: String?
     public let latestEpisodeTitle: String?
     public let author: String?
+    public let refreshedAt: String?
+    public let refreshError: String?
+    public let refreshing: Bool
+    public var lastRefresh: Date? {
+        guard let refreshedAt else { return nil }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = iso.date(from: refreshedAt) ?? ISO8601DateFormatter().date(from: refreshedAt)
+        return date.flatMap { $0.timeIntervalSince1970 > 0 ? $0 : nil }
+    }
     public var latestEpisodes: [PodcastEpisode] {
         episodes.enumerated().map { (index: $0.offset, episode: $0.element, date: $0.element.publicationDate) }
             .sorted { a, b in
@@ -140,6 +150,7 @@ public struct PodcastSubscription: Codable, Sendable, Identifiable {
     }
     enum CodingKeys: String, CodingKey {
         case id, url, title, episodes, author
+        case refreshedAt = "refreshed_at", refreshError = "refresh_error", refreshing
         case artworkURL = "artwork_url", latestEpisodeTitle = "latest_episode_title"
     }
     public init(from decoder: Decoder) throws {
@@ -148,6 +159,9 @@ public struct PodcastSubscription: Codable, Sendable, Identifiable {
         url = try c.decode(String.self, forKey: .url)
         title = try c.decode(String.self, forKey: .title)
         author = try c.decodeIfPresent(String.self, forKey: .author)
+        refreshedAt = try c.decodeIfPresent(String.self, forKey: .refreshedAt)
+        refreshError = try c.decodeIfPresent(String.self, forKey: .refreshError)
+        refreshing = try c.decodeIfPresent(Bool.self, forKey: .refreshing) ?? false
         episodes = try c.decodeIfPresent([PodcastEpisode].self, forKey: .episodes) ?? []
         artworkURL = try c.decodeIfPresent(String.self, forKey: .artworkURL)
         latestEpisodeTitle = try c.decodeIfPresent(String.self, forKey: .latestEpisodeTitle)
@@ -257,6 +271,15 @@ public struct PodcastAPI: Sendable {
         let data = try await send(artworkRequest(id: id))
         guard data.count <= 2 << 20 else { throw APIError.invalidResponse }
         return data
+    }
+    public func refreshFeeds() async throws {
+        var r = try request("/subscriptions/refresh", method: "POST")
+        r.timeoutInterval = 125
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = Data("{}".utf8)
+        struct Result: Decodable { let failed: Int; let pending: Int? }
+        let result = try JSONDecoder().decode(Result.self, from: await send(r))
+        if result.failed > 0 { throw APIError.http(502) }
     }
     public func subscriptions() async throws -> [PodcastSubscription] {
         try JSONDecoder().decode(PodcastSubscriptions.self, from: await send(request("/subscriptions"))).items

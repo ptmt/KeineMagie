@@ -90,3 +90,60 @@ test('podcast library loads subscriptions and jobs without starting AI work', as
   assert.ok(calls.every(c => c.method === 'GET' && c.credentials === 'same-origin' && c.cache === 'no-store'));
   library.dispose();
 });
+
+test('overview upstream refresh coalesces, POSTs before GET, retains rows and fences identity',async()=>{
+ const calls=[];let release;
+ const lib=createPodcasts({api:{request:async(path,opts={})=>{calls.push({path,...opts});if(opts.method==='POST')return new Promise(r=>release=r);return {items:path.endsWith('subscriptions')?[{id:'fresh'}]:[]};}}});
+ lib.identity({user:{id:'a'},csrf_token:'csrf-a'});lib.state.phase='loaded';lib.state.feeds=[{id:'cached'}];
+ const a=lib.refreshAll(),b=lib.refreshAll();assert.equal(calls.length,1);assert.equal(calls[0].path,'/v1/podcasts/subscriptions/refresh');assert.equal(calls[0].csrf,'csrf-a');assert.equal(lib.state.refreshing,true);assert.equal(lib.state.feeds[0].id,'cached');
+ release({failed:0});await Promise.all([a,b]);assert.equal(calls.length,3);assert.equal(lib.state.feeds[0].id,'fresh');assert.equal(lib.state.refreshing,false);
+ const late=lib.refreshAll();lib.identity({user:{id:'b'},csrf_token:'csrf-b'});release({failed:0});await late;assert.deepEqual(lib.state.feeds,[]);assert.equal(calls.length,4);lib.dispose();
+});
+
+test('upstream refresh waits for CSRF session readiness without a false authentication failure',async()=>{
+ let calls=0;const lib=createPodcasts({api:{request:async()=>{calls++;throw Object.assign(new Error(),{status:401});}}});lib.identity({user:{id:'a'}});await lib.refreshAll();assert.equal(calls,0);assert.equal(lib.state.phase,'idle');lib.dispose();
+});
+test('coalesced server refresh pending is followed only by bounded GET polling',async()=>{
+ let scheduled=0;const calls=[];const lib=createPodcasts({schedule:()=>++scheduled,unschedule:()=>{},api:{request:async(path,options={})=>{calls.push(options.method||'GET');return path.endsWith('subscriptions')?{items:[{id:'f',refreshing:true,episodes:[]}]}:{items:[]};}}});lib.identity({user:{id:'a'},csrf_token:'csrf'});await lib.activate('#podcasts');assert.equal(scheduled,1);assert.deepEqual(calls,['GET','GET']);lib.dispose();
+});
+
+test('partial discovery failure keeps feedback visible while pending feeds and active jobs poll with bounded GETs',async()=>{
+ const calls=[],timers=new Map();let nextTimer=0,round=0;
+ const lib=createPodcasts({schedule:(fn,delay)=>{assert.equal(delay,5000);timers.set(++nextTimer,fn);return nextTimer;},unschedule:id=>timers.delete(id),api:{request:async(path,options={})=>{
+  calls.push({path,method:options.method||'GET'});
+  if(options.method==='POST')return {failed:1,pending:1};
+  return path.endsWith('subscriptions')?{items:[{id:'failed',refresh_error:'upstream unavailable',episodes:[{id:'cached'}]},{id:'coalesced',refreshing:round<2,episodes:[]}]}:{items:round===1?[]:[{id:'active',state:'transcribing'}]};
+ }}});
+ try {
+  lib.identity({user:{id:'a'},csrf_token:'csrf'});await lib.activate('#podcasts');await lib.refreshAll();
+  assert.equal(timers.size,1,'partial discovery failure must not stop pending feed/job polling');
+  assert.equal(lib.state.error,'');assert.match(lib.state.refreshError,/Feeds konnten nicht aktualisiert werden/);
+  const failure=lib.state.refreshError,start=calls.length;
+  for(round=1;round<=120;round++){
+   assert.equal(timers.size,1);const [id,callback]=timers.entries().next().value;timers.delete(id);await callback();
+   assert.equal(lib.state.refreshError,failure);assert.equal(lib.state.error,'');
+   assert.equal(lib.state.feeds[0].episodes[0].id,'cached');
+  }
+  assert.equal(timers.size,0,'polling must stop at 120 rounds');
+  assert.equal(calls.length-start,240);assert.ok(calls.slice(start).every(c=>c.method==='GET'));
+  assert.equal(calls.filter(c=>c.method==='POST').length,1);
+ } finally {lib.dispose();}
+});
+
+test('refresh feedback clears on successful manual refresh and owner change while read errors stay separate',async()=>{
+ let failed=1,readFailure=false;
+ const lib=createPodcasts({api:{request:async(path,options={})=>{
+  if(options.method==='POST')return {failed,pending:0};
+  if(readFailure)throw Object.assign(new Error(),{status:503});
+  return {items:[]};
+ }}});
+ try {
+  lib.identity({user:{id:'a'},csrf_token:'csrf'});await lib.refreshAll();
+  const failure=lib.state.refreshError;assert.ok(failure);assert.equal(lib.state.error,'');
+  readFailure=true;await lib.load();assert.ok(lib.state.error);assert.equal(lib.state.refreshError,failure);
+  readFailure=false;await lib.load();assert.equal(lib.state.error,'');assert.equal(lib.state.refreshError,failure);
+  failed=0;await lib.refreshAll();assert.equal(lib.state.refreshError,'');
+  failed=1;await lib.refreshAll();assert.equal(lib.state.refreshError,failure);
+  lib.identity({user:{id:'b'},csrf_token:'csrf-b'});assert.equal(lib.state.refreshError,'');assert.equal(lib.state.error,'');
+ } finally {lib.dispose();}
+});

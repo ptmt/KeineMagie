@@ -14,6 +14,9 @@ import KeineMagieCore
     private var preparations: [EpisodeKey: Task<Void, Never>] = [:]
     private var epoch = UUID()
     private var revision = 0
+    private(set) var feedRefreshing = false
+    private(set) var feedRefreshMessage: String?
+    private var feedFlight: Task<Void, Never>?
     private var refreshing = false
     private var refreshID: UUID?
     func isPending(feedID: String, episodeID: String) -> Bool { preparations[EpisodeKey(feedID: feedID, episodeID: episodeID)] != nil }
@@ -27,6 +30,7 @@ import KeineMagieCore
     }
     func reset() {
         epoch = UUID()
+        feedFlight?.cancel(); feedFlight = nil; feedRefreshing = false; feedRefreshMessage = nil
         for task in preparations.values { task.cancel() }
         preparations = [:]; episodeErrors = [:]
         refreshID = nil; jobs = []; subscriptions = []; workerAvailable = false; phase = .idle; message = nil; refreshing = false
@@ -52,6 +56,32 @@ import KeineMagieCore
         }
         preparations[key] = task
         return task
+    }
+    func refreshFeeds(client: PodcastAPI, current: @escaping @MainActor () -> Bool,
+                      unauthorized: @escaping @MainActor () -> Void = {}) async {
+        if let task = feedFlight { await task.value; return }
+        guard current() else { return }
+        let version = epoch
+        feedRefreshing = true; feedRefreshMessage = nil
+        // Invalidate older read snapshots without tying this operation to a view.
+        refreshID = nil; refreshing = false
+        let task = Task { [self] in
+            defer { if epoch == version { feedFlight = nil; feedRefreshing = false } }
+            var failed = false
+            do { try await client.refreshFeeds() }
+            catch {
+                guard epoch == version, current(), !Task.isCancelled else { return }
+                if case APIError.http(401) = error { unauthorized(); return }
+                failed = true
+            }
+            guard epoch == version, current(), !Task.isCancelled else { return }
+            refreshID = nil; refreshing = false
+            await refresh(client: client, current: current, unauthorized: unauthorized)
+            guard epoch == version, current(), !Task.isCancelled else { return }
+            if failed { feedRefreshMessage = AppL10n.text("podcast.refresh.failed") }
+        }
+        feedFlight = task
+        await task.value
     }
     private enum ReadResult: Sendable {
         case library(Result<PodcastLibrary, Error>)

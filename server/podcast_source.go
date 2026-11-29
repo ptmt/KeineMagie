@@ -26,6 +26,8 @@ type podcastEpisode struct {
 	Preparation *podcastJob `json:"preparation,omitempty"`
 }
 type podcastDiscovery struct {
+	ETag               string           `json:"-"`
+	LastModified       string           `json:"-"`
 	Author             string           `json:"author,omitempty"`
 	URL                string           `json:"url"`
 	Title              string           `json:"title"`
@@ -172,7 +174,12 @@ func (f podcastFetcher) discover(ctx context.Context, raw string) (podcastDiscov
 			u = feed
 			continue
 		}
-		return podcastParseFeed(b, u)
+		found, err := podcastParseFeed(b, u)
+		if err == nil {
+			found.ETag = boundedFeedValidator(resp.Header.Get("ETag"))
+			found.LastModified = boundedFeedValidator(resp.Header.Get("Last-Modified"))
+		}
+		return found, err
 	}
 	return podcastDiscovery{}, errors.New("feed discovery limited to one HTML alternate link")
 }
@@ -315,7 +322,7 @@ func podcastParseFeed(b []byte, base *url.URL) (podcastDiscovery, error) {
 				if entry.ID == "" {
 					entry.ID = entry.URL
 				}
-				if entry.URL != "" && !seenID[entry.ID] && len(out.Episodes) < podcastFeedEpisodes {
+				if entry.URL != "" && !seenID[entry.ID] && !seenURL[entry.URL] && len(out.Episodes) < podcastFeedEpisodes {
 					seenID[entry.ID] = true
 					seenURL[entry.URL] = true
 					// Opaque bounded ID, never expose arbitrary GUIDs as URL path identifiers.

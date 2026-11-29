@@ -851,8 +851,8 @@ final class JournalProbe: @unchecked Sendable {
 }
 '''
 
-def main():
-    scratch = Path.home()/'.hermes/cache/scratch'
+def main(scratch=None, test_filter=None):
+    scratch = scratch or Path.home()/'.hermes/cache/scratch'
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='km-lifecycle-', dir=scratch) as temp:
         p = Path(temp)
@@ -916,7 +916,11 @@ import KeineMagieCore
  func clear() { cleared = true; record = nil; items = [] }
 ''' + resolver + '}')
         (p/'Tests/LifecycleTests/CoachTwoClientTests.swift').write_text((ROOT/'ci/coach_two_client_harness.swift').read_text())
-        subprocess.run(['swift','test','--jobs','2','--package-path',temp],check=True)
+        (p/'Tests/LifecycleTests/PodcastRefreshTests.swift').write_text((ROOT/'ci/podcast_refresh_harness.swift').read_text())
+        args = ['swift','test','--jobs','2','--package-path',temp]
+        if test_filter:
+            args += ['--disable-sandbox', '--cache-path', str(scratch/'swift-cache'), '--config-path', str(scratch/'swift-config'), '--security-path', str(scratch/'swift-security'), '--filter', test_filter]
+        subprocess.run(args,check=True)
 
 class ConnectionLifecycleTests(unittest.TestCase):
     def test_real_app_model_with_synthetic_transport(self):

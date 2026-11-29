@@ -58,3 +58,5 @@ main>section:not([hidden]){animation:km-section .2s ease-out}
 @keyframes km-section{from{opacity:0}to{opacity:1}}
 @keyframes km-defer{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){main>section,html[data-checking] #connection-notice,html[data-checking] #podcast-notice,html[data-checking] #history-status{animation:none!important}}
+/* Visible feed refresh keeps the same target height as its adjacent menu. */
+.podcast-feed-controls > .small-button{min-height:44px}

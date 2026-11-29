@@ -39,7 +39,7 @@ final class PodcastOverviewUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Older fourth episode"].waitForExistence(timeout: 5))
         shot(app, "overview-all-four")
     }
-    @MainActor func testReadOnlyRefreshUpdatesStarsAndRetainsRowsOnFailure() {
+    @MainActor func testManualUpstreamRefreshUpdatesStarsAndRetainsRowsOnFailure() {
         for mode in ["podcast-overview", "podcast-overview-error"] {
             let app = launch(mode)
             let row = app.buttons["podcast-overview-synthetic-feed-000000001-overview-0"]

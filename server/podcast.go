@@ -24,6 +24,15 @@ func (p *podcastService) handle(w http.ResponseWriter, r *http.Request) {
 		r = r.Clone(r.Context())
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
+	// A browser session is cookie/Origin/CSRF authority, never a native bearer.
+	// Without this check a copied browser token bypasses mutation CSRF entirely.
+	if r.Header.Get("Origin") == "" && cookieValue(r, browserCookie) == "" {
+		session, err := p.cfg.auth.store.lookup(bearerSession(r), time.Now())
+		if err == nil && session.Kind == "browser" {
+			writeError(w, 401, "authentication required")
+			return
+		}
+	}
 	owner, ok := p.cfg.provider.owner(w, r)
 	if !ok {
 		return

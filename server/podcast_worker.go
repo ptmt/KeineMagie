@@ -19,6 +19,7 @@ import (
 type podcastService struct {
 	remote                             *podcastRemote
 	running                            atomic.Bool
+	feedRunning                        atomic.Bool
 	cfg                                *serverConfig
 	store                              *podcastStore
 	whisper, ffmpeg, ffprobe, modelDir string
@@ -32,6 +33,9 @@ func newPodcasts(cfg *serverConfig) (*podcastService, error) {
 		return nil, e
 	}
 	p := &podcastService{cfg: cfg, store: s}
+	if cfg.podcastFeedContext != nil {
+		go p.runFeedScheduler(cfg.podcastFeedContext)
+	}
 	// Recognition is isolated from this sole auth/provider authority. There is
 	// deliberately no host-executable fallback, including on invalid config.
 	if endpoint := os.Getenv("PODCAST_WORKER_URL"); endpoint != "" {

@@ -1,7 +1,12 @@
 // UI-only copy. Never pass user text, prompt instructions or server content here.
 export const interfaceLocales = Object.freeze({de:'Deutsch',en:'English',ru:'Русский',es:'Español',fr:'Français'});
 export const interfaceLanguageKey = 'keinemagie:interface-language:v1';
-const rows = `Alle Folgen|All episodes|Все эпизоды|Todos los episodios|Tous les épisodes
+const rows = `Aktualisieren|Refresh|Обновить|Actualizar|Actualiser
+Feeds werden aktualisiert …|Refreshing feeds …|Обновление лент …|Actualizando feeds …|Actualisation des flux …
+Aktualisiert {time}|Updated {time}|Обновлено {time}|Actualizado {time}|Actualisé {time}
+Feed konnte nicht aktualisiert werden.|Could not refresh feed.|Не удалось обновить ленту.|No se pudo actualizar el feed.|Impossible d’actualiser le flux.
+Feeds konnten nicht aktualisiert werden. Gespeicherte Folgen bleiben verfügbar.|Could not refresh feeds. Saved episodes remain available.|Не удалось обновить ленты. Сохранённые эпизоды доступны.|No se pudieron actualizar los feeds. Los episodios guardados siguen disponibles.|Impossible d’actualiser les flux. Les épisodes enregistrés restent disponibles.
+Alle Folgen|All episodes|Все эпизоды|Todos los episodios|Tous les épisodes
 Nicht vorbereitet|Not prepared|Не подготовлен|Sin preparar|Non préparé
 Folgen werden geladen …|Loading episodes …|Загрузка эпизодов …|Cargando episodios …|Chargement des épisodes …
 Übersetzte Passagen {translated} / {total}|Translated passages {translated} / {total}|Переведено {translated} / {total} фрагментов|Pasajes traducidos {translated} / {total}|Passages traduits {translated} / {total}

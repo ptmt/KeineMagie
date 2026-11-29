@@ -59,10 +59,15 @@ struct MainTabsView: View {
         }
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            var feedRefreshPolls = 0
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(3)) } catch { return }
                 guard model.session.phase == .signedIn else { return }
-                if model.podcasts.jobs.contains(where: \.active) { await model.refreshPodcasts() }
+                let feedPending = model.podcasts.subscriptions.contains(where: \.refreshing)
+                if !feedPending { feedRefreshPolls = 0 }
+                let pollFeed = feedPending && feedRefreshPolls < 20
+                if pollFeed { feedRefreshPolls += 1 }
+                if model.podcasts.jobs.contains(where: \.active) || pollFeed { await model.refreshPodcasts() }
             }
         }
         .sheet(isPresented: $showCoachProfile) { LearningProfileView() }

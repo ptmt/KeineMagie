@@ -33,23 +33,24 @@ type errorResponse struct {
 }
 
 type serverConfig struct {
-	dictationSpeech func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
-	provider        *providerService
-	authPath        string
-	appleClientID   string
-	appleHTTPClient *http.Client
-	auth            *appleAuth
-	textModel       string
-	historyPath     string
-	apiKey          string
-	baseURL         string
-	model           string
-	voice           string
-	format          string
-	cacheDir        string
-	authToken       string
-	maxChars        int
-	httpClient      *http.Client
+	podcastFeedContext context.Context                                                      // Runtime lifecycle; handler-only tests/embeds do not start a scheduler.
+	dictationSpeech    func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
+	provider           *providerService
+	authPath           string
+	appleClientID      string
+	appleHTTPClient    *http.Client
+	auth               *appleAuth
+	textModel          string
+	historyPath        string
+	apiKey             string
+	baseURL            string
+	model              string
+	voice              string
+	format             string
+	cacheDir           string
+	authToken          string
+	maxChars           int
+	httpClient         *http.Client
 }
 
 func main() {
@@ -67,6 +68,9 @@ func main() {
 		os.Exit(1)
 	}
 
+	feedContext, stopFeedScheduler := context.WithCancel(context.Background())
+	defer stopFeedScheduler()
+	cfg.podcastFeedContext = feedContext
 	mux, err := newHandler(cfg)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "history error: %v\n", err)
@@ -83,6 +87,7 @@ func main() {
 		// No WriteTimeout: upstream inference/streaming may outlive body reads.
 	}
 	if err := server.ListenAndServe(); err != nil {
+		stopFeedScheduler()
 		fmt.Fprintf(os.Stderr, "server error: %v\n", err)
 		os.Exit(1)
 	}

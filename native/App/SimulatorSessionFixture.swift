@@ -44,6 +44,7 @@ actor SimulatorSessionFixture {
     private var dictationHistoryReads = 0
     private var profileLevels: [String: String] = [:]
     private var podcastRefreshed = false
+    private var podcastRefreshPendingUntil: Date?
     private var overviewState = "transcribing"
     private var preparedJob: [String: Any]?
     private var prepareRequests = 0
@@ -66,7 +67,11 @@ actor SimulatorSessionFixture {
     }
     private let mode: String
     private func podcastFeed() -> [String: Any] {
-        ["id": "synthetic-feed-000000001", "url": "https://audio.example/feed.xml", "title": "Synthetic language podcast", "artwork_url": "https://audio.example/cover.png?v=5", "latest_episode_title": "Synthetic latest episode", "episodes": [["id": "episode-one", "title": podcastRefreshed ? "Synthetic refreshed episode" : "Synthetic episode one", "url": "https://audio.example/episode.mp3", "published": "2026-11-10"]]]
+        var episodes: [[String: Any]] = [["id": "episode-one", "title": "Synthetic episode one", "url": "https://audio.example/episode.mp3", "published": "2026-11-10"]]
+        if podcastRefreshed {
+            episodes.insert(["id": "episode-new", "title": "Synthetic refreshed episode", "url": "https://audio.example/new.mp3", "published": "2026-11-29"], at: 0)
+        }
+        return ["id": "synthetic-feed-000000001", "url": "https://audio.example/feed.xml", "title": "Synthetic language podcast", "artwork_url": "https://audio.example/cover.png?v=5", "latest_episode_title": "Synthetic latest episode", "refreshed_at": podcastRefreshed ? "2026-11-29T12:00:00Z" : "2026-11-28T12:00:00Z", "refreshing": podcastRefreshPendingUntil != nil, "episodes": episodes]
     }
     private var historyItems: [[String: Any]] = (1...4).map { index in
         ["id": "synthetic-history-\(index)", "created_at": "2026-11-10T12:00:00Z", "text": "Synthetic history \(index)", "source_language": "de", "target_language": "ru", "translation": "Синтетический перевод \(index)", "favorite": false, "idioms": [], "patterns": [], "vocabulary": []]
@@ -164,6 +169,17 @@ actor SimulatorSessionFixture {
         if mode.hasPrefix("translation-geometry"), request.url?.path == "/v1/provider" {
             try await Task.sleep(for: .seconds(12))
             if mode == "translation-geometry-error" { return AuthResponse(data: Data(), status: 503) }
+        }
+        if request.url?.path == "/v1/podcasts/subscriptions/refresh" {
+            guard request.httpMethod == "POST" else { return AuthResponse(data: Data(), status: 405) }
+            if mode == "podcast-refresh-coalesced" {
+                podcastRefreshPendingUntil = Date().addingTimeInterval(12)
+                return AuthResponse(data: Data(#"{"failed":0,"pending":1}"#.utf8), status: 200)
+            }
+            try await Task.sleep(for: .seconds(2))
+            if mode == "podcast-refresh-failure" { return AuthResponse(data: Data(), status: 502) }
+            podcastRefreshed = true
+            return AuthResponse(data: Data(#"{"failed":0,"pending":0}"#.utf8), status: 200)
         }
         if mode == "podcast-overview-actions", let path = request.url?.path, path.hasPrefix("/v1/podcasts/synthetic-overview-job-0/") {
             guard request.httpMethod == "POST" else { return AuthResponse(data: Data(), status: 405) }
@@ -477,9 +493,13 @@ actor SimulatorSessionFixture {
             }
             return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["items": items, "worker_available": true]), status: 200)
         case "/v1/podcasts/subscriptions":
+            if let until = podcastRefreshPendingUntil, until <= Date() {
+                podcastRefreshPendingUntil = nil
+                podcastRefreshed = true
+            }
             let feed = podcastFeed()
             if request.httpMethod == "POST" { return AuthResponse(data: try JSONSerialization.data(withJSONObject: feed), status: 200) }
-            let items = ["podcast-populated", "podcast-refresh-failure", "delayed-populated", "podcast-prepare", "cache-populated"].contains(mode) ? [feed] : []
+            let items = ["podcast-populated", "podcast-refresh-coalesced", "podcast-refresh-failure", "delayed-populated", "podcast-prepare", "cache-populated"].contains(mode) ? [feed] : []
             return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["items": items]), status: 200)
         case "/v1/podcasts/subscriptions/synthetic-feed-000000001/refresh":
             try await Task.sleep(for: .milliseconds(700))

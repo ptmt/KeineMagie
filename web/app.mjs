@@ -814,6 +814,10 @@ function mountPodcasts({api, account, unauthorized}) {
     button.onclick=async event=>{if(run!==ownerRun||checking||!session?.user?.id)return;const target=event.currentTarget;target.disabled=true;try{await fn();}catch(error){if(run===ownerRun&&error.name!=='AbortError'){library.state.error=podcastError(error);render();}}finally{if(run===ownerRun)target.disabled=false;}}; return button;
   }
   function link(text,hash) { const a=node('a',text==='← Podcasts'?t(text):text); a.href=hash; return a; }
+  function refreshStamp(feed) {
+    const date = new Date(feed.refreshed_at);
+    return Number.isFinite(date.valueOf()) && date.getUTCFullYear() > 1970 ? t('Aktualisiert {time}', {time: date.toLocaleString(getInterfaceLanguage(), {dateStyle:'short', timeStyle:'short'})}) : '';
+  }
   function cover(feed) {
     const box=node('span',undefined,'podcast-cover'); box.setAttribute('aria-hidden','true');
     box.textContent=(feed.title||'P').slice(0,1);
@@ -871,7 +875,7 @@ function mountPodcasts({api, account, unauthorized}) {
   }
   function renderBody(content) {
     const s=library.state;
-    const signature=JSON.stringify([session?.user?.id,checking,identityError,config?.apple_available,s.phase,s.error,s.worker,s.route,s.feeds,s.jobs,[...s.pending],resolvedPermalink,resolving,getInterfaceLanguage(),!!episodeView]);
+    const signature=JSON.stringify([session?.user?.id,checking,identityError,config?.apple_available,s.phase,s.error,s.refreshError,s.refreshing,s.worker,s.route,s.feeds,s.jobs,[...s.pending],resolvedPermalink,resolving,getInterfaceLanguage(),!!episodeView]);
     if(signature===renderSignature){content.dataset.skipped="true";return;}
     renderSignature=signature;
     const selectedJob=s.route.kind==='job'&&s.jobs.find(j=>j.id===s.route.id);
@@ -880,14 +884,14 @@ function mountPodcasts({api, account, unauthorized}) {
     unbindInterfaceText($('podcast-notice'));
     const feedTitle=s.route.kind==='feed'&&s.feeds.find(feed=>feed.id===s.route.id)?.title;
     unbindInterfaceText($('podcasts-title'));$('podcasts-title').textContent=feedTitle||t('Podcasts');
-    bindInterfaceText($('podcast-reload'),'Liste aktualisieren');
+    bindInterfaceText($('podcast-reload'),'Aktualisieren');
     $('podcast-reload').hidden=s.route.kind==='feed';
     $('podcast-add').disabled=checking||!session?.user?.id;
-    $('podcast-reload').disabled=checking||(!session?.user?.id&&!identityError)||s.phase==='loading';
+    $('podcast-reload').disabled=checking||(!session?.user?.id&&!identityError)||s.phase==='loading'||s.refreshing;
     $('podcast-signin').hidden=checking||!!session?.user?.id||config?.apple_available!==true;
-    $('podcast-notice').classList.toggle('error-text',!!s.error);
-    $('podcast-notice').textContent=t(checking?'Sitzung wird geprüft …':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):s.error||(!selectedJob&&['idle','loading'].includes(s.phase)?'Podcasts werden geladen …':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
-    content.setAttribute('aria-busy',String(s.phase==='loading'));
+    $('podcast-notice').classList.toggle('error-text',!!(s.error||s.refreshError));
+    $('podcast-notice').textContent=t(checking?'Sitzung wird geprüft …':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):s.error||s.refreshError||((s.refreshing||s.feeds.some(f=>f.refreshing))?'Feeds werden aktualisiert …':'')||(!selectedJob&&['idle','loading'].includes(s.phase)?'Podcasts werden geladen …':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
+    content.setAttribute('aria-busy',String(s.phase==='loading'||s.refreshing));
     if(checking||!session?.user?.id)return;
     if(['idle','loading'].includes(s.phase)&&!selectedJob){for(let i=0;i<3;i++)content.append(node('div',undefined,'podcast-skeleton'));return;}
     if(s.phase==='error')return;
@@ -901,9 +905,11 @@ function mountPodcasts({api, account, unauthorized}) {
       const bar=node('div',undefined,'podcast-actions podcast-feed-controls');
       const direction=node('select');direction.setAttribute('aria-label',t('Podcast-Sprachrichtung'));for(const [value,label] of [['de','de → ru'],['ru','ru → de']]){const option=node('option',label);option.value=value;direction.append(option);}direction.value=source;direction.disabled=checking;direction.onchange=()=>source=direction.value;
       const directionLabel=node('label',t('Sprachrichtung'),'podcast-direction');directionLabel.append(direction);bar.append(directionLabel);
-      const refresh=action('Feed aktualisieren',async()=>{await library.refresh(feed.id);await library.load();});
+      const refresh=action('Aktualisieren',async()=>{await library.refreshAll(feed.id);},s.refreshing);
       const remove=action('Abo entfernen',async()=>{if(!confirm(t('„{title}“ wirklich nicht mehr abonnieren? Vorbereitete Folgen werden nicht gelöscht.',{title:feed.title})))return;await library.unsubscribe(feed.id);await library.load();location.hash='#podcasts';});remove.classList.add('destructive-action');
-      const menu=overflow(t('Podcast-Aktionen'),[refresh,remove],`feed-actions:${feed.id}`);menu.dataset.feedActions='';bar.append(menu);header.append(cover(feed),bar);content.append(header);
+      const menu=overflow(t('Podcast-Aktionen'),[remove],`feed-actions:${feed.id}`);menu.dataset.feedActions='';bar.append(refresh,menu);header.append(cover(feed),bar);content.append(header);
+      if(refreshStamp(feed))content.append(node('small',refreshStamp(feed),'muted'));
+      if(feed.refresh_error)content.append(node('p',t('Feed konnte nicht aktualisiert werden.'),'error-text'));
       content.append(node('p',t('Vorbereiten startet Transkription und Übersetzung über dein Konto.'),'muted podcast-prepare-help'));
       if(!feed.episodes?.length)content.append(node('p',t('Dieser Feed enthält noch keine verfügbaren Folgen.'),'muted'));
       else if(route.episodeID&&!feed.episodes.some(episode=>episode.id===route.episodeID))content.append(node('p',t('Dieser Podcast ist nicht mehr verfügbar.'),'error-text'));
@@ -926,7 +932,7 @@ function mountPodcasts({api, account, unauthorized}) {
     for(const feed of s.feeds){
       const li=node('li',undefined,'podcast-overview');li.dataset.key=feed.id;
       const header=node('div',undefined,'podcast-overview-header'),a=link('',podcastRoute('feed',feed.id));a.className='podcast-feed';
-      const text=node('span');text.append(node('strong',feed.title||'Podcast'));if(feed.author)text.append(node('small',feed.author,'muted'));
+      const text=node('span');text.append(node('strong',feed.title||'Podcast'));if(feed.author)text.append(node('small',feed.author,'muted'));if(refreshStamp(feed))text.append(node('small',refreshStamp(feed),'muted'));if(feed.refresh_error)text.append(node('small',t('Feed konnte nicht aktualisiert werden.'),'error-text'));
       a.append(cover(feed),text);const all=link(t('Alle Folgen'),podcastRoute('feed',feed.id));all.className='podcast-all-episodes';all.setAttribute('aria-label',`${t('Alle Folgen')} · ${feed.title||'Podcast'}`);header.append(a,all);li.append(header);
       if(Array.isArray(feed.episodes)){
         const episodes=node('ul',undefined,'podcast-list podcast-overview-episodes');
@@ -944,7 +950,7 @@ function mountPodcasts({api, account, unauthorized}) {
   $('podcast-close').onclick=close;$('podcast-dialog').addEventListener('cancel',close);
   $('podcast-mode').onchange=()=>{const episode=$('podcast-mode').value==='episode';$('podcast-import-language').hidden=!episode;bindInterfaceText($('podcast-submit'),episode?'Vorbereiten':'Abonnieren');bindInterfaceText($('podcast-add-help'),episode?'Öffentliche Folge mit direktem Audio. Startet Transkription und Übersetzung über dein Konto.':'Ein RSS-/Atom-Feed oder eine öffentliche Podcast-Seite. Ein Abo startet keine KI-Verarbeitung.');};
   $('podcast-form').onsubmit=async event=>{event.preventDefault();if(checking||!session?.user?.id||$('podcast-submit').disabled)return;const run=ownerRun,dialog=dialogRun; $('podcast-submit').disabled=true;try{const episode=$('podcast-mode').value==='episode';const value=await (episode?library.importURL($('podcast-url').value,$('podcast-source').value):library.subscribe($('podcast-url').value));if(run!==ownerRun)return;if(episode)await library.detail(value.id);await library.load();if(run!==ownerRun||dialog!==dialogRun)return;close();location.hash=podcastRoute(episode?'job':'feed',value.id);}catch(error){if(run===ownerRun&&dialog===dialogRun)bindInterfaceText($('podcast-add-error'),podcastError(error));}finally{if(run===ownerRun&&dialog===dialogRun)$('podcast-submit').disabled=false;}};
-  $('podcast-reload').onclick=async()=>{if(identityError)return restore();if(library.state.route.kind==='job'&&resolvedPermalink){await library.detail(library.state.route.id);return;}await openRoute(location.hash);};
+  $('podcast-reload').onclick=async()=>{if(identityError)return restore();if(library.state.route.kind==='job'&&resolvedPermalink){await library.detail(library.state.route.id);return;}await library.refreshAll();};
   $('podcast-signin').onclick=openAppleSignIn;
   return {library,
     identity(value,options={}) {if(session?.user?.id!==value?.user?.id){ownerRun++;close();source='de';resolvedPermalink=null;resolving=null;routeFlight=null;routeKey=null;}session=value;episodeView?.identity(value);checking=!!options.checking&&!value?.user?.id;identityError=options.error||(options.checking?'Sitzung wird im Hintergrund geprüft …':'');config=options.config;library.identity(value);if(checking)library.pause();render();},

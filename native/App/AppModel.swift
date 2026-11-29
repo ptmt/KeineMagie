@@ -108,6 +108,17 @@ final class AppModel {
         })
         if !Task.isCancelled, version == session.generation { await persistPodcasts() }
     }
+    func refreshPodcastFeeds() async {
+        guard session.canWrite else { return }
+        let version = session.generation
+        guard let client = try? podcastAPI() else { return }
+        await podcasts.refreshFeeds(client: client, current: {
+            self.session.canWrite && self.session.generation == version
+        }, unauthorized: {
+            self.session.rejectUnauthorized(); self.resetSessionContent()
+        })
+        if version == session.generation { await persistPodcasts() }
+    }
     private func persistPodcasts() async {
         guard let data = try? JSONEncoder().encode(PodcastSnapshot(jobs: podcasts.jobs, subscriptions: podcasts.subscriptions)) else { return }
         await persist(data, dataset: "podcasts")

@@ -1,6 +1,34 @@
 import XCTest
 
 final class PodcastUITests: XCTestCase {
+    @MainActor func testKM002PullRefreshPendingSuccessAndFailure() {
+        for mode in ["podcast-populated", "podcast-refresh-coalesced", "podcast-refresh-failure"] {
+            let app = XCUIApplication()
+            app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = mode
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            app.launch()
+            app.tabBars.buttons["Podcasts"].tap()
+            XCTAssertTrue(app.staticTexts["Synthetic episode one"].waitForExistence(timeout: 10))
+            let list = app.collectionViews.firstMatch
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
+                .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+            // XCTest waits for native refresh-control animations to become idle.
+            // Observe server-coalesced pending after the gesture returns, not a vanished spinner.
+            if mode == "podcast-refresh-coalesced" {
+                XCTAssertTrue(app.descendants(matching: .any)["podcast.refresh.pending"].firstMatch.waitForExistence(timeout: 3))
+                let pending = XCTAttachment(screenshot: app.screenshot()); pending.name = "km002-coalesced-pending"; pending.lifetime = .keepAlways; add(pending)
+            }
+            if mode != "podcast-refresh-failure" {
+                XCTAssertTrue(app.staticTexts["Synthetic refreshed episode"].waitForExistence(timeout: 20))
+                XCTAssertTrue(app.staticTexts["Synthetic episode one"].exists)
+            } else {
+                XCTAssertTrue(app.staticTexts["podcast.refresh.error"].waitForExistence(timeout: 8))
+                XCTAssertTrue(app.staticTexts["Synthetic episode one"].exists)
+            }
+            let result = XCTAttachment(screenshot: app.screenshot()); result.name = "km002-" + mode + "-result"; result.lifetime = .keepAlways; add(result)
+            app.terminate()
+        }
+    }
     @MainActor private func launch(_ mode: String = "podcast-populated") -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = mode
