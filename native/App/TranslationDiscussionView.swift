@@ -14,6 +14,9 @@ struct TranslationDiscussionView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    if let selection = model.selectionContext {
+                        Text(verbatim: selection.text).font(.headline).textSelection(.enabled).accessibilityIdentifier("selection-quote")
+                    }
                     if let record = model.discussionRecord {
                         DisclosureGroup {
                             Text(verbatim: model.discussionSource).foregroundStyle(.secondary)
@@ -45,7 +48,7 @@ struct TranslationDiscussionView: View {
                                                 Button(LocalizedStringKey(paired ? "followup.useBoth" : "followup.use")) {
                                                     model.applyTranslationProposal(turn)
                                                 }.frame(minHeight: 44).buttonStyle(.borderless)
-                                                    .disabled(model.followupPending || !model.session.canWrite)
+                                                    .disabled(!model.canApplyTranslationProposal(turn))
                                                     .accessibilityIdentifier("followup-apply")
                                             }
                                         }.padding(.top, 8)
@@ -68,17 +71,18 @@ struct TranslationDiscussionView: View {
                         Text("followup.limit").font(.footnote).foregroundStyle(.secondary)
                     } else {
                         HStack(alignment: .bottom, spacing: 8) {
-                            TextField("followup.prompt", text: $model.followupQuestion, axis: .vertical)
+                            TextField(model.selectionContext == nil ? AppL10n.text("followup.prompt") : selectionCopy(locale)[1], text: Binding(get: { model.selectionContext == nil ? model.followupQuestion : model.selectionQuestion }, set: { if model.selectionContext == nil { model.followupQuestion = $0 } else { model.selectionQuestion = $0 } }), axis: .vertical)
                                 .lineLimit(1...5).focused($composerFocused)
                                 .padding(10).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 12))
-                                .accessibilityIdentifier("followup-question")
+                                .accessibilityIdentifier(model.selectionContext == nil ? "followup-question" : "selection-question")
                             Button {
-                                model.beginTranslationFollowup(locale: locale.language.languageCode?.identifier ?? "en")
+                                if model.selectionContext == nil { model.beginTranslationFollowup(locale: locale.language.languageCode?.identifier ?? "en") }
+                                else { model.beginSelectionFollowup(locale: locale.language.languageCode?.identifier ?? "en") }
                             } label: {
                                 Image(systemName: model.followupPending ? "ellipsis" : "arrow.up.circle.fill")
                                     .font(.title2).frame(width: 44, height: 44).contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityLabel("followup.send").accessibilityIdentifier("followup-send")
-                                .disabled(!model.session.canWrite || model.followupPending || model.followupQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.followupQuestion.unicodeScalars.count > 2000 || model.discussionSource.unicodeScalars.count > 8000 || model.discussionTranslation.unicodeScalars.count > 8000)
+                                .disabled(!model.session.canWrite || model.followupPending || (model.selectionContext == nil ? model.followupQuestion : model.selectionQuestion).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (model.selectionContext == nil ? model.followupQuestion : model.selectionQuestion).unicodeScalars.count > 2000 || model.discussionSource.unicodeScalars.count > 8000 || model.discussionTranslation.unicodeScalars.count > 8000)
                         }
                         if model.followupQuestion.unicodeScalars.count >= 1800 {
                             Text(verbatim: "\(model.followupQuestion.unicodeScalars.count) / 2,000").font(.caption).foregroundStyle(.secondary)

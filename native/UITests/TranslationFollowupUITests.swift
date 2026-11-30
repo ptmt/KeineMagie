@@ -51,6 +51,25 @@ final class TranslationFollowupUITests: XCTestCase {
         reveal(button, in: app)
         button.tap()
     }
+    @MainActor func testSelectionMenuOpensWithoutSendingAndExplicitSendPreviews() {
+        let app = launch(); translate(app)
+        app.buttons["followup-done"].tap()
+        let output = app.descendants(matching: .any).matching(identifier: "translation-result-text").firstMatch
+        reveal(output, in: app)
+        output.doubleTap()
+        let action = app.menuItems["Clarify selection"]
+        XCTAssertTrue(action.waitForExistence(timeout: 5))
+        action.tap()
+        let question = app.textFields["selection-question"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["followup-answer"].exists)
+        capture(app, "selection-question-keyboard")
+        question.typeText("Why this word?")
+        app.buttons["followup-send"].tap()
+        XCTAssertTrue(app.staticTexts["followup-answer"].waitForExistence(timeout: 12))
+        capture(app, "selection-answer-before-apply")
+    }
+
     @MainActor func testCompactKeyboardSendPreviewAndApplyPair() {
         let app = launch(); translate(app)
         let input = app.textFields["followup-question"]
@@ -106,8 +125,12 @@ final class TranslationFollowupUITests: XCTestCase {
     }
     @MainActor func testRussianDarkAccessibilityComposer() {
         let app = launch("translation-followup-accessibility", locale: "ru", large: true)
-        app.swipeUp(); app.swipeUp()
         let open = app.buttons["history-clarify-followup-synthetic"]
+        for _ in 0..<20 {
+            if open.exists && open.isHittable && open.frame.maxY < app.buttons["translator-submit"].frame.minY - 8 { break }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.50))
+            start.press(forDuration: 0.15, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.2)))
+        }
         XCTAssertTrue(open.waitForExistence(timeout: 5)); open.tap()
         let input = app.textFields["followup-question"]
         XCTAssertTrue(input.waitForExistence(timeout: 5)); input.typeText("Context")

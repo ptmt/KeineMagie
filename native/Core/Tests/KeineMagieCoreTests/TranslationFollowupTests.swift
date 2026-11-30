@@ -2,6 +2,28 @@ import Foundation
 import Testing
 @testable import KeineMagieCore
 
+@Test func selectionFollowupPreservesStructuredOccurrenceAndRejectsSplitSurrogate() throws {
+    let body = #"{"history_id":"saved","request_id":"r","question":"Why?","locale":"en","expected_turns":0,"current_source":"лук лук","current_translation":"😀 bow bow","selection":{"field":"translation","unit":"UTF-16","start":7,"end":10,"text":"bow"}}"#
+    let input = try JSONDecoder().decode(TranslationFollowupInput.self, from: Data(body.utf8))
+    let wire = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any])
+    #expect(wire["selection"] != nil)
+    #expect(input.isValid)
+    let split = body.replacingOccurrences(of: #""start":7,"end":10,"text":"bow""#, with: #""start":0,"end":1,"text":"😀""#)
+    #expect(try !JSONDecoder().decode(TranslationFollowupInput.self, from: Data(split.utf8)).isValid)
+}
+
+@Test func selectionContextUsesExactUTF16NotCanonicalEquivalence() throws {
+    let source = "e\u{301}\u{323}", normalized = "e\u{323}\u{301}"
+    #expect(source == normalized)
+    let a = try #require(TranslationSelection(start: 0, end: 3, source: "s", translation: source))
+    let b = try #require(TranslationSelection(start: 0, end: 3, source: "s", translation: normalized))
+    #expect(a != b)
+    let first = TranslationFollowupInput(historyID: "saved", question: "Why?", locale: "en", expectedTurns: 0, currentSource: source, currentTranslation: "bow", selection: TranslationSelection(start: 0, end: 3, source: source, translation: "bow"))
+    let changed = TranslationFollowupInput(historyID: "saved", question: "Why?", locale: "en", expectedTurns: 0, currentSource: normalized, currentTranslation: "bow", selection: first.selection)
+    #expect(first.matchesSelectionContext(first))
+    #expect(!first.matchesSelectionContext(changed))
+}
+
 @Test func followupActualGoWire() throws {
     guard let path = ProcessInfo.processInfo.environment["KM_NATIVE_FOLLOWUP_WIRE"] else { return }
     let records = try APIJSON.decoder().decode([TranslationRecord].self, from: Data(contentsOf: URL(fileURLWithPath: path)))

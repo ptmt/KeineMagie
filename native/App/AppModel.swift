@@ -664,6 +664,37 @@ final class AppModel {
     private var discussionDrafts: [String: TranslationDiscussionDraft] = [:]
     private var discussionHydratedGeneration: Int?
     private var followupEpoch = 0
+    private var selectionEditEpoch = 0
+    private var selectionCapture: (generation: Int, epoch: Int, history: String, turns: Int, source: String, translation: String, selection: TranslationSelection)?
+    private var selectionProposalEpochs: [String: Int] = [:]
+    var selectionContext: TranslationSelection? { selectionCapture?.selection }
+    var selectionQuestion: String {
+        get { discussionID.flatMap { discussionDrafts[$0]?.selectionQuestion } ?? "" }
+        set {
+            guard let id = discussionID else { return }
+            var entry = discussionDrafts[id] ?? TranslationDiscussionDraft()
+            entry.selectionQuestion = newValue; discussionDrafts[id] = entry
+            _ = persistTranslationDiscussions()
+        }
+    }
+    func invalidateTranslationSelection() { selectionEditEpoch += 1; selectionCapture = nil }
+    func openTranslationSelection(_ record: TranslationRecord, start: Int, end: Int) {
+        guard !followupPending, session.canWrite else { return }
+        openTranslationDiscussion(record)
+        guard discussionID == record.id, let selection = TranslationSelection(start: start, end: end, source: discussionSource, translation: discussionTranslation) else { return }
+        selectionCapture = (session.generation, selectionEditEpoch, record.id, record.followups.count, discussionSource, discussionTranslation, selection)
+    }
+    @discardableResult func beginSelectionFollowup(locale: String) -> Task<Void, Never>? {
+        guard let capture = selectionCapture, capture.generation == session.generation, capture.epoch == selectionEditEpoch,
+              capture.history == discussionID, capture.turns == discussionRecord?.followups.count,
+              Array(capture.source.utf16) == Array(discussionSource.utf16), Array(capture.translation.utf16) == Array(discussionTranslation.utf16) else { return nil }
+        return beginTranslationFollowup(locale: locale, selection: capture.selection)
+    }
+    func canApplyTranslationProposal(_ turn: TranslationFollowup) -> Bool {
+        guard !followupPending, session.canWrite, discussionRecord?.followups.contains(where: { $0.id == turn.id }) == true else { return false }
+        guard turn.selection != nil else { return true }
+        return selectionProposalEpochs[turn.id] == selectionEditEpoch && Array((turn.currentSource ?? "").utf16) == Array(discussionSource.utf16) && Array((turn.currentTranslation ?? "").utf16) == Array(discussionTranslation.utf16)
+    }
     private var followupTask: Task<Void, Never>?
     private(set) var followupPending = false
     private(set) var followupError: String?
@@ -700,10 +731,13 @@ final class AppModel {
     }
     func openTranslationDiscussion(_ record: TranslationRecord) {
         guard session.phase == .signedIn, history.contains(where: { $0.id == record.id }) else { return }
+        invalidateTranslationSelection()
         if discussionID != record.id { closeTranslationDiscussion() }
+        for turn in record.followups { selectionProposalEpochs[turn.id] = selectionEditEpoch }
         discussionID = record.id; discussionPresented = true; followupError = nil; appliedProposalID = nil
     }
     func closeTranslationDiscussion() {
+        invalidateTranslationSelection()
         followupEpoch += 1; followupTask?.cancel(); followupTask = nil
         followupPending = false; discussionPresented = false
     }
@@ -729,13 +763,13 @@ final class AppModel {
             catch { return false }
         }
     }
-    @discardableResult func beginTranslationFollowup(locale: String) -> Task<Void, Never>? {
+    @discardableResult func beginTranslationFollowup(locale: String, selection: TranslationSelection? = nil) -> Task<Void, Never>? {
         guard !followupPending, session.canWrite, let owner = session.user?.id, let record = discussionRecord,
               !historyBusy(record.id), record.followups.count < 6 else { return nil }
-        let question = followupQuestion
-        let candidate = TranslationFollowupInput(historyID: record.id, question: question, locale: locale, expectedTurns: record.followups.count, currentSource: discussionSource, currentTranslation: discussionTranslation)
+        let question = selection == nil ? followupQuestion : selectionQuestion
+        let candidate = TranslationFollowupInput(historyID: record.id, question: question, locale: locale, expectedTurns: record.followups.count, currentSource: discussionSource, currentTranslation: discussionTranslation, selection: selection)
         guard candidate.isValid else { followupError = "followup.draftLimit"; return nil }
-        let version = session.generation, epoch = followupEpoch
+        let version = session.generation, epoch = followupEpoch, editEpoch = selectionEditEpoch
         followupPending = true; followupError = nil
         let task = Task { [self] in
             @MainActor func current() -> Bool { !Task.isCancelled && version == session.generation && epoch == followupEpoch && session.phase == .signedIn && owner == session.user?.id && discussionID == record.id && history.contains(where: { $0.id == record.id }) }
@@ -744,18 +778,28 @@ final class AppModel {
             guard current() else { return }
             // A retained request is retried exactly, even if the working pair changed.
             // Editing the question explicitly authorizes a distinct new question.
-            let prior = discussionDrafts[record.id]?.request
-            let request = prior?.question == question ? prior! : candidate
-            discussionDrafts[record.id] = TranslationDiscussionDraft(question: question, request: request)
+            let prior = selection == nil ? discussionDrafts[record.id]?.request : discussionDrafts[record.id]?.selectionRequest
+            let sameSelection = prior?.matchesSelectionContext(candidate) == true
+            let request = prior?.question == question && (selection == nil || sameSelection) ? prior! : candidate
+            var entry = discussionDrafts[record.id] ?? TranslationDiscussionDraft()
+            if selection == nil { entry.question = question; entry.request = request }
+            else { entry.selectionQuestion = question; entry.selectionRequest = request }
+            discussionDrafts[record.id] = entry
             guard await persistTranslationDiscussions().value else { if current() { followupError = "followup.storage" }; return }
             guard current(), session.canWrite else { return }
             do {
                 let updated = try await api().translationFollowup(request, original: record, owner: owner)
                 guard current() else { return }
                 historyState.insert(updated)
+                if selection != nil { selectionProposalEpochs[request.requestID] = editEpoch }
                 if result?.id == record.id { result = updated }
-                if discussionDrafts[record.id]?.question == question { discussionDrafts[record.id]?.question = "" }
-                discussionDrafts[record.id]?.request = nil
+                if selection == nil {
+                    if discussionDrafts[record.id]?.question == question { discussionDrafts[record.id]?.question = "" }
+                    discussionDrafts[record.id]?.request = nil
+                } else {
+                    discussionDrafts[record.id]?.selectionQuestion = nil; discussionDrafts[record.id]?.selectionRequest = nil
+                    selectionCapture = nil
+                }
                 await persistHistory()
                 guard current() else { return }
                 _ = await persistTranslationDiscussions().value
@@ -775,7 +819,7 @@ final class AppModel {
         return task
     }
     func applyTranslationProposal(_ turn: TranslationFollowup) {
-        guard !followupPending, session.canWrite, let record = discussionRecord,
+        guard canApplyTranslationProposal(turn), let record = discussionRecord,
               let saved = record.followups.first(where: { $0.id == turn.id }), let translation = saved.revisedText else { return }
         // A proposal is always an atomic pair, including legacy translation-only turns.
         draft = saved.proposalSource(original: record.text)
@@ -851,11 +895,11 @@ final class AppModel {
     }
     var draft: String {
         get { outbox.draft }
-        set { loadTranslationOutbox(); outbox.draft = newValue; _ = saveTranslationOutbox() }
+        set { invalidateTranslationSelection(); loadTranslationOutbox(); outbox.draft = newValue; _ = saveTranslationOutbox() }
     }
     var direction: TranslationDirection {
         get { outbox.direction }
-        set { loadTranslationOutbox(); outbox.direction = newValue; _ = saveTranslationOutbox() }
+        set { invalidateTranslationSelection(); loadTranslationOutbox(); outbox.direction = newValue; _ = saveTranslationOutbox() }
     }
     func loadTranslationOutbox() {
         let owner = session.phase == .signedIn ? session.user?.id : nil

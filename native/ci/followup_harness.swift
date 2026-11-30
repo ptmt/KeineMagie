@@ -3,6 +3,31 @@ import Testing
 import KeineMagieCore
 @testable import Lifecycle
 
+@Test @MainActor func selectionExplicitSendAndEditUndoFence() async throws {
+    let gate = FollowupGate(); let model = await followupFixture(gate)
+    model.followupQuestion = "generic draft"
+    let record = try #require(model.discussionRecord)
+    model.openTranslationSelection(record, start: 0, end: 4)
+    #expect(gate.requests.isEmpty)
+    #expect(model.selectionContext?.text == "Frag")
+    model.selectionQuestion = "Why this part?"
+    model.draft = "edit"; model.draft = ""
+    #expect(model.beginSelectionFollowup(locale: "en") == nil)
+    model.openTranslationSelection(record, start: 0, end: 4)
+    model.selectionQuestion = "Why this part?"
+    await model.beginSelectionFollowup(locale: "en")?.value
+    #expect(gate.requests.count == 1)
+    let body = try JSONDecoder().decode(TranslationFollowupInput.self, from: gate.requests[0].httpBody!)
+    #expect(body.question == "Why this part?")
+    #expect(body.selection?.text == "Frag")
+    #expect(model.followupQuestion == "generic draft")
+    let turn = try #require(model.discussionRecord?.followups.first)
+    #expect(model.canApplyTranslationProposal(turn))
+    model.draft = "newer draft"
+    model.applyTranslationProposal(turn)
+    #expect(model.draft == "newer draft")
+}
+
 @MainActor final class FollowupGate {
     var owner = "followup-owner"
     var requests: [URLRequest] = []
@@ -25,6 +50,11 @@ import KeineMagieCore
         if status != 201 { return AuthResponse(data: Data(), status: status) }
         var record = try JSONSerialization.jsonObject(with: Data((body.historyID == "saved-other" ? second : original).utf8)) as! [String: Any]
         record["followups"] = [["request_id": body.requestID, "question": body.question, "answer": "Short explanation", "current_source": body.currentSource, "current_translation": body.currentTranslation, "revised_text": "Ich habe einen Termin.", "revised_source_text": revisedSource as Any? ?? NSNull(), "created_at": "2026-11-16T12:01:00Z"]]
+        if let selection = body.selection {
+            var turns = record["followups"] as! [[String: Any]]
+            turns[0]["selection"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
+            record["followups"] = turns
+        }
         return AuthResponse(data: try JSONSerialization.data(withJSONObject: record), status: 201)
     }
 }

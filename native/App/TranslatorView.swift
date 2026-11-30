@@ -73,7 +73,7 @@ struct TranslatorView: View {
                     .accessibilityIdentifier("translator-input-container")
                 Divider().accessibilityHidden(true)
                 // Same surface and stable footprint; keep the last output readable.
-                TranslationResultView(text: model.displayedTranslation, pending: model.translationPending, clarify: resultClarification)
+                TranslationResultView(text: model.displayedTranslation, pending: model.translationPending, clarify: resultClarification, clarifySelection: resultSelectionClarification)
                 if model.outboxStorageError { Text("outbox.storage").foregroundStyle(.red).accessibilityIdentifier("outbox-storage-error") }
                 if let error = model.translatorError { ErrorNotice(text: error) }
                 Spacer(minLength: 0)
@@ -225,6 +225,14 @@ struct TranslatorView: View {
         guard let result = model.result, model.history.contains(where: { $0.id == result.id }) else { return nil }
         return { model.openTranslationDiscussion(result) }
     }
+    private var resultSelectionClarification: ((NSRange) -> Void)? {
+        guard let result = model.result, model.history.contains(where: { $0.id == result.id }) else { return nil }
+        let generation = model.session.generation
+        return { range in
+            guard model.session.generation == generation, model.result?.id == result.id else { return }
+            model.openTranslationSelection(result, start: range.location, end: NSMaxRange(range))
+        }
+    }
 }
 
 struct PendingTranslationsView: View {
@@ -332,9 +340,11 @@ private struct TranslationPendingPanel: View {
 }
 
 private struct TranslationResultView: View {
+    @Environment(\.locale) private var locale
     let text: String
     var pending = false
     var clarify: (() -> Void)?
+    var clarifySelection: ((NSRange) -> Void)?
     @State private var copied = false
     @State private var confirmationID = UUID()
     @State private var pasteboardCheck = ""
@@ -342,7 +352,7 @@ private struct TranslationResultView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
         HStack(alignment: .top, spacing: 8) {
-            Text(verbatim: text).font(.title3).textSelection(.enabled)
+            TranslationSelectableText(text: text, actionTitle: selectionCopy(locale)[0], clarify: pending ? nil : clarifySelection)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("translation-result-text")
             // Reserve the lane even when there is no copyable output.
