@@ -185,7 +185,7 @@ actor SimulatorSessionFixture {
             podcastRefreshed = true
             return AuthResponse(data: Data(#"{"failed":0,"pending":0}"#.utf8), status: 200)
         }
-        if mode == "podcast-overview-actions", let path = request.url?.path, path.hasPrefix("/v1/podcasts/synthetic-overview-job-0/") {
+        if (mode == "podcast-overview-actions" || mode == "podcast-overview-recovery-failed"), let path = request.url?.path, path.hasPrefix("/v1/podcasts/synthetic-overview-job-0/") {
             guard request.httpMethod == "POST" else { return AuthResponse(data: Data(), status: 405) }
             if path.hasSuffix("/cancel") { overviewState = "canceled" }
             else if path.hasSuffix("/retry") { overviewState = "queued" }
@@ -211,9 +211,18 @@ actor SimulatorSessionFixture {
                 if index == 0 { job["coverage"] = ["recognized_segments": 2, "translated_segments": 1, "favorite_passages": wireLibraryReads > 1 ? 2 : 1] }
                 if index == 1 { job["coverage"] = ["recognized_segments": 0, "translated_segments": 0, "favorite_passages": 0] }
                 if index == 0 && mode == "podcast-overview-actions" { job["state"] = overviewState; job["progress"] = overviewState == "transcribing" ? 35 : 0 }
+                if index == 0 && mode.hasPrefix("podcast-overview-recovery-") {
+                    job["coverage"] = ["recognized_segments": 1848, "translated_segments": 1816, "favorite_passages": 0]
+                    job["state"] = mode.hasSuffix("recovering") || overviewState == "queued" ? "queued" : "failed"
+                    job["recovery_attempts"] = 3
+                    job["error_code"] = "provider_invalid_output"
+                    job["error"] = "personal translation returned invalid segment mapping; saved progress retained"
+                    if mode.hasSuffix("recovering") { job["recovery_at"] = "2100-01-01T00:00:00Z"; job.removeValue(forKey: "error") }
+                    if mode.hasSuffix("uncertain") { job["translation_pending"] = true; job["error_code"] = "provider_outcome_uncertain" }
+                }
                 return job
             }
-            return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["items": items, "worker_available": mode == "podcast-overview-actions"]), status: 200)
+            return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["items": items, "worker_available": mode == "podcast-overview-actions" || mode.hasPrefix("podcast-overview-recovery-")]), status: 200)
         }
         if mode.hasPrefix("podcast-wire") {
             if request.url?.path == "/v1/podcasts" {

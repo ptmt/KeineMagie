@@ -511,6 +511,29 @@ final class AppModel {
         guard let data = try? JSONEncoder().encode(LearningSnapshot(episodes: episodeLearning, profiles: learningProfiles)) else { return }
         await persist(data, dataset: "learning")
     }
+    func createEpisodeSummary(_ job: PodcastJob) async {
+        guard session.canWrite, learningRequests[job.id] == nil else { return }
+        let version = session.generation
+        let request = UUID()
+        learningRequests[job.id] = request
+        defer { if learningRequests[job.id] == request { learningRequests[job.id] = nil } }
+        func current() -> Bool { !Task.isCancelled && session.generation == version && session.canWrite && learningRequests[job.id] == request }
+        do {
+            let client = try podcastAPI()
+            _ = try await client.createSummary(id: job.id)
+            guard current() else { return }
+            // Read back the accepted durable job; never infer completion from POST.
+            await refreshPodcasts()
+        } catch {
+            // A superseded/cancelled request cannot publish content, but an actual
+            // same-owner 401 must still revoke credentials after readiness loss.
+            if session.generation == version, session.phase == .signedIn, case APIError.http(401) = error {
+                _ = learningFailure(error); return
+            }
+            guard current() else { return }
+            if !learningFailure(error) { learningErrors[job.id] = AppL10n.text("episode.summary.attention") }
+        }
+    }
     func loadEpisodeLearning(_ job: PodcastJob) async {
         guard session.phase == .signedIn, learningRequests[job.id] == nil else { return }
         let version = session.generation

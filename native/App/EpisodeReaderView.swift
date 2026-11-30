@@ -1,7 +1,8 @@
 import SwiftUI
 import KeineMagieCore
 
-struct EpisodeReaderView: View {
+struct EpisodeReaderView<Header: View>: View {
+    @ViewBuilder let header: () -> Header
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let job: PodcastJob
@@ -17,6 +18,7 @@ struct EpisodeReaderView: View {
     private var returnSection: String? { get { state.returnSection } nonmutating set { state.returnSection = newValue } }
     private var timelineEnd: Double { job.segments.map(\.end).filter { $0.isFinite && $0 > 0 }.max() ?? 0 }
     @State private var showProfile = false
+    @State private var creatingSummary = false
     @FocusState private var editing: Bool
     private var learning: EpisodeLearning? { model.episodeLearning[job.id] }
     private var matches: [Int] { EpisodeNavigation.matches(query, segments: job.segments) }
@@ -24,8 +26,27 @@ struct EpisodeReaderView: View {
     private var visible: Range<Int> { state.visibleRange(segmentCount: job.segments.count) }
     var body: some View {
         VStack(spacing: 0) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                header()
+                sectionPicker.padding(.horizontal).padding(.vertical, 12)
+            }
+            ZStack {
+                // Stable visited slots retain each native list and its reading position.
+                panel("transcript")
+                panel("summary")
+                panel("vocabulary")
+                panel("recommendations")
+            }
+        }
+        .onChange(of: section) { _, key in editing = false; visited.insert(key) }
+        .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showProfile) { LearningProfileView(initialLanguage: job.sourceLanguage) }
+        .task(id: "\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadEpisodeLearning(job) }
+        .task(id: "passages-\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadPassageGroups(job) }
+    }
+    private var sectionPicker: some View {
             Menu {
-                Picker(selection: $state.section) {
+                Picker(selection: Binding(get: { state.section }, set: { state.section = $0 })) {
                     ForEach(sections, id: \.self) { key in
                         Text(LocalizedStringKey("episode." + key)).tag(key)
                             .accessibilityIdentifier("episode-section-" + key)
@@ -41,21 +62,14 @@ struct EpisodeReaderView: View {
                     .frame(minHeight: 44)
                     .padding(.vertical, 4)
                     .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
-            }.accessibilityIdentifier("episode-section-picker")
-                .padding(.horizontal).padding(.vertical, 12)
-            ZStack {
-                // Stable visited slots retain each native list and its reading position.
-                panel("transcript")
-                panel("summary")
-                panel("vocabulary")
-                panel("recommendations")
-            }
+            }.buttonStyle(.plain)
+                .accessibilityIdentifier("episode-section-picker")
+    }
+    @ViewBuilder private var scrollingHeader: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            header().listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+            sectionPicker.listRowSeparator(.hidden)
         }
-        .onChange(of: section) { _, key in editing = false; visited.insert(key) }
-        .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
-        .sheet(isPresented: $showProfile) { LearningProfileView(initialLanguage: job.sourceLanguage) }
-        .task(id: "\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadEpisodeLearning(job) }
-        .task(id: "passages-\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadPassageGroups(job) }
     }
     @ViewBuilder private func panel(_ key: String) -> some View {
         if visited.contains(key) {
@@ -63,7 +77,15 @@ struct EpisodeReaderView: View {
                 VStack(spacing: 0) {
                     if key == "transcript" {
                         if job.segments.isEmpty {
-                            ContentUnavailableView { Label("episode.no.transcript", systemImage: "text.alignleft") }
+                            if dynamicTypeSize.isAccessibilitySize {
+                                List {
+                                    scrollingHeader
+                                    ContentUnavailableView { Label("episode.no.transcript", systemImage: "text.alignleft") }
+                                        .listRowSeparator(.hidden)
+                                }.listStyle(.plain)
+                            } else {
+                                ContentUnavailableView { Label("episode.no.transcript", systemImage: "text.alignleft") }
+                            }
                         } else { transcript }
                     } else { learningList(key) }
                 }.environment(model)
@@ -72,16 +94,32 @@ struct EpisodeReaderView: View {
     }
     private func learningList(_ section: String) -> some View {
         List {
+            scrollingHeader
             if let error = model.learningErrors[job.id] { Text(error).foregroundStyle(.secondary) }
             if section == "summary" {
-                if let result = learning?.analysis?.result {
+                if let result = learning?.analysis?.result ?? job.summary?.result {
                     ForEach(result.narrative.indices, id: \.self) { point(result.narrative[$0]) }
                     ForEach(result.topics.indices, id: \.self) { index in
                         Section(result.topics[index].title) {
                             ForEach(result.topics[index].keyPoints.indices, id: \.self) { point(result.topics[index].keyPoints[$0]) }
                         }
                     }
-                } else { Text(learning?.analysis == nil ? "episode.not.loaded" : "episode.not.generated").foregroundStyle(.secondary) }
+                } else {
+                    if job.active && job.summary != nil {
+                        Text("episode.summary.running").foregroundStyle(.secondary)
+                    } else {
+                        Text(learning?.analysis == nil ? "episode.not.loaded" : "episode.not.generated").foregroundStyle(.secondary)
+                        if job.summary?.state == "attention" {
+                            Text("episode.summary.attention").foregroundStyle(.secondary)
+                        }
+                        if job.canCreateSummary, model.session.canWrite {
+                            Button("episode.summary.create") {
+                                creatingSummary = true
+                                Task { await model.createEpisodeSummary(job); creatingSummary = false }
+                            }.frame(minHeight: 44).disabled(creatingSummary).accessibilityIdentifier("episode-summary-create")
+                        }
+                    }
+                }
             } else if section == "vocabulary" {
                 if let items = learning?.vocabulary {
                     if items.isEmpty { Text("episode.no.words").foregroundStyle(.secondary) }
@@ -181,6 +219,7 @@ struct EpisodeReaderView: View {
             if !dynamicTypeSize.isAccessibilitySize { transcriptTools }
             ScrollViewReader { proxy in
                 List {
+                    scrollingHeader
                     if dynamicTypeSize.isAccessibilitySize { transcriptTools }
                     if let returnSection { Button("episode.return") { section = returnSection; self.returnSection = nil }.frame(minHeight: 44) }
                     if visible.lowerBound > 0 { Button("episode.previous.segments") { selected = max(0, visible.lowerBound - 70) }.frame(minHeight: 44) }

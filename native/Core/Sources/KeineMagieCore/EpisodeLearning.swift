@@ -43,6 +43,13 @@ public struct LearningResult: Codable, Sendable {
     public let narrative: [LearningPoint]; public let topics: [LearningTopic]; public let recommendations: [LearningRecommendation]
 }
 public struct LearningAnalysis: Codable, Sendable { public let state: String; public let result: LearningResult? }
+public struct PodcastSummary: Codable, Sendable {
+    public let state: String
+    public let result: LearningResult?
+    public let errorCode: String?
+    public var uncertain: Bool { ["summary_outcome_unknown", "summary_invalid_output"].contains(errorCode ?? "") }
+    enum CodingKeys: String, CodingKey { case state, result, errorCode = "error_code" }
+}
 public struct LearningAssessment: Codable, Sendable {
     public let cefr: String; public let assessedAt: String
     enum CodingKeys: String, CodingKey { case cefr, assessedAt = "assessed_at" }

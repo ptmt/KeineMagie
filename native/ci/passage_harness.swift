@@ -26,7 +26,7 @@ import KeineMagieCore
         if offline { throw URLError(.notConnectedToInternet) }
         if r.url!.path == "/v1/auth/session" { return AuthResponse(data: Data("{\"user\":{\"id\":\"\(owner)\"},\"expires_at\":\"2099-12-01T00:00:00Z\"}".utf8), status: 200) }
         let old = wire
-        if (holdWrite && r.httpMethod == "PUT") || (holdRead && r.httpMethod == "GET") { await withCheckedContinuation { releases.append($0) } }
+        if (holdWrite && ["PUT", "POST"].contains(r.httpMethod ?? "")) || (holdRead && r.httpMethod == "GET") { await withCheckedContinuation { releases.append($0) } }
         if unauthorized { return AuthResponse(data: Data(), status: 401) }
         if r.httpMethod == "PUT" {
             if failWrite { return AuthResponse(data: Data(), status: 503) }
@@ -46,6 +46,23 @@ import KeineMagieCore
     }
     func release() { releases.forEach { $0.resume() }; releases = [] }
 }
+@Test @MainActor func summaryLate401RevokesSameOwnerAfterReadinessLoss() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = PassageGate(); let model = try await gate.model(root)
+    await model.loadPassageGroups(gate.job)
+    gate.holdWrite = true
+    let create = Task { await model.createEpisodeSummary(gate.job) }
+    while gate.releases.isEmpty { await Task.yield() }
+    model.session.recordNetworkFailure(URLError(.notConnectedToInternet))
+    gate.unauthorized = true
+    gate.release(); await create.value
+    #expect(gate.calls.filter { $0.httpMethod == "POST" }.count == 1)
+    #expect(model.episodeLearning.isEmpty)
+    #expect(gate.proof == nil)
+    #expect(model.session.phase != .signedIn)
+}
+
 @Test @MainActor func cancelledPassageWriteNeverReachesTransport() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }

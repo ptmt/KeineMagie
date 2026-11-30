@@ -30,10 +30,25 @@ actor SimulatorEpisodeReviewFixture {
             if mode == "episode-review-owner-change", validations > 1 {
                 return try response(["items": [], "worker_available": true])
             }
-            let ready = mode == "episode-review-ready"
-            let state = canceled ? "canceled" : (ready || mode == "episode-review-empty") ? "completed" : mode == "episode-review-error" ? "failed" : "downloading"
+            let summaryMode = mode.hasPrefix("episode-review-summary-")
+            let ready = mode == "episode-review-ready" || summaryMode
+            let state = mode == "episode-review-summary-stopped" ? "failed" : mode == "episode-review-summary-running" ? "transcribing" : canceled ? "canceled" : (ready || mode == "episode-review-empty") ? "completed" : mode == "episode-review-error" ? "failed" : "downloading"
             let segments: [[String: Any]] = ready ? (0..<120).map { ["start": $0 * 10, "end": $0 * 10 + 8, "text": "Synthetic passage \($0)", "translation": "Синтетический перевод \($0)"] } : []
-            return try response(["items": [["id": "synthetic-episode-review", "title": "Montag ist frei", "url": "https://audio.example/synthetic.mp3", "source_language": "de", "target_language": "ru", "state": state, "progress": ready ? 100 : 5, "segments": segments]], "worker_available": true])
+            var job: [String: Any] = ["id": "synthetic-episode-review", "title": "Montag ist frei", "url": "https://audio.example/synthetic.mp3", "source_language": "de", "target_language": "ru", "state": state, "progress": ready ? 100 : 5, "segments": segments]
+            if summaryMode && mode != "episode-review-summary-empty" {
+                var summary: [String: Any] = ["state": mode == "episode-review-summary-running" ? "pending" : "attention"]
+                if mode == "episode-review-summary-attention" { summary["error_code"] = "summary_outcome_unknown" }
+                if mode == "episode-review-summary-ready" {
+                    summary = ["state": "completed", "result": ["narrative": [["text": "Синтетическое краткое содержание (Synthetic passage 0).", "citations": [["segment_id": 0, "quote": "Synthetic passage 0", "start": 0, "end": 8]]]], "topics": [], "recommendations": []]]
+                }
+                if mode == "episode-review-summary-stopped" {
+                    job["error_code"] = "provider_outcome_uncertain"
+                    job["translation_pending"] = true
+                    summary["state"] = "pending"
+                }
+                job["summary"] = summary
+            }
+            return try response(["items": [job], "worker_available": true])
         }
         if path.hasPrefix("/v1/learning/episodes/synthetic-episode-review/") {
             guard request.httpMethod == "GET" else { return try response([:], status: 403) }

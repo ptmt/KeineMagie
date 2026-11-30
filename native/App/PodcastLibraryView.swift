@@ -81,7 +81,7 @@ struct PodcastLibraryView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 8)).accessibilityHidden(true)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(model.podcasts.title(for: job)).lineLimit(2)
-                                Text(verbatim: stateLabel(job.state)).font(.caption).foregroundStyle(.secondary)
+                                Text(verbatim: jobStateLabel(job)).font(.caption).foregroundStyle(.secondary)
                                 if job.active { if let progress = job.displayProgress { ProgressView(value: progress) } else { ProgressView() } }
                             }.padding(.vertical, 4)
                             }
@@ -89,7 +89,7 @@ struct PodcastLibraryView: View {
                         .swipeActions {
                             if job.active {
                                 Button("podcast.cancel", role: .destructive) { Task { await action(job, "cancel") } }.disabled(busy || !model.session.canWrite)
-                            } else {
+                            } else if job.canDelete {
                                 Button("podcast.delete", role: .destructive) { Task { await action(job, "delete") } }.disabled(busy || !model.session.canWrite)
                             }
                         }
@@ -194,7 +194,7 @@ struct PodcastLibraryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: title.hasPrefix(prefix) ? title : prefix + title).font(.subheadline).fontWeight(.medium)
                     if let date = episode.publicationDate { Text(date, style: .date).font(.caption).foregroundStyle(.secondary) }
-                    Text(verbatim: pending ? AppL10n.text("podcast.state.queued") : job.map { stateLabel($0.state) } ?? AppL10n.text("podcast.state.unprepared"))
+                    Text(verbatim: pending ? AppL10n.text("podcast.state.queued") : job.map { jobStateLabel($0) } ?? AppL10n.text("podcast.state.unprepared"))
                         .font(.caption).foregroundStyle(.secondary)
                     if let coverage = job?.coverage {
                         if let total = coverage.knownTotal, let translated = coverage.translatedSegments {
@@ -214,9 +214,9 @@ struct PodcastLibraryView: View {
                 Button("podcast.cancel", role: .destructive) { Task { await action(job, "cancel") } }
                     .buttonStyle(.borderless).frame(minHeight: 44).disabled(busy || !model.session.canWrite)
             }
-            if let job, ["failed", "canceled"].contains(job.state) {
-                Button("podcast.retry") { Task { await action(job, "retry") } }
-                    .buttonStyle(.borderless).frame(minHeight: 44).disabled(busy || !model.session.canWrite || !workerAvailable)
+            if let job, job.canRetry {
+                Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.bordered).frame(minHeight: 44).disabled(busy || !model.session.canWrite || !workerAvailable)
             }
             if let error = model.podcasts.episodeErrors[.init(feedID: feed.id, episodeID: episode.id)] {
                 Text(verbatim: error).font(.caption).foregroundStyle(.secondary)
@@ -248,14 +248,14 @@ struct PodcastLibraryView: View {
                     ForEach(linked) { job in
                         NavigationLink { jobDetail(job) } label: {
                             HStack {
-                                Text(verbatim: stateLabel(job.state))
+                                Text(verbatim: jobStateLabel(job))
                                 if job.active { ProgressView() }
                             }
                         }
                         if let progress = job.displayProgress { ProgressView(value: progress) }
-                        if ["failed", "canceled"].contains(job.state) {
+                        if job.canRetry {
                             if job.state == "failed" { Text("podcast.failed").font(.caption).foregroundStyle(.secondary) }
-                            Button("podcast.retry") { Task { await action(job, "retry") } }.disabled(busy || !model.session.canWrite || !workerAvailable)
+                            Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.bordered).disabled(busy || !model.session.canWrite || !workerAvailable)
                         }
                     }
                     if let error = model.podcasts.episodeErrors[key] { Text(verbatim: error).font(.caption).foregroundStyle(.secondary) }
@@ -277,7 +277,7 @@ struct PodcastLibraryView: View {
     }
     private func jobDetail(_ original: PodcastJob) -> some View {
         let job = jobs.first { $0.id == original.id } ?? original
-        return VStack(spacing: 0) {
+        return EpisodeReaderView(header: {
             VStack(alignment: .leading, spacing: 12) {
                 Text(model.podcasts.title(for: job))
                     .font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
@@ -289,26 +289,41 @@ struct PodcastLibraryView: View {
                     }
                 } else if job.state != "completed" {
                     HStack {
-                        Text(verbatim: stateLabel(job.state)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(verbatim: jobStateLabel(job)).font(.subheadline).foregroundStyle(.secondary)
                         Spacer()
-                        if ["failed", "canceled"].contains(job.state) {
-                            Button("podcast.retry") { Task { await action(job, "retry") } }
+                        if job.canRetry {
+                            Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle()) }
                                 .buttonStyle(.bordered).frame(minHeight: 44)
                                 .disabled(busy || !model.session.canWrite || !workerAvailable)
                         }
                     }
                 }
+                if !job.active, let detail = job.error, !detail.isEmpty {
+                    DisclosureGroup("podcast.technical_details") { Text(verbatim: detail).font(.caption).foregroundStyle(.secondary) }
+                }
                 if let message { Text(verbatim: message).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("podcast-detail-error") }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.top, 8)
-            EpisodeReaderView(job: job, state: readerSessions.state(for: job.id, generation: model.session.generation))
-        }.navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
+        }, job: job, state: readerSessions.state(for: job.id, generation: model.session.generation))
+            .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
+    }
+    private func jobStateLabel(_ job: PodcastJob) -> String {
+        if job.recovering { return AppL10n.text("podcast.recovering") }
+        if !job.active && (job.state == "failed" || job.translationPending == true) {
+            let saved = (job.coverage?.translatedSegments ?? job.segments.filter { !($0.translation ?? "").isEmpty }.count) > 0
+            let key = job.translationPending == true ? "podcast.uncertain" : job.errorCode == "provider_rejected" ? "podcast.provider_rejected" : "podcast.stopped"
+            return (saved ? AppL10n.text("podcast.saved") + " " : "") + AppL10n.text(key)
+        }
+        return stateLabel(job.state)
+    }
+    private func continueKey(_ job: PodcastJob) -> LocalizedStringKey {
+        (job.coverage?.knownTotal ?? job.segments.count) > 0 ? "podcast.continue_translation" : "podcast.continue_preparation"
     }
     private func preparationProgress(_ job: PodcastJob) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: stateLabel(job.state)).font(.subheadline).foregroundStyle(.secondary)
+            Text(verbatim: jobStateLabel(job)).font(.subheadline).foregroundStyle(.secondary)
                 .fixedSize(horizontal: true, vertical: false)
             ProgressView(value: job.displayProgress)
-                .accessibilityLabel(Text(verbatim: stateLabel(job.state)))
+                .accessibilityLabel(Text(verbatim: jobStateLabel(job)))
                 .accessibilityIdentifier("podcast-detail-progress")
         }.frame(maxWidth: .infinity, alignment: .leading)
     }

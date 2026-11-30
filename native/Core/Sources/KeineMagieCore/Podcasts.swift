@@ -47,6 +47,32 @@ public struct PodcastCoverage: Codable, Sendable {
     }
 }
 public struct PodcastJob: Codable, Sendable, Identifiable {
+    public let recoveryAt: String?
+    public let translationPending: Bool?
+    public let attempts: Int?
+    public let errorCode: String?
+    public var recovering: Bool {
+        guard state == "queued", let raw = recoveryAt else { return false }
+        let iso = ISO8601DateFormatter()
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let date = iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
+        return date.map { $0.timeIntervalSince1970 > 0 } ?? false
+    }
+    public var canDelete: Bool { !active && translationPending != true }
+    public var canRetry: Bool { ["failed", "canceled"].contains(state) && translationPending != true && (attempts ?? 0) < 3 }
+    public let summary: PodcastSummary?
+    /// Presentation eligibility only; the server validates its private checkpoint and identity.
+    public var canCreateSummary: Bool {
+        guard summary?.uncertain != true,
+              !["generating", "completed"].contains(summary?.state ?? ""),
+              !active,
+              state == "completed" || (state == "failed" && errorCode == "provider_outcome_uncertain"),
+              !segments.isEmpty else { return false }
+        return segments.allSatisfy {
+            !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+            !($0.translation ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
     public let id: String
     public let url: String
     public let sourceLanguage: String
@@ -73,7 +99,8 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     }
     public var active: Bool { ["queued", "fetching", "downloading", "transcribing", "translating"].contains(state) }
     enum CodingKeys: String, CodingKey {
-        case id, url, state, progress, error, segments, coverage
+        case id, url, state, progress, error, segments, coverage, summary
+        case recoveryAt = "recovery_at", translationPending = "translation_pending", attempts, errorCode = "error_code"
         case feedID = "feed_id", episodeID = "episode_id", sourceURL = "source_url", episodeTitle = "title"
         case sourceLanguage = "source_language", targetLanguage = "target_language"
     }
@@ -84,9 +111,14 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         url = try c.decode(String.self, forKey: .url)
         sourceLanguage = try c.decode(String.self, forKey: .sourceLanguage)
         targetLanguage = try c.decode(String.self, forKey: .targetLanguage)
+        recoveryAt = try c.decodeIfPresent(String.self, forKey: .recoveryAt)
+        translationPending = try c.decodeIfPresent(Bool.self, forKey: .translationPending)
+        attempts = try c.decodeIfPresent(Int.self, forKey: .attempts)
+        errorCode = try c.decodeIfPresent(String.self, forKey: .errorCode)
         state = try c.decode(String.self, forKey: .state)
         progress = try c.decode(Int.self, forKey: .progress)
         error = try c.decodeIfPresent(String.self, forKey: .error)
+        summary = try c.decodeIfPresent(PodcastSummary.self, forKey: .summary)
         coverage = try c.decodeIfPresent(PodcastCoverage.self, forKey: .coverage)
         // Subscription preparation summaries deliberately omit transcript bytes.
         segments = try c.decodeIfPresent([PodcastSegment].self, forKey: .segments) ?? []
@@ -386,6 +418,19 @@ public struct PodcastAPI: Sendable {
     public func analysis(id: String) async throws -> LearningAnalysis {
         do { return try JSONDecoder().decode(LearningAnalysis.self, from: await send(learningRequest(resource: .analysis(id)))) }
         catch APIError.http(409) { return LearningAnalysis(state: "unavailable", result: nil) }
+    }
+    public func summaryRequest(id: String, create: Bool = false) throws -> URLRequest {
+        var value = try learningRequest(resource: .analysis(id))
+        value.url = endpoint.url(path: "v1/learning/episodes/" + id + "/summary")
+        if create {
+            value.httpMethod = "POST"
+            value.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            value.httpBody = Data("{}".utf8)
+        }
+        return value
+    }
+    public func createSummary(id: String) async throws -> PodcastSummary {
+        try JSONDecoder().decode(PodcastSummary.self, from: await send(summaryRequest(id: id, create: true)))
     }
     public func vocabulary(id: String, language: String) async throws -> [LearningVocabulary] {
         struct Response: Decodable { let items: [LearningVocabulary] }

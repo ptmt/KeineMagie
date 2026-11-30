@@ -106,7 +106,7 @@ final class PodcastOverviewUITests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Cancelled"), evaluatedWith: row)
         waitForExpectations(timeout: 5)
-        app.buttons["Retry"].firstMatch.tap()
+        app.buttons["Continue translation"].firstMatch.tap()
         expectation(for: NSPredicate(format: "label CONTAINS %@", "Queued"), evaluatedWith: row)
         waitForExpectations(timeout: 5)
         shot(app, "overview-explicit-retry")
