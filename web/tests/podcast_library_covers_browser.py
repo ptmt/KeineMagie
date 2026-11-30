@@ -127,7 +127,7 @@ if __name__ == '__main__':
           job.update(state='failed',error='Synthetic mapping error; saved progress retained')
           page.locator('#podcast-reload').click()
           expect(rows.first.locator('button.podcast-retry')).to_be_visible()
-          expect(rows.first.locator('button.podcast-retry')).to_have_text('↻ Продолжить перевод')
+          expect(rows.first.locator('button.podcast-retry')).to_have_text('Продолжить перевод')
           expect(rows.first).to_contain_text('12 / 12')
           expect(rows.first).to_contain_text('Synthetic mapping error')
           page.wait_for_timeout(250)
