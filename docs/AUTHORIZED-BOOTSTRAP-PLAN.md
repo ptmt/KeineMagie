@@ -1,5 +1,7 @@
 # First-stop authorization and independently reviewed bootstrap plan
 
+**Execution outcome (2026-11-30):** the guarded one-time bootstrap and forward verification are complete; backend/web are serving the exact combined image. See [CAMERA-EPISODE-PUBLICATION.md](CAMERA-EPISODE-PUBLICATION.md). The earlier blocked-state paragraphs below are historical, not the current deployment state.
+
 The user explicitly authorized the one-time old-generation interruption risk (reply «разрешаю»). This resolves the earlier consent blocker. It does not authorize automatic ambiguous paid resume, old-writer rollback, future forced stops, or bypassing tooling approval.
 
 ## Fresh verified starting state — 2026-11-30 UTC
