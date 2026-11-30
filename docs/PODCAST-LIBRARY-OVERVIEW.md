@@ -1,5 +1,7 @@
 # Podcast library overview — released web
 
+Historical grouped-library release evidence below. The November 30 episode-first web/native candidate, artwork policy and current acceptance are in [PODCAST-LIBRARY-COVERS.md](PODCAST-LIBRARY-COVERS.md). Its new browser matrix supersedes the grouped DOM selectors in `podcast_overview_browser.py`; historical counts below are not fresh candidate results. Current publication must follow [CAMERA-EPISODE-PUBLICATION.md](CAMERA-EPISODE-PUBLICATION.md), not the historical deployment procedure below.
+
 ## Scope / baseline
 
 Web-only candidate in `/Users/tinyserve/Projects/KeineMagie-podcast-overview`, branch `candidate/podcast-library-overview`. Fresh worktree from fetched `origin/main` **481bb1ca5c5a32d3335862738fc9e5645402d088** (documentation on top of runtime **b3ab6c8b14c5827aef9d903b3a3eb90be51157e8**). No changes to original dirty main, Coach worktrees or AnyProgress. No push, deployment, credentials, private account access, paid inference or TTS.

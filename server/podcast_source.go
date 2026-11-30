@@ -23,6 +23,7 @@ type podcastEpisode struct {
 	Title       string      `json:"title"`
 	URL         string      `json:"url"`
 	Published   string      `json:"published,omitempty"`
+	ArtworkURL  string      `json:"artwork_url,omitempty"`
 	Preparation *podcastJob `json:"preparation,omitempty"`
 }
 type podcastDiscovery struct {
@@ -241,6 +242,15 @@ func podcastParseFeed(b []byte, base *url.URL) (podcastDiscovery, error) {
 			}
 			field = ""
 			if itemDepth > 0 && depth == itemDepth+1 {
+				if name == "image" && v.Name.Space == "http://www.itunes.com/dtds/podcast-1.0.dtd" {
+					for _, attr := range v.Attr {
+						if attr.Name.Local == "href" {
+							if u, err := podcastReference(base, attr.Value); err == nil {
+								entry.ArtworkURL = u.String()
+							}
+						}
+					}
+				}
 				switch name {
 				case "guid", "id", "title", "pubDate", "published", "updated":
 					// RSS often repeats title as itunes:title; it is not another chunk.

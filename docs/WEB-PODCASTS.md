@@ -1,5 +1,7 @@
 # Web podcasts
 
+The original release record below is historical. See [episode-first library candidate](PODCAST-LIBRARY-COVERS.md) for current covers/footer behavior and fresh browser acceptance; `podcasts_browser.py` retains old grouped-list selectors. Current feed refresh is documented in KM-002, and deployment safety in CAMERA-EPISODE-PUBLICATION.md.
+
 The `#podcasts` placeholder is now the authenticated library using the existing owner-scoped podcast API. All runtime code remains in the already-allowlisted and Docker-copied `app.mjs` / `core.mjs`; no server changes or new public asset paths are required.
 
 ## Behavior

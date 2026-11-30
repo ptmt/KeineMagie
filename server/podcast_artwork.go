@@ -20,7 +20,26 @@ func (p *podcastService) handleArtwork(w http.ResponseWriter, r *http.Request, s
 		writeError(w, 405, "method not allowed")
 		return
 	}
-	u, err := podcastURL(sub.ArtworkURL)
+	artwork := sub.ArtworkURL
+	if ids, present := r.URL.Query()["episode"]; present {
+		if len(ids) != 1 || ids[0] == "" {
+			writeError(w, 404, "artwork unavailable")
+			return
+		}
+		found := false
+		for _, episode := range sub.Episodes {
+			if episode.ID == ids[0] {
+				found = true
+				artwork = episode.ArtworkURL
+				break
+			}
+		}
+		if !found {
+			writeError(w, 404, "artwork unavailable")
+			return
+		}
+	}
+	u, err := podcastURL(artwork)
 	if err != nil {
 		writeError(w, 404, "artwork unavailable")
 		return

@@ -818,10 +818,14 @@ function mountPodcasts({api, account, unauthorized}) {
     const date = new Date(feed.refreshed_at);
     return Number.isFinite(date.valueOf()) && date.getUTCFullYear() > 1970 ? t('Aktualisiert {time}', {time: date.toLocaleString(getInterfaceLanguage(), {dateStyle:'short', timeStyle:'short'})}) : '';
   }
-  function cover(feed) {
+  function cover(feed,episode) {
     const box=node('span',undefined,'podcast-cover'); box.setAttribute('aria-hidden','true');
-    box.textContent=(feed.title||'P').slice(0,1);
-    if(feed.artwork_url){const img=node('img');img.alt='';img.width=64;img.height=64;img.referrerPolicy='no-referrer';img.src=`/v1/podcasts/subscriptions/${apiID(feed.id)}/artwork`;img.addEventListener('error',()=>img.remove(),{once:true});box.append(img);}return box;
+    box.dataset.key=JSON.stringify([feed.id,episode?.id,episode?.artwork_url,feed.artwork_url]);
+    box.textContent='♫';
+    if(!feed.id)return box;
+    const base=`/v1/podcasts/subscriptions/${apiID(feed.id)}/artwork`;
+    const sources=[...(episode?.artwork_url?[`${base}?episode=${apiID(episode.id)}`]:[]),...(feed.artwork_url?[base]:[])];
+    if(sources.length){const img=node('img');img.alt='';img.width=64;img.height=64;img.referrerPolicy='no-referrer';img.loading='lazy';img.src=sources.shift();img.addEventListener('error',()=>{if(feed.artwork_url&&img.getAttribute('src')!==base)img.src=base;else img.remove();});box.append(img);}return box;
   }
   function status(job) {
     const labels={queued:'In Warteschlange',fetching:'Audio wird geladen',transcribing:'Transkription läuft',translating:'Übersetzung läuft',completed:'Bereit',failed:'Fehlgeschlagen',canceled:'Abgebrochen'};
@@ -839,8 +843,11 @@ function mountPodcasts({api, account, unauthorized}) {
   function episodeRow(feed,episode,{overview=false}={}) {
     const s=library.state,job=library.preparation(feed,episode);
     const row=node('li',undefined,'podcast-episode');row.dataset.key=`episode:${feed.id}:${episode.id}`;row.dataset.state=job?.state||'unprepared';
+    if(overview){const source=link('',podcastRoute('feed',feed.id));source.className='podcast-episode-feed';source.setAttribute('aria-label',`${feed.title||t('Podcasts')} · ${t('Alle Folgen')}`);source.title=source.getAttribute('aria-label');source.append(cover(feed,episode));row.append(source);}
     const title=node('div'),heading=node('strong',undefined,'podcast-episode-title');
-    heading.append(link(episode.title||t('Folge'),job?podcastRoute('job',job.id):`${podcastRoute('feed',feed.id)}?episode=${encodeURIComponent(episode.id)}`));title.append(heading);
+    title.className='podcast-episode-body';
+    const episodeTitle=episode.title||t('Folge'),prefix=feed.title?`${feed.title} - `:'';
+    heading.append(link(overview&&!episodeTitle.startsWith(prefix)?prefix+episodeTitle:episodeTitle,job?podcastRoute('job',job.id):`${podcastRoute('feed',feed.id)}?episode=${encodeURIComponent(episode.id)}`));title.append(heading);
     const metadata=node('div',undefined,'podcast-episode-meta');
     if(episode.published){const date=new Date(episode.published);if(!Number.isNaN(date.valueOf()))metadata.append(node('small',date.toLocaleDateString(getInterfaceLanguage()),'muted'));}
     if(job)metadata.append(status(job));else metadata.append(node('small',t('Nicht vorbereitet'),'muted'));
@@ -928,20 +935,28 @@ function mountPodcasts({api, account, unauthorized}) {
       if(!reader){reader=node('article');reader.dataset.job=job.id;content.replaceChildren(reader);}
       episodeView.render(reader,job,{feed:s.feeds.find(f=>f.id===job.feed_id),controls});return;
     }
-    const list=node('ul',undefined,'podcast-list');
-    for(const feed of s.feeds){
-      const li=node('li',undefined,'podcast-overview');li.dataset.key=feed.id;
-      const header=node('div',undefined,'podcast-overview-header'),a=link('',podcastRoute('feed',feed.id));a.className='podcast-feed';
-      const text=node('span');text.append(node('strong',feed.title||'Podcast'));if(feed.author)text.append(node('small',feed.author,'muted'));if(refreshStamp(feed))text.append(node('small',refreshStamp(feed),'muted'));if(feed.refresh_error)text.append(node('small',t('Feed konnte nicht aktualisiert werden.'),'error-text'));
-      a.append(cover(feed),text);const all=link(t('Alle Folgen'),podcastRoute('feed',feed.id));all.className='podcast-all-episodes';all.setAttribute('aria-label',`${t('Alle Folgen')} · ${feed.title||'Podcast'}`);header.append(a,all);li.append(header);
-      if(Array.isArray(feed.episodes)){
-        const episodes=node('ul',undefined,'podcast-list podcast-overview-episodes');
-        for(const episode of latestPodcastEpisodes(feed))episodes.append(episodeRow(feed,episode,{overview:true}));
-        if(!feed.episodes.length)li.append(node('p',t('Dieser Feed enthält noch keine verfügbaren Folgen.'),'muted podcast-feed-empty'));else li.append(episodes);
-      }else li.append(node('p',t('Folgen werden geladen …'),'muted'));
-      list.append(li);
-    }content.append(list);
-    const imports=library.directJobs();if(imports.length){content.append(node('h2',t('Einzelne Folgen')));const list=node('ul',undefined,'podcast-list');for(const job of imports){const li=node('li',undefined,'podcast-episode');li.dataset.key=job.id;const title=node('div');title.append(link(job.title||sourceName(job),podcastRoute('job',job.id)),status(job));li.append(title);list.append(li);}content.append(list);}
+    const list=node('ul',undefined,'podcast-list podcast-library-episodes');
+    // Keep three latest per feed, then merge by date; no global truncation.
+    // Stable ties/unknown dates retain subscription order and source order.
+    const time=episode=>{const value=Date.parse(episode.published);return Number.isFinite(value)?value:-Infinity;};
+    const previews=s.feeds.flatMap(feed=>latestPodcastEpisodes(feed).map(episode=>({feed,episode})));
+    previews.sort((a,b)=>time(b.episode)-time(a.episode)||0);
+    for(const {feed,episode} of previews)list.append(episodeRow(feed,episode,{overview:true}));
+    content.append(list);
+    const imports=library.directJobs();if(imports.length){content.append(node('h2',t('Einzelne Folgen')));const list=node('ul',undefined,'podcast-list podcast-library-episodes podcast-imports');for(const job of imports){const li=node('li',undefined,'podcast-episode');li.dataset.key=job.id;const title=node('div',undefined,'podcast-episode-body');title.append(link(job.title||sourceName(job),podcastRoute('job',job.id)),status(job));li.append(cover({}),title);list.append(li);}content.append(list);}
+    if(s.feeds.length){
+      const footer=node('footer',undefined,'podcast-subscriptions'),feeds=node('ul',undefined,'podcast-list');footer.setAttribute('aria-label',t('Podcasts'));
+      for(const feed of s.feeds){
+        const item=node('li');item.dataset.key=`subscription:${feed.id}`;
+        const a=link('',podcastRoute('feed',feed.id));a.className='podcast-feed';
+        const text=node('span');text.append(node('strong',feed.title||'Podcast'));
+        if(refreshStamp(feed))text.append(node('small',refreshStamp(feed),'muted'));
+        if(feed.refresh_error)text.append(node('small',t('Feed konnte nicht aktualisiert werden.'),'error-text'));
+        if(!Array.isArray(feed.episodes))text.append(node('small',t('Folgen werden geladen …'),'muted'));
+        else if(!feed.episodes.length)text.append(node('small',t('Dieser Feed enthält noch keine verfügbaren Folgen.'),'muted'));
+        a.append(cover(feed),text);item.append(a);feeds.append(item);
+      }footer.append(feeds);content.append(footer);
+    }
     if(!s.feeds.length&&!imports.length)content.append(node('p',t('Noch keine Podcasts. Füge über + einen Podcast oder eine einzelne Folge hinzu.'),'muted'));
   }
   let source='de';

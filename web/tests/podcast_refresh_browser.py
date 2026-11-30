@@ -69,15 +69,15 @@ if __name__ == '__main__':
                         page = browser.new_page(locale='en-US', color_scheme=theme, viewport={'width': width, 'height': 900})
                         errors = []; page.on('pageerror', lambda error: errors.append(str(error)))
                         page.goto(f'http://127.0.0.1:{server.server_port}/#podcasts')
-                        expect(page.get_by_text('The Nut Sisters', exact=True)).to_be_visible()
+                        expect(page.locator('.podcast-episode-title').filter(has_text='The Nut Sisters')).to_be_visible()
                         assert not [c for c in CALLS if c[0] == 'POST']
                         page.locator('#podcast-reload').click()
                         expect(page.locator('#podcast-notice')).to_contain_text('Refreshing feeds')
-                        expect(page.get_by_text('The Nut Sisters', exact=True)).to_be_visible()
+                        expect(page.locator('.podcast-episode-title').filter(has_text='The Nut Sisters')).to_be_visible()
                         expect(page.locator('#podcast-reload')).to_be_disabled()
                         prefix = f'{engine}-{width}-{theme}'
                         page.screenshot(path=str(out / (prefix + '-pending.png')))
-                        expect(page.get_by_text('New upstream episode', exact=True)).to_be_visible()
+                        expect(page.locator('.podcast-episode-title').filter(has_text='New upstream episode')).to_be_visible()
                         expect(page.locator('#podcast-reload')).to_be_enabled()
                         assert len([c for c in CALLS if c[0] == 'POST']) == 1
                         assert CALLS[-1][0] == 'GET'
@@ -91,12 +91,12 @@ if __name__ == '__main__':
                         MODE = 'failure'
                         page.locator('#podcast-reload').click()
                         expect(page.locator('#podcast-notice')).to_contain_text('Could not refresh feeds')
-                        expect(page.get_by_text('New upstream episode', exact=True)).to_be_visible()
+                        expect(page.locator('.podcast-episode-title').filter(has_text='New upstream episode')).to_be_visible()
                         page.screenshot(path=str(out / (prefix + '-error.png')))
-                        page.get_by_role('link', name='All episodes', exact=False).click()
+                        page.locator('.podcast-episode-feed').first.click()
                         expect(page.get_by_text('Could not refresh feed.', exact=True)).to_be_visible()
                         expect(page.get_by_role('button', name='Refresh', exact=True)).to_be_visible()
-                        expect(page.get_by_text('New upstream episode', exact=True)).to_be_visible()
+                        expect(page.locator('.podcast-episode-title').filter(has_text='New upstream episode')).to_be_visible()
                         page.screenshot(path=str(out / (prefix + '-detail-error.png')))
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                         if theme == 'dark' and width == 375:
@@ -104,10 +104,10 @@ if __name__ == '__main__':
                             MODE = 'partial'; CALLS.clear()
                             page.locator('#podcast-reload').click()
                             expect(page.locator('#podcast-notice')).to_contain_text('Could not refresh feeds')
-                            expect(page.get_by_text('Pending feed original', exact=True)).to_be_visible()
+                            expect(page.locator('.podcast-episode-title').filter(has_text='Pending feed original')).to_be_visible()
                             expect(page.get_by_text('Queued', exact=True)).to_be_visible()
                             page.screenshot(path=str(out / (prefix + '-partial-pending.png')))
-                            expect(page.get_by_text('Recovered pending episode', exact=True)).to_be_visible(timeout=15000)
+                            expect(page.locator('.podcast-episode-title').filter(has_text='Recovered pending episode')).to_be_visible(timeout=15000)
                             expect(page.get_by_text('Queued', exact=True)).to_have_count(0, timeout=15000)
                             expect(page.locator('#podcast-notice')).to_contain_text('Could not refresh feeds')
                             assert len([c for c in CALLS if c[0] == 'POST']) == 1
