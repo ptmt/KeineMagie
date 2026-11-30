@@ -27,7 +27,7 @@ class HostTests(unittest.TestCase):
         for name,dest in [('data','/app/data'),('cache','/app/cache'),('key1','/run/keinemagie-dictation'),('key2','/run/keinemagie-worker'),('key3','/run/keinemagie-secrets'),('key4','/run/keinemagie-apple')]:
             p=self.root/name;p.mkdir()
             if name!='data':(p/'secret').write_text('DO-NOT-PRINT-KEY')
-            self.mounts.append({'Type':'volume','Name':name,'Destination':dest,'RW':True})
+            self.mounts.append({'Type':'volume','Name':('keinemagie-data' if name=='data' else name),'Destination':dest,'RW':True})
         (self.root/'data/podcasts').mkdir();(self.root/'data/podcasts/jobs.json').write_text('{"jobs":[],"budgets":{}}')
         (self.root/'data/lifecycle').mkdir()
         backend={'Id':'old','Name':'/tinyserve-keinemagie-1','Image':'sha256:78a8ff8598aa96d67b1e2b83d07b8ca24f90f2ae7208f011eabb386eb971bc6b','State':{'Running':True},'Config':{'Env':['SECRET=DO-NOT-PRINT-KEY'],'Labels':{'org.opencontainers.image.revision':OLD,'com.docker.compose.config-hash':'f'*64},'Entrypoint':['/app/server'],'User':'65532','WorkingDir':'/app'},'HostConfig':{'RestartPolicy':{'Name':'no'},'PortBindings':{},'NetworkMode':'tinyserve_edge','Dns':None,'DnsOptions':None,'DnsSearch':None},'Mounts':self.mounts,'NetworkSettings':{'Ports':{},'Networks':{'tinyserve_edge':{},'tinyserve_podcast_private':{}}}}
@@ -59,7 +59,7 @@ class HostTests(unittest.TestCase):
         (self.root/'commands.jsonl').unlink(missing_ok=True)
         (self.root/'guard-live.json').write_text(json.dumps(self.guard))
         harness = "import io,os,runpy,unittest.mock;from pathlib import Path;from contextlib import ExitStack;" + \
-            "p=unittest.mock.patch('urllib.request.urlopen',side_effect=lambda *a,**k: io.BytesIO((Path(os.environ['KM_FAKE'])/'guard-live.json').read_bytes()));p.start();runpy.run_path(__import__('sys').argv.pop(1),run_name='__main__')"
+            "p=unittest.mock.patch('urllib.request.urlopen',side_effect=lambda *a,**k: io.BytesIO((Path(os.environ['KM_FAKE'])/'guard-live.json').read_bytes()));p.start();ns=runpy.run_path(__import__('sys').argv.pop(1));ns['host_runner'].__globals__['COACH_PATH_SHA256']=__import__('hashlib').sha256(b'coach.json').hexdigest();__import__('sys').exit(ns['main']())"
         result=subprocess.run([sys.executable,'-c',harness,str(SCRIPT),mode,'--sha',SHA,'--image',DIGEST,'--ci-run','1','--allowed-ancestor','e'*40,'--source',str(self.source),'--base',str(self.base),'--override',str(self.override),'--deployment',str(deployment or self.deployment),'--receipts',str(self.root/'receipts'),'--guard-url',self.url,'--guard-installation',str(self.install),'--artifact-evidence',str(self.artifact),'--wait-seconds','3'],env=self.env,capture_output=True,text=True,timeout=45)
         self.assertNotIn('DO-NOT-PRINT-KEY',result.stdout+result.stderr)
         self.log=[json.loads(x) for x in (self.root/'commands.jsonl').read_text().splitlines()] if (self.root/'commands.jsonl').exists() else []
@@ -70,6 +70,78 @@ class HostTests(unittest.TestCase):
 
     def assert_no_term(self):
         self.assertFalse(any('--signal=TERM' in x for x in self.log))
+
+    def coach(self, before='{"a":1,"b":2}', after='{"b":2,"a":1}', **flags):
+        (self.root/'data/coach.json').write_text(before)
+        self.state.update(coach_after=after, **flags);self.write_state()
+
+    def assert_fenced_failure(self, result):
+        self.assertNotEqual(result.returncode,0)
+        live=json.loads((self.root/'docker.json').read_text())['containers'][0]
+        self.assertNotIn('tinyserve_edge',live['NetworkSettings']['Networks'])
+        self.assertFalse(list((self.root/'receipts').rglob('verified.json')))
+
+    def test_coach_object_order_only_and_sanitized_receipts(self):
+        self.coach()
+        result=self.run_cli();self.assertEqual(result.returncode,0,result.stderr+self.failure())
+        receipts=list((self.root/'receipts').rglob('serialization-exceptions.*.json'))
+        self.assertEqual(len(receipts),2)
+        for p in receipts:
+            data=json.loads(p.read_text());self.assertEqual(len(data),1)
+            self.assertEqual(data[0]['path_hash'],hashlib.sha256(b'coach.json').hexdigest())
+            self.assertNotIn('coach.json',p.read_text())
+            self.assertNotEqual(data[0]['old_sha256'],data[0]['new_sha256'])
+        reads=[x for x in self.log if 'run' in x and '-c' in x and any('read_bytes' in v for v in x)]
+        self.assertEqual(len(reads),2)
+        self.assertTrue(all('--network=none' in x and any('dst=/state,readonly' in v for v in x) for x in reads))
+
+    def test_serialization_rejections(self):
+        cases=[('{"a":1,"b":2}','{"a":2,"b":1}',{}),
+               ('{"a":1,"b":2}','{"a":1,"a":2}',{}),
+               ('{"a":1,"b":2}','{"a":1,"b":2}',{'coach_mode':384}),
+               ('{"a":1.0}','{"a":1e0}',{}),
+               ('{"a":true }','{"a":1    }',{}),
+               ('{"a":[1,2]}','{"a":[2,1]}',{}),
+               ('{"a":1,"b":2}','{"b":2,"a":1}',{'coach_other_path':True}),
+               ('{"a":1,"b":2}','{"b":2,"a":1}',{'coach_bad_read':True}),
+               ('{"a":1,"b":2}','{"b":2,"a":1}',{'coach_bad_tar':True})]
+        for before,after,flags in cases:
+            with self.subTest(before=before,flags=flags):
+                # Each run needs its own canonical one-use ledger and receipts.
+                self.setUp()
+                self.coach(before,after,**flags)
+                self.assert_fenced_failure(self.run_cli())
+                self.assertFalse(any(x[1:3]==['network','connect'] for x in self.log))
+
+    def test_preservation_repeated_after_internal_probe(self):
+        self.state['mutate_after_probe']=True;self.write_state()
+        self.assert_fenced_failure(self.run_cli())
+        self.assertFalse(any(x[1:3]==['network','connect'] for x in self.log))
+
+    def test_edge_probe_precedes_public_health_and_private_auth(self):
+        result=self.run_cli();self.assertEqual(result.returncode,0,result.stderr+self.failure())
+        edge=next(i for i,x in enumerate(self.log) if 'traefik.enable=false' in x)
+        command=self.log[edge]
+        self.assertIn('--rm',command);self.assertIn('tinyserve_edge',command)
+        code=command[-1]
+        self.assertIn('Host',code);self.assertIn('keinemagie.tinyserve.org',code)
+        self.assertIn('tinyserve-traefik-1/health',code)
+        public=[(i,x[-1]) for i,x in enumerate(self.log) if x[0]=='curl']
+        self.assertEqual([url for _,url in public],['https://keinemagie.tinyserve.org/health','https://keinemagie.tinyserve.org/v1/history'])
+        self.assertTrue(all(i>edge for i,_ in public))
+
+    def test_route_and_public_failures_refence_with_readback(self):
+        for flag in ('edge_timeout','public_timeout','public_health_failure','public_private_failure'):
+            with self.subTest(flag=flag):
+                self.setUp();self.state[flag]=True;self.write_state()
+                self.assert_fenced_failure(self.run_cli())
+                disconnect=max(i for i,x in enumerate(self.log) if x[1:3]==['network','disconnect'])
+                self.assertTrue(any(x[1]=='inspect' for x in self.log[disconnect+1:]))
+
+    def test_failed_disconnect_readback_requires_operator(self):
+        self.state.update(public_timeout=True,ignore_disconnect_after_connect=True);self.write_state()
+        self.assertNotEqual(self.run_cli().returncode,0)
+        self.assertTrue(list((self.root/'receipts').rglob('FENCE-READBACK-REQUIRED.txt')))
 
     def test_bootstrap_full_fake_docker_integration(self):
         result=self.run_cli();self.assertEqual(result.returncode,0,result.stderr + self.failure())
@@ -160,7 +232,7 @@ class HostTests(unittest.TestCase):
         self.assertFalse(any(x[0]=='docker' for x in self.log))
 
     def test_stale_compose_volume_identity_is_rejected_before_stop(self):
-        self.state['compose']['volumes']['data']['name']='replacement-data'
+        self.state['compose']['volumes']['keinemagie-data']['name']='replacement-data'
         self.write_state()
         self.assertNotEqual(self.run_cli().returncode,0);self.assert_no_term()
 

@@ -34,7 +34,9 @@ if name == 'git':
         sys.stdout.buffer.write((Path(os.environ['KM_SOURCE']) / target).read_bytes())
     sys.exit(1 if s.get('bad_ancestor') and 'merge-base' in a else 0)
 if name == 'curl':
-    print('200');sys.exit()
+    if s.get('public_timeout'): sys.exit(28)
+    private=a[-1].endswith('/v1/history')
+    print('200' if private and s.get('public_private_failure') else '401' if private else '503' if s.get('public_health_failure') else '200');sys.exit()
 if name == 'launchctl':
     print('state = running\nprogram = ' + s.get('launcher', str(root / 'tinyserved'))); sys.exit()
 if a[:2] == ['compose', '-p']:
@@ -80,6 +82,11 @@ if a[:2] == ['compose', '-p']:
         p.write_text(json.dumps({'version':1, 'state':'running','pid':1,'generation':'replacement-generation'}))
         if s.get('mutate_data'):
             (root / 'data/podcasts/jobs.json').write_text('{"jobs":[],"budgets":{"changed":1}}')
+        if 'coach_after' in s:
+            p=root/'data/coach.json'
+            p.write_text(s['coach_after'])
+            if 'coach_mode' in s:p.chmod(s['coach_mode'])
+            if s.get('coach_other_path'):p.rename(root/'data/other.json')
         save(); sys.exit()
 if a[:2] == ['ps', '-aq']:
     print(' '.join(c['Id'] for c in s['containers'])); sys.exit()
@@ -96,9 +103,10 @@ if a[:2] == ['network', 'inspect']:
         c['Id']: {'Name':c['Name'].lstrip('/')} for c in s['containers']
         if a[2] in c['NetworkSettings']['Networks'] and c['State']['Running']}}]); sys.exit()
 if a[:2] == ['network', 'disconnect']:
-    s['containers'][0]['NetworkSettings']['Networks'].pop(a[2], None); save(); sys.exit()
+    if not (s.get('connected') and s.get('ignore_disconnect_after_connect')):s['containers'][0]['NetworkSettings']['Networks'].pop(a[2], None)
+    save(); sys.exit()
 if a[:2] == ['network', 'connect']:
-    s['containers'][0]['NetworkSettings']['Networks'][a[2]] = {}; save(); sys.exit()
+    s['containers'][0]['NetworkSettings']['Networks'][a[2]] = {};s['connected']=True; save(); sys.exit()
 if a[:2] == ['kill', '--signal=USR1']:
     records = root / 'data/lifecycle'
     proc = json.loads((records / 'process.json').read_text())
@@ -112,13 +120,27 @@ if a[:2] == ['kill', '--signal=TERM']:
 if a[0] == 'exec':
     out({'version':1,'ready':not s.get('busy_worker'), 'capacity':0 if s.get('busy_worker') else 1}); sys.exit()
 if a[0] == 'run':
+    if 'traefik.enable=false' in a:
+        # Execute the actual bounded probe code with synthetic HTTP responses/time.
+        code=a[-1]
+        harness="import io,runpy,unittest.mock,urllib.request,time;"+\
+            "response=type('Response',(),{'status':200,'__enter__':lambda x:x,'__exit__':lambda *x:None})();"+\
+            "unittest.mock.patch('urllib.request.urlopen',side_effect=TimeoutError() if "+repr(bool(s.get('edge_timeout')))+" else lambda *a,**k: response).start();"+\
+            "unittest.mock.patch('time.monotonic',side_effect=range(100)).start();unittest.mock.patch('time.sleep').start();exec("+repr(code)+")"
+        sys.exit(subprocess.run([sys.executable,'-O','-c',harness]).returncode)
+    if '-c' in a and any('read_bytes' in v for v in a):
+        if s.get('coach_bad_read'):sys.stdout.buffer.write(b'corrupt');sys.exit()
+        # Execute the actual read with only the synthetic /state path translated.
+        code=a[-1].replace('/state/',str(root/'data')+'/')
+        sys.exit(subprocess.run([sys.executable,'-c',code]).returncode)
     if 'probe' in a:
+        if s.get('mutate_after_probe'):(root/'data/podcasts/jobs.json').write_text('{"jobs":[],"budgets":{"late":1}}')
         out({'health':500 if s.get('bad_health') else 200, 'private':401}); sys.exit()
     mounts={}
     for i,v in enumerate(a):
         if v=='--mount':
             vals=dict(x.split('=',1) for x in a[i+1].split(',') if '=' in x)
-            mounts[vals['dst']]=vals['src'] if vals['type']=='bind' else str(root / vals['src'])
+            mounts[vals['dst']]=vals['src'] if vals['type']=='bind' else str(root / ('data' if vals['src']=='keinemagie-data' else vals['src']))
     command = a[a.index('/runner.py')+1:]
     for i,v in enumerate(command):
         if v in mounts: command[i]=mounts[v]
@@ -134,5 +156,7 @@ if a[0] == 'run':
         finally:
             s=json.loads((root/'docker.json').read_text());s['containers']=[c for c in s['containers'] if c['Id']!='helper-id'];save()
         sys.exit(result.returncode)
+    if command[0]=='inventory' and s.get('coach_bad_tar'):
+        for p in (root/'receipts').rglob('keinemagie-data.tar'):p.write_bytes(b'corrupt')
     os.execv(sys.executable, [sys.executable, mounts['/runner.py']] + command)
 raise SystemExit('unimplemented fake command')

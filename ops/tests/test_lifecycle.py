@@ -11,6 +11,21 @@ if spec.loader and spec.origin and pathlib.Path(spec.origin).exists():
     spec.loader.exec_module(m)
 
 class ProtocolTests(unittest.TestCase):
+    def test_coach_exception_is_exactly_pinned(self):
+        self.assertEqual(m.COACH_PATH_SHA256, '77bb58113ae335fe71c478754abab9f38f5eba2a2caeb529cdd95cf636812a83')
+
+    def test_lossless_json_preserves_unknown_values_types_and_numeric_lexemes(self):
+        self.assertEqual(m.lossless_json(b'{"unknown":{"b":[1,true,null],"a":2}}'),
+                         m.lossless_json(b'{"unknown":{"a":2,"b":[1,true,null]}}'))
+        for left,right in [('1','true'),('0','false'),('1','1.0'),('1.0','1e0'),
+                           ('-0','0'),('9007199254740992','9007199254740993'),
+                           ('[1,2]','[2,1]'),('{"x":1}','{"y":1}'),
+                           ('1.00000000000000001','1.00000000000000002')]:
+            with self.subTest(left=left,right=right):
+                self.assertNotEqual(m.lossless_json(left),m.lossless_json(right))
+        for raw in ('{"x":{"a":1,"a":1}}','NaN','Infinity','-Infinity'):
+            with self.subTest(raw=raw),self.assertRaises(ValueError):m.lossless_json(raw)
+
     def test_classification_preserves_ambiguous_job_and_hold(self):
         self.assertTrue(hasattr(m, 'classify'), 'offline classifier missing')
         with tempfile.TemporaryDirectory() as d:

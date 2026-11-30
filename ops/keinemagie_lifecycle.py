@@ -478,6 +478,80 @@ def durable_inventory(inventory):
             for name, files in inventory.items()}
 
 
+# The sole reviewed Coach path, represented without exposing owner identifiers.
+COACH_PATH_SHA256 = '77bb58113ae335fe71c478754abab9f38f5eba2a2caeb529cdd95cf636812a83'
+
+
+def lossless_json(raw):
+    strict_json(raw)  # Reject duplicate keys and nonfinite constants at every depth.
+    return json.loads(raw, parse_int=lambda x: ('integer', x),
+                      parse_float=lambda x: ('float', x))
+
+
+def compare_preservation(before, after, receipt):
+    """Exact inventories except one path's proven lossless JSON serialization."""
+    before, after = durable_inventory(before), durable_inventory(after)
+    require(before.keys() == after.keys(), 'durable volume set changed')
+    exceptions = []
+    for volume, files in before.items():
+        require(files.keys() == after[volume].keys(), 'durable file set changed')
+        for path, old in files.items():
+            new = after[volume][path]
+            if old == new:
+                continue
+            path_hash = hashlib.sha256(path.encode()).hexdigest()
+            require(volume == 'keinemagie-data' and path_hash == COACH_PATH_SHA256,
+                    'authoritative file changed outside reviewed Coach path')
+            require(set(old) == set(new) == {'sha256', 'size', 'mode', 'uid', 'gid'}
+                    and {k: v for k, v in old.items() if k != 'sha256'} ==
+                        {k: v for k, v in new.items() if k != 'sha256'},
+                    'Coach file metadata changed')
+            # Verify the fresh backup digest again, then the exact member's bytes
+            # and metadata. Never extract an archive into the host filesystem.
+            archive = receipt / (volume + '.tar')
+            hashes = strict_json((receipt / 'backup-complete.json').read_bytes())['hashes']
+            require(file_hash(archive) == hashes[archive.name], 'fresh archive digest changed')
+            with tarfile.open(archive) as tar:
+                members = [member for member in tar if str(Path(member.name)) == path]
+                require(len(members) == 1 and members[0].isfile(), 'Coach archive member ambiguous')
+                member = members[0]
+                original = tar.extractfile(member).read()
+                require({'sha256': hashlib.sha256(original).hexdigest(), 'size': member.size,
+                         'mode': member.mode, 'uid': member.uid, 'gid': member.gid} == old,
+                        'Coach backup differs from inventory')
+            code = 'from pathlib import Path;import sys;sys.stdout.buffer.write(Path(' + repr('/state/' + path) + ').read_bytes())'
+            actual = run(['docker', 'run', '--rm', '--network=none', '--mount',
+                          'type=volume,src=' + volume + ',dst=/state,readonly',
+                          'python:3.12-alpine', 'python', '-c', code])
+            require(hashlib.sha256(actual).hexdigest() == new['sha256'] and len(actual) == new['size'],
+                    'Coach live bytes differ from inventory')
+            require(lossless_json(original) == lossless_json(actual), 'Coach lossless JSON comparison failed')
+            exceptions.append({'path_hash': path_hash, 'old_sha256': old['sha256'],
+                               'new_sha256': new['sha256'],
+                               'reason': 'lossless JSON serialization; exact size/mode/uid/gid'})
+    return exceptions
+
+
+def edge_probe():
+    # The container-start event triggers Traefik route rediscovery after connect.
+    # Explicitly disable routing for this short-lived, read-only HTTP client.
+    code = """import time,urllib.request
+end=time.monotonic()+15
+ok=False
+while time.monotonic()<end:
+ try:
+  with urllib.request.urlopen(urllib.request.Request('http://tinyserve-traefik-1/health',headers={'Host':'keinemagie.tinyserve.org'}),timeout=2) as response:
+   ok=response.status==200
+ except Exception:
+  pass
+ if ok:break
+ time.sleep(.2)
+if not ok:raise RuntimeError('edge route health timed out')
+"""
+    run(['docker', 'run', '--rm', '--network', EDGE, '--label', 'traefik.enable=false',
+         'python:3.12-alpine', 'python', '-c', code], timeout=30)
+
+
 def compare_container(prior, current, image_id, sha, token):
     require(current['State']['Running'] and current['Image'] == image_id, 'replacement not running intended image')
     require(current['Config']['Labels'].get('org.opencontainers.image.revision') == sha, 'replacement revision mismatch')
@@ -700,11 +774,14 @@ def host_runner(args):
             launched = records(args, mounts).get('process.json')
             require(isinstance(launched, dict) and launched.get('state') == 'running' and launched.get('generation')
                     and launched.get('generation') != (process.get('generation') if args.action == 'deploy' else None), 'new lifecycle generation unavailable')
-            after_inventory = decoded(helper_command(args, mounts, 'inventory'))
             before_inventory = strict_json((receipt / 'volume-inventory.json').read_bytes())
-            require(durable_inventory(before_inventory) == durable_inventory(after_inventory),
-                    'authoritative files changed after startup; review RSS metadata separately')
-            save(receipt / 'volume-inventory.after.json', after_inventory)
+            def preservation(boundary):
+                after_inventory = decoded(helper_command(args, mounts, 'inventory'))
+                exceptions = compare_preservation(before_inventory, after_inventory, receipt)
+                save(receipt / ('serialization-exceptions.' + boundary + '.json'), exceptions)
+                save(receipt / 'volume-inventory.after.json', after_inventory)
+                return exceptions
+            preservation('startup')
             worker_idle()
             probe = decoded(['docker', 'run', '--rm', '--network', PRIVATE, '--mount',
                 'type=bind,src=' + str(Path(__file__).resolve()) + ',dst=/runner.py,readonly',
@@ -712,13 +789,18 @@ def host_runner(args):
             require(probe == {'health': 200, 'private': 401}, 'internal health/security probes failed')
             recheck()
             compare_container(old, backend(inspect_all()), image['Id'], args.sha, token)
+            worker_idle()
+            exceptions = preservation('before-edge')
             record_stage('restore-edge')
             run(['docker', 'network', 'connect', EDGE, current['Id']])
             require(set(backend(inspect_all())['NetworkSettings']['Networks']) == {EDGE, PRIVATE}, 'edge restore not confirmed')
-            require(run(['curl', '--silent', '--show-error', '--max-time', '20', '-o', '/dev/null', '-w', '%{http_code}',
-                         'https://keinemagie.tinyserve.org/health']).strip() == b'200', 'public TLS health failed')
+            edge_probe()
+            for path, status in (('/health', b'200'), ('/v1/history', b'401')):
+                require(run(['curl', '--silent', '--show-error', '--max-time', '20', '-o', '/dev/null', '-w', '%{http_code}',
+                             'https://keinemagie.tinyserve.org' + path]).strip() == status, 'public TLS health/auth failed')
             save(receipt / 'verified.json', {'source_sha': args.sha, 'image': args.image,
-                'container_id': current['Id'], 'generation': launched['generation'], 'no_rollback': True})
+                'container_id': current['Id'], 'generation': launched['generation'], 'no_rollback': True,
+                'serialization_only_exceptions': exceptions})
             print('Lifecycle completed. Private receipt: ' + str(receipt))
         except BaseException:
             import traceback
@@ -727,6 +809,9 @@ def host_runner(args):
                     failed = backend(inspect_all())
                     if EDGE in failed['NetworkSettings']['Networks']:
                         run(['docker', 'network', 'disconnect', EDGE, failed['Id']])
+                    fenced = backend(inspect_all())
+                    require(fenced['Id'] == failed['Id'] and EDGE not in fenced['NetworkSettings']['Networks'],
+                            'failure ingress fence not confirmed')
                 except Exception:
                     atomic(receipt / 'FENCE-READBACK-REQUIRED.txt', b'Automatic ingress fence could not be confirmed. Read live state privately.')
             atomic(receipt / 'failure.txt', traceback.format_exc().encode())

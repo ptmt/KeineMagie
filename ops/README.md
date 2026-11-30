@@ -95,8 +95,13 @@ retain existing base/full override paths. The host uses standalone
 `docker-compose`; `--compose-executable` can select another compatible executable.
 The durable layer always has `restart: no` and
 `networks: !override {podcast_private: {}}`. Startup never declares edge. The runner
-reconnects edge only after health and comparisons pass, checks public TLS health,
-and disconnects edge again if verification fails. A later external restart of a
+reconnects edge only after health and comparisons pass. A short-lived edge
+probe container explicitly labeled `traefik.enable=false` triggers Traefik Docker
+route rediscovery and polls the actual proxy `/health` with
+`Host: keinemagie.tinyserve.org` within a 15-second retry window (2-second requests, 30-second host command limit).
+Only a real 200 permits public TLS checks: `/health` 200 and `/v1/history` 401.
+Timeouts fail closed. Any release failure disconnects edge and reads back its
+absence; failed disconnect/readback creates `FENCE-READBACK-REQUIRED.txt`. A later external restart of a
 lifecycle-aware generation is blocked by its existing process record.
 
 The host `lifecycle.lock` flock covers the whole command and cleanup. Compose
@@ -140,9 +145,21 @@ ownership is retained for the nonroot backend; lock files are never unlinked.
 Before edge restoration, checks cover image/revision, environment, security,
 resources, mounts, routing labels, unrelated IDs, a fresh lifecycle generation,
 worker idle, internal health and private-route 401. All six durable inventories
-must match; only lifecycle records and advisory lock files are excluded. No RSS
-mutation is automatically allowed: unexpected metadata or receipt-sweep changes
-require separate review while fenced. Never resolve a comparison failure by
+are compared after startup and again immediately before edge restoration; only
+lifecycle records and advisory lock files are excluded. Every other file must
+match exactly except the reviewed Coach JSON path in volume `keinemagie-data`,
+whose relative-path SHA-256 is
+`77bb58113ae335fe71c478754abab9f38f5eba2a2caeb529cdd95cf636812a83`.
+For that path alone, a changed byte hash requires exact size/mode/UID/GID,
+before bytes from the fresh digest-verified tar (including member metadata),
+and after bytes from a read-only, network-disabled volume container. Both byte
+hashes must match their inventories. Duplicate-free, lossless JSON equality
+preserves all unknown fields, types, exact numeric lexemes and array order;
+object-key order may differ. This is never a generic hash-ignore rule.
+Sanitized `serialization-exceptions.startup.json` and
+`serialization-exceptions.before-edge.json` retain only the path hash, before/after
+byte hashes and reason; full inventories remain private. Unexpected RSS metadata
+or receipt-sweep changes still require separate review while fenced. Never resolve a comparison failure by
 removing receipts, changing holds or weakening classification.
 
 ## Failure, recovery and retention
@@ -178,6 +195,11 @@ GOCACHE=/private/tmp/keinemagie-lifecycle-go-cache \
 
 Python fixtures use a stateful fake Docker executable, real helper subprocesses,
 temporary volumes, real flock contention, tar/hash checks and EOF interruption.
+Host-runner fixtures cover the Coach serialization exception and rejection cases,
+both preservation boundaries, actual edge-probe code under optimized Python with synthetic HTTP/time,
+public health/auth failures and failure-fence readback. The test harness replaces
+only the Coach path hash with a synthetic path; a separate test pins the production
+constant. No fixture contacts Docker, public networks or paid providers.
 Guard HTTP is stubbed because this sandbox denies listener sockets. Go tests cover
 actual protocol/subprocess signals, one-use intent, worker join, readiness failure
 and persistent restart fencing. Full `go test ./...` fails on TCP fixture listeners
