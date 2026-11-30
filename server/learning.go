@@ -268,6 +268,10 @@ func (cfg *serverConfig) handleLearning(w http.ResponseWriter, r *http.Request) 
 		cfg.learningPassageHTTP(w, r, owner, parts[1], parts[3])
 		return
 	}
+	if len(parts) == 3 && parts[0] == "episodes" && parts[2] == "summary" {
+		cfg.podcastSummaryHTTP(w, r, owner, parts[1])
+		return
+	}
 	if len(parts) == 3 && parts[0] == "episodes" && parts[2] == "analysis" {
 		cfg.learningAnalysisHTTP(w, r, owner, parts[1])
 		return

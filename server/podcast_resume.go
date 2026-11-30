@@ -236,7 +236,7 @@ func (p *podcastService) stageMedia(ctx context.Context, j *podcastJob) (string,
 
 func (p *podcastService) prepareResumable(ctx context.Context, j *podcastJob) error {
 	if len(j.Segments) > 0 && (j.Resume == nil || j.Resume.Complete) {
-		return p.translatePodcast(ctx, j)
+		return p.finishImportTranscript(ctx, j)
 	}
 	path, e := p.stageMedia(ctx, j)
 	if e != nil {
@@ -258,5 +258,5 @@ func (p *podcastService) prepareResumable(ctx context.Context, j *podcastJob) er
 	if e = p.store.update(*j); e != nil {
 		return e
 	}
-	return p.translatePodcast(ctx, j)
+	return p.finishImportTranscript(ctx, j)
 }

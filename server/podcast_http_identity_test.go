@@ -114,7 +114,7 @@ func TestPodcastHTTPConcurrentNewImport(t *testing.T) {
 			}
 			defer resp.Body.Close()
 			var j podcastJob
-			if e = json.NewDecoder(resp.Body).Decode(&j); e != nil || resp.StatusCode != 202 || j.ID == "" {
+			if e = json.NewDecoder(resp.Body).Decode(&j); e != nil || resp.StatusCode != 202 || j.ID == "" || j.Summary == nil || j.Summary.State != "pending" {
 				t.Error("HTTP import failed", resp.StatusCode, e)
 				return
 			}

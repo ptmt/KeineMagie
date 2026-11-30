@@ -17,40 +17,43 @@ type podcastSegment struct {
 	Translation string  `json:"translation,omitempty"`
 }
 type podcastJob struct {
-	RecoveryPolicy     int              `json:"recovery_policy,omitempty"`
-	RecoveryAttempts   int              `json:"recovery_attempts,omitempty"`
-	RecoveryAt         time.Time        `json:"recovery_at,omitempty"`
-	TranslationPending bool             `json:"translation_pending,omitempty"`
-	Coverage           *podcastCoverage `json:"coverage,omitempty"`
-	ID                 string           `json:"id"`
-	Owner              string           `json:"-"`
-	URL                string           `json:"url"`
-	FeedID             string           `json:"feed_id,omitempty"`
-	EpisodeID          string           `json:"episode_id,omitempty"`
-	Title              string           `json:"title,omitempty"`
-	SourceURL          string           `json:"source_url,omitempty"`
-	SourceLanguage     string           `json:"source_language"`
-	TargetLanguage     string           `json:"target_language"`
-	State              string           `json:"state"`
-	Progress           int              `json:"progress"`
-	Error              string           `json:"error,omitempty"`
-	ErrorCode          string           `json:"error_code,omitempty"`
-	CreatedAt          time.Time        `json:"created_at"`
-	UpdatedAt          time.Time        `json:"updated_at"`
-	Attempts           int              `json:"attempts"`
-	Segments           []podcastSegment `json:"segments"`
-	Lease              time.Time        `json:"-"`
-	Claim              string           `json:"-"`
-	Resume             *podcastResume   `json:"-"`
-	ResumePending      bool             `json:"-"`
+	RecoveryPolicy     int                 `json:"recovery_policy,omitempty"`
+	RecoveryAttempts   int                 `json:"recovery_attempts,omitempty"`
+	RecoveryAt         time.Time           `json:"recovery_at,omitempty"`
+	TranslationPending bool                `json:"translation_pending,omitempty"`
+	Coverage           *podcastCoverage    `json:"coverage,omitempty"`
+	ID                 string              `json:"id"`
+	Owner              string              `json:"-"`
+	URL                string              `json:"url"`
+	FeedID             string              `json:"feed_id,omitempty"`
+	EpisodeID          string              `json:"episode_id,omitempty"`
+	Title              string              `json:"title,omitempty"`
+	SourceURL          string              `json:"source_url,omitempty"`
+	SourceLanguage     string              `json:"source_language"`
+	TargetLanguage     string              `json:"target_language"`
+	State              string              `json:"state"`
+	Progress           int                 `json:"progress"`
+	Error              string              `json:"error,omitempty"`
+	ErrorCode          string              `json:"error_code,omitempty"`
+	CreatedAt          time.Time           `json:"created_at"`
+	UpdatedAt          time.Time           `json:"updated_at"`
+	Attempts           int                 `json:"attempts"`
+	Segments           []podcastSegment    `json:"segments"`
+	Lease              time.Time           `json:"-"`
+	Claim              string              `json:"-"`
+	Resume             *podcastResume      `json:"-"`
+	ResumePending      bool                `json:"-"`
+	Summary            *podcastSummary     `json:"summary,omitempty"`
+	SummaryWork        *podcastSummaryWork `json:"-"`
 }
 type podcastStoredJob struct {
 	podcastJob
-	Owner         string         `json:"owner"`
-	Lease         time.Time      `json:"lease"`
-	Claim         string         `json:"claim"`
-	Resume        *podcastResume `json:"resume,omitempty"`
-	ResumePending bool           `json:"resume_pending,omitempty"`
+	SummaryWork   *podcastSummaryWork `json:"summary_work,omitempty"`
+	Owner         string              `json:"owner"`
+	Lease         time.Time           `json:"lease"`
+	Claim         string              `json:"claim"`
+	Resume        *podcastResume      `json:"resume,omitempty"`
+	ResumePending bool                `json:"resume_pending,omitempty"`
 }
 type podcastBudget struct {
 	Day      string `json:"day"`
@@ -286,6 +289,11 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 			target = "de"
 		}
 		job = podcastJob{RecoveryPolicy: 1, ID: randomAuthToken(), Owner: owner, URL: raw, FeedID: feedID, EpisodeID: episodeID, Title: title, SourceURL: sourceURL, SourceLanguage: source, TargetLanguage: target, State: "queued", CreatedAt: now.UTC(), UpdatedAt: now.UTC(), Segments: []podcastSegment{}}
+		// Only the explicit HTTP import admission carries this authorization.
+		// Discovery, legacy records and idempotent replays never acquire it.
+		if admit != nil {
+			job.Summary = &podcastSummary{State: "pending"}
+		}
 		d.Jobs = append(d.Jobs, podcastStoredJob{podcastJob: job, Owner: owner})
 		return s.write(d)
 	})
@@ -298,6 +306,7 @@ func storedPodcast(j podcastStoredJob) podcastJob {
 	v.Claim = j.Claim
 	v.Resume = j.Resume
 	v.ResumePending = j.ResumePending
+	v.SummaryWork = j.SummaryWork
 	return v
 }
 func (s *podcastStore) list(owner string) ([]podcastJob, error) {
@@ -527,7 +536,7 @@ func (s *podcastStore) update(job podcastJob) error {
 			j := &d.Jobs[i]
 			if j.ID == job.ID && j.Owner == job.Owner && j.Claim == job.Claim && job.Claim != "" && podcastActive(j.State) {
 				job.UpdatedAt = time.Now().UTC()
-				d.Jobs[i] = podcastStoredJob{podcastJob: job, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending}
+				d.Jobs[i] = podcastStoredJob{podcastJob: job, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
 				return s.write(d)
 			}
 		}
