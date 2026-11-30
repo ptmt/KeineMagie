@@ -30,6 +30,12 @@ The affected terminal row retains `resume_pending=true`. The runner previously q
 - Final macOS operator suite: 48 tests passed. Linux operator container exited 0, but its foreground attachment timed out before capturing output; exact-source CI remains the authoritative Linux gate.
 - Independent read-only review initially found ACK-binding and completed-twin admission defects; both received RED→GREEN corrections. Follow-up PASS: no remaining P0/P1. Review is source inspection, not independent execution.
 
+## Registry publication / live gate
+
+Hotfix source `31480aabb70b48c47ab0ff12ed31db194a40f4c0` is on remote main. Exact **Build server docker image** CI **46460212963**, job **141994058891**, attempt 1 succeeded at **2026-11-30 16:21:19 UTC**, including the complete Linux operator suite. Registry image `ghcr.io/ptmt/diktat-server@sha256:71bc73dc150e50ab753f7d20e9b2044e64326954bff75714a828869ad5b54eb6` is pulled locally; arm64 OCI revision matches exactly. CI receipt is `/Users/tinyserve/.hermes/cache/scratch/summary-hotfix-ci-46460212963/image-receipt.json`.
+
+**Not yet deployed.** A tool approval is pending for preparing private receipt-script copies and the original-dirty prepublication archive. That dependency was not retried or bypassed. No maintenance fence, production state mutation, old-writer restart or paid call occurred. Public health remains 200 and protected history 401 on the old source. After approval: prepare private evidence, run the exact registry artifact drain/handoff fixtures using the reviewed current runner, then normal ACK-bound deploy and full source/assets/preservation readback. No further product decision or spending authorization is requested.
+
 ## Owned release TODO
 
 - [x] Isolated fresh-main worktree; original dirty checkout untouched.
