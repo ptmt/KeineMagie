@@ -28,6 +28,27 @@ let providerFlight = null;
 let providerError = '';
 const sessionFreshness = 60_000;
 const sessionTimeout = 8_000;
+// Bound the whole read (including response body), even when a transport ignores
+// abort. Do not depend on AbortSignal.timeout being available in this browser.
+function boundedRead(path, signal) {
+  const controller = new AbortController();
+  return new Promise((resolve, reject) => {
+    let timer;
+    const cleanup = () => { clearTimeout(timer); signal?.removeEventListener('abort', cancel); };
+    const fail = error => { cleanup(); reject(error); controller.abort(); };
+    const cancel = () => fail(new DOMException('Read replaced', 'AbortError'));
+    signal?.addEventListener('abort', cancel, {once:true});
+    if (signal?.aborted) { cancel(); return; }
+    timer = setTimeout(() => fail(new DOMException('Read timed out', 'TimeoutError')), sessionTimeout);
+    Promise.resolve().then(() => api.request(path, {signal:controller.signal, onResponse:({status}) => {
+      // Revocation is authoritative at headers; a stalled error body must not
+      // downgrade an actual 401 to a recoverable local timeout.
+      if (status === 401) { const error = new Error('Authentication required'); error.status = 401; throw error; }
+    }})).then(
+      value => { cleanup(); resolve(value); }, error => { cleanup(); reject(error); });
+  });
+}
+let sessionController = null;
 let bootstrapTimer = null;
 let accountRun = 0;
 let pairingTimer = null;
@@ -310,7 +331,8 @@ function resetResult() {
   setText('result-caption', '');
   $('copy').disabled = true;
 }
-function clearPrivateData(purgeProfiles = true) {
+function clearPrivateData(purgeProfiles = true, keepSessionRead = false) {
+  if (!keepSessionRead) { sessionController?.abort(); sessionController = null; sessionFlight = null; checking = false; }
   if (purgeProfiles) { try { profileSync?.purge(); } catch { profileSync?.stop(); } }
   identityKnown = true; // Explicit logout/revocation, not a speculative guest.
   coach.identity(null);
@@ -446,7 +468,7 @@ async function loadProvider() {
   providerError = ''; setText('account-error', '');
   const task = (async () => {
     try {
-      const provider = await api.request('/v1/provider', {signal:AbortSignal.timeout(sessionTimeout)});
+      const provider = await boundedRead('/v1/provider');
       if (run !== generation || owner !== session?.user?.id) return;
       if (typeof provider?.connected !== 'boolean' || typeof provider?.status !== 'string') throw new Error('Invalid provider status');
       session.provider = provider;
@@ -463,24 +485,26 @@ async function loadProvider() {
   renderConnection();
   return task;
 }
-function restore({force = true, refreshProvider = false} = {}) {
-  if (sessionFlight) return sessionFlight;
+function restore({force = true, refreshProvider = false, replace = false} = {}) {
+  if (sessionFlight && !replace) return sessionFlight;
+  if (replace) { sessionController?.abort(); sessionFlight = null; }
   if (!force && validatedAt && Date.now() - validatedAt < sessionFreshness) { renderRoute(); return Promise.resolve(); }
   const priorUser = session?.user?.id;
   checking = true; sessionError = ''; renderConnection();
   setText('account-error', '');
   const run = generation;
-  const task = (async () => {
+  const readController = new AbortController(); sessionController = readController;
+  const task = Promise.resolve().then(async () => {
     try {
       // Configuration and identity are independent; config must never gate private
       // library reads, nor may a late config response revive an invalid identity.
-      void api.request('/v1/web/config', {signal:AbortSignal.timeout(sessionTimeout)}).then(value => {
-        if (run === generation) { config = value; renderConnection(); }
-      }).catch(() => { if (run === generation) renderConnection(); });
-      const newSession = await api.request('/v1/web/session', {signal:AbortSignal.timeout(sessionTimeout)}).catch(error => { if (error.status === 401) return null; throw error; });
-      if (run !== generation) return;
+      void boundedRead('/v1/web/config', readController.signal).then(value => {
+        if (run === generation && sessionController === readController) { config = value; renderConnection(); }
+      }).catch(() => {});
+      const newSession = await boundedRead('/v1/web/session', readController.signal).catch(error => { if (error.status === 401) return null; throw error; });
+      if (run !== generation || sessionFlight !== task) return;
       if (newSession && (!newSession.user?.id || !newSession.csrf_token)) throw new Error('Invalid session');
-      if (priorUser && priorUser !== newSession?.user?.id) clearPrivateData(!newSession);
+      if (priorUser && priorUser !== newSession?.user?.id) clearPrivateData(!newSession, true);
       // Lean identity responses must not erase verified same-owner provider state.
       if (newSession && newSession.user.id === priorUser && !newSession.provider && session?.provider) newSession.provider = session.provider;
       if (newSession?.user?.id) cancelAppleLogin();
@@ -491,14 +515,15 @@ function restore({force = true, refreshProvider = false} = {}) {
       // Neither history nor external model discovery is identity validation.
       if (session?.user?.id) { void loadHistory(); if (refreshProvider || (!session.provider && (activeSection === 'translator' || $('account-dialog').open))) void loadProvider(); }
     } catch (error) {
-      if (run !== generation) return;
+      if (run !== generation || sessionFlight !== task) return;
       sessionError = 'Sitzung konnte nicht geprüft werden. Bitte erneut versuchen.';
       setText('account-error', sessionError);
     } finally {
-      if (sessionFlight === task) sessionFlight = null;
-      checking = false; renderConnection(); renderRoute();
+      if (sessionFlight === task) {
+        sessionFlight = null; checking = false; renderConnection(); renderRoute();
+      }
     }
-  })();
+  });
   sessionFlight = task;
   return task;
 }
@@ -741,7 +766,7 @@ $('logout').addEventListener('click', async () => {
   } catch { setText('account-error', 'Lokale Inhalte entfernt, aber der Server-Widerruf ist nicht bestätigt. Bitte Verbindung erneut prüfen und nochmals abmelden.'); }
 });
 window.addEventListener('pagehide', () => cancelAppleLogin({leaving:true}));
-window.addEventListener('pageshow', event => { cancelAppleLogin(); if (event.persisted) { clearPrivateData(false); identityKnown = false; restore(); } else renderConnection(); });
+window.addEventListener('pageshow', event => { cancelAppleLogin(); if (event.persisted) { restore({replace:true}); } else renderConnection(); });
 window.addEventListener('online', () => { restore({force:false}); scheduleProfileSync(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) podcasts.pause(); else { restore({force:false}); scheduleProfileSync(); } });
 updateInput(); restore();
@@ -761,7 +786,7 @@ document.querySelectorAll('[data-interface-language]').forEach(select=>select.ad
 // Explore surface: a compact cover/title list, then episode rows and a reader.
 function mountPodcasts({api, account, unauthorized}) {
   const $ = id => document.getElementById(id);
-  let session=null, checking=true, config=null, identityError='', ownerRun=0, dialogRun=0;
+  let session=null, checking=true, config=null, identityError='', identityFailed=false, ownerRun=0, dialogRun=0;
   const library=createPodcasts({api,changed:render,unauthorized,visible:()=>!document.hidden});
   let episodeView=null, episodeFlight=null;
   async function ensureEpisode() {
@@ -897,10 +922,10 @@ function mountPodcasts({api, account, unauthorized}) {
     unbindInterfaceText($('podcast-notice'));
     const feedTitle=s.route.kind==='feed'&&s.feeds.find(feed=>feed.id===s.route.id)?.title;
     unbindInterfaceText($('podcasts-title'));$('podcasts-title').textContent=feedTitle||t('Podcasts');
-    bindInterfaceText($('podcast-reload'),'Aktualisieren');
-    $('podcast-reload').hidden=s.route.kind==='feed';
+    bindInterfaceText($('podcast-reload'),identityFailed?'Erneut prüfen':'Aktualisieren');
+    $('podcast-reload').hidden=s.route.kind==='feed'&&!identityFailed;
     $('podcast-add').disabled=checking||!session?.user?.id;
-    $('podcast-reload').disabled=checking||(!session?.user?.id&&!identityError)||s.phase==='loading'||s.refreshing;
+    $('podcast-reload').disabled=checking||(!identityFailed&&((!session?.user?.id&&!identityError)||s.phase==='loading'||s.refreshing));
     $('podcast-signin').hidden=checking||!!session?.user?.id||config?.apple_available!==true;
     $('podcast-notice').classList.toggle('error-text',!!(s.error||s.refreshError));
     $('podcast-notice').textContent=t(checking?'Sitzung wird geprüft …':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):s.error||s.refreshError||((s.refreshing||s.feeds.some(f=>f.refreshing))?'Feeds werden aktualisiert …':'')||(!selectedJob&&['idle','loading'].includes(s.phase)?'Podcasts werden geladen …':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
@@ -974,7 +999,7 @@ function mountPodcasts({api, account, unauthorized}) {
   $('podcast-reload').onclick=async()=>{if(identityError)return restore();if(library.state.route.kind==='job'&&resolvedPermalink){await library.detail(library.state.route.id);return;}await library.refreshAll();};
   $('podcast-signin').onclick=openAppleSignIn;
   return {library,
-    identity(value,options={}) {if(session?.user?.id!==value?.user?.id){ownerRun++;close();source='de';resolvedPermalink=null;resolving=null;routeFlight=null;routeKey=null;}session=value;episodeView?.identity(value);checking=!!options.checking&&!value?.user?.id;identityError=options.error||(options.checking?'Sitzung wird im Hintergrund geprüft …':'');config=options.config;library.identity(value);if(checking)library.pause();render();},
+    identity(value,options={}) {if(session?.user?.id!==value?.user?.id){ownerRun++;close();source='de';resolvedPermalink=null;resolving=null;routeFlight=null;routeKey=null;}session=value;episodeView?.identity(value);checking=!!options.checking&&!value?.user?.id;identityFailed=!!options.error;identityError=options.error||(options.checking?'Sitzung wird im Hintergrund geprüft …':'');config=options.config;library.identity(value);if(checking)library.pause();render();},
     route:openRoute,
     localize:()=>{if(library.state.route.kind==='job')episodeView?.localize();else render();$('podcast-mode').onchange();const error=$('podcast-add-error');if(error.dataset.message)error.textContent=t(error.dataset.message);},
     pause:()=>library.pause()
