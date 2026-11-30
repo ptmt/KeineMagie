@@ -1,0 +1,22 @@
+{
+  "utc": "2026-11-30T11:03:28.646375+00:00",
+  "ci_run": 46404873474,
+  "ci_success": true,
+  "source_sha": "d03f8f9f67b84e3ae7ef5e1b0abc9d2177268ce6",
+  "image": "ghcr.io/ptmt/diktat-server@sha256:7e8486df34b8be98f755b9bbdab5fb97c090bddfe2541060c10605fad9863f4c",
+  "generation_matched_ack": true,
+  "durable_files": 82,
+  "volumes": 6,
+  "all_bytes_metadata_exact": true,
+  "serialization_only_exceptions": 0,
+  "podcasts_preserved": 2,
+  "podcasts_quarantined": 0,
+  "uncertain_foreground_files_preserved": 2,
+  "separate_coach_dictation_caps_micro_usd": {
+    "coach": 10000000,
+    "dictation": 10000000
+  },
+  "no_paid_calls": true,
+  "no_native_dispatch": true,
+  "receipt": "/Users/tinyserve/Projects/KeineMagie-podcast-updates-release-receipts/deploy-live/20261130T110215-607e45ebc9ec"
+}

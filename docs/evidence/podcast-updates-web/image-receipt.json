@@ -1,0 +1,8 @@
+{
+  "source_sha": "d03f8f9f67b84e3ae7ef5e1b0abc9d2177268ce6",
+  "image": "ghcr.io/ptmt/diktat-server@sha256:7e8486df34b8be98f755b9bbdab5fb97c090bddfe2541060c10605fad9863f4c",
+  "run_id": 46404873474,
+  "run_attempt": 1,
+  "repository": "ptmt/KeineMagie",
+  "workflow": "Build server docker image"
+}

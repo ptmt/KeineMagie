@@ -1,0 +1,4 @@
+=== RUN   TestBrowserTranslationDoesNotRequireAdvisoryCatalog
+--- PASS: TestBrowserTranslationDoesNotRequireAdvisoryCatalog (0.05s)
+PASS
+ok  	diktat/server	1.442s
