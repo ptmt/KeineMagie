@@ -105,6 +105,11 @@ public struct PodcastEpisode: Codable, Sendable, Identifiable {
     public let published: String?
     public let duration: String?
     public let preparation: PodcastJob?
+    public let artworkURL: String?
+    enum CodingKeys: String, CodingKey {
+        case id, title, url, published, duration, preparation
+        case artworkURL = "artwork_url"
+    }
     public var publicationDate: Date? {
         guard let published else { return nil }
         let iso = ISO8601DateFormatter()
@@ -261,14 +266,22 @@ public struct PodcastAPI: Sendable {
               ["refresh", "delete"].contains(action) else { throw APIError.invalidResponse }
         return try request("/subscriptions/" + id + (action == "delete" ? "" : "/refresh"), method: action == "delete" ? "DELETE" : "POST")
     }
-    public func artworkRequest(id: String) throws -> URLRequest {
+    public func artworkRequest(id: String, episodeID: String? = nil) throws -> URLRequest {
         guard id.range(of: "^[A-Za-z0-9_-]{20,128}$", options: .regularExpression) != nil else { throw APIError.invalidResponse }
         var value = try request("/subscriptions/" + id + "/artwork")
+        if let episodeID {
+            guard episodeID.range(of: "^[A-Za-z0-9_-]{1,128}$", options: .regularExpression) != nil,
+                  let url = value.url,
+                  var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw APIError.invalidResponse }
+            parts.queryItems = [URLQueryItem(name: "episode", value: episodeID)]
+            guard let url = parts.url else { throw APIError.invalidResponse }
+            value.url = url
+        }
         value.setValue("image/jpeg, image/png", forHTTPHeaderField: "Accept")
         return value
     }
-    public func artwork(id: String) async throws -> Data {
-        let data = try await send(artworkRequest(id: id))
+    public func artwork(id: String, episodeID: String? = nil) async throws -> Data {
+        let data = try await send(artworkRequest(id: id, episodeID: episodeID))
         guard data.count <= 2 << 20 else { throw APIError.invalidResponse }
         return data
     }

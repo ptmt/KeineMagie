@@ -5,6 +5,21 @@ final class PodcastOverviewTests: XCTestCase {
     private func feed(_ episodes: String) throws -> PodcastSubscription {
         try JSONDecoder().decode(PodcastSubscription.self, from: Data("{\"id\":\"feed\",\"url\":\"https://example.com/feed\",\"title\":\"Feed\",\"author\":\"Source author\",\"episodes\":\(episodes)}".utf8))
     }
+    func testEpisodeArtworkRequestUsesQueryNotPathAndRejectsURLs() throws {
+        let api = PodcastAPI(endpoint: try ServerEndpoint("https://example.com"), token: "synthetic")
+        let request = try api.artworkRequest(id: "abcdefghijklmnopqrst", episodeID: "episode_1")
+        XCTAssertEqual(request.url?.path, "/v1/podcasts/subscriptions/abcdefghijklmnopqrst/artwork")
+        XCTAssertEqual(request.url?.query, "episode=episode_1")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer synthetic")
+        XCTAssertThrowsError(try api.artworkRequest(id: "abcdefghijklmnopqrst", episodeID: "https://private/"))
+    }
+    func testEpisodeArtworkSurvivesMetadataRoundtrip() throws {
+        let value = try feed(#"[{"id":"image","title":"Feed - Exact title","url":"https://example.com/a","artwork_url":"https://example.com/episode.png"}]"#)
+        let data = try JSONEncoder().encode(value.episodes[0])
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(json["artwork_url"] as? String, "https://example.com/episode.png")
+        XCTAssertEqual(value.episodes[0].title, "Feed - Exact title")
+    }
     func testCoverageIsServerMetadataAndZeroUnknownDenominatorIsOmitted() throws {
         let base = #"{"id":"job","url":"https://example.com/a","feed_id":"feed","episode_id":"same","source_language":"de","target_language":"ru","state":"completed","progress":100,"segments":[],"coverage":{"recognized_segments":3,"translated_segments":0,"favorite_passages":2}}"#
         let job = try JSONDecoder().decode(PodcastJob.self, from: Data(base.utf8))

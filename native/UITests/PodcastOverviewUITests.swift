@@ -14,6 +14,28 @@ final class PodcastOverviewUITests: XCTestCase {
     @MainActor private func shot(_ app: XCUIApplication, _ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
     }
+    @MainActor func testEpisodeFirstLibraryCoversAndFooter() {
+        let app = launch()
+        let row = app.buttons["podcast-overview-synthetic-feed-000000001-overview-0"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        shot(app, "episode-first-library")
+        XCTAssertTrue(row.label.contains(" - "))
+        let source = app.buttons["podcast-source-synthetic-feed-000000001-overview-0"]
+        XCTAssertTrue(source.exists)
+        XCTAssertGreaterThanOrEqual(source.frame.width, 44)
+        XCTAssertLessThanOrEqual(source.frame.width, 60)
+        XCTAssertGreaterThanOrEqual(row.frame.minX, source.frame.maxX)
+        source.tap()
+        XCTAssertTrue(app.staticTexts["Older fourth episode"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let footer = app.buttons["podcast-all-synthetic-feed-000000002"]
+        for _ in 0..<4 { if footer.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(footer.isHittable)
+        XCTAssertTrue(app.buttons["podcast-all-synthetic-feed-000000001"].exists)
+        XCTAssertTrue(app.buttons["podcast-all-synthetic-feed-000000003"].exists)
+        shot(app, "episode-first-footer")
+    }
     @MainActor func testInlineThreeReaderBackAndFullFeed() {
         let app = launch()
         let prefix = "podcast-overview-synthetic-feed-000000001-"
@@ -35,6 +57,7 @@ final class PodcastOverviewUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         let all = app.buttons["podcast-all-synthetic-feed-000000001"]
+        for _ in 0..<4 { if all.exists && all.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(all.exists); XCTAssertGreaterThanOrEqual(all.frame.height, 44); all.tap()
         XCTAssertTrue(app.staticTexts["Older fourth episode"].waitForExistence(timeout: 5))
         shot(app, "overview-all-four")

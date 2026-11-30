@@ -196,7 +196,7 @@ actor SimulatorSessionFixture {
             guard request.httpMethod == "GET" else { return AuthResponse(data: Data(), status: 405) }
             let feedID = "synthetic-feed-000000001"
             let episodes: [[String: Any]] = (0..<4).map { index in
-                ["id": "overview-\(index)", "title": ["Synthetic saved conversation", "Synthetic failed episode", "Synthetic unknown coverage", "Older fourth episode"][index], "url": "https://audio.example/overview-\(index).mp3", "published": "2026-11-\(16-index)T12:00:00Z"]
+                ["id": "overview-\(index)", "title": ["Synthetic saved conversation", "Synthetic failed episode", "Synthetic unknown coverage", "Older fourth episode"][index], "url": "https://audio.example/overview-\(index).mp3", "published": "2026-11-\(16-index)T12:00:00Z", "artwork_url": "https://audio.example/synthetic-episode-\(index).png"]
             }
             if path.hasSuffix("subscriptions") {
                 var feed = podcastFeed(); feed["episodes"] = episodes; feed["author"] = "Synthetic source author"
@@ -534,10 +534,12 @@ actor SimulatorSessionFixture {
             podcastRefreshed = true
             return AuthResponse(data: try JSONSerialization.data(withJSONObject: podcastFeed()), status: 200)
         case "/v1/podcasts/subscriptions/synthetic-feed-000000001/artwork":
+            let episode = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "episode" })?.value
+            if episode == "overview-1" { return AuthResponse(data: Data(), status: 404) }
             let image = await MainActor.run {
                 UIGraphicsImageRenderer(size: CGSize(width: 52, height: 52)).pngData { context in
-                    UIColor.systemIndigo.setFill(); context.fill(CGRect(x: 0, y: 0, width: 52, height: 52))
-                    ("RTW" as NSString).draw(at: CGPoint(x: 7, y: 18), withAttributes: [.foregroundColor: UIColor.white, .font: UIFont.boldSystemFont(ofSize: 15)])
+                    (episode == nil ? UIColor.systemIndigo : UIColor.systemBrown).setFill(); context.fill(CGRect(x: 0, y: 0, width: 52, height: 52))
+                    ((episode == nil ? "FEED" : "TEST") as NSString).draw(at: CGPoint(x: 7, y: 18), withAttributes: [.foregroundColor: UIColor.white, .font: UIFont.boldSystemFont(ofSize: 15)])
                 }
             }
             return AuthResponse(data: image, status: 200)
