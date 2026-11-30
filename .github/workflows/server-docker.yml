@@ -5,11 +5,13 @@ on:
     branches: ["main"]
     paths:
       - "server/**"
+      - "ops/**"
       - "web/**"
       - ".github/workflows/server-docker.yml"
   pull_request:
     paths:
       - "server/**"
+      - "ops/**"
       - "web/**"
       - ".github/workflows/server-docker.yml"
 
@@ -22,6 +24,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Validate lifecycle operator tools
+        run: python3 -m unittest discover -s ops/tests -v
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -44,6 +49,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build image
+        id: image
         uses: docker/build-push-action@v6
         with:
           platforms: linux/amd64,linux/arm64
@@ -54,3 +60,31 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Record exact registry publication
+        if: github.event_name != 'pull_request'
+        env:
+          PUBLISHED_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          digest = os.environ['PUBLISHED_DIGEST']
+          assert re.fullmatch(r'sha256:[0-9a-f]{64}', digest)
+          pathlib.Path('image-receipt.json').write_text(json.dumps({
+            'source_sha': os.environ['GITHUB_SHA'],
+            'image': 'ghcr.io/ptmt/diktat-server@' + digest,
+            'run_id': int(os.environ['GITHUB_RUN_ID']),
+            'run_attempt': int(os.environ['GITHUB_RUN_ATTEMPT']),
+            'repository': os.environ['GITHUB_REPOSITORY'],
+            'workflow': os.environ['GITHUB_WORKFLOW']
+          }, indent=2) + '\n')
+          PY
+
+      - name: Retain registry publication receipt
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: server-image-receipt
+          path: image-receipt.json
+          if-no-files-found: error
+          retention-days: 90

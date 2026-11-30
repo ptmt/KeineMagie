@@ -45,7 +45,20 @@ func openDrainProtocol(root string) (*drainProtocol, error) {
 		return nil, errors.New("maintenance fence exists or cannot be inspected; explicit offline clearance required")
 	}
 	if _, err = os.Lstat(filepath.Join(root, "process.json")); !errors.Is(err, os.ErrNotExist) {
-		return nil, errors.New("prior process record exists or cannot be inspected; explicit offline clearance required")
+		// Offline release replaces the old generation with a durable one-use
+		// intent. Consume it only under this process lock, by atomically writing
+		// our running record below. A crash never leaves a marker-free gap.
+		var intent struct {
+			Version    int    `json:"version"`
+			State      string `json:"state"`
+			Generation string `json:"generation"`
+			Token      string `json:"token"`
+		}
+		b, readErr := os.ReadFile(filepath.Join(root, "process.json"))
+		token := os.Getenv("KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN")
+		if readErr != nil || json.Unmarshal(b, &intent) != nil || intent.Version != 1 || intent.State != "launch-intent" || intent.Generation != "offline" || token == "" || intent.Token != token {
+			return nil, errors.New("prior process record exists or cannot be inspected; explicit offline clearance required")
+		}
 	}
 	if err = os.Remove(filepath.Join(root, "complete.json")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err

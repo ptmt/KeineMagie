@@ -1,0 +1,815 @@
+#!/usr/bin/env python3
+"""KeineMagie managedCompose lifecycle owner. Private receipts, never auto rollback.
+
+Not a substitute for tinyserved's independently installed service exclusion.
+The host CLI refuses operation unless that exclusion is read back live.
+"""
+import argparse
+import datetime
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import secrets
+import select
+import re
+import stat
+import tarfile
+import time
+import urllib.request
+
+SERVICE = 'keinemagie'
+NAME = 'tinyserve-keinemagie-1'
+OLD = 'cb114fce341425b741f54c9478dd70c3e1a14806'
+HOME = Path.home()
+ROOT = HOME / 'Library/Application Support/tinyserve/services/keinemagie/deployment'
+BASE = HOME / 'Library/Application Support/tinyserve/generated/.staging-20261108-144857/docker-compose.yml'
+OVERRIDE = ROOT / 'compose.translator.yml'
+EDGE = 'tinyserve_edge'
+PRIVATE = 'tinyserve_podcast_private'
+
+
+def atomic(path, data, owner=None):
+    path = Path(path)
+    tmp = path.with_name(path.name + '.new')
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'wb') as f:
+        if owner is not None:
+            os.fchown(f.fileno(), *owner)
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    fd = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def save(path, data, owner=None):
+    atomic(path, (json.dumps(data, indent=2) + '\n').encode(), owner=owner)
+
+
+def strict_json(data):
+    def unique(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError('duplicate JSON key')
+            obj[key] = value
+        return obj
+    def reject_constant(_):
+        raise ValueError('nonfinite JSON')
+    return json.loads(data, object_pairs_hook=unique, parse_constant=reject_constant)
+
+
+def classify(root, mounts=None):
+    """No status is a drain ACK. This runs ONLY after stop and writer exclusion.
+
+    Unknown/active/resume-pending podcasts retain the WHOLE startup barrier;
+    originals and all holds stay byte-identical, never change them to failed.
+    Foreground pending receipts are inventoried conservatively, not refunded.
+    """
+    root = Path(root)
+    result = {'safe_to_start': True, 'podcast_preserved': 0,
+              'podcast_quarantined': 0, 'foreground_uncertain_files': [],
+              'malformed_files': [], 'quarantine': []}
+    locations = [('', root)] + [(name, Path(location)) for name, location in (mounts or {}).items()
+                                if Path(location) != root]
+    files = [(path, (name + '/' if name else '') + str(path.relative_to(location)))
+             for name, location in locations for path in location.rglob('*.json')]
+    for path, relative in sorted(files, key=lambda item: item[1]):
+        if relative.startswith('lifecycle/'):
+            continue
+        try:
+            obj = strict_json(path.read_bytes())
+            if relative == 'podcasts/jobs.json':
+                if not isinstance(obj, dict) or not isinstance(obj.get('jobs'), list) or not isinstance(obj.get('budgets'), dict):
+                    raise ValueError('invalid podcast store')
+                seen = set()
+                for job in obj['jobs']:
+                    if not isinstance(job, dict):
+                        raise ValueError('invalid job')
+                    if 'resume_pending' in job and not isinstance(job['resume_pending'], bool):
+                        raise ValueError('invalid resume flag')
+                    identity = (job.get('owner'), job.get('id'))
+                    if not all(isinstance(v, str) and v for v in identity) or identity in seen:
+                        raise ValueError('invalid or duplicate identity')
+                    seen.add(identity)
+                    result['podcast_preserved'] += 1
+                    if job.get('state') not in ('completed', 'failed') or job.get('resume_pending', False):
+                        result['safe_to_start'] = False
+                        result['podcast_quarantined'] += 1
+                        result['quarantine'].append(hashlib.sha256(('\0'.join(identity)).encode()).hexdigest())
+            else:
+                def uncertain(value):
+                    if isinstance(value, dict):
+                        if value.get('state') in ('pending', 'prepared', 'dispatched', 'intent') or value.get('assessment_state') == 'pending':
+                            return True
+                        return any(uncertain(v) for v in value.values())
+                    if isinstance(value, list):
+                        return any(uncertain(v) for v in value)
+                    return False
+                pending_translation = ('translation-receipts' in Path(relative).parts
+                                       and isinstance(obj, dict) and obj.get('completed') is not True)
+                if uncertain(obj) or pending_translation:
+                    result['foreground_uncertain_files'].append(relative)
+        except (ValueError, OSError, TypeError):
+            result['safe_to_start'] = False
+            result['malformed_files'].append(relative)
+    if not (root / 'podcasts/jobs.json').is_file():
+        result['safe_to_start'] = False
+        result['malformed_files'].append('podcasts/jobs.json missing')
+    return result
+
+
+def valid_ack(process, fence, complete):
+    records = [process, fence, complete]
+    if not all(isinstance(r, dict) for r in records):
+        return False
+    if [r.get('state') for r in records] != ['running', 'fenced', 'complete']:
+        return False
+    identity = (process.get('version'), process.get('pid'), process.get('generation'))
+    return (all(type(r.get('version')) is int and type(r.get('pid')) is int for r in records)
+            and identity[0] == 1 and identity[1] > 0
+            and isinstance(identity[2], str) and bool(identity[2])
+            and all((r.get('version'), r.get('pid'), r.get('generation')) == identity for r in records))
+
+
+def sync_dir(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def offline_release(root, archive, classification, token=None):
+    """Caller MUST own process.lock. Leave an intent the backend consumes under lock.
+
+    A process.json intent blocks every old/unowned startup even after helper EOF.
+    The intended artifact replaces it atomically with its own running generation.
+    """
+    require(classification.get('safe_to_start'), 'quarantine retains full startup barrier')
+    require(isinstance(token, str) and bool(token), 'launch owner token required')
+    root, archive = Path(root), Path(archive)
+    lifecycle = root / 'lifecycle'
+    archive.mkdir(mode=0o700)
+    for name in ('maintenance.json', 'process.json', 'complete.json'):
+        path = lifecycle / name
+        if path.exists():
+            atomic(archive / name, path.read_bytes())
+    save(archive / 'classification.json', classification)
+    sync_dir(archive)
+    sync_dir(archive.parent)
+    # Publish negative restart proof BEFORE clearing any existing fence.
+    save(lifecycle / 'process.json', {'version': 1, 'state': 'launch-intent',
+                                    'generation': 'offline', 'token': token},
+         owner=(lifecycle.stat().st_uid, lifecycle.stat().st_gid))
+    for name in ('maintenance.json', 'complete.json'):
+        (lifecycle / name).unlink(missing_ok=True)
+    sync_dir(lifecycle)
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def manifest(root):
+    result = {}
+    for p in sorted(Path(root).rglob('*')):
+        info = p.lstat()
+        require(not stat.S_ISLNK(info.st_mode), 'symlink in authoritative volume')
+        if stat.S_ISDIR(info.st_mode):
+            continue
+        require(stat.S_ISREG(info.st_mode), 'nonregular authoritative file')
+        result[str(p.relative_to(root))] = {
+            'sha256': hashlib.sha256(p.read_bytes()).hexdigest(),
+            'size': info.st_size, 'mode': stat.S_IMODE(info.st_mode),
+            'uid': info.st_uid, 'gid': info.st_gid}
+    return result
+
+
+def stable_backup(mounts, backup):
+    require(all(Path(root).is_dir() and not Path(root).is_symlink() for root in mounts.values()), 'volume root unavailable')
+    before = {name: manifest(root) for name, root in mounts.items()}
+    hashes = {}
+    for name, root in mounts.items():
+        require(re.fullmatch(r'[A-Za-z0-9_-]+', name), 'unsafe volume identity')
+        path = backup / (name + '.tar')
+        with path.open('xb') as f:
+            with tarfile.open(fileobj=f, mode='w') as tar:
+                tar.add(root, arcname='.', recursive=True)
+            f.flush()
+            os.fsync(f.fileno())
+        hashes[path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        with tarfile.open(path) as tar:
+            archived = {}
+            for member in tar:
+                if member.isfile():
+                    relative = str(Path(member.name))
+                    archived[relative] = {'sha256': hashlib.sha256(tar.extractfile(member).read()).hexdigest(),
+                                          'size': member.size, 'mode': member.mode,
+                                          'uid': member.uid, 'gid': member.gid}
+            require(archived == before[name], 'archive differs from source inventory')
+    after = {name: manifest(root) for name, root in mounts.items()}
+    require(before == after, 'volume changed during stable backup')
+    require(all(hashlib.sha256((backup / n).read_bytes()).hexdigest() == h
+                for n, h in hashes.items()), 'second archive digest mismatch')
+    save(backup / 'volume-inventory.json', before)
+    save(backup / 'backup-complete.json', {'hashes': hashes})
+    sync_dir(backup)
+    return hashes
+
+
+def emit(obj):
+    print(json.dumps(obj), flush=True)
+
+
+def operator_fence(state):
+    lifecycle = Path(state) / 'lifecycle'
+    if not lifecycle.exists():
+        lifecycle.mkdir(mode=0o700)
+        parent = Path(state).stat()
+        os.chown(lifecycle, parent.st_uid, parent.st_gid)
+        sync_dir(state)
+    owner = (lifecycle.stat().st_uid, lifecycle.stat().st_gid)
+    path = lifecycle / 'maintenance.json'
+    if not path.exists():
+        save(path, {'version': 1, 'state': 'operator-bootstrap-hold'}, owner=owner)
+
+
+def helper(args):
+    """Linux side: lifetime lock, six full volumes, no owner data rewrites."""
+    state, backup = Path(args.state), Path(args.backup)
+    mounts = strict_json(args.mounts)
+    require(isinstance(mounts, dict) and len(mounts) == 6, 'exactly six mounts required')
+    require(str(state) in mounts.values(), 'state volume missing')
+    operator_fence(state)
+    held = []
+    try:
+        lockpath = state / 'lifecycle/process.lock'
+        try:
+            fd = os.open(lockpath, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o600)
+            info = lockpath.parent.stat()
+            os.fchown(fd, info.st_uid, info.st_gid)
+        except FileExistsError:
+            fd = os.open(lockpath, os.O_RDWR)
+        lock = os.fdopen(fd, 'r+b')
+        held.append(lock)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Existing advisory writer locks remain locked through classification/clear.
+        for p in sorted(state.rglob('*')):
+            if p != lockpath and p.is_file() and p.name.endswith(('.lock', '.active', '.worker', '.feed-worker')):
+                f = p.open('r+b')
+                held.append(f)
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        emit({'ready': True})
+        classification = None
+        snapshot = None
+        for line in sys.stdin:
+            command = strict_json(line)
+            if command.get('command') == 'backup':
+                require(classification is None, 'backup already performed')
+                hashes = stable_backup(mounts, backup)
+                classification = classify(state, mounts)
+                save(backup / 'classification.json', classification)
+                snapshot = {n: manifest(r) for n, r in mounts.items()}
+                emit({'hashes': hashes, 'classification': classification})
+            elif command.get('command') == 'clear':
+                require(classification is not None, 'stable backup required')
+                require(snapshot == {n: manifest(r) for n, r in mounts.items()}, 'writer appeared after backup')
+                require(all(file_hash(backup / name) == digest for name, digest in hashes.items()),
+                        'backup changed before clearance')
+                offline_release(state, backup / 'lifecycle-archive', classification, command.get('token'))
+                emit({'cleared': True})
+            else:
+                raise RuntimeError('unknown helper command')
+        # EOF (including abrupt parent death) releases locks, NEVER removes a fence.
+    finally:
+        for f in reversed(held):
+            f.close()
+
+
+POLICY = 'keinemagie-managed-compose-v1'
+ACCEPTED = 'e4a9332711be8239dd9dfc9df26eb60e5ab73734'
+TOKEN_ENV = 'KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN'
+WORKER = 'tinyserve-podcast-worker-1'
+
+
+def run(argv, timeout=180):
+    result = subprocess.run([str(x) for x in argv], capture_output=True, timeout=timeout)
+    require(result.returncode == 0, 'external command failed (output withheld)')
+    return result.stdout
+
+
+def decoded(argv):
+    return strict_json(run(argv))
+
+
+def file_hash(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def guard(args):
+    """Pinned durable launchd installation AND fresh daemon policy readback."""
+    import plistlib
+    from urllib.parse import urlparse
+    u = urlparse(args.guard_url)
+    require(u.scheme == 'http' and u.hostname in ('127.0.0.1', 'localhost')
+            and u.path == '/status' and not u.username and not u.query, 'local status endpoint required')
+    installed = strict_json(Path(args.guard_installation).read_bytes())
+    require(file_hash(installed['binary']) == installed['binary_sha256'], 'installed daemon binary changed')
+    launcher = installed['launcher']
+    require(file_hash(launcher) == installed['launcher_sha256'], 'installed launcher changed')
+    if launcher != installed['binary']:
+        text = Path(launcher).read_text()
+        execs = re.findall(r'^\s*exec\s+(.+?)\s*$', text, re.MULTILINE)
+        import shlex
+        require([shlex.split(line) for line in execs] == [[installed['binary']]] * 2,
+                'launcher daemon exec paths differ from pinned binary')
+    require(file_hash(installed['plist']) == installed['plist_sha256'], 'installed launchd configuration changed')
+    plist = plistlib.loads(Path(installed['plist']).read_bytes())
+    require(plist.get('Label') == installed['launchd_label']
+            and plist.get('ProgramArguments', [None])[0] == launcher
+            and plist.get('RunAtLoad') is True and bool(plist.get('KeepAlive')), 'durable launchd ownership absent')
+    live = run(['launchctl', 'print', 'gui/' + str(os.getuid()) + '/' + installed['launchd_label']]).decode()
+    require(launcher in live and 'state = running' in live, 'installed daemon not loaded')
+    with urllib.request.urlopen(args.guard_url, timeout=5) as response:
+        status = strict_json(response.read())
+    require(status.get('lifecycle_exception') == {
+        'service': SERVICE, 'mode': 'managedCompose', 'policy_version': POLICY,
+        'automatic_up_excluded': True}, 'live daemon guard absent')
+    return installed
+
+
+def inspect_all():
+    ids = run(['docker', 'ps', '-aq']).decode().split()
+    require(ids, 'no containers discovered')
+    return decoded(['docker', 'inspect', *ids])
+
+
+def backend(containers):
+    matches = [c for c in containers if c['Name'].lstrip('/') == NAME]
+    require(len(matches) == 1, 'backend identity ambiguous')
+    return matches[0]
+
+
+def no_writers(containers, mounts, allowed=None):
+    allowed = {allowed} if isinstance(allowed, str) else set(allowed or ())
+    names = {v['Name'] for v in mounts}
+    sources = [Path(v['Source']) for v in mounts if v.get('Source')]
+    for c in containers:
+        if c['Id'] in allowed or c['Name'].lstrip('/') in allowed or not c['State']['Running']:
+            continue
+        for mount in c.get('Mounts', []):
+            source = Path(mount['Source']) if mount.get('Source') else None
+            overlaps = source is not None and any(source.is_relative_to(p) or p.is_relative_to(source) for p in sources)
+            require(not (mount.get('Name') in names or overlaps) or not mount.get('RW', True),
+                    'another container can write protected volumes')
+
+
+def compose(args, *command, layer=None):
+    a = [args.compose_executable, '-p', 'tinyserve', '-f', args.base, '-f', args.override]
+    if layer is not None:
+        a += ['-f', str(layer)]
+    return run(a + list(command))
+
+
+def effective(args, layer=None):
+    config = strict_json(compose(args, 'config', '--format', 'json', layer=layer))
+    # Compose represents empty per-service network options as null on this host.
+    for service in config.get('services', {}).values():
+        if isinstance(service.get('networks'), dict):
+            service['networks'] = {k: v or {} for k, v in service['networks'].items()}
+    return config
+
+
+def layer_bytes(image, token):
+    return ('services:\n  keinemagie:\n    image: ' + json.dumps(image) +
+            '\n    restart: "no"\n    networks: !override\n      podcast_private: {}\n'
+            '    environment:\n      ' + TOKEN_ENV + ': ' + json.dumps(token) + '\n').encode()
+
+
+def verify_live_config(config, container):
+    service = config['services'][SERVICE]
+    declared = []
+    for mount in service.get('volumes', []):
+        require(mount.get('type') == 'volume', 'non-volume Compose mount')
+        definition = config.get('volumes', {}).get(mount.get('source'), {})
+        require(definition.get('name'), 'unresolved Compose volume identity')
+        declared.append((definition['name'], mount['target'], not mount.get('read_only', False)))
+    live = [(m['Name'], m['Destination'], m['RW']) for m in container['Mounts']]
+    require(sorted(declared) == sorted(live), 'Compose volumes differ from live backend before stop')
+    environment = dict(item.split('=', 1) for item in container['Config']['Env'])
+    require(all(environment.get(k) == (str(v) if v is not None else '')
+                for k, v in service.get('environment', {}).items()),
+            'Compose environment differs from live backend before stop')
+
+
+def helper_command(args, mounts, action, backup=None, extra=()):
+    command = ['docker', 'run', '--rm', '-i', '--network=none', '--mount',
+               'type=bind,src=' + str(Path(__file__).resolve()) + ',dst=/runner.py,readonly']
+    if action == 'helper':
+        command += ['--name', 'keinemagie-lifecycle-helper-' + backup.name]
+    roots = {}
+    for mount in mounts:
+        name = mount['Name']
+        target = '/state' if mount['Destination'] == '/app/data' else '/volumes/' + name
+        require(re.fullmatch(r'[A-Za-z0-9_-]+', name), 'unsafe Docker volume name')
+        roots[name] = target
+        readonly = ',readonly' if action in ('records', 'inventory') else ''
+        command += ['--mount', 'type=volume,src=' + name + ',dst=' + target + readonly]
+    if backup is not None:
+        command += ['--mount', 'type=bind,src=' + str(backup.resolve()) + ',dst=/backup']
+    command += ['python:3.12-alpine', 'python', '-u', '/runner.py', action, '--state', '/state']
+    if action == 'helper':
+        command += ['--backup', '/backup']
+    if action in ('helper', 'inventory'):
+        command += ['--mounts', json.dumps(roots)]
+    return command + list(extra)
+
+
+def records(args, mounts):
+    return decoded(helper_command(args, mounts, 'records'))
+
+
+def worker_idle():
+    # Token is read inside the worker, never copied into argv, host memory or stdout.
+    code = """import json,pathlib,urllib.request
+r=urllib.request.Request('http://127.0.0.1:8091/internal/podcast/ready',headers={'Authorization':'Bearer '+pathlib.Path('/run/secrets/podcast_token').read_text().strip(),'X-Podcast-Version':'1'})
+with urllib.request.urlopen(r,timeout=4) as f: print(f.read().decode())
+"""
+    result = decoded(['docker', 'exec', WORKER, 'python', '-c', code])
+    require(result == {'version': 1, 'ready': True, 'capacity': 1}, 'private worker not ready and idle')
+
+
+def wait_until(check, seconds):
+    deadline = time.monotonic() + seconds
+    while True:
+        if check():
+            return
+        require(time.monotonic() < deadline, 'condition not established; no forced stop')
+        time.sleep(min(0.2, max(0, deadline - time.monotonic())))
+
+
+def helper_reply(process, seconds):
+    require(select.select([process.stdout], [], [], seconds)[0], 'helper reply timed out')
+    line = process.stdout.readline()
+    require(bool(line), 'helper exited; fence retained')
+    return strict_json(line)
+
+
+def helper_send(process, obj, seconds):
+    process.stdin.write((json.dumps(obj) + '\n').encode())
+    process.stdin.flush()
+    return helper_reply(process, seconds)
+
+
+def durable_inventory(inventory):
+    """Only lifecycle records and advisory runtime lock files may differ."""
+    return {name: {path: value for path, value in files.items()
+                   if not ('lifecycle' in Path(path).parts or path.endswith(('.lock', '.active', '.worker', '.feed-worker')))}
+            for name, files in inventory.items()}
+
+
+def compare_container(prior, current, image_id, sha, token):
+    require(current['State']['Running'] and current['Image'] == image_id, 'replacement not running intended image')
+    require(current['Config']['Labels'].get('org.opencontainers.image.revision') == sha, 'replacement revision mismatch')
+    for key in ('Cmd', 'Entrypoint', 'User', 'WorkingDir', 'ExposedPorts'):
+        require(current['Config'].get(key) == prior['Config'].get(key), 'backend runtime configuration changed')
+    def environment(c):
+        return dict(v.split('=', 1) for v in c['Config']['Env'])
+    expected = environment(prior)
+    expected[TOKEN_ENV] = token
+    require(environment(current) == expected, 'backend environment changed')
+    def host(c):
+        h = dict(c['HostConfig'])
+        h.pop('NetworkMode', None)  # Fenced Compose starts on private only.
+        h['RestartPolicy'] = {'Name': 'no', **{k: v for k, v in h.get('RestartPolicy', {}).items() if k != 'Name'}}
+        for key in ('Dns', 'DnsOptions', 'DnsSearch'):
+            h[key] = h.get(key) or []
+        for key in ('Binds', 'Mounts'):
+            if key in h:
+                h[key] = sorted(h[key] or [], key=lambda x: json.dumps(x, sort_keys=True))
+        return h
+    require(host(current) == host(prior), 'backend security/resources changed')
+    require(current['HostConfig']['RestartPolicy']['Name'] == 'no', 'replacement restart enabled')
+    ignore = {'com.docker.compose.config-hash', 'com.docker.compose.image', 'com.docker.compose.project.config_files'}
+    def labels(c):
+        return {k: v for k, v in c['Config'].get('Labels', {}).items()
+                if k not in ignore and not k.startswith('org.opencontainers.image.')}
+    require(labels(current) == labels(prior), 'backend routing/config labels changed')
+    require(sorted(current['Mounts'], key=lambda m: m['Destination']) == sorted(prior['Mounts'], key=lambda m: m['Destination']), 'mounts changed')
+    require(set(current['NetworkSettings']['Networks']) == {PRIVATE}, 'replacement ingress fence missing')
+
+
+def host_runner(args):
+    require(re.fullmatch('[0-9a-f]{40}', args.sha), 'full source SHA required')
+    require(re.fullmatch(r'ghcr.io/ptmt/diktat-server@sha256:[0-9a-f]{64}', args.image), 'immutable approved registry digest required')
+    require(args.wait_seconds > 0, 'positive wait interval required')
+    require(not Path(args.receipts).resolve().is_relative_to(Path(args.source).resolve()),
+            'private receipts must live outside source tree')
+    require(Path(args.deployment).resolve() == ROOT.resolve(), 'noncanonical deployment directory refused')
+    deployment = ROOT.resolve()
+    deployment.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (deployment / 'lifecycle.lock').open('a+b') as hostlock:
+        fcntl.flock(hostlock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        # Everything including failure cleanup and receipt publication is under flock.
+        installation = guard(args)
+        receipt = Path(args.receipts).resolve() / (datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + secrets.token_hex(6))
+        receipt.mkdir(mode=0o700, parents=True)
+        save(receipt / 'guard-installation.json', installation)
+        atomic(receipt / 'runner.py', Path(__file__).read_bytes())
+        stage = 'preflight'
+        helper_process = None
+        helper_stderr = None
+        try:
+            def record_stage(value):
+                nonlocal stage
+                stage = value
+                save(receipt / 'progress.json', {'stage': stage, 'source_sha': args.sha, 'image': args.image})
+            record_stage('preflight')
+            ci = decoded(['gh', 'run', 'view', str(args.ci_run), '-R', 'ptmt/KeineMagie', '--json', 'headSha,conclusion,name,jobs,databaseId,attempt'])
+            require(ci.get('headSha') == args.sha and ci.get('conclusion') == 'success'
+                    and ci.get('name') == 'Build server docker image' and ci.get('jobs')
+                    and all(j.get('conclusion') in ('success', 'skipped') for j in ci['jobs']), 'exact server CI success missing')
+            require(type(ci.get('databaseId')) is int and str(ci['databaseId']) == args.ci_run
+                    and type(ci.get('attempt')) is int and ci['attempt'] > 0, 'live CI identity missing')
+            save(receipt / 'ci.json', ci)
+            publication_dir = receipt / 'publication'
+            publication_dir.mkdir(mode=0o700)
+            run(['gh', 'run', 'download', str(args.ci_run), '-R', 'ptmt/KeineMagie',
+                 '--name', 'server-image-receipt', '--dir', str(publication_dir)])
+            publication = strict_json((publication_dir / 'image-receipt.json').read_bytes())
+            require(publication == {'source_sha': args.sha, 'image': args.image,
+                    'run_id': ci['databaseId'], 'run_attempt': ci['attempt'],
+                    'repository': 'ptmt/KeineMagie', 'workflow': ci['name']}
+                    and type(publication.get('run_id')) is int
+                    and type(publication.get('run_attempt')) is int, 'exact CI publication receipt mismatch')
+            for ancestor in [ACCEPTED, *args.allowed_ancestor]:
+                require(re.fullmatch('[0-9a-f]{40}', ancestor), 'full ancestor SHA required')
+                run(['git', '-C', args.source, 'merge-base', '--is-ancestor', ancestor, args.sha])
+            for relative in ('ops/keinemagie_lifecycle.py', 'server/drain_protocol.go'):
+                require(run(['git', '-C', args.source, 'show', args.sha + ':' + relative]) ==
+                        (Path(__file__).resolve().parents[1] / relative).read_bytes(), 'runner/protocol differs from reviewed source SHA')
+            artifact = strict_json(Path(args.artifact_evidence).read_bytes())
+            require(artifact.get('source_sha') == args.sha and artifact.get('image') == args.image
+                    and all(artifact.get(k) is True for k in ('startup_maintenance_refused', 'lifecycle_ack',
+                        'startup_intent_handoff', 'preservation_fixtures', 'no_paid_calls')), 'actual artifact evidence missing')
+            save(receipt / 'artifact-evidence.json', artifact)
+            original = inspect_all()
+            old = backend(original)
+            require(old['State']['Running'], 'backend must be live for a new lifecycle operation')
+            mounts = old['Mounts']
+            require(len(mounts) == 6 and all(m['Type'] == 'volume' for m in mounts)
+                    and len({m['Name'] for m in mounts}) == 6
+                    and sum(m['Destination'] == '/app/data' for m in mounts) == 1, 'six existing volumes required')
+            require(not old['HostConfig'].get('PortBindings') and not any(old['NetworkSettings'].get('Ports', {}).values()), 'published backend ingress')
+            require(set(old['NetworkSettings']['Networks']) == {EDGE, PRIVATE}, 'alternate/missing ingress network')
+            private = decoded(['docker', 'network', 'inspect', PRIVATE])[0]
+            require(private.get('Internal') is True and {v['Name'] for v in private['Containers'].values()} == {NAME, WORKER}, 'private network has alternate callers')
+            no_writers(original, mounts, old['Id'])
+            worker_idle()
+            if args.action == 'bootstrap':
+                require(not (deployment / 'bootstrap-used.json').exists(), 'bootstrap interruption already consumed')
+                require(old['Config']['Labels'].get('org.opencontainers.image.revision') == OLD
+                        and old['Image'] == 'sha256:78a8ff8598aa96d67b1e2b83d07b8ca24f90f2ae7208f011eabb386eb971bc6b', 'first-stop authorization applies only to reviewed old image')
+            else:
+                process = records(args, mounts).get('process.json')
+                require(isinstance(process, dict) and process.get('state') == 'running' and process.get('generation'), 'current process generation unavailable')
+            layer = deployment / 'compose.lifecycle.yml'
+            inputs = [Path(args.base), Path(args.override)] + ([layer] if layer.exists() else [])
+            config_hashes = {str(p): file_hash(p) for p in inputs}
+            evidence_hashes = {str(p): file_hash(p) for p in
+                (Path(args.guard_installation), Path(args.artifact_evidence),
+                 publication_dir / 'image-receipt.json', Path(__file__).resolve())}
+            for n, p in enumerate(inputs):
+                atomic(receipt / ('compose-input-' + str(n) + '.yml'), p.read_bytes())
+            baseline = effective(args, layer if layer.exists() else None)
+            baseline_hash = compose(args, 'config', '--hash=' + SERVICE,
+                                    layer=layer if layer.exists() else None).decode().strip().split()
+            require(len(baseline_hash) == 2 and baseline_hash[0] == SERVICE
+                    and re.fullmatch(r'[0-9a-f]{64}', baseline_hash[1])
+                    and baseline_hash[1] == old['Config']['Labels'].get('com.docker.compose.config-hash'),
+                    'resolved Compose hash differs from live backend before stop')
+            verify_live_config(baseline, old)
+            run(['docker', 'pull', args.image])
+            image = decoded(['docker', 'image', 'inspect', args.image])[0]
+            require(image.get('Architecture') == 'arm64' and image['Config']['Labels'].get('org.opencontainers.image.revision') == args.sha
+                    and args.image in image.get('RepoDigests', []), 'immutable image/revision mismatch')
+            current_image = decoded(['docker', 'image', 'inspect', old['Image']])[0]
+            def defaults(value):
+                return {k: v for k, v in value['Config'].items()
+                        if k != 'Labels'} | {'Labels': {k: v for k, v in value['Config'].get('Labels', {}).items()
+                                                       if not k.startswith('org.opencontainers.image.')}}
+            require(defaults(image) == defaults(current_image), 'candidate image runtime defaults changed')
+            save(receipt / 'effective.before.json', baseline)
+            save(receipt / 'containers.before.json', original)
+            save(receipt / 'compose-hashes.json', config_hashes)
+            # Owner/source dirt remains untouched; bundle actual bytes and status.
+            atomic(receipt / 'owner-status.porcelain', run(['git', '-C', args.source, 'status', '--porcelain=v1', '-z', '--untracked-files=all']))
+            atomic(receipt / 'owner-diff.patch', run(['git', '-C', args.source, 'diff', '--binary', 'HEAD']))
+            with tarfile.open(receipt / 'owner-source.tar', 'w') as tar:
+                tar.add(args.source, arcname='source', filter=lambda info: None if '.git' in Path(info.name).parts else info)
+            with (receipt / 'owner-source.tar').open('rb') as bundle:
+                os.fsync(bundle.fileno())
+            sync_dir(receipt)
+            token = secrets.token_hex(32)
+            staged = receipt / 'compose.fenced.yml'
+            atomic(staged, layer_bytes(args.image, token))
+            planned = effective(args, staged)
+            expected = strict_json(json.dumps(baseline))
+            service = expected['services'][SERVICE]
+            service.update(image=args.image, restart='no', networks={'podcast_private': {}})
+            service.setdefault('environment', {})[TOKEN_ENV] = token
+            require(planned == expected, 'effective Compose changes beyond reviewed backend image/fence')
+            save(receipt / 'effective.fenced.json', planned)
+            def recheck():
+                require(all(file_hash(p) == h for p, h in evidence_hashes.items()), 'evidence/runner changed since preflight')
+                guard(args)
+                require(all(file_hash(p) == h for p, h in config_hashes.items()), 'Compose input changed since preflight')
+                require(effective(args, staged) == planned, 'staged effective configuration changed')
+            recheck()
+            record_stage('ingress-fence')
+            run(['docker', 'update', '--restart=no', old['Id']])
+            require(backend(inspect_all())['HostConfig']['RestartPolicy']['Name'] == 'no', 'restart disabling not confirmed')
+            run(['docker', 'network', 'disconnect', EDGE, old['Id']])
+            require(set(backend(inspect_all())['NetworkSettings']['Networks']) == {PRIVATE}, 'old ingress fence not confirmed')
+            if args.action == 'bootstrap':
+                run(helper_command(args, mounts, 'fence'))
+            else:
+                run(['docker', 'kill', '--signal=USR1', old['Id']])
+                ack = {}
+                def acknowledged():
+                    nonlocal ack
+                    ack = records(args, mounts)
+                    return valid_ack(*(ack.get(n) for n in ('process.json', 'maintenance.json', 'complete.json'))) and ack['process.json'] == process
+                wait_until(acknowledged, args.wait_seconds)
+                save(receipt / 'drain-ack.json', ack)
+                worker_idle()
+            recheck()
+            require(backend(inspect_all())['Id'] == old['Id'], 'backend identity changed before TERM')
+            if args.action == 'deploy':
+                latest_ack = records(args, mounts)
+                require(valid_ack(*(latest_ack.get(n) for n in ('process.json', 'maintenance.json', 'complete.json')))
+                        and latest_ack['process.json'] == process, 'generation ACK changed before TERM')
+            if args.action == 'bootstrap':
+                # Durable consumption BEFORE interruption; failed retries need review.
+                save(deployment / 'bootstrap-used.json', {'old_id': old['Id'], 'receipt': str(receipt)})
+            record_stage('explicit-term')
+            run(['docker', 'kill', '--signal=TERM', old['Id']])
+            wait_until(lambda: not backend(inspect_all())['State']['Running'], args.wait_seconds)
+            stopped = inspect_all()
+            require(backend(stopped)['Id'] == old['Id'], 'stopped container identity changed')
+            no_writers(stopped, mounts)
+            worker_idle()
+            record_stage('offline-backup')
+            helper_stderr = (receipt / 'helper.stderr').open('xb')
+            helper_process = subprocess.Popen(helper_command(args, mounts, 'helper', receipt),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=helper_stderr)
+            require(helper_reply(helper_process, args.wait_seconds).get('ready') is True, 'offline lock unavailable')
+            result = helper_send(helper_process, {'command': 'backup'}, max(180, args.wait_seconds))
+            require(result['classification']['safe_to_start'] is True, 'uncertain identities retain full barrier')
+            recheck()
+            no_writers(inspect_all(), mounts, {'keinemagie-lifecycle-helper-' + receipt.name})
+            require(not backend(inspect_all())['State']['Running'], 'backend restarted during offline work')
+            require(helper_send(helper_process, {'command': 'clear', 'token': token}, args.wait_seconds).get('cleared') is True, 'offline clearance failed')
+            record_stage('launch-intent-persisted')
+            # Durable intent remains even after helper release or parent crash.
+            helper_process.stdin.close()
+            require(helper_process.wait(timeout=args.wait_seconds) == 0, 'helper failed after clearance')
+            helper_process.stdout.close()
+            helper_process = None
+            recheck()
+            atomic(layer, staged.read_bytes())
+            config_hashes[str(layer)] = file_hash(layer)
+            record_stage('fenced-start')
+            compose(args, 'up', '-d', '--no-deps', '--pull', 'never', SERVICE, layer=layer)
+            current_all = inspect_all()
+            current = backend(current_all)
+            compare_container(old, current, image['Id'], args.sha, token)
+            prior_ids = {c['Name']: c['Id'] for c in original if c['Id'] != old['Id']}
+            require({c['Name']: c['Id'] for c in current_all if c['Name'] in prior_ids} == prior_ids, 'unrelated container changed')
+            no_writers(current_all, mounts, current['Id'])
+            launched = records(args, mounts).get('process.json')
+            require(isinstance(launched, dict) and launched.get('state') == 'running' and launched.get('generation')
+                    and launched.get('generation') != (process.get('generation') if args.action == 'deploy' else None), 'new lifecycle generation unavailable')
+            after_inventory = decoded(helper_command(args, mounts, 'inventory'))
+            before_inventory = strict_json((receipt / 'volume-inventory.json').read_bytes())
+            require(durable_inventory(before_inventory) == durable_inventory(after_inventory),
+                    'authoritative files changed after startup; review RSS metadata separately')
+            save(receipt / 'volume-inventory.after.json', after_inventory)
+            worker_idle()
+            probe = decoded(['docker', 'run', '--rm', '--network', PRIVATE, '--mount',
+                'type=bind,src=' + str(Path(__file__).resolve()) + ',dst=/runner.py,readonly',
+                'python:3.12-alpine', 'python', '/runner.py', 'probe'])
+            require(probe == {'health': 200, 'private': 401}, 'internal health/security probes failed')
+            recheck()
+            compare_container(old, backend(inspect_all()), image['Id'], args.sha, token)
+            record_stage('restore-edge')
+            run(['docker', 'network', 'connect', EDGE, current['Id']])
+            require(set(backend(inspect_all())['NetworkSettings']['Networks']) == {EDGE, PRIVATE}, 'edge restore not confirmed')
+            require(run(['curl', '--silent', '--show-error', '--max-time', '20', '-o', '/dev/null', '-w', '%{http_code}',
+                         'https://keinemagie.tinyserve.org/health']).strip() == b'200', 'public TLS health failed')
+            save(receipt / 'verified.json', {'source_sha': args.sha, 'image': args.image,
+                'container_id': current['Id'], 'generation': launched['generation'], 'no_rollback': True})
+            print('Lifecycle completed. Private receipt: ' + str(receipt))
+        except BaseException:
+            import traceback
+            if stage != 'preflight':
+                try:
+                    failed = backend(inspect_all())
+                    if EDGE in failed['NetworkSettings']['Networks']:
+                        run(['docker', 'network', 'disconnect', EDGE, failed['Id']])
+                except Exception:
+                    atomic(receipt / 'FENCE-READBACK-REQUIRED.txt', b'Automatic ingress fence could not be confirmed. Read live state privately.')
+            atomic(receipt / 'failure.txt', traceback.format_exc().encode())
+            save(receipt / 'INCOMPLETE.json', {'stage': stage, 'no_rollback': True,
+                  'recovery': 'Keep evidence indefinitely. Use reviewed forward recovery; never retry bootstrap or clear uncertainty.'})
+            print('Lifecycle incomplete. Private receipt: ' + str(receipt), file=sys.stderr)
+            raise
+        finally:
+            if helper_process is not None:
+                if not helper_process.stdin.closed:
+                    helper_process.stdin.close()
+                # EOF releases helper locks without changing any persisted fence.
+                try:
+                    helper_process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass  # Never kill a lock/backup helper or prune incomplete output.
+                helper_process.stdout.close()
+            if helper_stderr is not None:
+                helper_stderr.close()
+
+
+def parser():
+    p = argparse.ArgumentParser(description=__doc__)
+    sub = p.add_subparsers(dest='action', required=True)
+    for action in ('helper', 'fence', 'records', 'inventory'):
+        h = sub.add_parser(action, help='internal Linux volume protocol')
+        h.add_argument('--state', default='/state')
+        if action == 'helper':
+            h.add_argument('--backup', default='/backup')
+        if action in ('helper', 'inventory'):
+            h.add_argument('--mounts', required=True)
+    sub.add_parser('probe', help='internal read-only private-network HTTP checks')
+    for action in ('bootstrap', 'deploy'):
+        h = sub.add_parser(action, help='host lifecycle owner; never force stops or rolls back')
+        for option in ('sha', 'image', 'ci-run', 'source', 'receipts', 'guard-installation', 'artifact-evidence'):
+            h.add_argument('--' + option, required=True)
+        h.add_argument('--allowed-ancestor', action='append', required=True)
+        h.add_argument('--compose-executable', default='docker-compose')
+        h.add_argument('--base', default=str(BASE))
+        h.add_argument('--override', default=str(OVERRIDE))
+        h.add_argument('--deployment', default=str(ROOT))
+        h.add_argument('--guard-url', required=True)
+        h.add_argument('--wait-seconds', type=float, default=600)
+    return p
+
+
+def main():
+    os.umask(0o077)
+    args = parser().parse_args()
+    try:
+        if args.action == 'helper':
+            helper(args)
+        elif args.action == 'inventory':
+            emit({name: manifest(root) for name, root in strict_json(args.mounts).items()})
+        elif args.action == 'fence':
+            operator_fence(args.state)
+        elif args.action == 'records':
+            result = {}
+            for name in ('process.json', 'maintenance.json', 'complete.json'):
+                path = Path(args.state) / 'lifecycle' / name
+                try:
+                    result[name] = strict_json(path.read_bytes())
+                except (OSError, ValueError):
+                    result[name] = None
+            emit(result)
+        elif args.action == 'probe':
+            import urllib.error
+            result = {}
+            for key, path in (('health', '/health'), ('private', '/v1/learning/dictations')):
+                try:
+                    with urllib.request.urlopen('http://' + NAME + ':8787' + path, timeout=5) as response:
+                        result[key] = response.status
+                except urllib.error.HTTPError as e:
+                    result[key] = e.code
+            emit(result)
+        else:
+            host_runner(args)
+    except Exception:
+        # Exception strings from subprocess/JSON may contain credentials.
+        print('Lifecycle operation failed; fences and private evidence retained.', file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

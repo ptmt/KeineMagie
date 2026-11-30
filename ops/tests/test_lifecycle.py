@@ -1,0 +1,51 @@
+"""Offline runner tests; no Docker, provider calls or production mounts."""
+import importlib.util
+import pathlib
+import tempfile
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('lifecycle', ROOT / 'keinemagie_lifecycle.py')
+m = importlib.util.module_from_spec(spec)
+if spec.loader and spec.origin and pathlib.Path(spec.origin).exists():
+    spec.loader.exec_module(m)
+
+class ProtocolTests(unittest.TestCase):
+    def test_classification_preserves_ambiguous_job_and_hold(self):
+        self.assertTrue(hasattr(m, 'classify'), 'offline classifier missing')
+        with tempfile.TemporaryDirectory() as d:
+            r = pathlib.Path(d)
+            (r / 'podcasts').mkdir()
+            b = b'{"jobs":[{"id":"x","owner":"y","state":"failed","resume_pending":true}],"budgets":{"y":{"attempts":3}}}'
+            (r / 'podcasts/jobs.json').write_bytes(b)
+            result = m.classify(r)
+            self.assertFalse(result['safe_to_start'])
+            self.assertEqual(result['podcast_quarantined'], 1)
+            self.assertEqual((r / 'podcasts/jobs.json').read_bytes(), b)
+
+    def test_ack_requires_matching_all_three_records(self):
+        records = [{"version": 1, "pid": 3, "generation": "generation", "state": s}
+                   for s in ('running', 'fenced', 'complete')]
+        self.assertTrue(m.valid_ack(*records))
+        records[2]['generation'] = 'stale'
+        self.assertFalse(m.valid_ack(*records))
+
+    def test_ack_rejects_boolean_pid_and_version(self):
+        for key in ('pid', 'version'):
+            records = [{"version": 1, "pid": 1, "generation": "generation", "state": state}
+                       for state in ('running', 'fenced', 'complete')]
+            for record in records:
+                record[key] = True
+            self.assertFalse(m.valid_ack(*records))
+
+    def test_offline_release_keeps_barrier_for_quarantined_podcast(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = pathlib.Path(d)
+            (r / 'lifecycle').mkdir()
+            (r / 'lifecycle/maintenance.json').write_bytes(b'bootstrap')
+            with self.assertRaises(RuntimeError):
+                m.offline_release(r, r / 'archive', {'safe_to_start': False})
+            self.assertEqual((r / 'lifecycle/maintenance.json').read_bytes(), b'bootstrap')
+
+if __name__ == '__main__':
+    unittest.main()
