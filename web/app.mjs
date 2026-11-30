@@ -100,6 +100,7 @@ function showTranslationEditor(open){
  localizeTranslationEditor();
 }
 function applyCurrentTranslation(text){
+ followup.invalidateSelection();
  appliedTranslation=text;resetCopy();setText('result',text);$('translation-editor').value=text;
  $('copy').disabled=false;localizeTranslationEditor();
 }
@@ -647,7 +648,7 @@ function changeLanguage(source, target) {
   resetResult(); updateInput(); status('Dein Text wird erst beim Übersetzen gesendet.');
 }
 $('translation-form').addEventListener('submit', translate);
-$('source-text').addEventListener('input', updateInput);
+$('source-text').addEventListener('input', ()=>{followup.invalidateSelection();updateInput();});
 $('source-text').addEventListener('keydown', event => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); $('translation-form').requestSubmit(); } });
 $('language-direction').addEventListener('change', () => changeLanguage(...$('language-direction').value.split('-')));
 $('swap').addEventListener('click', () => { if (!canEditDraft()) return; const [source, target] = $('language-direction').value.split('-'); const swapped = swapDraft(source, $('source-text').value, appliedTranslation ?? record?.translation, target); $('source-text').value = swapped.text; changeLanguage(swapped.source, swapped.target); });
