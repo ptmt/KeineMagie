@@ -1,0 +1,34 @@
+{
+  "source_sha": "92e560141e73f9f53922bc8b413473f3d976f865",
+  "reviewed_head": "7a18ab8cd8222dabf341abc05db029073f4d2133",
+  "pull_request": 1,
+  "merged_at": "2026-11-30T21:22:11Z",
+  "server": {
+    "run_id": 46516008647,
+    "job_id": 142191654455,
+    "image": "ghcr.io/ptmt/diktat-server@sha256:e5d6ee7d930859a72b820f427245877a551b738d60cab75ae7d7366670ab2812",
+    "started_at": "2026-11-30T21:26:25.498999962Z",
+    "verified_at": "2026-11-30T21:27:00.077810+00:00",
+    "public_assets_exact": 37,
+    "durable_files_byte_metadata_exact": 82,
+    "persistent_volumes": 6,
+    "serialization_exceptions": 0,
+    "original_dirty_files_preserved": 309,
+    "live_assets_synthetic_browser_cases": 8
+  },
+  "apple": {
+    "run_id": 46517026009,
+    "validate_job_id": 142205432016,
+    "upload_job_id": 142213685203,
+    "conclusion": "success",
+    "marketing_version": "1.0",
+    "build_number": "2886.3.14",
+    "upload_marker": "2026-11-30T22:03:26.8246830Z UPLOAD SUCCEEDED with no errors, 1 warning",
+    "warning": "90725: iOS 27 SDK/Xcode 27 required starting April 2027",
+    "processing_verified": false,
+    "tester_availability_verified": false
+  },
+  "paid_application_calls": 0,
+  "authenticated_private_translation_verified": false,
+  "private_receipts": "/Users/tinyserve/Projects/KeineMagie-km005-release-receipts"
+}

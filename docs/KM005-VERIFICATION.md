@@ -32,13 +32,13 @@ XCResults are under `/Users/tinyserve/.hermes/cache/scratch/`. Durable synthetic
 
 - [x] Working server/web/native implementation and actual runtime acceptance.
 - [x] Existing simulators only; no clones. No process enumeration, sandbox expansion, secret/environment inspection, paid calls, old-worktree edits, data migration, budget/hold mutation or unsafe rollback.
-- [ ] Independent parent review of the exact candidate. Nested reviewer tooling was not exposed to this worker; self-review is not an independent verdict.
+- [x] Independent review completed; two exact-Unicode corrections passed RED→GREEN and a separate reviewer. See `KM005-REVIEW-RELEASE.md`.
 - [x] Normal non-force branch publication; remote exact source ref `f364c3100d896ba986fb5ae2a0d6b90506a0628e` read back. Web/server commit is `5796c5938d4491284c20ddab64c895d619c5bef4` (plus existing contract `b8b375a`); native is a separate commit for incremental release.
-- [ ] PR / CI / merge after independent review, subject to existing Hermes guard. No fabricated approval or bypass.
-- [ ] Production server publication only via the established positive-ACK guarded runner, with current durable-data preservation and exact live asset readback. No first-stop or old-writer rollback.
-- [ ] Native TestFlight signing/archive/upload through existing CI after review. Local simulator success is not Apple upload or TestFlight availability.
+- [x] Updated head `7a18ab8` passed server/native CI; PR #1 merged normally as `92e560141e73f9f53922bc8b413473f3d976f865`.
+- [x] Production server published through the positive-ACK guarded runner; fresh six-volume preservation and all 37 live assets verified. See `KM005-REVIEW-RELEASE.md`.
+- [x] Native TestFlight publication: exactly one UPLOAD `46517026009`, source `92e5601`; Apple confirmed 1.0 (2886.3.14) at 2026-11-30 22:03:26 UTC. Processing/tester availability unverified. Receipt: `KM005-PUBLICATION.json`.
 - [ ] KM001 remains outside this scope.
 
-Remote main readback remained `6fa8e47fb02cd360ae56b165f103346fec667c46` at this checkpoint. Public curl probes returned `/health` 200, `/v1/translations` 503 (`TTS_AUTH_TOKEN is required`), and `/translator-selection.mjs` 404. This is a separate observed live routing/service issue; no production routing or credentials were changed. Do not equate health 200 with a working application release.
+At the original worker checkpoint remote main was `6fa8e47fb02cd360ae56b165f103346fec667c46`; raw public probes returned health200, translations503 and selection-module404. Subsequent independent investigation established the 503 is the intentionally disabled legacy shared-token route: browser-Origin and native session-shaped invalid-bearer probes return401. After publication the selection module is200 and exact. No credential repair was justified or performed. The user's private signed-in failure remains unverified; see `KM005-REVIEW-RELEASE.md` for current receipts.
 
 The original optional process-listing denial was not retried. It did not prevent implementation or permitted tests. Earlier failed logs remain local for diagnosis; only verified synthetic evidence belongs in the candidate.
