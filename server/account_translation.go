@@ -92,18 +92,10 @@ func (cfg *serverConfig) accountTranslations(w http.ResponseWriter, r *http.Requ
 		writeError(w, status, "provider connection pending or reauthorization required")
 		return
 	}
-	// Durable native submissions use the existing preferred personal model
-	// directly. Discovery is advisory, not an extra network preflight. Legacy
-	// clients keep their catalog-based model selection unchanged.
+	// Explicit translations use the preferred personal model on every client.
+	// Catalog discovery is advisory: an unavailable catalog must not block
+	// browser submissions that do not carry a native outbox receipt.
 	model := preferredTranslationModel
-	if claim == nil {
-		models, e := p.models(r.Context(), c.AccessToken)
-		if e != nil {
-			writeError(w, 502, "model catalog unavailable")
-			return
-		}
-		model = chooseModel(models)
-	}
 	if err = consume(p.cfg.auth.now()); err != nil {
 		writeError(w, 429, "translation quota unavailable")
 		return
