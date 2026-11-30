@@ -8,34 +8,57 @@ export const followupLabels = {
 };
 export function createFollowupState({api,changed,saved,locale,currentDraft=()=>null,requestID=()=>crypto.randomUUID(),unauthorized=()=>{}}) {
  let session=null,ready=false,owner=null,selected=null,epoch=0;
- const entries=new Map();
+ const entries=new Map(),captures=new WeakMap();
+ let selectionEpoch=0;
  const current=()=>entries.get(selected)||null;
  function identity(value,available) {
   const next=value?.user?.id||null;
   if(owner!==next){epoch++;for(const entry of entries.values())entry.controller?.abort();entries.clear();selected=null;owner=next;}
   session=value;ready=!!available;changed();
  }
+ function invalidateSelection() {selectionEpoch++;}
  function select(record) {
+  invalidateSelection();
   selected=owner&&record?.id?record.id:null;
   if(selected){let entry=entries.get(selected);if(!entry){entry={record,draft:'',open:false,pending:null,error:null,request:null,applied:null};entries.set(selected,entry);}else {if((record.followups?.length||0)>=(entry.record.followups?.length||0))entry.record=record;entry.applied=null;}}
   changed();
  }
- function send() {
+ function captureSelection({field,start,end}={}) {
+  const entry=current(),draft=currentDraft();
+  if(!entry||!draft||!['source','translation'].includes(field)||[draft.current_source,draft.current_translation].some(value=>typeof value!=='string'||[...value].length>8000))return null;
+  const text=draft[field==='source'?'current_source':'current_translation'];
+  // DOM ranges use UTF-16 offsets, not code points or the first matching word.
+  const splitsSurrogate=index=>index>0&&index<text.length&&/[\uD800-\uDBFF]/.test(text[index-1])&&/[\uDC00-\uDFFF]/.test(text[index]);
+  if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end<=start||end>text.length||splitsSurrogate(start)||splitsSurrogate(end))return null;
+  const capture=Object.freeze({owner_id:owner,history_id:selected,field,start,end,selected_text:text.slice(start,end),current_source:draft.current_source,current_translation:draft.current_translation,expected_turns:entry.record.followups?.length||0});
+  captures.set(capture,{epoch,selectionEpoch,record:JSON.stringify(entry.record)});
+  return capture;
+ }
+ function sendSelection(capture,question) {
+  if(typeof question!=='string'||!question.trim())return Promise.resolve();
+  const binding=captures.get(capture),entry=current(),draft=currentDraft();
+  if(!binding||!entry||binding.epoch!==epoch||binding.selectionEpoch!==selectionEpoch||capture.owner_id!==owner||capture.history_id!==selected||binding.record!==JSON.stringify(entry.record)||capture.current_source!==draft?.current_source||capture.current_translation!==draft?.current_translation)return Promise.resolve();
+  const prompt=JSON.stringify({question,selection:{field:capture.field,unit:'UTF-16',start:capture.start,end:capture.end,text:capture.selected_text}});
+  return sendRequest(prompt,{current_source:capture.current_source,current_translation:capture.current_translation},true);
+ }
+ function send() {return sendRequest();}
+ function sendRequest(selectionQuestion,selectionDraft,selectionMode=false) {
   const entry=current();if(!entry||!ready)return Promise.resolve();if(entry.pending)return entry.pending;
-  if(!entry.draft.trim()||[...entry.draft].length>2000||(entry.record.followups?.length||0)>=6)return Promise.resolve();
-  const question=entry.draft,run=epoch,id=selected;
-  const draft=currentDraft()||{};if(Object.values(draft).some(value=>typeof value!=='string'||[...value].length>8000)){entry.error='draft-limit';changed();return Promise.resolve();}const fingerprint=JSON.stringify([question,draft]);
+  const question=selectionMode?selectionQuestion:entry.draft;
+  if(!question.trim()||[...question].length>2000||(entry.record.followups?.length||0)>=6)return Promise.resolve();
+  const run=epoch,id=selected;
+  const draft=selectionMode?selectionDraft:currentDraft()||{};if(Object.values(draft).some(value=>typeof value!=='string'||[...value].length>8000)){entry.error='draft-limit';changed();return Promise.resolve();}const fingerprint=JSON.stringify([question,draft]);
   if(!entry.request||entry.request.fingerprint!==fingerprint)entry.request={id:requestID(),question,fingerprint};
   const body={history_id:id,request_id:entry.request.id,question,locale:locale(),expected_turns:entry.record.followups?.length||0,...draft};
   entry.controller=new AbortController();entry.error=null;
   const task=api.request('/v1/translation-followups',{method:'POST',csrf:session.csrf_token,body,signal:entry.controller.signal}).then(record=>{
    if(run!==epoch)return;
    if(record?.id!==id||record.text!==entry.record.text||record.translation!==entry.record.translation||!Array.isArray(record.followups)||record.followups.length<body.expected_turns||record.followups.length>6||!record.followups.some(turn=>turn?.request_id===body.request_id&&turn.question===question)||record.followups.some(turn=>typeof turn.question!=='string'||typeof turn.answer!=='string'||!turn.answer.trim()||!(turn.revised_text===null||typeof turn.revised_text==='string')||!(turn.revised_source_text==null||typeof turn.revised_source_text==='string')||turn.revised_source_text!=null&&(!turn.revised_source_text.trim()||[...turn.revised_source_text].length>8000||!turn.revised_text)))throw new Error('Invalid discussion');
-   entry.record=record;entry.draft='';entry.request=null;entry.applied=null;saved(record);
+   entry.record=record;if(!selectionMode)entry.draft='';entry.request=null;entry.applied=null;saved(record);
   }).catch(error=>{if(run!==epoch)return;entry.error=error.status||0;if(error.status===401)unauthorized(error);}).finally(()=>{if(run!==epoch)return;entry.pending=null;entry.controller=null;changed();});
   entry.pending=task;changed();return task;
  }
- return {identity,select,current,available:()=>ready,send,draft(value){const entry=current();if(!entry||entry.pending)return;entry.draft=value;entry.error=null;changed();},toggle(){const entry=current();if(entry){entry.open=!entry.open;changed();}},applied(index){const entry=current();if(entry){entry.applied=index;changed();}}};
+ return {identity,select,current,captureSelection,sendSelection,invalidateSelection,available:()=>ready,send,draft(value){const entry=current();if(!entry||entry.pending)return;entry.draft=value;entry.error=null;changed();},toggle(){const entry=current();if(entry){entry.open=!entry.open;changed();}},applied(index){const entry=current();if(entry){entry.applied=index;changed();}}};
 }
 
 export function mountTranslatorFollowup({host,api,locale,saved,apply,currentDraft,composerSource=()=>currentDraft?.()?.current_source,unauthorized,document=globalThis.document}) {

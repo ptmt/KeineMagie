@@ -43,6 +43,111 @@ test('oversize current pair stays local with a specific discussion limit',async(
  let calls=0;const state=createFollowupState({api:{request:async()=>{calls++;}},currentDraft:()=>({current_source:'x',current_translation:'😀'.repeat(8001)}),changed:()=>{},saved:()=>{},locale:()=> 'en'});
  state.identity({user:{id:'owner'}},true);state.select(record);state.draft('question');await state.send();assert.equal(calls,0);assert.equal(state.current().error,'draft-limit');assert.equal(state.current().draft,'question');
 });
+test('selection captures exact UTF-16 occurrence and sends only on explicit confirmation',async()=>{
+ const pair={current_source:'  лук 😀 лук\n',current_translation:'  bow 😀 bow\n'};
+ const sent=[],updates=[];
+ const state=createFollowupState({api:{request:async(path,options)=>{sent.push([path,options]);return {...record,followups:[{request_id:options.body.request_id,question:options.body.question,answer:'Selected occurrence',revised_text:'proposal'}]};}},currentDraft:()=>pair,changed:()=>{},saved:r=>updates.push(r),locale:()=> 'ru',requestID:()=> 'selection-request'});
+ state.identity({user:{id:'owner'},csrf_token:'csrf'},true);state.select(record);state.draft('generic question kept');
+ assert.equal(typeof state.captureSelection,'function');
+ const capture=state.captureSelection({field:'translation',start:9,end:12});
+ assert.deepEqual(capture,{owner_id:'owner',history_id:'saved',field:'translation',start:9,end:12,selected_text:'bow',...pair,expected_turns:0});
+ assert.equal(Object.isFrozen(capture),true);assert.equal(sent.length,0);
+ await state.sendSelection(capture,'Почему это слово?');
+ assert.equal(sent.length,1);
+ const [path,options]=sent[0],body=options.body;
+ assert.equal(path,'/v1/translation-followups');assert.equal(options.method,'POST');assert.equal(options.csrf,'csrf');
+ assert.deepEqual(Object.keys(body).sort(),['history_id','request_id','question','locale','expected_turns','current_source','current_translation'].sort());
+ assert.equal(body.history_id,'saved');assert.equal(body.request_id,'selection-request');assert.equal(body.locale,'ru');assert.equal(body.expected_turns,0);
+ assert.equal(body.current_source,pair.current_source);assert.equal(body.current_translation,pair.current_translation);
+ assert.deepEqual(JSON.parse(body.question),{question:'Почему это слово?',selection:{field:'translation',unit:'UTF-16',start:9,end:12,text:'bow'}});
+ assert.equal(updates.length,1);assert.equal(state.current().record.text,record.text);assert.equal(state.current().record.translation,record.translation);
+ assert.equal(state.current().draft,'generic question kept');assert.equal(state.current().applied,null);
+});
+
+test('selection capture validates paired text and UTF-16 boundaries without normalization',()=>{
+ let pair={current_source:'лук 😀 лук e\u0301\n',current_translation:'bow'};
+ const state=createFollowupState({api:{request:()=>assert.fail('capture must be local')},currentDraft:()=>pair,changed:()=>{},saved:()=>{},locale:()=> 'en'});
+ assert.equal(state.captureSelection({field:'source',start:0,end:3}),null);
+ state.identity({user:{id:'owner'}},true);state.select(record);
+ for(const range of [undefined,{}, {field:'other',start:0,end:1},{field:'source',start:-1,end:1},{field:'source',start:0,end:99},{field:'source',start:1,end:1},{field:'source',start:3,end:1},{field:'source',start:0.5,end:2},{field:'source',start:4,end:5},{field:'source',start:5,end:6}])assert.equal(state.captureSelection(range),null);
+ assert.equal(state.captureSelection({field:'source',start:4,end:6}).selected_text,'😀');
+ assert.equal(state.captureSelection({field:'source',start:7,end:10}).selected_text,'лук');
+ assert.equal(state.captureSelection({field:'source',start:11,end:14}).selected_text,'e\u0301\n');
+ for(const invalid of [null,{}, {current_source:'x'},{current_source:42,current_translation:'y'}, {current_source:'x',current_translation:'😀'.repeat(8001)}]){pair=invalid;assert.equal(state.captureSelection({field:'source',start:0,end:1}),null);}
+});
+
+test('selection rejects stale draft, record, owner and foreign captures before transport',async t=>{
+ const cases={
+  source:({pair})=>{pair.current_source+='!';},
+  translation:({pair})=>{pair.current_translation+='!';},
+  detached:({state})=>state.select(null),
+  history:({state})=>state.select({...record,id:'other'}),
+  'history round trip':({state})=>{state.select({...record,id:'other'});state.select(record);},
+  'same record reopened':({state})=>state.select(record),
+  'record mutated':({state})=>{state.current().record.translation+='!';},
+  'thread mutated':({state})=>{state.current().record.followups=[{question:'new'}];},
+  owner:({state})=>{state.identity({user:{id:'other'}},true);state.select(record);},
+  'owner round trip':({state})=>{state.identity(null,false);state.identity({user:{id:'owner'}},true);state.select(record);},
+  forged:({capture})=>({...capture}),
+ };
+ for(const [name,change] of Object.entries(cases))await t.test(name,async()=>{
+  const pair={current_source:'лук',current_translation:'bow'},sent=[];
+  const state=createFollowupState({api:{request:async(path,{body})=>{sent.push(body);throw new Error('offline');}},currentDraft:()=>pair,changed:()=>{},saved:()=>{},locale:()=> 'en',requestID:()=> 'r'});
+  state.identity({user:{id:'owner'}},true);state.select({...record});
+  let capture=state.captureSelection({field:'source',start:0,end:3});
+  const replacement=change({state,pair,capture});if(name==='forged')capture=replacement;
+  await state.sendSelection(capture,'Why?');assert.equal(sent.length,0);
+ });
+});
+
+test('selection rejects empty questions and counts the complete wire question against the cap',async()=>{
+ const sent=[];
+ const state=createFollowupState({api:{request:async(path,{body})=>{sent.push(body);throw new Error('offline');}},currentDraft:()=>({current_source:'😀'.repeat(8000),current_translation:'y'}),changed:()=>{},saved:()=>{},locale:()=> 'en',requestID:()=> 'r'});
+ state.identity({user:{id:'owner'}},true);state.select(record);
+ const capture=state.captureSelection({field:'source',start:0,end:2});
+ for(const question of [undefined,null,42,'','  \n','😀'.repeat(2000)])await state.sendSelection(capture,question);
+ assert.equal(sent.length,0);
+ const prefix=JSON.stringify({question:'',selection:{field:'source',unit:'UTF-16',start:0,end:2,text:'😀'}});
+ const question='😀'.repeat(2000-[...prefix].length);
+ await state.sendSelection(capture,question);assert.equal(sent.length,1);assert.equal([...sent[0].question].length,2000);
+ await state.sendSelection(capture,question+'😀');assert.equal(sent.length,1);
+});
+
+test('selection retries coalesce and fingerprint the occurrence while retaining generic draft',async()=>{
+ let release,id=0;const sent=[],pair={current_source:'bow bow',current_translation:'лук лук'};
+ const state=createFollowupState({api:{request:(path,options)=>{sent.push(options);return new Promise((resolve,reject)=>{release=()=>reject(Object.assign(new Error('offline'),{status:502}));});}},currentDraft:()=>pair,changed:()=>{},saved:()=>assert.fail('failed request cannot save'),locale:()=> 'en',requestID:()=>String(++id)});
+ state.identity({user:{id:'owner'},csrf_token:'csrf'},true);state.select(record);state.draft('generic');
+ const first=state.captureSelection({field:'source',start:0,end:3});
+ let task=state.sendSelection(first,'Why?');assert.equal(state.sendSelection(first,'Why?'),task);assert.equal(sent.length,1);release();await task;
+ task=state.sendSelection(first,'Why?');release();await task;assert.equal(sent[0].body.request_id,sent[1].body.request_id);
+ const second=state.captureSelection({field:'source',start:4,end:7});
+ task=state.sendSelection(second,'Why?');release();await task;assert.notEqual(sent[1].body.request_id,sent[2].body.request_id);
+ assert.equal(JSON.parse(sent[2].body.question).selection.start,4);assert.equal(state.current().draft,'generic');assert.equal(state.current().error,502);
+});
+
+test('selection shares readiness, turn cap and owner response fencing with generic clarify',async()=>{
+ let release;const sent=[],saved=[];
+ const state=createFollowupState({api:{request:(path,options)=>{sent.push(options);return new Promise(r=>release=()=>r({...record,id:options.body.history_id,followups:[{request_id:options.body.request_id,question:options.body.question,answer:'private',revised_text:null}]}));}},currentDraft:()=>({current_source:'лук',current_translation:'bow'}),changed:()=>{},saved:r=>saved.push(r),locale:()=> 'en',requestID:()=> 'r'});
+ state.identity({user:{id:'owner'}},false);state.select(record);
+ await state.sendSelection(state.captureSelection({field:'source',start:0,end:3}),'Why?');assert.equal(sent.length,0);
+ state.identity({user:{id:'owner'}},true);state.select({...record,followups:Array.from({length:6},()=>({question:'q',answer:'a',revised_text:null}))});
+ await state.sendSelection(state.captureSelection({field:'source',start:0,end:3}),'Why?');assert.equal(sent.length,0);
+ state.select({...record,id:'fresh'});
+ const task=state.sendSelection(state.captureSelection({field:'translation',start:0,end:3}),'Why?');assert.equal(sent.length,1);
+ state.identity({user:{id:'other'}},true);assert.equal(sent[0].signal.aborted,true);release();await task;assert.equal(saved.length,0);assert.equal(state.current(),null);
+});
+
+test('selection invalidation fences an edit followed by undo to identical text',async()=>{
+ const pair={current_source:'лук',current_translation:'bow'},sent=[];
+ const state=createFollowupState({api:{request:async(path,{body})=>{sent.push(body);throw new Error('offline');}},currentDraft:()=>pair,changed:()=>{},saved:()=>{},locale:()=> 'en',requestID:()=> 'r'});
+ state.identity({user:{id:'owner'}},true);state.select(record);
+ const capture=state.captureSelection({field:'source',start:0,end:3});
+ assert.equal(typeof state.invalidateSelection,'function');
+ pair.current_source='edited';state.invalidateSelection();pair.current_source='лук';
+ await state.sendSelection(capture,'Why?');assert.equal(sent.length,0);
+ await state.sendSelection(state.captureSelection({field:'source',start:0,end:3}),'Why?');assert.equal(sent.length,1);
+});
+
 test('all five dictionaries have identical keys and localized clarification',()=>{
  const keys=Object.keys(followupLabels.en).sort();assert.equal(Object.keys(followupLabels).length,5);
  for(const labels of Object.values(followupLabels))assert.deepEqual(Object.keys(labels).sort(),keys);
