@@ -17,28 +17,32 @@ type podcastSegment struct {
 	Translation string  `json:"translation,omitempty"`
 }
 type podcastJob struct {
-	Coverage       *podcastCoverage `json:"coverage,omitempty"`
-	ID             string           `json:"id"`
-	Owner          string           `json:"-"`
-	URL            string           `json:"url"`
-	FeedID         string           `json:"feed_id,omitempty"`
-	EpisodeID      string           `json:"episode_id,omitempty"`
-	Title          string           `json:"title,omitempty"`
-	SourceURL      string           `json:"source_url,omitempty"`
-	SourceLanguage string           `json:"source_language"`
-	TargetLanguage string           `json:"target_language"`
-	State          string           `json:"state"`
-	Progress       int              `json:"progress"`
-	Error          string           `json:"error,omitempty"`
-	ErrorCode      string           `json:"error_code,omitempty"`
-	CreatedAt      time.Time        `json:"created_at"`
-	UpdatedAt      time.Time        `json:"updated_at"`
-	Attempts       int              `json:"attempts"`
-	Segments       []podcastSegment `json:"segments"`
-	Lease          time.Time        `json:"-"`
-	Claim          string           `json:"-"`
-	Resume         *podcastResume   `json:"-"`
-	ResumePending  bool             `json:"-"`
+	RecoveryPolicy     int              `json:"recovery_policy,omitempty"`
+	RecoveryAttempts   int              `json:"recovery_attempts,omitempty"`
+	RecoveryAt         time.Time        `json:"recovery_at,omitempty"`
+	TranslationPending bool             `json:"translation_pending,omitempty"`
+	Coverage           *podcastCoverage `json:"coverage,omitempty"`
+	ID                 string           `json:"id"`
+	Owner              string           `json:"-"`
+	URL                string           `json:"url"`
+	FeedID             string           `json:"feed_id,omitempty"`
+	EpisodeID          string           `json:"episode_id,omitempty"`
+	Title              string           `json:"title,omitempty"`
+	SourceURL          string           `json:"source_url,omitempty"`
+	SourceLanguage     string           `json:"source_language"`
+	TargetLanguage     string           `json:"target_language"`
+	State              string           `json:"state"`
+	Progress           int              `json:"progress"`
+	Error              string           `json:"error,omitempty"`
+	ErrorCode          string           `json:"error_code,omitempty"`
+	CreatedAt          time.Time        `json:"created_at"`
+	UpdatedAt          time.Time        `json:"updated_at"`
+	Attempts           int              `json:"attempts"`
+	Segments           []podcastSegment `json:"segments"`
+	Lease              time.Time        `json:"-"`
+	Claim              string           `json:"-"`
+	Resume             *podcastResume   `json:"-"`
+	ResumePending      bool             `json:"-"`
 }
 type podcastStoredJob struct {
 	podcastJob
@@ -96,6 +100,20 @@ func (s *podcastStore) read() (podcastData, error) {
 		return d, e
 	}
 	e = json.Unmarshal(b, &d)
+	if e == nil {
+		for i := range d.Jobs {
+			j := &d.Jobs[i]
+			if j.RecoveryPolicy < 0 || j.RecoveryPolicy > 1 || j.RecoveryAttempts < 0 || j.RecoveryAttempts > 3 {
+				return d, errors.New("unsupported podcast recovery policy")
+			}
+			// Old writers did not persist dispatch intent. Absence cannot prove
+			// that an interrupted/failed translation request was never sent.
+			legacyUncertain := j.RecoveryPolicy == 0 && len(j.Segments) > 0 && (j.State == "translating" || j.State == "failed" || j.State == "canceled" || (j.State == "queued" && j.Attempts > 0 && (j.Resume == nil || j.Resume.Complete))) && j.ErrorCode != "provider_invalid_output"
+			if legacyUncertain {
+				j.TranslationPending = true
+			}
+		}
+	}
 	if e == nil && (d.Jobs == nil || d.Budgets == nil) {
 		e = errors.New("invalid podcast store")
 	}
@@ -137,6 +155,14 @@ func (s *podcastStore) write(d podcastData) error {
 }
 func podcastActive(state string) bool {
 	return state == "queued" || state == "fetching" || state == "transcribing" || state == "translating"
+}
+func podcastUncertainIdentity(d podcastData, job podcastJob) bool {
+	for _, other := range d.Jobs {
+		if other.TranslationPending && podcastSameEpisode(storedPodcast(other), job) {
+			return true
+		}
+	}
+	return false
 }
 func podcastReserve(d *podcastData, owner string, now time.Time) error {
 	if e := podcastCheckAdmission(*d, owner, now); e != nil {
@@ -259,7 +285,7 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 		if source == "ru" {
 			target = "de"
 		}
-		job = podcastJob{ID: randomAuthToken(), Owner: owner, URL: raw, FeedID: feedID, EpisodeID: episodeID, Title: title, SourceURL: sourceURL, SourceLanguage: source, TargetLanguage: target, State: "queued", CreatedAt: now.UTC(), UpdatedAt: now.UTC(), Segments: []podcastSegment{}}
+		job = podcastJob{RecoveryPolicy: 1, ID: randomAuthToken(), Owner: owner, URL: raw, FeedID: feedID, EpisodeID: episodeID, Title: title, SourceURL: sourceURL, SourceLanguage: source, TargetLanguage: target, State: "queued", CreatedAt: now.UTC(), UpdatedAt: now.UTC(), Segments: []podcastSegment{}}
 		d.Jobs = append(d.Jobs, podcastStoredJob{podcastJob: job, Owner: owner})
 		return s.write(d)
 	})
@@ -311,6 +337,9 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 			}
 			switch action {
 			case "retry":
+				if podcastUncertainIdentity(d, storedPodcast(*j)) {
+					return errors.New("translation outcome uncertain; resubmission blocked")
+				}
 				for k, other := range d.Jobs {
 					if k != i && podcastSameEpisode(storedPodcast(other), storedPodcast(*j)) && (podcastActive(other.State) || other.State == "completed") {
 						job = storedPodcast(other)
@@ -329,8 +358,10 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				if e = podcastCheckAdmission(copyData, owner, now); e != nil {
 					return e
 				}
+				j.RecoveryPolicy = 1
 				j.State = "queued"
 				j.Error = ""
+				j.RecoveryAt = time.Time{}
 				j.ErrorCode = ""
 				j.Progress = 0
 				j.Claim = ""
@@ -344,6 +375,9 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				j.Claim = ""
 				j.Lease = time.Time{}
 			case "delete":
+				if j.TranslationPending {
+					return errors.New("uncertain translation identity must be retained")
+				}
 				if podcastActive(j.State) {
 					return errors.New("cancel active jobs before deleting")
 				}
@@ -406,6 +440,18 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 			if j.State != "queued" && !(podcastActive(j.State) && now.After(j.Lease)) {
 				continue
 			}
+			if podcastUncertainIdentity(d, storedPodcast(*j)) {
+				j.TranslationPending = true
+				j.State = "failed"
+				j.ErrorCode = "provider_outcome_uncertain"
+				j.Error = podcastFailureCode(j.ErrorCode).Error()
+				j.Claim, j.Lease = "", time.Time{}
+				changed = true
+				continue
+			}
+			if now.Before(j.RecoveryAt) {
+				continue
+			}
 			canonical := true
 			for k, other := range d.Jobs {
 				if k == i || !podcastSameEpisode(storedPodcast(other), storedPodcast(*j)) {
@@ -447,6 +493,7 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 				j.Attempts++
 			}
 			j.ResumePending = false
+			j.RecoveryAt = time.Time{}
 			j.State = "fetching"
 			j.Progress = 5
 			j.Error = ""

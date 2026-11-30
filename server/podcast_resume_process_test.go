@@ -216,7 +216,11 @@ func TestPodcastSIGKILLRecovery(t *testing.T) {
 			_ = child.Wait()
 			child = nil
 			child = launch()
-			wait(func() bool { jobs, _ := s.list("owner"); return len(jobs) == 1 && jobs[0].State == "completed" })
+			wantState := "completed"
+			if phase == "translation" {
+				wantState = "failed"
+			}
+			wait(func() bool { jobs, _ := s.list("owner"); return len(jobs) == 1 && jobs[0].State == wantState })
 			jobs, _ := s.list("owner")
 			if jobs[0].Attempts != 1 {
 				t.Fatalf("restart spent another attempt: %d", jobs[0].Attempts)
@@ -229,11 +233,11 @@ func TestPodcastSIGKILLRecovery(t *testing.T) {
 			if phase == "download" && (downloads != 2 || workerCalls != 1) {
 				t.Fatalf("partial used downloads=%d worker=%d", downloads, workerCalls)
 			}
-			if phase == "translation" && (downloads != 1 || workerCalls != 1 || providerCalls != 3 || fmt.Sprint(ids[1]) != "[64]" || fmt.Sprint(ids[2]) != "[64]") {
+			if phase == "translation" && (downloads != 1 || workerCalls != 1 || providerCalls != 2 || fmt.Sprint(ids[1]) != "[64]" || !jobs[0].TranslationPending || jobs[0].ErrorCode != "provider_outcome_uncertain") {
 				t.Fatalf("completed batch replay downloads=%d worker=%d calls=%d ids=%v", downloads, workerCalls, providerCalls, ids)
 			}
 			remaining, _ := os.ReadDir(s.mediaRoot())
-			if len(remaining) != 0 {
+			if phase != "translation" && len(remaining) != 0 {
 				t.Fatalf("completed media retained: %d", len(remaining))
 			}
 			t.Log("SIGKILL + immediate restart passed " + phase + "; provider calls=" + strconv.Itoa(providerCalls))

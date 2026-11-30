@@ -47,7 +47,7 @@ check('unknown denominator omitted',"!document.querySelector('#podcast-content')
 check('no nested links or buttons',"!document.querySelector('#podcast-content a a, #podcast-content a button')")
 check('quiet all episodes and author',"document.querySelector('[data-key=\"Feed_A\"]').textContent.includes('Все эпизоды')&&document.querySelector('[data-key=\"Feed_A\"]').textContent.includes('The Nut Sisters')")
 check('empty distinct',"document.querySelector('[data-key=\"Feed_C\"]').textContent.includes('нет доступных')")
-check('row retry control',"document.querySelector('[data-key=\"Feed_A\"] [data-state=failed] button').textContent==='Попробовать снова'")
+check('row retry control',"document.querySelector('[data-key=\"Feed_A\"] [data-state=failed] button').textContent==='Продолжить подготовку'")
 check('opening library never posts',"!window.__calls.some(c=>c.method==='POST')")
 for locale,label in [('de','Alle Folgen'),('en','All episodes'),('ru','Все эпизоды'),('es','Todos los episodios'),('fr','Tous les épisodes')]:
  js("var s=document.querySelector('#interface-language-header');s.value="+json.dumps(locale)+";s.dispatchEvent(new Event('change'))");settle()

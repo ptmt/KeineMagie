@@ -4,26 +4,31 @@ import (
 	"context"
 	"errors"
 	"net"
+	"time"
 )
 
 // Only fixed codes/messages cross the durable job/API boundary. Never include
 // provider bodies, model output, credential values or transport URLs.
 type podcastFailure struct {
-	Code    string
-	Message string
+	Code     string
+	Message  string
+	Definite bool
+	RetryAt  time.Time
 }
 
 func (f *podcastFailure) Error() string { return f.Message + "; saved progress retained" }
 func podcastFailureCode(code string) *podcastFailure {
 	messages := map[string]string{
-		"provider_timeout":        "personal translation timed out",
-		"provider_refused":        "personal translation refused",
-		"provider_incomplete":     "personal translation incomplete",
-		"provider_invalid_output": "personal translation returned invalid segment mapping",
-		"provider_rejected":       "personal provider rejected translation",
-		"provider_unavailable":    "personal provider unavailable",
-		"provider_canceled":       "personal translation canceled",
-		"provider_failed":         "personal translation failed",
+		"provider_timeout":           "personal translation timed out",
+		"provider_refused":           "personal translation refused",
+		"provider_incomplete":        "personal translation incomplete",
+		"provider_invalid_output":    "personal translation returned invalid segment mapping",
+		"provider_rejected":          "personal provider rejected translation",
+		"provider_unavailable":       "personal provider unavailable",
+		"provider_canceled":          "personal translation canceled",
+		"provider_failed":            "personal translation failed",
+		"provider_transient":         "personal provider temporarily unavailable",
+		"provider_outcome_uncertain": "translation outcome uncertain; resubmission blocked",
 	}
 	message, ok := messages[code]
 	if !ok {

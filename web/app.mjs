@@ -7,7 +7,7 @@ import { mountCoach } from './coach.mjs';
 import { mountCoachActivity } from './coach-activity.mjs';
 import { mountDictation } from './dictation.mjs';
 import { t, interfaceCatalog, getInterfaceLanguage, setInterfaceLanguage, bindInterfaceText, unbindInterfaceText, applyInterfaceLanguage, registerStaticInterface } from './i18n.mjs';
-import { copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
+import { podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const api = createAPI();
@@ -829,9 +829,14 @@ function mountPodcasts({api, account, unauthorized}) {
   }
   function status(job) {
     const labels={queued:'In Warteschlange',fetching:'Audio wird geladen',transcribing:'Transkription läuft',translating:'Übersetzung läuft',completed:'Bereit',failed:'Fehlgeschlagen',canceled:'Abgebrochen'};
-    const p=node('p',t(labels[job.state]||'Unbekannter Status'),'muted podcast-progress');
+    const recovery=podcastRecovery(job);
+    const p=node('div',t(recovery.recovering?'Wird erneut versucht …':labels[job.state]||'Unbekannter Status'),'muted podcast-progress');
     if(isActive(job)){ const progress=node('progress');progress.max=100;if(Number.isFinite(job.progress))progress.value=Math.max(0,Math.min(100,job.progress));progress.setAttribute('aria-label',t('Verarbeitungsschritt, kein Audio-Fortschritt'));p.append(progress); }
-    if(job.error)p.append(node('span',job.error,'error-text'));return p;
+    if(job.error && !recovery.recovering){
+      const saved=(job.coverage?.translated_segments>0)||job.segments?.some(segment=>!!segment.translation);
+      p.append(node('span',(saved?t('Übersetzung gespeichert.')+' ':'')+t(recovery.uncertain?'Ergebnis der letzten Anfrage unklar. Kein erneutes Senden.':job.error_code==='provider_rejected'?'Anbieter hat die Anfrage abgelehnt. Konto im Profil prüfen.':'Die Verarbeitung wurde angehalten.'),'muted'));
+      const detail=node('details',undefined,'podcast-error-details');detail.append(node('summary',t('Technische Details')),node('span',job.error));p.append(detail);
+    }return p;
   }
   function coverage(job) {
     const c=job?.coverage;if(!c)return null;
@@ -867,8 +872,8 @@ function mountPodcasts({api, account, unauthorized}) {
   document.addEventListener('click',event=>{document.querySelectorAll('.podcast-overflow[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});});
   function controls(job,container) {
     if(isActive(job))container.append(action('Abbrechen',async()=>{await library.jobAction(job.id,'cancel');await library.detail(job.id);}));
-    if(['failed','canceled'].includes(job.state))container.append(action('Erneut versuchen',async()=>{await library.jobAction(job.id,'retry');await library.detail(job.id);},!library.state.worker));
-    if(!isActive(job)){
+    if(podcastRecovery(job).canRetry){const retry=action(job.coverage?.recognized_segments>0||job.segments?.length?'Übersetzung fortsetzen':'Vorbereitung fortsetzen',async()=>{await library.jobAction(job.id,'retry');await library.detail(job.id);},!library.state.worker);retry.classList.add('podcast-retry');container.append(retry);}
+    if(!isActive(job) && !job.translation_pending){
       const remove=action('Löschen',async()=>{if(!confirm(t('Diese vorbereitete Folge und ihre Transkripte wirklich löschen?')))return;await library.jobAction(job.id,'delete');await library.load();if(library.state.route.kind==='job')location.hash='#podcasts';});remove.classList.add('destructive-action');
       container.append(overflow(t('Folgenaktionen'),[remove],`actions:${job.id}`));
     }
@@ -933,7 +938,7 @@ function mountPodcasts({api, account, unauthorized}) {
       if(!job){content.append(node('p',t('Vorbereitung nicht gefunden.')));return;}
       if(!episodeView){void ensureEpisode().then(()=>render());return;}
       if(!reader){reader=node('article');reader.dataset.job=job.id;content.replaceChildren(reader);}
-      episodeView.render(reader,job,{feed:s.feeds.find(f=>f.id===job.feed_id),controls});return;
+      episodeView.render(reader,job,{feed:s.feeds.find(f=>f.id===job.feed_id),controls,status});return;
     }
     const list=node('ul',undefined,'podcast-list podcast-library-episodes');
     // Keep three latest per feed, then merge by date; no global truncation.

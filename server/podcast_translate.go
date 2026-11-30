@@ -18,6 +18,8 @@ type podcastTranslationItem struct {
 	Text string `json:"text"`
 }
 
+var errPodcastRecoveryScheduled = errors.New("podcast recovery scheduled")
+
 // Stable IDs are episode indices, not per-request indices; timing is never sent
 // to the provider or reconstructed from its output.
 func podcastTranslationBatches(segments []podcastSegment) ([][]podcastTranslationItem, error) {
@@ -47,6 +49,10 @@ func podcastTranslationBatches(segments []podcastSegment) ([][]podcastTranslatio
 }
 
 func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) error {
+	if job.TranslationPending {
+		return podcastFailureCode("provider_outcome_uncertain")
+	}
+	job.RecoveryPolicy = 1
 	batches, err := podcastTranslationBatches(job.Segments)
 	if err != nil || len(batches) == 0 {
 		return err
@@ -97,11 +103,44 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 			if err = consume(time.Now()); err != nil {
 				return nil, err
 			}
-			return provider.translatePodcastBatch(ctx, credential.AccessToken, model, job.SourceLanguage, job.TargetLanguage, batch)
+			// Keep quota charged and dispatch intent durable before network send.
+			job.TranslationPending = true
+			if err = p.store.update(*job); err != nil {
+				return nil, err
+			}
+			result, sendErr := provider.translatePodcastBatch(ctx, credential.AccessToken, model, job.SourceLanguage, job.TargetLanguage, batch)
+			var failure *podcastFailure
+			if sendErr == nil || (errors.As(sendErr, &failure) && failure.Definite) {
+				job.TranslationPending = false
+			}
+			return result, sendErr
 		}()
 		if err != nil {
+			if job.TranslationPending {
+				return podcastFailureCode("provider_outcome_uncertain")
+			}
+			var failure *podcastFailure
+			if errors.As(err, &failure) && failure.Definite && (failure.Code == "provider_invalid_output" || failure.Code == "provider_transient") && job.RecoveryAttempts < 3 && !failure.RetryAt.After(time.Now().Add(10*time.Minute)) && ctx.Err() == nil {
+				job.RecoveryAttempts++
+				// Stable per-job jitter and job-wide budget survive restart.
+				jitter := time.Duration(0)
+				if len(job.ID) > 0 {
+					jitter = time.Duration(job.ID[0]) * time.Millisecond
+				}
+				job.RecoveryAt = time.Now().Add(time.Duration(1<<job.RecoveryAttempts)*time.Second + jitter)
+				if failure.RetryAt.After(job.RecoveryAt) {
+					job.RecoveryAt = failure.RetryAt
+				}
+				job.State, job.ResumePending = "queued", true
+				job.Error, job.ErrorCode = "", ""
+				if err := p.store.update(*job); err != nil {
+					return err
+				}
+				return errPodcastRecoveryScheduled
+			}
 			return podcastProviderFailure(err)
 		}
+
 		for _, item := range batch {
 			job.Segments[item.ID].Translation = result[item.ID]
 		}
@@ -151,7 +190,27 @@ func (p *providerService) translatePodcastBatch(ctx context.Context, token, mode
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, podcastFailureCode("provider_rejected")
+		failure := podcastFailureCode("provider_rejected")
+		// A gateway/server failure does not prove the paid request was rejected.
+		switch resp.StatusCode {
+		case 400, 401, 403, 404, 413, 422, 429:
+			failure.Definite = true
+		default:
+			return nil, podcastFailureCode("provider_outcome_uncertain")
+		}
+		if resp.StatusCode == 429 {
+			var body struct {
+				Error struct {
+					Code string `json:"code"`
+				} `json:"error"`
+			}
+			if json.NewDecoder(io.LimitReader(resp.Body, 8192)).Decode(&body) == nil && body.Error.Code == "rate_limit_exceeded" {
+				failure = podcastFailureCode("provider_transient")
+				failure.Definite = true
+				failure.RetryAt = podcastRetryAfter(resp.Header.Get("Retry-After"), time.Now())
+			}
+		}
+		return nil, failure
 	}
 	text, err := readPodcastTranslationSSE(resp.Body)
 	if err != nil {
@@ -159,7 +218,9 @@ func (p *providerService) translatePodcastBatch(ctx context.Context, token, mode
 	}
 	result, err := decodePodcastTranslations(text, items)
 	if err != nil {
-		return nil, podcastFailureCode("provider_invalid_output")
+		failure := podcastFailureCode("provider_invalid_output")
+		failure.Definite = true
+		return nil, failure
 	}
 	return result, nil
 }
@@ -241,9 +302,12 @@ func readPodcastTranslationSSE(reader io.Reader) (string, error) {
 			}
 			return snapshot.String(), nil
 		case "response.incomplete":
-			return "", podcastFailureCode("provider_incomplete")
+			failure := podcastFailureCode("provider_incomplete")
+			failure.Definite = true
+			return "", failure
 		case "response.refusal.delta", "response.refusal.done":
-			return "", podcastFailureCode("provider_refused")
+			failure := podcastFailureCode("provider_refused")
+			return "", failure
 		case "response.failed", "error":
 			return "", podcastFailureCode("provider_failed")
 		}

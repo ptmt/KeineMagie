@@ -239,6 +239,9 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 		}
 	}()
 	e := p.prepare(ctx, &job)
+	if errors.Is(e, errPodcastRecoveryScheduled) {
+		return
+	}
 	if parent.Err() != nil {
 		job.State = "queued"
 		job.ResumePending = true

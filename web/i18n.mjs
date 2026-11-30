@@ -156,6 +156,14 @@ Abgebrochen|Canceled|Отменено|Cancelado|Annulé
 Unbekannter Status|Unknown status|Неизвестный статус|Estado desconocido|État inconnu
 Verarbeitungsschritt, kein Audio-Fortschritt|Processing step, not audio progress|Этап обработки, не прогресс аудио|Etapa de procesamiento, no progreso de audio|Étape de traitement, pas progression audio
 Erneut versuchen|Try again|Попробовать снова|Reintentar|Réessayer
+Übersetzung fortsetzen|Continue translation|Продолжить перевод|Continuar traducción|Continuer la traduction
+Vorbereitung fortsetzen|Continue preparation|Продолжить подготовку|Continuar preparación|Continuer la préparation
+Wird erneut versucht …|Retrying…|Повторяем…|Reintentando…|Nouvelle tentative…
+Übersetzung gespeichert.|Translation saved.|Перевод сохранён.|Traducción guardada.|Traduction enregistrée.
+Die Verarbeitung wurde angehalten.|Processing has stopped.|Обработка остановлена.|Procesamiento detenido.|Traitement arrêté.
+Ergebnis der letzten Anfrage unklar. Kein erneutes Senden.|The last request’s outcome is unknown. Resubmission is blocked.|Результат последнего запроса неизвестен. Повторная отправка заблокирована.|Resultado desconocido. Reenvío bloqueado.|Résultat inconnu. Renvoi bloqué.
+Anbieter hat die Anfrage abgelehnt. Konto im Profil prüfen.|Provider rejected the request. Check your account in Profile.|Провайдер отклонил запрос. Проверьте аккаунт в профиле.|El proveedor rechazó la solicitud. Revisa tu cuenta en Perfil.|Le fournisseur a refusé la demande. Vérifiez votre compte dans Profil.
+Technische Details|Technical details|Технические детали|Detalles técnicos|Détails techniques
 Diese vorbereitete Folge und ihre Transkripte wirklich löschen?|Delete this prepared episode and its transcripts?|Удалить подготовленный выпуск и его расшифровки?|¿Eliminar este episodio preparado y sus transcripciones?|Supprimer cet épisode préparé et ses transcriptions ?
 Melde dich an, um deine Podcasts zu öffnen.|Sign in to open your podcasts.|Войдите, чтобы открыть свои подкасты.|Inicia sesión para abrir tus pódcasts.|Connectez-vous pour ouvrir vos podcasts.
 Podcasts werden geladen …|Loading podcasts …|Загрузка подкастов …|Cargando pódcasts …|Chargement des podcasts …

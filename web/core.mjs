@@ -280,6 +280,12 @@ export function parsePodcastRoute(hash) {
 }
 export const podcastRoute = (kind,id) => `#podcasts/${kind}/${encodeURIComponent(id)}`;
 export const isActive = job => ['queued','fetching','transcribing','translating'].includes(job.state);
+export function podcastRecovery(job) {
+  const recovering=job.state==='queued' && new Date(job.recovery_at).valueOf()>0;
+  const uncertain=!isActive(job) && !!job.translation_pending;
+  const canRetry=['failed','canceled'].includes(job.state) && !job.translation_pending && (job.attempts??0)<3;
+  return {recovering,uncertain,canRetry};
+}
 export function podcastError(error) {
   if (error.status === 401) return 'Deine Sitzung ist abgelaufen. Bitte erneut anmelden.';
   if (error.status === 429) {
