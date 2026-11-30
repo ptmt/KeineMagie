@@ -95,16 +95,25 @@ func TestSummaryAmbiguousRestartDoesNotSend(t *testing.T) {
 	if err = p.store.recoverInterrupted(time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	j, err = p.store.claim(time.Now())
+	claimed, err := p.store.claim(time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.process(context.Background(), j)
+	if claimed.ID != "" {
+		p.process(context.Background(), claimed)
+	}
 	jobs, _ := p.store.list(j.Owner)
+	found := false
 	for _, saved := range jobs {
-		if saved.ID == j.ID && (saved.Summary.State != "attention" || saved.Summary.ErrorCode != "summary_outcome_unknown") {
-			t.Fatal("uncertain attempt lost")
+		if saved.ID == j.ID {
+			found = true
+			if saved.Summary.State != "attention" || saved.Summary.ErrorCode != "summary_outcome_unknown" || saved.SummaryWork == nil || !saved.SummaryWork.Attempted {
+				t.Fatal("uncertain attempt lost")
+			}
 		}
+	}
+	if !found {
+		t.Fatal("missing original job")
 	}
 	if *calls != 0 {
 		t.Fatal("blind paid replay", *calls)

@@ -7,7 +7,7 @@ import { mountCoach } from './coach.mjs';
 import { mountCoachActivity } from './coach-activity.mjs';
 import { mountDictation } from './dictation.mjs';
 import { t, interfaceCatalog, getInterfaceLanguage, setInterfaceLanguage, bindInterfaceText, unbindInterfaceText, applyInterfaceLanguage, registerStaticInterface } from './i18n.mjs';
-import { podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
+import { summaryAdmissionStopped, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const api = createAPI();
@@ -828,6 +828,7 @@ function mountPodcasts({api, account, unauthorized}) {
     if(sources.length){const img=node('img');img.alt='';img.width=64;img.height=64;img.referrerPolicy='no-referrer';img.loading='lazy';img.src=sources.shift();img.addEventListener('error',()=>{if(feed.artwork_url&&img.getAttribute('src')!==base)img.src=base;else img.remove();});box.append(img);}return box;
   }
   function status(job) {
+    if(summaryAdmissionStopped(job))return node('div',t('Zusammenfassung gestoppt. Transkript bleibt gespeichert.'),'muted podcast-progress');
     const labels={queued:'In Warteschlange',fetching:'Audio wird geladen',transcribing:'Transkription läuft',translating:'Übersetzung läuft',completed:'Bereit',failed:'Fehlgeschlagen',canceled:'Abgebrochen'};
     const recovery=podcastRecovery(job);
     const p=node('div',t(recovery.recovering?'Wird erneut versucht …':labels[job.state]||'Unbekannter Status'),'muted podcast-progress');

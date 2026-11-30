@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -30,6 +32,34 @@ func podcastTranscriptHash(j podcastJob) string {
 		source[i] = podcastSegment{Start: s.Start, End: s.End, Text: s.Text}
 	}
 	return learningDigest([]any{j.SourceLanguage, j.TargetLanguage, source})
+}
+
+// A fully checkpointed transcript may serve an independent summary without
+// authorizing another translation attempt or discarding its historical identity.
+func podcastSummaryCheckpointReady(j podcastJob) bool {
+	if len(j.Segments) == 0 || (j.Resume != nil && !j.Resume.Complete) {
+		return false
+	}
+	previous := 0.0
+	for _, s := range j.Segments {
+		if strings.TrimSpace(s.Text) == "" || strings.TrimSpace(s.Translation) == "" || runeCount(s.Text) > podcastMaxSegmentCharacters || math.IsNaN(s.Start) || math.IsNaN(s.End) || math.IsInf(s.Start, 0) || math.IsInf(s.End, 0) || s.Start < previous || s.End <= s.Start {
+			return false
+		}
+		previous = s.Start
+	}
+	return true
+}
+func podcastSummaryOnlyReady(j podcastJob) bool {
+	return j.Summary != nil && j.SummaryWork != nil && j.SummaryWork.Only && podcastSummaryCheckpointReady(j)
+}
+
+func podcastSummaryUncertainIdentity(d podcastData, j podcastJob) bool {
+	for _, other := range d.Jobs {
+		if podcastSameEpisode(storedPodcast(other), j) && ((other.SummaryWork != nil && other.SummaryWork.Attempted) || (other.Summary != nil && (other.Summary.ErrorCode == "summary_outcome_unknown" || other.Summary.ErrorCode == "summary_invalid_output"))) {
+			return true
+		}
+	}
+	return false
 }
 
 // Runs synchronously inside the existing admitted/claimed import worker. No new
@@ -217,10 +247,11 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 	}
 	s, err := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
 	if err != nil {
-		writeError(w, 503, "podcast store unavailable")
+		writeJSON(w, 503, map[string]any{"error": "summary store unavailable", "code": "summary_storage_unavailable"})
 		return
 	}
 	var view *podcastSummary
+	code := "summary_storage_unavailable"
 	err = s.lock.locked(func() error {
 		d, e := s.read()
 		if e != nil {
@@ -238,11 +269,24 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 			if view != nil && (view.State == "completed" || podcastActive(j.State)) {
 				return nil
 			}
-			if j.SummaryWork != nil && j.SummaryWork.Attempted {
+			if view != nil && view.TranscriptHash != "" && view.TranscriptHash != podcastTranscriptHash(storedPodcast(*j)) {
+				code = "summary_source_changed"
+				return errors.New("summary source changed")
+			}
+			if podcastSummaryUncertainIdentity(d, storedPodcast(*j)) {
+				code = "summary_outcome_unknown"
 				return errors.New("summary outcome needs review")
 			}
-			if j.State != "completed" || len(j.Segments) == 0 {
+			recoverSummary := j.State == "failed" && j.ErrorCode == "provider_outcome_uncertain" && podcastSummaryCheckpointReady(storedPodcast(*j))
+			if (j.State != "completed" && !recoverSummary) || len(j.Segments) == 0 {
+				code = "summary_transcript_required"
 				return errors.New("complete transcript required")
+			}
+			for _, other := range d.Jobs {
+				if other.ID != j.ID && podcastSameEpisode(storedPodcast(other), storedPodcast(*j)) && (other.State == "completed" || podcastActive(other.State)) {
+					code = "summary_existing_episode"
+					return errors.New("use the existing episode preparation")
+				}
 			}
 			active, ownerActive := 0, 0
 			for _, other := range d.Jobs {
@@ -256,6 +300,7 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 			// This retains an existing episode, not a new import or ASR attempt.
 			// Preserve queue capacity; personal model quota is admitted by the worker.
 			if ownerActive >= 2 || active >= 32 {
+				code = "summary_queue_full"
 				return errPodcastLimit
 			}
 			if view == nil {
@@ -282,7 +327,11 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 		if errors.Is(err, errPodcastNotFound) {
 			writeError(w, 404, "podcast not found")
 		} else {
-			writeJSON(w, 409, map[string]any{"error": "summary cannot be continued; saved transcript retained", "code": "summary_attention"})
+			status := 409
+			if code == "summary_storage_unavailable" {
+				status = 503
+			}
+			writeJSON(w, status, map[string]any{"error": "summary cannot be continued; saved transcript retained", "code": code})
 		}
 		return
 	}

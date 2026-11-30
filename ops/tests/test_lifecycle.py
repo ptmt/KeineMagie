@@ -38,6 +38,38 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(result['podcast_quarantined'], 1)
             self.assertEqual((r / 'podcasts/jobs.json').read_bytes(), b)
 
+    def test_terminal_summary_rejection_is_inert_not_resume_authority(self):
+        import json, copy
+        job = {'id':'x','owner':'y','state':'failed','resume_pending':True,
+               'error_code':'provider_outcome_uncertain','translation_pending':True,
+               'claim':'','summary':{'state':'pending'},
+               'summary_work':{'only':True,'attempted':False,'steps':[]},
+               'resume':{'complete':True},
+               'segments':[{'text':'Hallo','translation':'Привет','start':0,'end':1}]}
+        with tempfile.TemporaryDirectory() as d:
+            r=pathlib.Path(d);(r/'podcasts').mkdir();path=r/'podcasts/jobs.json'
+            raw=json.dumps({'jobs':[job],'budgets':{}}).encode();path.write_bytes(raw)
+            self.assertFalse(m.classify(r)['safe_to_start'])
+            (r/'lifecycle').mkdir()
+            records=[{'version':1,'pid':3,'generation':'current','state':s} for s in ('running','fenced','complete')]
+            for name,record in zip(('process','maintenance','complete'),records):(r/'lifecycle'/f'{name}.json').write_text(json.dumps(record))
+            accepted=m.classify(r)
+            self.assertTrue(accepted['safe_to_start'])
+            self.assertEqual(path.read_bytes(),raw)
+            (r/'lifecycle/complete.json').write_text(json.dumps({**records[2],'generation':'stale'}))
+            self.assertFalse(m.classify(r)['safe_to_start'])
+            with self.assertRaises(RuntimeError):m.offline_release(r,r/'archive',accepted,'test-token')
+            (r/'lifecycle/complete.json').write_text(json.dumps(records[2]))
+            self.assertEqual(path.read_bytes(),raw)
+            for key,value in [('state','queued'),('state','translating'),('claim','active'),
+                              ('summary_work',{'only':True,'attempted':True,'steps':[]}),
+                              ('summary_work',{'only':False,'attempted':False,'steps':[]}),
+                              ('segments',[]),('resume',{'complete':False}),
+                              ('error_code','other')]:
+                other=copy.deepcopy(job);other[key]=value
+                path.write_text(json.dumps({'jobs':[other],'budgets':{}}))
+                with self.subTest(key=key,value=value):self.assertFalse(m.classify(r)['safe_to_start'])
+
     def test_ack_requires_matching_all_three_records(self):
         records = [{"version": 1, "pid": 3, "generation": "generation", "state": s}
                    for s in ('running', 'fenced', 'complete')]

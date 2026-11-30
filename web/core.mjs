@@ -280,6 +280,15 @@ export function parsePodcastRoute(hash) {
 }
 export const podcastRoute = (kind,id) => `#podcasts/${kind}/${encodeURIComponent(id)}`;
 export const isActive = job => ['queued','fetching','transcribing','translating'].includes(job.state);
+// Public evidence only: private summary work/checkpoints remain server-owned.
+export function summaryAdmissionStopped(job) {
+  if(job.state!=='failed'||job.error_code!=='provider_outcome_uncertain'||job.summary?.state!=='pending')return false;
+  if(['summary_outcome_unknown','summary_invalid_output'].includes(job.summary.error_code))return false;
+  const c=job.coverage,segments=job.segments;
+  if(c&&(!Number.isInteger(c.recognized_segments)||c.recognized_segments<1||c.translated_segments!==c.recognized_segments))return false;
+  if(segments?.length)return segments.every(s=>typeof s.text==='string'&&!!s.text.trim()&&typeof s.translation==='string'&&!!s.translation.trim());
+  return !!c;
+}
 export function podcastRecovery(job) {
   const recovering=job.state==='queued' && new Date(job.recovery_at).valueOf()>0;
   const uncertain=!isActive(job) && !!job.translation_pending;
