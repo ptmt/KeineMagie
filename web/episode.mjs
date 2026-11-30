@@ -1,3 +1,4 @@
+import { isActive, summaryAdmissionStopped } from './core.mjs';
 export async function episodePath(job) {
   const bytes = new TextEncoder().encode(job.id);
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(n => n.toString(16).padStart(2,'0')).join('').slice(0,12);
@@ -25,6 +26,21 @@ export function transcriptTimeIndex(segments, value) {
 export function transcriptStats(job) {
   const segments=job.segments || [], translated=segments.filter(s => typeof s.translation==='string' && s.translation.trim()).length;
   return {recognized:segments.length,translated,pending:segments.length-translated};
+}
+export function summaryRunning(job) {
+  return isActive(job)&&['pending','generating'].includes(job.summary?.state);
+}
+export function summaryCreationEligible(job) {
+  const summary=job.summary;
+  if(summary?.state==='pending'&&!summaryAdmissionStopped(job)||['generating','completed'].includes(summary?.state)||['summary_outcome_unknown','summary_invalid_output'].includes(summary?.error_code))return false;
+  // A terminal admission rejection can retain a pending summary. The server validates
+  // its private complete-transcript checkpoint before admitting any summary work.
+  const ready=job.state==='completed'||job.state==='failed'&&job.error_code==='provider_outcome_uncertain';
+  return ready&&!!job.segments?.length&&job.segments.every(s=>typeof s.text==='string'&&!!s.text.trim()&&typeof s.translation==='string'&&!!s.translation.trim());
+}
+export function summaryCreateFailureKey(error) {
+  const codes={summary_source_changed:'summaryAttention',summary_existing_episode:'summaryExistingEpisode',summary_attention:'summaryAttention',summary_outcome_unknown:'summaryAttention',summary_invalid_output:'summaryAttention',summary_transcript_required:'summaryIncomplete',summary_transcript_incomplete:'summaryIncomplete',summary_queue_full:'summaryCapacity',summary_storage_unavailable:'summaryStorage',summary_store_unavailable:'summaryStorage',summary_checkpoint_unavailable:'summaryStorage',summary_checkpoint_save_failed:'summaryStorage',summary_connection_required:'summaryConnection',summary_model_unavailable:'summaryConnection',summary_budget_unavailable:'summaryBudget'};
+  return codes[error.code]||({401:'summarySession',403:'summarySession',429:'summaryCapacity',503:'summaryStorage'}[error.status])||(!error.status||error.code==='invalid_response'?'summaryCreateUnknown':'summaryCreateFailed');
 }
 // A click authorizes only the displayed remaining plan, never background work.
 export function createAnalysisRunner({request,active,update}) {

@@ -112,7 +112,7 @@ func (s *podcastStore) read() (podcastData, error) {
 			// Old writers did not persist dispatch intent. Absence cannot prove
 			// that an interrupted/failed translation request was never sent.
 			legacyUncertain := j.RecoveryPolicy == 0 && len(j.Segments) > 0 && (j.State == "translating" || j.State == "failed" || j.State == "canceled" || (j.State == "queued" && j.Attempts > 0 && (j.Resume == nil || j.Resume.Complete))) && j.ErrorCode != "provider_invalid_output"
-			if legacyUncertain {
+			if legacyUncertain && !podcastSummaryOnlyReady(storedPodcast(*j)) {
 				j.TranslationPending = true
 			}
 		}
@@ -449,7 +449,18 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 			if j.State != "queued" && !(podcastActive(j.State) && now.After(j.Lease)) {
 				continue
 			}
-			if podcastUncertainIdentity(d, storedPodcast(*j)) {
+			if j.Summary != nil && podcastSummaryUncertainIdentity(d, storedPodcast(*j)) {
+				j.Summary.State, j.Summary.ErrorCode = "attention", "summary_outcome_unknown"
+				j.State, j.ErrorCode = "failed", "summary_outcome_unknown"
+				j.Error = "summary outcome uncertain; saved transcript retained"
+				if podcastSummaryCheckpointReady(storedPodcast(*j)) {
+					j.State, j.Progress, j.ErrorCode, j.Error = "completed", 100, "", ""
+				}
+				j.Claim, j.Lease, j.ResumePending = "", time.Time{}, false
+				changed = true
+				continue
+			}
+			if podcastUncertainIdentity(d, storedPodcast(*j)) && !podcastSummaryOnlyReady(storedPodcast(*j)) {
 				j.TranslationPending = true
 				j.State = "failed"
 				j.ErrorCode = "provider_outcome_uncertain"

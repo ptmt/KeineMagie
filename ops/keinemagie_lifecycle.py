@@ -67,6 +67,38 @@ def strict_json(data):
     return json.loads(data, object_pairs_hook=unique, parse_constant=reject_constant)
 
 
+def terminal_summary_rejection(job):
+    """Inert failed summary-only row; never clears intent or authorizes a retry.
+
+    recoverInterrupted and claim only select active/queued states. The released
+    summary bug leaves ResumePending on this terminal row, but no worker can
+    run it until a fresh explicit summary POST. All durable bytes stay exact.
+    """
+    work, summary, resume = job.get('summary_work'), job.get('summary'), job.get('resume')
+    segments = job.get('segments')
+    return (job.get('state') == 'failed' and job.get('claim') == ''
+            and job.get('error_code') == 'provider_outcome_uncertain'
+            and job.get('translation_pending') is True
+            and isinstance(work, dict) and work.get('only') is True
+            and work.get('attempted') is False and work.get('steps') == []
+            and isinstance(summary, dict) and summary.get('state') == 'pending'
+            and not summary.get('result') and not summary.get('error_code')
+            and isinstance(resume, dict) and resume.get('complete') is True
+            and isinstance(segments, list) and bool(segments)
+            and all(isinstance(s, dict) and isinstance(s.get('text'), str)
+                    and bool(s['text'].strip()) and isinstance(s.get('translation'), str)
+                    and bool(s['translation'].strip()) for s in segments))
+
+
+def positive_ack_generation(root):
+    try:
+        records = [strict_json((Path(root)/'lifecycle'/name).read_bytes())
+                   for name in ('process.json','maintenance.json','complete.json')]
+        return records[0]['generation'] if valid_ack(*records) else None
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
 def classify(root, mounts=None):
     """No status is a drain ACK. This runs ONLY after stop and writer exclusion.
 
@@ -75,6 +107,7 @@ def classify(root, mounts=None):
     Foreground pending receipts are inventoried conservatively, not refunded.
     """
     root = Path(root)
+    ack_generation = positive_ack_generation(root)
     result = {'safe_to_start': True, 'podcast_preserved': 0,
               'podcast_quarantined': 0, 'foreground_uncertain_files': [],
               'malformed_files': [], 'quarantine': []}
@@ -101,7 +134,10 @@ def classify(root, mounts=None):
                         raise ValueError('invalid or duplicate identity')
                     seen.add(identity)
                     result['podcast_preserved'] += 1
-                    if job.get('state') not in ('completed', 'failed') or job.get('resume_pending', False):
+                    exception = job.get('resume_pending', False) and terminal_summary_rejection(job) and ack_generation
+                    if exception:
+                        result['terminal_summary_ack_generation'] = ack_generation
+                    if job.get('state') not in ('completed', 'failed') or (job.get('resume_pending', False) and not exception):
                         result['safe_to_start'] = False
                         result['podcast_quarantined'] += 1
                         result['quarantine'].append(hashlib.sha256(('\0'.join(identity)).encode()).hexdigest())
@@ -158,6 +194,9 @@ def offline_release(root, archive, classification, token=None):
     require(isinstance(token, str) and bool(token), 'launch owner token required')
     root, archive = Path(root), Path(archive)
     lifecycle = root / 'lifecycle'
+    if 'terminal_summary_ack_generation' in classification:
+        require(positive_ack_generation(root) == classification['terminal_summary_ack_generation'],
+                'terminal summary preservation requires the same positive generation ACK')
     archive.mkdir(mode=0o700)
     for name in ('maintenance.json', 'process.json', 'complete.json'):
         path = lifecycle / name

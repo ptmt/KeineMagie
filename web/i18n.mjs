@@ -1,7 +1,8 @@
 // UI-only copy. Never pass user text, prompt instructions or server content here.
 export const interfaceLocales = Object.freeze({de:'Deutsch',en:'English',ru:'Русский',es:'Español',fr:'Français'});
 export const interfaceLanguageKey = 'keinemagie:interface-language:v1';
-const rows = `Aktualisieren|Refresh|Обновить|Actualizar|Actualiser
+const rows = `Zusammenfassung gestoppt. Transkript bleibt gespeichert.|Summary creation stopped. Transcript retained.|Создание краткого содержания остановлено. Расшифровка сохранена.|Creación del resumen detenida. Transcripción conservada.|Création du résumé arrêtée. Transcription conservée.
+Aktualisieren|Refresh|Обновить|Actualizar|Actualiser
 Feeds werden aktualisiert …|Refreshing feeds …|Обновление лент …|Actualizando feeds …|Actualisation des flux …
 Aktualisiert {time}|Updated {time}|Обновлено {time}|Actualizado {time}|Actualisé {time}
 Feed konnte nicht aktualisiert werden.|Could not refresh feed.|Не удалось обновить ленту.|No se pudo actualizar el feed.|Impossible d’actualiser le flux.

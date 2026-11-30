@@ -1,0 +1,166 @@
+"""Summary admission regressions: real UI, synthetic promises and intercepted local assets."""
+from pathlib import Path
+from urllib.parse import urlsplit
+import json, os, mimetypes
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+ORIGIN = 'http://localhost:8123'
+def fixture(route):
+ path=urlsplit(route.request.url).path
+ if not route.request.url.startswith(ORIGIN+'/'):
+  route.abort(); return
+ if path=='/harness':
+  route.fulfill(content_type='text/html',body='<!doctype html><html lang="en"><div id="host"></div></html>'); return
+ target=(ROOT/path.lstrip('/')).resolve()
+ if target.parent==ROOT and target.is_file():
+  route.fulfill(content_type='text/javascript',body=target.read_text()); return
+ route.abort()
+
+receipts=[]
+try:
+ with sync_playwright() as p:
+  for engine in os.environ.get('SUMMARY_BROWSER_ENGINES','chromium,webkit').split(','):
+   try: browser=getattr(p,engine).launch()
+   except Exception as error:
+    receipts.append({'engine':engine,'launch_error':str(error).split('Call log:')[0]});continue
+   page=browser.new_page(); errors=[]
+   page.on('pageerror',lambda e:errors.append(str(e)))
+   page.route('**/*',fixture)
+   page.goto(ORIGIN+'/harness')
+   page.evaluate('''async()=>{
+    const {setInterfaceLanguage}=await import('/i18n.mjs');window.setLanguage=setInterfaceLanguage;setLanguage('en');
+    window.messages=(await import('/episode-i18n.mjs')).episodeMessages;
+    const {createEpisodeView}=await import('/episode-view.mjs');
+    window.calls=[];window.config={};window.sequence=0;
+    const api={request:async(path,options={})=>{
+     calls.push({path,method:options.method});
+     if(options.method==='POST'){
+      if(config.defer)return await new Promise((resolve,reject)=>{window.resolvePost=resolve;window.rejectPost=reject});
+      if(config.postError)throw Object.assign(new Error('synthetic admission error'),config.postError);
+      return {state:'pending'};
+     }
+     if(path.endsWith('/analysis')){if(config.getError)throw Object.assign(new Error('synthetic GET'),config.getError);return {state:'pending'};}
+     if(path.includes('/profiles/'))return {cefr:'unknown'};
+     if(config.vocabularyError)throw new Error('synthetic vocabulary GET');
+     return {items:[]};
+    }};
+    window.reader=createEpisodeView({api,refresh:async()=>{if(config.refreshError)throw new Error('synthetic refresh');}});
+    reader.identity({user:{id:'owner-a'},csrf_token:'synthetic'});
+    window.mount=(change={},settings={})=>{config=settings;window.job={id:'synthetic-'+(++sequence),title:'Synthetic episode',state:'completed',source_language:'de',target_language:'en',segments:[{text:'Hallo',translation:'Hello',start:0,end:1}],...change};reader.render(document.getElementById('host'),job);};
+    window.posts=()=>calls.filter(c=>c.method==='POST').length;
+    mount({}, {postError:{status:409,code:'summary_transcript_required'}});
+   }''')
+   def ready(): page.wait_for_function("!document.querySelector('#episode-summary').textContent.includes(messages[document.documentElement.lang]?.loading || 'Loading…')")
+   def mount(change=None,config=None):
+    page.evaluate('([job,config])=>mount(job,config)',[change or {},config or {}]); ready()
+   def click():
+    page.locator('#episode-summary button:enabled').last.click()
+    page.wait_for_function("!document.querySelector('#episode-summary button:disabled') || document.querySelector('#episode-summary').textContent.includes(messages.en.summaryRunning)")
+   ready()
+   live={'state':'failed','error_code':'provider_outcome_uncertain','error':'Summary-only admission rejected','translation_pending':True,'summary':{'state':'pending'},'coverage':{'recognized_segments':1848,'translated_segments':1848,'favorite_passages':7},'segments':[{'text':f'Quelle {i}','translation':f'Translation {i}','start':i,'end':i+1} for i in range(1848)]}
+   before=page.evaluate('posts()');mount(live)
+   assert page.locator('#episode-summary button:enabled').count()==1,'live terminal pending summary must offer explicit recovery'
+   assert page.evaluate('messages.en.summaryRunning') not in page.locator('#episode-summary').inner_text(),'failed summary is not running'
+   assert page.evaluate('messages.en.summaryStopped') in page.locator('.episode-header').inner_text()
+   assert page.evaluate('posts()')==before,'render must never POST'
+   for language in ['en','de','ru','es','fr']:
+    page.evaluate('(lang)=>{setLanguage(lang);reader.localize()}',language)
+    assert page.evaluate('(lang)=>messages[lang].summaryStopped',language) in page.locator('.episode-header').inner_text()
+    assert page.locator('#episode-summary button:enabled').count()==1
+   page.evaluate("setLanguage('en');reader.localize()")
+   assert page.evaluate('posts()')==before,'localize must never POST'
+   assert page.evaluate('job.coverage.favorite_passages')==7
+   snapshot=page.evaluate('JSON.stringify(job)')
+   page.locator('#episode-summary button:enabled').click()
+   page.get_by_text('Creating summary…',exact=True).wait_for()
+   assert page.evaluate('JSON.stringify(job)')==snapshot,'no source metadata wipes'
+   assert page.evaluate('posts()')==before+1
+   assert page.evaluate('job.summary.state')=='pending','source metadata must not be mutated'
+   for state in ['queued','fetching','transcribing','translating']:
+    mount({**live,'state':state})
+    assert page.locator('#episode-summary button:enabled').count()==0,state
+    assert page.evaluate('messages.en.summaryRunning') in page.locator('#episode-summary').inner_text()
+   mount(config={'postError':{'status':409,'code':'summary_transcript_required'}});click()
+   assert page.locator('#episode-summary').inner_text().find('complete transcript') >= 0, 'POST must show typed create error'
+   assert page.get_by_text('Could not load. Try again.',exact=True).count()==0, 'POST is not a load failure'
+   for code,key in [('summary_existing_episode','summaryExistingEpisode'),('summary_queue_full','summaryCapacity'),('summary_storage_unavailable','summaryStorage'),('summary_attention','summaryAttention'),('summary_connection_required','summaryConnection')]:
+    mount(config={'postError':{'code':code,'status':409}})
+    page.locator('#episode-summary button:enabled').click()
+    page.wait_for_function('(key)=>document.querySelector("#episode-summary").textContent.includes(messages.en[key])',arg=key)
+   for language in ['en','de','ru','es','fr']:
+    page.evaluate('(lang)=>{setLanguage(lang);reader.localize()}',language)
+    expected=page.evaluate('(lang)=>messages[lang].summaryConnection',language)
+    assert expected in page.locator('#episode-summary').inner_text()
+   page.evaluate("setLanguage('en');reader.localize()")
+   mount(config={'postError':{}})
+   page.locator('#episode-summary button:enabled').click()
+   page.get_by_text(page.evaluate('messages.en.summaryCreateUnknown'),exact=True).wait_for()
+   assert page.locator('#episode-summary button:enabled').count()==0,'unconfirmed POST cannot be sent again'
+   mount({**live},{'getError':{'code':'analysis_checkpoint_unavailable','status':503}})
+   assert page.locator('#episode-summary button:enabled').filter(has_text='Continue summary').count()==1, 'independent summary must survive analysis GET error'
+   assert page.evaluate('messages.en.analysisStorage') in page.locator('#episode-summary').inner_text()
+   before=page.evaluate('posts()');page.get_by_role('button',name='Try again',exact=True).click()
+   ready();assert page.evaluate('posts()')==before,'GET retry cannot POST'
+   before=page.evaluate('posts()');page.locator('#episode-summary button:enabled').filter(has_text='Continue summary').click()
+   page.get_by_text('Creating summary…',exact=True).wait_for()
+   assert page.evaluate('posts()')==before+1
+   for change in [{'segments':[]},{'segments':[{'text':'Hallo','translation':''}]},{'state':'transcribing'},{'error_code':'provider_invalid_output'},{'summary':{'state':'generating'}},{'summary':{'state':'attention','error_code':'summary_outcome_unknown'}},{'summary':{'state':'attention','error_code':'summary_invalid_output'}}]:
+    mount({'state':'failed','error_code':'provider_outcome_uncertain',**change})
+    assert page.locator('#episode-summary button:enabled').count()==0,change
+   before=page.evaluate('posts()');mount(config={'refreshError':True})
+   assert page.evaluate('posts()')==before,'mount must never POST'
+   page.locator('#episode-summary button:enabled').click();page.get_by_text('Creating summary…',exact=True).wait_for()
+   assert page.get_by_text('Could not load. Try again.',exact=True).count()==0,'refresh exception must not relabel admitted POST'
+   assert page.locator('#episode-summary button:enabled').count()==0
+   mount(config={'vocabularyError':True})
+   assert page.get_by_text('Could not load. Try again.',exact=True).count()>=1,'unrelated GET error remains a load error'
+   mount(config={'defer':True});page.locator('#episode-summary button:enabled').click()
+   page.evaluate("reader.identity({user:{id:'owner-b'},csrf_token:'synthetic'});mount();resolvePost({state:'pending'})")
+   ready();assert 'Creating summary' not in page.locator('#episode-summary').inner_text(),'stale POST must not mutate new owner'
+   mount(config={'defer':True});page.locator('#episode-summary button:enabled').click()
+   page.evaluate("reader.identity({user:{id:'owner-c'},csrf_token:'synthetic'});mount();rejectPost(Object.assign(new Error('old owner'),{code:'summary_queue_full',status:429}))")
+   ready();assert 'queue' not in page.locator('#episode-summary').inner_text().lower(),'stale error must not mutate new owner'
+   assert not errors,errors
+   # Exercise the real app's injected status renderer and counts-only library row.
+   app_page=browser.new_page();app_errors=[];app_calls=[]
+   app_page.on('pageerror',lambda e:app_errors.append(str(e)))
+   app_job={**live,'id':'Synthetic_Live_Summary','title':'Synthetic live summary'}
+   def app_fixture(route):
+    path=urlsplit(route.request.url).path
+    if not route.request.url.startswith(ORIGIN+'/'):route.abort();return
+    if path.startswith('/v1/'):
+     app_calls.append((route.request.method,path))
+     body={};status=200
+     if path=='/v1/web/config':body={'apple_available':True}
+     elif path=='/v1/web/session':body={'user':{'id':'synthetic-app-owner'},'csrf_token':'fixture','provider':{'connected':True,'selected_model':'fixture'}}
+     elif path=='/v1/podcasts':body={'items':[{**app_job,'segments':[]}],'worker_available':True}
+     elif path in ['/v1/translations','/v1/podcasts/subscriptions']:body={'items':[]}
+     elif path=='/v1/podcasts/'+app_job['id']:body=app_job
+     elif path.endswith('/analysis'):body={'state':'pending'}
+     elif path.startswith('/v1/learning/profiles/'):body={'cefr':'unknown'}
+     elif path.startswith('/v1/learning/vocabulary'):body={'items':[]}
+     else:status=404
+     route.fulfill(status=status,content_type='application/json',body=json.dumps(body));return
+    target=(ROOT/('index.html' if path=='/' else path.lstrip('/'))).resolve()
+    if target.parent==ROOT and target.is_file():
+     route.fulfill(content_type=mimetypes.guess_type(str(target))[0] or 'text/javascript',body=target.read_bytes());return
+    route.abort()
+   app_page.route('**/*',app_fixture)
+   for language in ['en','de','ru','es','fr']:
+    app_page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1',"+json.dumps(language)+")")
+    app_page.goto(ORIGIN+'/#podcasts')
+    app_page.get_by_role('link',name='Synthetic live summary',exact=True).wait_for()
+    expected=page.evaluate('(lang)=>messages[lang].summaryStopped',language)
+    assert expected in app_page.locator('#podcast-content .podcast-progress').inner_text(),'counts-only library row status'
+    app_page.get_by_role('link',name='Synthetic live summary',exact=True).click()
+    app_page.locator('#episode-summary button:enabled').wait_for()
+    assert expected in app_page.locator('.episode-header').inner_text(),'real app reader header status'
+   assert not [c for c in app_calls if c[0]=='POST'],'full app load/navigation must never POST'
+   assert not app_errors,app_errors
+   app_page.close()
+   receipts.append({'engine':engine,'synthetic_only':True,'posts':page.evaluate('posts()'),'page_errors':errors,'full_app_locales':5,'app_posts':0})
+   browser.close()
+finally:
+ print(json.dumps(receipts))
+assert all('launch_error' not in result for result in receipts), 'Browser launch blocked; see receipts'
