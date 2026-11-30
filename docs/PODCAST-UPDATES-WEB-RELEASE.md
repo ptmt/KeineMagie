@@ -17,7 +17,7 @@ Native files are deliberately absent from this branch's changes. Native summary 
 
 Receipts: `/Users/tinyserve/Projects/KeineMagie-podcast-updates-release-receipts/`.
 
-- Full initial combined Go race + vet passed before the retention/Translator follow-ups. Final combined Go race + vet started after both follow-ups: `go-race-final.log`, `go-vet-final.log`; require completed exit 0, not merely log presence.
+- Full initial combined Go race + vet passed before the retention/Translator follow-ups. Final combined Go race + vet after both follow-ups completed exit 0: `go-race-final.log`, `go-vet-final.log`. Production source is unchanged by the later browser assertion/documentation commit.
 - Full Node after integration: 247 tests, 246 passed, one existing skip, zero failures (`node-final.log`).
 - Existing operator fixture suite: 39 tests passed (`ops-existing.log`). This is NOT proof the runner incorporates the prior production serialization/edge recovery lessons.
 - Summary real Chromium/WebKit: eight desktop/mobile × light/dark outcomes; zero page errors, one explicit summary POST per case, none on mount/citation navigation (`summary-browser.json`, `summary/`).
