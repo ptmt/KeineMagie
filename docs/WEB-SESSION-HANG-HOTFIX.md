@@ -38,5 +38,4 @@ Normal positive-ACK deployment completed; replacement started **2026-11-30 17:52
 
 The exact live-assets fixture reproduced the missing-timeout permanent checking **before** release, and full Chromium/WebKit lifecycle/cold-retry/stalled-body acceptance passed **after** release with zero page errors. These tests use synthetic APIs installed before bootstrap, not a real signed-in production owner. Actual public guest Podcasts renders sign-in. The user's particular browser cause and signed-in recovery remain unconfirmed; do not infer either from health 200.
 
-Private receipts: `/Users/tinyserve/Projects/KeineMagie-web-session-hang-receipts/` (`publication-verified.json`, `browser-live-red.log`, `browser-live-green.jsonl`, `ci/`, and `deploy-live/20261130T175157-d8110081e981/verified.json`). Independent final static review: `/Users/tinyserve/.hermes/cache/scratch/km-session-review-final.txt`. No native release or unrelated queue change.
-
+Private receipts: `/Users/tinyserve/Projects/KeineMagie-web-session-hang-receipts/` (`publication-verified.json`, `browser-live-red.log`, `browser-live-green.jsonl`, `ci/`, and `deploy-live/20261130T175157-d8110081e981/verified.json`). Independent final static review: `/Users/tinyserve/Projects/KeineMagie-web-session-hang-receipts/km-session-review-final.txt`. No native release or unrelated queue change.
