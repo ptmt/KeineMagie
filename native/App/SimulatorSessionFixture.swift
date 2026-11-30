@@ -163,6 +163,11 @@ actor SimulatorSessionFixture {
                 if mode == "translation-followup-retry", followupAttempts == 1 { return AuthResponse(data: Data(), status: 502) }
                 guard var record = followupRecord else { throw APIError.invalidResponse }
                 record["followups"] = [["request_id": input.requestID, "question": input.question, "answer": "Short explanation: this means an appointment.", "current_source": input.currentSource, "current_translation": input.currentTranslation, "revised_source_text": "У меня встреча.", "revised_text": "Ich habe einen Termin.", "created_at": "2026-11-16T12:01:00Z"]]
+                if let selection = input.selection {
+                    var turns = record["followups"] as! [[String: Any]]
+                    turns[0]["selection"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(selection))
+                    record["followups"] = turns
+                }
                 followupRecord = record
                 return AuthResponse(data: try JSONSerialization.data(withJSONObject: record), status: 201)
             }

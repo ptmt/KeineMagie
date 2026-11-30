@@ -1,0 +1,22 @@
+{
+  "normal": {
+    "result": "Passed",
+    "passedTests": 5,
+    "failedTests": 0,
+    "totalTestCount": 5,
+    "screenshots": [
+      "native-normal-selection-answer-before-apply_0_99CDFE8F-A7CF-48F1-BFA9-FBC78ACD24C4.png",
+      "native-normal-selection-question-keyboard_0_45EE1715-2514-4FBC-BED7-38C12BE7F19D.png"
+    ]
+  },
+  "small": {
+    "result": "Passed",
+    "passedTests": 5,
+    "failedTests": 0,
+    "totalTestCount": 5,
+    "screenshots": [
+      "native-small-selection-answer-before-apply_0_19C7FE51-5D46-4DD3-A605-7D3B7F948D48.png",
+      "native-small-selection-question-keyboard_0_52AB76DE-4D8F-4B36-8802-8CA4DCF0CB07.png"
+    ]
+  }
+}

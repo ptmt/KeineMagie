@@ -14,23 +14,25 @@ import (
 const followupMaxTurns = 6
 
 type translationFollowup struct {
-	RequestID          string    `json:"request_id"`
-	Question           string    `json:"question"`
-	Answer             string    `json:"answer"`
-	RevisedText        *string   `json:"revised_text"`
-	RevisedSourceText  *string   `json:"revised_source_text"`
-	CurrentSource      *string   `json:"current_source,omitempty"`
-	CurrentTranslation *string   `json:"current_translation,omitempty"`
-	CreatedAt          time.Time `json:"created_at"`
+	RequestID          string                `json:"request_id"`
+	Question           string                `json:"question"`
+	Answer             string                `json:"answer"`
+	RevisedText        *string               `json:"revised_text"`
+	RevisedSourceText  *string               `json:"revised_source_text"`
+	CurrentSource      *string               `json:"current_source,omitempty"`
+	CurrentTranslation *string               `json:"current_translation,omitempty"`
+	Selection          *translationSelection `json:"selection,omitempty"`
+	CreatedAt          time.Time             `json:"created_at"`
 }
 type followupInput struct {
-	HistoryID          string  `json:"history_id"`
-	RequestID          string  `json:"request_id"`
-	Question           string  `json:"question"`
-	Locale             string  `json:"locale"`
-	ExpectedTurns      int     `json:"expected_turns"`
-	CurrentSource      *string `json:"current_source,omitempty"`
-	CurrentTranslation *string `json:"current_translation,omitempty"`
+	HistoryID          string                `json:"history_id"`
+	RequestID          string                `json:"request_id"`
+	Question           string                `json:"question"`
+	Locale             string                `json:"locale"`
+	ExpectedTurns      int                   `json:"expected_turns"`
+	CurrentSource      *string               `json:"current_source,omitempty"`
+	CurrentTranslation *string               `json:"current_translation,omitempty"`
+	Selection          *translationSelection `json:"selection,omitempty"`
 }
 
 func equalOptionalText(a, b *string) bool {
@@ -74,7 +76,7 @@ func (s *historyStore) followupRecord(id string, mutate func(*translationRecord)
 func followupFind(record translationRecord, input followupInput) (bool, error) {
 	for _, turn := range record.Followups {
 		if turn.RequestID == input.RequestID {
-			if turn.Question != input.Question || !equalOptionalText(turn.CurrentSource, input.CurrentSource) || !equalOptionalText(turn.CurrentTranslation, input.CurrentTranslation) {
+			if turn.Question != input.Question || !equalOptionalText(turn.CurrentSource, input.CurrentSource) || !equalOptionalText(turn.CurrentTranslation, input.CurrentTranslation) || !equalSelection(turn.Selection, input.Selection) {
 				return false, errFollowupConflict
 			}
 			return true, nil
@@ -122,6 +124,10 @@ func (cfg *serverConfig) handleTranslationFollowups(w http.ResponseWriter, r *ht
 	}
 	if (input.CurrentSource == nil) != (input.CurrentTranslation == nil) || input.CurrentSource != nil && (runeCount(*input.CurrentSource) > 8000 || runeCount(*input.CurrentTranslation) > 8000) {
 		writeError(w, 400, "current source and translation must be paired, at most 8000 characters each")
+		return
+	}
+	if !validSelection(input.Selection, input.CurrentSource, input.CurrentTranslation) {
+		writeError(w, 400, "selection must match an exact UTF-16 range in the current pair")
 		return
 	}
 	switch input.Locale {
@@ -223,7 +229,7 @@ func (cfg *serverConfig) handleTranslationFollowups(w http.ResponseWriter, r *ht
 		writeError(w, 502, "discussion response failed or incomplete; draft retained")
 		return
 	}
-	turn := translationFollowup{RequestID: input.RequestID, Question: input.Question, Answer: answer, RevisedText: revision, RevisedSourceText: sourceRevision, CurrentSource: input.CurrentSource, CurrentTranslation: input.CurrentTranslation, CreatedAt: time.Now().UTC()}
+	turn := translationFollowup{RequestID: input.RequestID, Question: input.Question, Answer: answer, RevisedText: revision, RevisedSourceText: sourceRevision, CurrentSource: input.CurrentSource, CurrentTranslation: input.CurrentTranslation, Selection: input.Selection, CreatedAt: time.Now().UTC()}
 	// Serialize final validation and durable append with logout/revocation. A
 	// standalone lookup leaves a window while waiting for the history lock.
 	errRevoked := errors.New("authentication failed")
@@ -270,11 +276,13 @@ func (p *providerService) clarify(ctx context.Context, token, model string, reco
 	messages := []map[string]string{{"role": "user", "content": string(original)}}
 	for _, turn := range record.Followups {
 		messages = appendDraftContext(messages, turn.CurrentSource, turn.CurrentTranslation)
+		messages = appendSelectionContext(messages, turn.Selection)
 		messages = append(messages, map[string]string{"role": "user", "content": turn.Question})
 		value, _ := json.Marshal(map[string]any{"answer": turn.Answer, "revised_text": turn.RevisedText, "revised_source_text": turn.RevisedSourceText})
 		messages = append(messages, map[string]string{"role": "assistant", "content": string(value)})
 	}
 	messages = appendDraftContext(messages, input.CurrentSource, input.CurrentTranslation)
+	messages = appendSelectionContext(messages, input.Selection)
 	messages = append(messages, map[string]string{"role": "user", "content": input.Question})
 	body, _ := json.Marshal(map[string]any{"model": model, "store": false, "stream": true, "max_output_tokens": 4096, "instructions": clarificationPrompt, "input": messages, "text": map[string]any{"format": map[string]any{"type": "json_schema", "name": "translation_clarification", "strict": true, "schema": map[string]any{"type": "object", "properties": map[string]any{"answer": map[string]string{"type": "string"}, "revised_text": map[string]any{"type": []string{"string", "null"}}, "revised_source_text": map[string]any{"type": []string{"string", "null"}}}, "required": []string{"answer", "revised_text", "revised_source_text"}, "additionalProperties": false}}}})
 	var answer string
