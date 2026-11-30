@@ -1,6 +1,40 @@
 import XCTest
 
 final class ImportSummaryUITests: XCTestCase {
+    @MainActor func testRepeatedAccessibleSectionSelection() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "episode-review-preparing"
+        app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        for index in 0..<20 {
+            app.launch()
+            let tab = app.tabBars.buttons["Подкасты"]
+            XCTAssertTrue(tab.waitForExistence(timeout: 10)); tab.tap()
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
+            let picker = app.buttons["episode-section-picker"]
+            let title = "Краткое Содержание"
+            reveal(picker, in: app)
+            picker.tap()
+            let option = app.collectionViews.buttons[title]
+            XCTAssertTrue(option.waitForExistence(timeout: 3))
+            // Cross different phases of the real three-second preparation refresh.
+            RunLoop.current.run(until: Date().addingTimeInterval(Double(index % 4)))
+            if index == 0 {
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-section-selection-largest"; shot.lifetime = .keepAlways; add(shot)
+            }
+            option.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", title), object: picker)
+            let committed = XCTWaiter.wait(for: [changed], timeout: 5) == .completed
+            if !committed {
+                let tree = XCTAttachment(string: app.debugDescription); tree.name = "menu-failed-\(index)"; tree.lifetime = .keepAlways; add(tree)
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "menu-failed-\(index)"; shot.lifetime = .keepAlways; add(shot)
+            }
+            XCTAssertTrue(committed, "Single menu selection must commit at iteration \(index)")
+            if !committed { break }
+        }
+    }
+
     @MainActor func testEmptyTranscriptKeepsAccessibleHeaderAndSections() {
         for mode in ["episode-review-preparing", "episode-review-error", "episode-review-empty"] {
             let app = XCUIApplication()

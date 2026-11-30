@@ -18,6 +18,7 @@ struct EpisodeReaderView<Header: View>: View {
     private var returnSection: String? { get { state.returnSection } nonmutating set { state.returnSection = newValue } }
     private var timelineEnd: Double { job.segments.map(\.end).filter { $0.isFinite && $0 > 0 }.max() ?? 0 }
     @State private var showProfile = false
+    @State private var showSectionSelection = false
     @State private var creatingSummary = false
     @FocusState private var editing: Bool
     private var learning: EpisodeLearning? { model.episodeLearning[job.id] }
@@ -41,23 +42,34 @@ struct EpisodeReaderView<Header: View>: View {
         .onChange(of: section) { _, key in editing = false; visited.insert(key) }
         .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $showProfile) { LearningProfileView(initialLanguage: job.sourceLanguage) }
+        .navigationDestination(isPresented: $showSectionSelection) {
+            List(sections, id: \.self) { key in
+                Button {
+                    state.section = key
+                    showSectionSelection = false
+                } label: {
+                    HStack {
+                        Text(LocalizedStringKey("episode." + key))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        if section == key { Image(systemName: "checkmark").accessibilityHidden(true) }
+                    }.foregroundStyle(.primary).frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("episode-section-" + key)
+                .accessibilityAddTraits(section == key ? .isSelected : [])
+            }
+            .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
+        }
         .task(id: "\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadEpisodeLearning(job) }
         .task(id: "passages-\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadPassageGroups(job) }
     }
     private var sectionPicker: some View {
-            Menu {
-                Picker(selection: Binding(get: { state.section }, set: { state.section = $0 })) {
-                    ForEach(sections, id: \.self) { key in
-                        Text(LocalizedStringKey("episode." + key)).tag(key)
-                            .accessibilityIdentifier("episode-section-" + key)
-                    }
-                } label: { Text(LocalizedStringKey("episode." + section)) }
-            } label: {
+            Button { showSectionSelection = true } label: {
                 HStack {
                     Text(LocalizedStringKey("episode." + section)).font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+                    Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
                 }.foregroundStyle(.primary).padding(.horizontal, 12)
                     .frame(minHeight: 44)
                     .padding(.vertical, 4)
