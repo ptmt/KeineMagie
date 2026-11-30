@@ -384,8 +384,8 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				j.Claim = ""
 				j.Lease = time.Time{}
 			case "delete":
-				if j.TranslationPending {
-					return errors.New("uncertain translation identity must be retained")
+				if j.TranslationPending || (j.SummaryWork != nil && j.SummaryWork.Attempted) {
+					return errors.New("uncertain paid identity must be retained")
 				}
 				if podcastActive(j.State) {
 					return errors.New("cancel active jobs before deleting")
