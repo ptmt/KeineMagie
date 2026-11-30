@@ -24,6 +24,21 @@ import Testing
     #expect(!first.matchesSelectionContext(changed))
 }
 
+@Test func selectionAcknowledgementPreservesExactOriginalPair() throws {
+    let originalJSON = #"{"id":"saved","created_at":"2026-11-16T12:00:00Z","text":"e\u0301\u0323","source_language":"ru","target_language":"de","translation":"e\u0301\u0323","idioms":[],"patterns":[],"vocabulary":[]}"#
+    let original = try APIJSON.decoder().decode(TranslationRecord.self, from: Data(originalJSON.utf8))
+    let input = TranslationFollowupInput(historyID: "saved", requestID: "r", question: "Why?", locale: "en", expectedTurns: 0, currentSource: original.text, currentTranslation: original.translation, selection: TranslationSelection(start: 0, end: 3, source: original.text, translation: original.translation))
+    var response = try JSONSerialization.jsonObject(with: Data(originalJSON.utf8)) as! [String: Any]
+    response["followups"] = [["request_id": "r", "question": "Why?", "answer": "Answer", "current_source": original.text, "current_translation": original.translation, "selection": try JSONSerialization.jsonObject(with: JSONEncoder().encode(input.selection!)), "revised_text": NSNull(), "created_at": "2026-11-16T12:01:00Z"]]
+    func decode() throws -> TranslationRecord { try APIJSON.decoder().decode(TranslationRecord.self, from: JSONSerialization.data(withJSONObject: response)) }
+    #expect(try input.validates(decode(), original: original))
+    for field in ["text", "translation"] {
+        response[field] = "e\u{323}\u{301}"
+        #expect(try !input.validates(decode(), original: original))
+        response[field] = original.text
+    }
+}
+
 @Test func followupActualGoWire() throws {
     guard let path = ProcessInfo.processInfo.environment["KM_NATIVE_FOLLOWUP_WIRE"] else { return }
     let records = try APIJSON.decoder().decode([TranslationRecord].self, from: Data(contentsOf: URL(fileURLWithPath: path)))

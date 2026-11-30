@@ -780,7 +780,7 @@ final class AppModel {
             // Editing the question explicitly authorizes a distinct new question.
             let prior = selection == nil ? discussionDrafts[record.id]?.request : discussionDrafts[record.id]?.selectionRequest
             let sameSelection = prior?.matchesSelectionContext(candidate) == true
-            let request = prior?.question == question && (selection == nil || sameSelection) ? prior! : candidate
+            let request = prior?.question.utf16.elementsEqual(question.utf16) == true && (selection == nil || sameSelection) ? prior! : candidate
             var entry = discussionDrafts[record.id] ?? TranslationDiscussionDraft()
             if selection == nil { entry.question = question; entry.request = request }
             else { entry.selectionQuestion = question; entry.selectionRequest = request }

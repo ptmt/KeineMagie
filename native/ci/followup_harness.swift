@@ -28,6 +28,21 @@ import KeineMagieCore
     #expect(model.draft == "newer draft")
 }
 
+@Test @MainActor func selectionRetryUsesExactQuestionBytes() async throws {
+    let gate = FollowupGate(); gate.status = 502
+    let model = await followupFixture(gate)
+    model.openTranslationSelection(try #require(model.discussionRecord), start: 0, end: 4)
+    model.selectionQuestion = "e\u{301}\u{323}"
+    await model.beginSelectionFollowup(locale: "en")?.value
+    model.selectionQuestion = "e\u{323}\u{301}"
+    await model.beginSelectionFollowup(locale: "en")?.value
+    #expect(gate.requests.count == 2)
+    let first = try JSONDecoder().decode(TranslationFollowupInput.self, from: gate.requests[0].httpBody!)
+    let second = try JSONDecoder().decode(TranslationFollowupInput.self, from: gate.requests[1].httpBody!)
+    #expect(first.requestID != second.requestID)
+    #expect(second.question.utf16.elementsEqual(model.selectionQuestion.utf16))
+}
+
 @MainActor final class FollowupGate {
     var owner = "followup-owner"
     var requests: [URLRequest] = []

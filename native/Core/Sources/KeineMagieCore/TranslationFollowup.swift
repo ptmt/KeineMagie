@@ -69,7 +69,7 @@ public struct TranslationFollowupInput: Codable, Equatable, Sendable {
         selection == other.selection && currentSource.utf16.elementsEqual(other.currentSource.utf16) && currentTranslation.utf16.elementsEqual(other.currentTranslation.utf16)
     }
     public func validates(_ record: TranslationRecord, original: TranslationRecord) -> Bool {
-        record.id == historyID && record.text == original.text && record.translation == original.translation &&
+        record.id == historyID && record.text.utf16.elementsEqual(original.text.utf16) && record.translation.utf16.elementsEqual(original.translation.utf16) &&
         record.sourceLanguage == original.sourceLanguage && record.targetLanguage == original.targetLanguage &&
         record.instructions == original.instructions &&
         record.followups.count > expectedTurns && record.followups.count <= 6 &&

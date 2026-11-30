@@ -1,0 +1,31 @@
+# KM005 independent review and release
+
+## Independent review — 2026-11-30
+
+Reviewed candidate `4289f26505c00550d105c06a9e9871a87a51176c` against fresh remote main `6fa8e47fb02cd360ae56b165f103346fec667c46`: server selection validation and provider-data boundary; browser exact occurrence capture/acknowledgement, owner/history/edit epochs, explicit Send/Apply; native capture, persisted retry, response validation and UI; Docker COPY and public allowlist. Prior summary/session/native-parity hotfixes remain ancestors. No covert inference, paid acceptance, secret changes or cap changes.
+
+Two native review findings received actual RED→GREEN regressions:
+- Immutable original source/translation acknowledgement previously used Swift canonical-equivalent equality. It now requires exact UTF-16 for both strings.
+- Retained selection retry previously compared the question canonically, reusing old bytes/request identity after a byte-different edit. It now compares exact UTF-16.
+
+The four-file correction was independently reviewed read-only by a separate Codex context: PASS, no concrete security/logic defect. Receipt: `/Users/tinyserve/.hermes/cache/scratch/km005-review-fix-verdict.txt`. No unrelated changes were included.
+
+Executed after correction: full native CI discovery 90 tests (one expected built-plist skip), actual AppModel lifecycle 144 tests, Swift Core 95 tests, targeted Go selection race suite, browser followup Node 28 tests — all passed. Earlier RED logs remain retained. Original candidate's actual xcresults were read again with xcresulttool: normal and SE followup classes each 5 passed / 0 failed. These UI runs predate the two equality-only corrections; no UI changes were made by the correction. Inspected SE question/keyboard and WebKit mobile proposal screenshots: readable plain question, single composer and explicit proposal action.
+
+## Live 503 investigation
+
+Fresh certificate-validating probes: `/health` 200; raw no-Origin `/v1/translations` 503 `TTS_AUTH_TOKEN is required`; the same path with browser Origin 401; native session-shaped synthetic invalid bearer (43 characters) 401; `/v1/web/session` 401. A malformed short bearer follows the legacy path and also returns 503. No valid user credential or paid request was used.
+
+Live source is `1eb2ca67a6dfa93df151b243db5c996ffc6f991f`, image `sha256:7154eb75423d767cb5fce3cea9f126921028c977efdcf0d252befa88157c8e8a`. Read-only Docker presence inspection confirms shared `TTS_AUTH_TOKEN` and `OPENAI_API_KEY` are empty and WEB_ORIGIN/private worker URL configured; values were not printed. This matches the intentionally disabled legacy shared-provider mode documented in DEPLOYMENT-LOCAL.md. `pairing.go` routes browser Origin/cookie to local session authentication; `translations.go` routes a session-shaped bearer to account translations before the shared-token guard. Thus the observed guest 503 is the legacy guard, not evidence of broken native/browser owner authentication or a failed worker. No secret mount/selector regression established, and no credentials were replaced or invented. The user's private signed-in failure remains unverified; health 200 and guest401 do not prove successful translation.
+
+## Publication gates
+
+- [x] Independent feature review and RED→GREEN review corrections.
+- [x] Fresh original dirty checkout archive: 309 files, no edits; private receipt directory `/Users/tinyserve/Projects/KeineMagie-km005-release-receipts/`.
+- [ ] Updated exact PR head CI and ordinary match-head merge.
+- [ ] Immutable registry artifact acceptance and positive-generation-ACK guarded deploy; six-volume fresh backup and preservation.
+- [ ] Public health/private-auth and exact live asset readback.
+- [ ] Exactly one explicit native UPLOAD workflow with actual Apple success receipt.
+- [ ] Concise Obsidian publication note.
+
+No first-stop/bootstrap reuse, old-writer rollback, historical data restore, provider retry or budget/hold mutation is authorized by this record. Coach10/Dictation10 remain unchanged. KM001 is the next separate parent dispatch, not part of this release.
