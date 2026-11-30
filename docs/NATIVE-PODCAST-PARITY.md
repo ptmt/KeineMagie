@@ -1,4 +1,4 @@
-# Native podcast parity — release acceptance complete
+# Native podcast parity — uploaded to Apple
 
 Authorized by explicit “продолжай и публикуй все что можно”. Native-only publication; no backend deployment or paid application calls. Private receipts: `../KeineMagie-native-podcast-parity-receipts`.
 
@@ -25,4 +25,6 @@ Authorized by explicit “продолжай и публикуй все что �
 
 ## Publication
 
-Local gates complete; authorized normal non-force push and exactly one explicit `publish=UPLOAD` dispatch pending. Record actual source/build/UTC/run/job and Apple upload-success marker here before claiming upload. Processing, tester availability, physical-device/live-provider acceptance remain unverified. Next independent parent task: KM-005, not another native geometry checkpoint.
+**iOS 1.0 (2885.3.47) uploaded to Apple on November 30, 2026 at 19:18:07 UTC.** Exact source `e9482f33d307c65fc8e21761ddad7cb018fcba42`; normal non-force push verified by remote readback. Push validation `46489272331` succeeded. Exactly one explicit `publish=UPLOAD` dispatch: **46489304067**; validate job **142101541768**, upload job **142108687683**, both successful. Actual job markers: `ARCHIVE SUCCEEDED` 19:14:59 UTC, `EXPORT SUCCEEDED` 19:15:04 UTC, **`UPLOAD SUCCEEDED with no errors, 1 warning`** 19:18:07 UTC. Build number extracted from actual archive `CURRENT_PROJECT_VERSION`, not inferred from time. No duplicate dispatch.
+
+Machine-readable proof: `native-podcast-parity-release-evidence.json`; private sanitized markers: `apple-upload-markers.json`, full job/step metadata: `upload-run-metadata.json`. Apple warning **90725** requires iOS 27 SDK/Xcode 27 by April 2027; it did not block this upload. Processing, tester availability, physical-device/live-provider acceptance remain unverified. Local simulator slot released; next independent parent task is KM-005. Backend and AnyProgress unchanged.
