@@ -52,8 +52,8 @@ Use `ASSET_ROOT` to run the same regression against the downloaded baseline and 
 - [x] Reproduce before fix, distinguish visual states from auth calls/remounts.
 - [x] Minimal correction and final-source Chromium/WebKit/state/security regressions.
 - [x] Repository evidence and brief Obsidian candidate note.
-- [ ] Independent source review by parent/reviewer (author checks are not independent review).
-- [ ] Required independent Astra/max UI review. **Blocked by reported HTTP403 / expired linked Nous ChatGPT connection.** Not retried, replaced with author review, or moved to another provider/model.
-- [ ] Only after required reviews: normal CI/release/deployment and exact live readback. **No publication performed; candidate only.**
+- [x] Independent source review: direct reviewer inspection plus separate read-only Codex context, PASS; 49 relevant local tests passed there. Identity admission, timeout/401 and owner fences unchanged.
+- [x] User explicitly authorized direct non-Portal review. Reviewer generated and inspected actual local Chromium/WebKit before/after cold, slow, library-load, populated and scrolled background-refresh screens. No Portal launch or Astra/max claim. Independent browser rerun retained shell/list identity, focus and scroll; Chromium Tab/Shift+Tab returned to the title. macOS Playwright WebKit skips links with plain Tab (also on baseline); programmatic focus retention passed. Initial harness keyboard assumption and relative-root failures retained, followed by explicit-root bounded-bootstrap rerun. No material release-blocking visual/source issues found.
+- [ ] Normal CI/release/deployment and exact live readback are the remaining publication gate.
 
 Original checkout still reports 309 expanded dirty entries at `df309d46d8760c61442220d10aac78049fe5e59c`; this task made no writes there. KM001 is excluded and remains pending independently. No native upload, credential-store access, spending-limit/hold changes, auth shortcut or legacy no-Origin 503 change.
