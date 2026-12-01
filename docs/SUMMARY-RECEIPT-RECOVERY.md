@@ -1,0 +1,90 @@
+# Receipt-preserving explicit summary recovery
+
+## Candidate / authorization boundary
+
+Base: `b77ae08e59293831afad50d545ca513032d37f1a` (fresh origin/main). Worktree: `KeineMagie-live-summary-diagnosis`, branch `fix/live-summary-diagnosis`. Web flicker and KM001 source remain included, with no native/ops/quota/provider-selection changes.
+
+The user's additional-usage consent is resolved: «да, давай. И потом после пуша фикса отдельно сделай ревью». Scope is **one bounded replacement summary plan**, at most 12 additional summary requests under existing limits, preserving translations and previous receipts. It is not consent for vocabulary/full analysis, translation retries, raised limits, an unknown-outcome retry, or unlimited repair.
+
+**This stage stops after candidate push.** Parent must dispatch the requested distinct independent **post-push review**, then a release worker. Implementer checks below are not that review. No production mutation, deployment or real paid request occurred here. Existing diagnosis describes the previously observed live state, not a fresh production read in this implementation stage.
+
+## What changed
+
+- Authenticated `GET /v1/learning/episodes/:id/summary` offers `recovery_token` only for a terminal completed job with a known `summary_invalid_output`, retained attempted marker, exact current transcript hash and full translation checkpoint. The offer is read-only. Same-episode historical uncertainty/active/completed twins deny an offer.
+- An explicit POST with `{"recovery_token":"<exact GET token>","accept_additional_usage":true}` atomically records acceptance and replaces only current summary work. The original summary and **complete original work, including attempted=true and saved steps**, remain in private `summary_work.recovery.previous_summary` / `previous_work`. The new work has its own attempted marker. Owner and exact job are bound by the authenticated route and token digest; transcript, previous receipt and checkpoint contents are also bound.
+- Repeated/concurrent POSTs with the accepted token return current state without admitting another plan, including after reopen, terminal invalid/unknown response or cancellation. Terminal replays return 200 and `job_state`, not a misleading new-admission 202. Only one recovery receipt is supported; a second invalid response requires review, not another automatic offer.
+- The worker rechecks transcript/plan bounds and all reused checkpoints against the exact summary context, schema, source citations, timestamps and reduction-child provenance. Separate profile/vocabulary analysis checkpoints are never borrowed. It reserves only the remaining summary steps through the unchanged account quota. No extra repair call is hidden inside a step. Each consumed request still uses the existing write-ahead attempted marker and quota path.
+- Original translation pending/uncertainty, resume data, transcript/translations, import budget and provider limits are preserved. Recovery receipts prevent deletion even when the new plan finishes. Existing worker claim/cancel/owner fences remain in force.
+- New completed responses retain **private metadata only**: step, leaf/reduction stage, selected model, receive timestamp, output byte count, digest of JSON-encoded text, and typed validation reason (`schema`, `citation`, `recommendations`, `child_citation`, or `valid`). No rejected raw response, credentials, transcript or PII is logged or added to public API output. These are local response observations, not provider invoice/usage receipts. A crash or canceled owner before saving this metadata remains conservative uncertainty.
+- Reader provides an explicit retry action with localized additional-usage confirmation in all five locales. It fetches an offer only on click; mount, locale changes, GET retry and owner changes never resend. The server still decides eligibility. Declining confirmation sends nothing. Stale owner offers/results are fenced.
+
+### Forensic limit / no invented root cause
+
+The old first completed response was rejected locally, but its schema/grounding subtype and text were not retained. We cannot identify or repair that particular output. This change enables a consented, receipt-preserving replacement and better diagnostics; it does **not** claim a proven model/schema mismatch was fixed. Schema, grounding, child-citation checks and model selection are unchanged. No automatic invalid-output repair is justified by the retained evidence. Another invalid response will stop with its typed private metadata; do not disable validation to obtain a result.
+
+## Executed evidence (synthetic only)
+
+- Baseline full `go test ./...`: PASS, 113.627s before production changes.
+- RED: explicit recovery test failed on missing GET offer. GREEN: POST → reopen → claim → worker → GET completes, preserves prior attempted receipt and translation uncertainty.
+- RED: live-shaped schema/citation tests lacked typed private response evidence. GREEN: distinguish these synthetic rejection types without claiming either was the actual provider answer.
+- RED: corrupt saved checkpoint was offered recovery. GREEN: full context/schema/provenance revalidation denies it.
+- RED: terminal idempotent replay returned misleading 202. GREEN: current terminal state is returned with 200 and no resend.
+- RED browser: completed invalid output had no recovery button. GREEN Chromium + WebKit: five localized consent dialogs, decline zero POSTs, accept exactly one bounded-admission POST, no page-open POST, no late-owner offer send, full-app five-locale navigation unchanged, zero page errors.
+- Final full `go test -race -count=1 -json ./...`: PASS, 187.801s; **1,055 passing test/subtest events, 27 skips, zero failures**. This includes 40 summary test/subtest passes. Counts include subtests, not 1,055 top-level tests. Private tool output: `/Users/tinyserve/.hermes/cache/scratch/summary-recovery-final-go-race.jsonl`.
+- `go vet ./...`: PASS.
+- `node --test web/tests/*.test.mjs`: 271 pass, 1 existing skip, zero failures; existing Node localStorage experimental warnings.
+- `python3 -m unittest discover -s ops/tests -v`: 48 pass; fake-Docker tests, not actual artifact deployment acceptance.
+- Twelve-step synthetic 1,848-segment cases complete with 12 new requests, or 11 when one exact-context validated step is retained. Every synthetic send asserts summary-only instructions. Translation resends: zero. Eight concurrent POSTs admit one plan. Unknown, stale/missing consent, changed source, wrong owner, historical twin, corrupt checkpoint and over-bound plan are blocked. Cancellation, attempted-before-restart, quota refusal and second invalid/unknown response preserve prior receipts without replay.
+- Original dirty checkout verified against the existing prepublication manifest: **309/309 hashes, HEAD and full status unchanged**. No edits there.
+
+Reproduce from repository root:
+
+```sh
+(cd server && go test -race -count=1 ./... && go vet ./...)
+node --test web/tests/*.test.mjs
+uv run --with playwright python web/tests/episode_summary_browser.py
+python3 -m unittest discover -s ops/tests -v
+```
+
+The system `python3` lacks Playwright; the existing `uv run --with playwright` environment was used. The first interpreter failure and expected RED browser failure were not reported as passing tests.
+
+## Required post-push independent review
+
+Review the pushed branch's exact SHA against base above, particularly `podcast_summary.go`, `podcast_summary_recovery.go`, store deletion retention, typed validator reasons and the reader consent flow. Independently examine admission atomicity, unknown/twin fences at claim, immutable old receipt, restart/cancel/owner races, exact-context checkpoint reuse, no quota changes and no translation/full-analysis dispatch. Run the tests; do not interpret this implementer's passing run as the user's separate review.
+
+## Subsequent release (NOT executed here)
+
+After independent approval, integrate against freshly fetched main without losing KM001/web changes. Publish through the normal server-image workflow on main; branch push alone does not publish an image. Pin exact successful `Build server docker image` run and immutable image receipt. Run actual registry-artifact startup/drain/receipt preservation fixtures before live replacement. Use the existing reviewed `ops/keinemagie_lifecycle.py deploy`, **not bootstrap**, generic tinyserve deploy, direct Compose or an older writer:
+
+```sh
+python3 ops/keinemagie_lifecycle.py deploy \
+  --sha "$REVIEWED_SHA" --image "$REVIEWED_DIGEST" --ci-run "$SERVER_CI_RUN" \
+  --source "$REVIEWED_SOURCE_TREE" --allowed-ancestor "$LIFECYCLE_BASELINE_SHA" \
+  --receipts "$PRIVATE_PERSISTENT_RECEIPTS" \
+  --guard-url "$VERIFIED_INSTALLED_GUARD_STATUS_URL" \
+  --guard-installation "$PRIVATE_GUARD_INSTALLATION_JSON" \
+  --artifact-evidence "$PRIVATE_ARTIFACT_EVIDENCE_JSON"
+```
+
+All evidence values must come from actual readback, not this template. Discover the installed guard port; do not blindly use the README example. Require positive same-generation ACK, fresh locked backup/classification, exact durable bytes/configuration/worker preservation and public health/auth verification. Do not waive terminal/active/uncertain gates or reset receipts. Once recovery fields are written, pre-recovery binaries are unsafe typed writers: forward-only policy-aware recovery, no old-image or historical-store rollback. No Apple upload is needed for this web/backend patch.
+
+## Subsequent real summary recovery (NOT executed here)
+
+1. Re-read the authoritative owner/job/current digest and original immutable rejection privately after release. Confirm still exactly the intended completed transcript, invalid summary and at most 12-step plan. No other owner/job/backlog is authorized by this task.
+2. Use the existing legitimate signed-in web session: open that episode → **Краткое Содержание → Повторить создание…** → the explicit additional-usage confirmation. This invokes the supported GET-offer then consent POST contract above. No auth bypass or extraction/minting of session/provider credentials from stores. If no legitimate session is available, retain the blocker and request user sign-in, not another spending decision.
+3. For an already-authorized automated HTTP client, the same endpoint can be used with credentials/CSRF/Origin/expected-owner supplied through its existing private request configuration, never shell arguments or logs. An exact endpoint-specific curl config may be used without printing the private URL or credentials:
+
+```sh
+curl --config "$PRIVATE_SUMMARY_REQUEST_CONFIG" --request GET \
+  --output "$PRIVATE_RECOVERY_OFFER"
+# Build a private JSON body from that exact offer: recovery_token plus
+# accept_additional_usage=true. Do not substitute any token or another job.
+curl --config "$PRIVATE_SUMMARY_REQUEST_CONFIG" --request POST \
+  --header 'Content-Type: application/json' --data-binary "@$PRIVATE_RECOVERY_BODY" \
+  --output "$PRIVATE_RECOVERY_ADMISSION"
+curl --config "$PRIVATE_SUMMARY_REQUEST_CONFIG" --request GET \
+  --output "$PRIVATE_RECOVERY_STATUS"
+```
+
+The private config must target the exact authenticated summary endpoint and validate TLS. This is not permission to create credentials or reuse another owner's session. Poll GET only, bounded by the current plan; an admission response alone is not generation success.
+4. Verify completed summary GET with grounded result, old receipt unchanged, transcript/translations and old uncertainty markers unchanged, exactly bounded new summary attempts, zero translation/full-analysis resends and unchanged caps/holds. Preserve both old and new receipts. If invalid/unknown/budget/session failure occurs, stop and report its typed stage/reason; do not issue another recovery plan. Do not publish raw private job IDs, transcript, output or credentials in chat.

@@ -77,13 +77,23 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
  function identity(session){client.identity(session);if(owner!==session?.user?.id){stop();owner=session?.user?.id;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;jobID=null;job=null;analysis=null;profile=null;items=[];positions.clear();entry=null;findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;cancelAnimationFrame(layoutFrame);restoring=false;resizeObserver?.disconnect();host?.replaceChildren();host=null;}}
  function button(label,fn,disabled=false){const b=node('button',label,'small-button');b.type='button';b.disabled=disabled||busy;const epoch=run;b.onclick=async()=>{if(epoch!==run||!owner||busy)return;busy=true;draw();try{await fn();}catch(e){if(epoch===run&&e.name!=='AbortError'){error=t('error');draw();}}finally{if(epoch===run){busy=false;draw();}}};return b;}
  const analysisURL=()=>`/v1/learning/episodes/${encodeURIComponent(job.id)}/analysis`;
- async function createSummary(){
-  if(summaryCreateBlocked||!summaryCreationEligible(job))return;
-  const epoch=run,id=job.id;summaryCreateError='';
-  try{
-   const saved=await client.request('summary',`/v1/learning/episodes/${encodeURIComponent(id)}/summary`,{method:'POST',body:{}});
+ const recoveryEligible=()=>job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_invalid_output';
+ async function createSummary(recovery=false){
+  if(summaryCreateBlocked||!(recovery?recoveryEligible():summaryCreationEligible(job)))return;
+	 const epoch=run,id=job.id;summaryCreateError='';
+	 try{
+	  const path=`/v1/learning/episodes/${encodeURIComponent(id)}/summary`;let body={};
+	  if(recovery){
+	   const offer=await client.request('summary-recovery-offer',path);
+	   if(epoch!==run||job?.id!==id)return;
+	   if(!/^[a-f0-9]{64}$/.test(offer.recovery_token||''))throw Object.assign(new Error('Recovery unavailable'),{code:'summary_recovery_not_permitted'});
+	   if(!globalThis.confirm(t('summaryRecoveryConsent')))return;
+	   if(epoch!==run||job?.id!==id)return;
+	   body={recovery_token:offer.recovery_token,accept_additional_usage:true};
+	  }
+	  const saved=await client.request('summary',path,{method:'POST',body});
    if(epoch!==run||job?.id!==id)return;
-   job={...job,summary:{...job.summary,...saved},state:saved.state==='completed'?job.state:'queued'};draw();
+   job={...job,summary:{...job.summary,...saved},state:saved.job_state||(['pending','generating'].includes(saved.state)?'queued':job.state)};draw();
   }catch(e){
    if(epoch!==run||job?.id!==id||e.name==='AbortError')return;
    const key=summaryCreateFailureKey(e);summaryCreateError=key;
@@ -132,6 +142,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    if(summaryCreateError)summary.append(node('p',t(summaryCreateError),'error-text'));
    if(learning.analysis==='error')summary.append(node('p',analysisError||t('error'),'error-text'),button(t('retry'),load));
    const uncertain=['summary_outcome_unknown','summary_invalid_output'].includes(job.summary?.error_code);
+   if(recoveryEligible())summary.append(button(t('summaryRecover'),()=>createSummary(true),summaryCreateBlocked));
    if(!pending&&!uncertain)summary.append(button(t(state==='attention'||stopped?'summaryContinue':'summaryCreate'),createSummary,summaryCreateBlocked||!summaryCreationEligible(job)));
   }host.append(summary);
   const vocabulary=section('vocabulary',t('vocabulary'));if(learning.vocabulary==='loaded'&&!items.length)vocabulary.append(node('p',t('emptyVocabulary'),'muted'));else if(learning.vocabulary!=='loaded'&&!items.length)vocabulary.append(node('p',t(learning.vocabulary==='error'?'error':'loading'),'muted'));

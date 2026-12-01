@@ -39,6 +39,7 @@ export function summaryCreationEligible(job) {
   return ready&&!!job.segments?.length&&job.segments.every(s=>typeof s.text==='string'&&!!s.text.trim()&&typeof s.translation==='string'&&!!s.translation.trim());
 }
 export function summaryCreateFailureKey(error) {
+  if(error.code==='summary_recovery_not_permitted')return 'summaryAttention';
   const codes={summary_source_changed:'summaryAttention',summary_existing_episode:'summaryExistingEpisode',summary_attention:'summaryAttention',summary_outcome_unknown:'summaryAttention',summary_invalid_output:'summaryAttention',summary_transcript_required:'summaryIncomplete',summary_transcript_incomplete:'summaryIncomplete',summary_queue_full:'summaryCapacity',summary_storage_unavailable:'summaryStorage',summary_store_unavailable:'summaryStorage',summary_checkpoint_unavailable:'summaryStorage',summary_checkpoint_save_failed:'summaryStorage',summary_connection_required:'summaryConnection',summary_model_unavailable:'summaryConnection',summary_budget_unavailable:'summaryBudget'};
   return codes[error.code]||({401:'summarySession',403:'summarySession',429:'summaryCapacity',503:'summaryStorage'}[error.status])||(!error.status||error.code==='invalid_response'?'summaryCreateUnknown':'summaryCreateFailed');
 }

@@ -34,12 +34,13 @@ try:
     const {createEpisodeView}=await import('/episode-view.mjs');
     window.calls=[];window.config={};window.sequence=0;
     const api={request:async(path,options={})=>{
-     calls.push({path,method:options.method});
+     calls.push({path,method:options.method,body:options.body});
      if(options.method==='POST'){
       if(config.defer)return await new Promise((resolve,reject)=>{window.resolvePost=resolve;window.rejectPost=reject});
       if(config.postError)throw Object.assign(new Error('synthetic admission error'),config.postError);
       return {state:'pending'};
      }
+     if(path.endsWith('/summary')){if(config.deferOffer)return await new Promise(resolve=>{window.resolveOffer=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}
      if(path.endsWith('/analysis')){if(config.getError)throw Object.assign(new Error('synthetic GET'),config.getError);return {state:'pending'};}
      if(path.includes('/profiles/'))return {cefr:'unknown'};
      if(config.vocabularyError)throw new Error('synthetic vocabulary GET');
@@ -121,6 +122,30 @@ try:
    mount(config={'defer':True});page.locator('#episode-summary button:enabled').click()
    page.evaluate("reader.identity({user:{id:'owner-c'},csrf_token:'synthetic'});mount();rejectPost(Object.assign(new Error('old owner'),{code:'summary_queue_full',status:429}))")
    ready();assert 'queue' not in page.locator('#episode-summary').inner_text().lower(),'stale error must not mutate new owner'
+   before=page.evaluate('posts()')
+   mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}})
+   assert page.locator('#episode-summary button:enabled').count()==1,'completed invalid output needs explicit cost-consent recovery action'
+   assert page.evaluate('posts()')==before,'opening rejected summary cannot send'
+   for language in ['en','de','ru','es','fr']:
+    page.evaluate('(lang)=>{setLanguage(lang);reader.localize()}',language)
+    expected=page.evaluate('(lang)=>messages[lang].summaryRecoveryConsent',language)
+    dialogs=[]
+    page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
+    page.locator('#episode-summary button:enabled').click()
+    page.wait_for_function("!document.querySelector('#episode-summary button').disabled")
+    assert dialogs==[expected],'localized explicit usage consent'
+   page.evaluate("setLanguage('en');reader.localize()")
+   assert page.evaluate('posts()')==before,'declining consent cannot send'
+   page.once('dialog',lambda dialog:dialog.accept())
+   page.locator('#episode-summary button:enabled').click()
+   page.get_by_text('Creating summary…',exact=True).wait_for()
+   assert page.evaluate('posts()')==before+1
+   assert page.evaluate("calls.filter(c=>c.method==='POST').at(-1).body") == {'recovery_token':'a'*64,'accept_additional_usage':True}
+   before=page.evaluate('posts()')
+   mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}},{'deferOffer':True})
+   page.locator('#episode-summary button:enabled').click()
+   page.evaluate("reader.identity({user:{id:'owner-after-offer'},csrf_token:'synthetic'});mount();resolveOffer({recovery_token:'a'.repeat(64)})")
+   ready();assert page.evaluate('posts()')==before,'late recovery offer cannot prompt or send for replacement owner'
    assert not errors,errors
    # Exercise the real app's injected status renderer and counts-only library row.
    app_page=browser.new_page();app_errors=[];app_calls=[]

@@ -254,8 +254,13 @@ func learningValidateSchema(v any, s map[string]any) bool {
 	}
 	return true
 }
+
+type learningValidationError string
+
+func (e learningValidationError) Error() string { return "invalid learning output: " + string(e) }
+
 func learningDecodeResult(text string, j podcastJob, allowed map[int]bool, profile learningProfile, vocab []learningVocabulary) (learningResult, error) {
-	invalid := errors.New("invalid or ungrounded learning output")
+	invalid := learningValidationError("schema")
 	d := json.NewDecoder(strings.NewReader(text))
 	d.UseNumber()
 	v, e := learningJSONValue(d)
@@ -269,6 +274,7 @@ func learningDecodeResult(text string, j podcastJob, allowed map[int]bool, profi
 	if json.Unmarshal([]byte(text), &result) != nil {
 		return result, invalid
 	}
+	invalid = learningValidationError("citation")
 	ground := func(c *learningCitation) bool {
 		if !allowed[c.SegmentID] || c.SegmentID < 0 || c.SegmentID >= len(j.Segments) {
 			return false
@@ -303,7 +309,7 @@ func learningDecodeResult(text string, j podcastJob, allowed map[int]bool, profi
 		}
 	}
 	if profile.CEFR == "unknown" && len(result.Recommendations) > 0 {
-		return learningResult{}, invalid
+		return learningResult{}, learningValidationError("recommendations")
 	}
 	seen := map[string]bool{}
 	for i := range result.Recommendations {
