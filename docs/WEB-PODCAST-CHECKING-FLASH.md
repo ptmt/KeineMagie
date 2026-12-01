@@ -1,4 +1,4 @@
-# Web podcast cold-load checking flash — candidate, 2026-12-01
+# Web podcast cold-load checking flash — published, 2026-12-01
 
 ## Scope and diagnosis
 
@@ -54,6 +54,18 @@ Use `ASSET_ROOT` to run the same regression against the downloaded baseline and 
 - [x] Repository evidence and brief Obsidian candidate note.
 - [x] Independent source review: direct reviewer inspection plus separate read-only Codex context, PASS; 49 relevant local tests passed there. Identity admission, timeout/401 and owner fences unchanged.
 - [x] User explicitly authorized direct non-Portal review. Reviewer generated and inspected actual local Chromium/WebKit before/after cold, slow, library-load, populated and scrolled background-refresh screens. No Portal launch or Astra/max claim. Independent browser rerun retained shell/list identity, focus and scroll; Chromium Tab/Shift+Tab returned to the title. macOS Playwright WebKit skips links with plain Tab (also on baseline); programmatic focus retention passed. Initial harness keyboard assumption and relative-root failures retained, followed by explicit-root bounded-bootstrap rerun. No material release-blocking visual/source issues found.
-- [ ] Normal CI/release/deployment and exact live readback are the remaining publication gate.
+- [x] Normal CI/release/deployment and exact live readback completed.
+
+## Publication and independent readback
+
+Published source **`5f425e25cea847f2e16628af9de4cde944398b9f`**, preserving candidate `cf8b5d961232f4b43779e81ee2a3bc64c166895a` product bytes. Fresh main was fetched before ordinary fast-forward push; no force/reset or native-worker edits. Server CI **46614559037**, build job **142528153173**, success. Immutable image **`ghcr.io/ptmt/diktat-server@sha256:5c3dfee90cee17f2c78725a78aabe7421c96d79f709938592340aa581f6ba745`** passed actual isolated-image drain, startup barrier, launch handoff and uncertain-receipt preservation gates.
+
+Normal `deploy` used the installed exclusion guard and positive generation-matched ACK. Replacement started **2026-12-01 09:18:55 UTC**; independent HTTPS/assets verification completed **09:19:16 UTC**. **37/37 public assets** match source bytes; health **200**, history/Dictation/session **401**. Browser-Origin and synthetic invalid-session bearer translation probes remain **401**; intentionally disabled legacy no-Origin mode remains **503**. No real owner/provider call was made.
+
+Fresh backup digests and **82 durable files across six volumes** match bytes/metadata; no serialization exception. The three expected lifecycle-record differences were excluded only by the existing reviewed runtime-record rule. Private worker, unrelated containers, mounts, environment and original **309 dirty files** were independently compared unchanged. No cap/hold changes, first-stop/bootstrap, old-writer rollback or historical restore.
+
+Independent final-source reruns: Node **271 pass / 1 existing skip**, operator tests **48 pass**, session-hang browsers **Chromium + WebKit pass**. Actual deployed assets with all APIs intercepted passed **4 configurations** (Chromium/WebKit, mobile config-first and desktop session-first), with shell identity, one initial identity check, focus/scroll retention, owner/401 clearing and no page errors. Runtime screenshots were inspected directly. This proves live static-asset behavior with synthetic identity/library, not real signed-in production data or physical Safari.
+
+Private receipts: `/Users/tinyserve/Projects/KeineMagie-web-flash-release-receipts/`, especially `publication-verified.json`, `preservation-summary.json`, `auth-route-probes.json`, `live-mobile/transitions.json`, `live-desktop/transitions.json`, and `deploy-live/20261201T091846-6f6c5810302b/verified.json`. Sanitized publication receipt: `evidence/podcast-checking-flash/publication.json`. The current release checkout is temporarily retained for parent verification; native KM001 remains independently owned. **No Apple upload was dispatched for this web-only release.**
 
 Original checkout still reports 309 expanded dirty entries at `df309d46d8760c61442220d10aac78049fe5e59c`; this task made no writes there. KM001 is excluded and remains pending independently. No native upload, credential-store access, spending-limit/hold changes, auth shortcut or legacy no-Origin 503 change.

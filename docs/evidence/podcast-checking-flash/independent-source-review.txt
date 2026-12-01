@@ -1,0 +1,10 @@
+PASS — no concrete material issues found in `cf8b5d961232f4b43779e81ee2a3bc64c166895a` versus its parent.
+
+- Unknown identity receives only non-private skeletons; private reads remain gated.
+- HTTP 401 clearing, the eight-second timeout, owner-change fencing and same-owner retention remain unchanged.
+- Reconciliation preserves skeleton nodes and propagates fresh `aria-busy`; skeletons are hidden from accessibility APIs.
+- The CSS reserves status-line space and removes the delayed podcast notice reveal.
+
+Validation: 49 relevant local tests passed; JavaScript syntax and diff whitespace checks passed.
+
+Limitations: browser harnesses were inspected, not executed. Geometry, focus and scroll results in committed evidence were not independently reproduced; screen-reader behavior and narrower/localized wrapping remain unverified. No edits, network/production/provider calls or Nous Portal use.
