@@ -40,7 +40,7 @@ try:
       if(config.postError)throw Object.assign(new Error('synthetic admission error'),config.postError);
       return {state:'pending'};
      }
-     if(path.endsWith('/summary')){if(config.offerError)throw Object.assign(new Error('synthetic offer'),config.offerError);if(config.deferOffer)return await new Promise(resolve=>{window.resolveOffer=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}
+     if(path.endsWith('/summary')){if(config.noOffer)return {state:'attention',error_code:'summary_invalid_output'};config.offerReads=(config.offerReads||0)+1;if(config.offerReads===1){if(config.statusError)throw new Error('synthetic status failure');if(config.deferStatus)return await new Promise(resolve=>{window.resolveStatus=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}if(config.offerError)throw Object.assign(new Error('synthetic offer'),config.offerError);if(config.deferOffer)return await new Promise(resolve=>{window.resolveOffer=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}
      if(path.endsWith('/analysis')){if(config.getError)throw Object.assign(new Error('synthetic GET'),config.getError);return {state:'pending'};}
      if(path.includes('/profiles/'))return {cefr:'unknown'};
      if(config.vocabularyError)throw new Error('synthetic vocabulary GET');
@@ -123,6 +123,37 @@ try:
    page.evaluate("reader.identity({user:{id:'owner-c'},csrf_token:'synthetic'});mount();rejectPost(Object.assign(new Error('old owner'),{code:'summary_queue_full',status:429}))")
    ready();assert 'queue' not in page.locator('#episode-summary').inner_text().lower(),'stale error must not mutate new owner'
    before=page.evaluate('posts()')
+   mount()
+   page.evaluate("reader.render(document.getElementById('host'),{...job,summary:{state:'attention',error_code:'summary_invalid_output'}})")
+   page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+   assert page.locator('#episode-summary-recover').count()==1,'a newly rejected first attempt needs a fresh read-only eligibility check'
+   assert page.evaluate('posts()')==before
+   mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}},{'deferStatus':True})
+   page.evaluate("config.noOffer=true;reader.render(document.getElementById('host'),{...job,updated_at:'synthetic-new-receipt'});resolveStatus({recovery_token:'a'.repeat(64)})")
+   page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+   assert page.locator('#episode-summary-recover').count()==0,'new terminal receipt must supersede old eligibility'
+   assert page.evaluate('messages.en.summaryStatusUnavailable') not in page.locator('#episode-summary').inner_text(),'superseded read cancellation must not replace fresh status'
+   mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}},{'noOffer':True})
+   assert page.locator('#episode-summary-recover').count()==0, 'consumed recovery must not offer another paid retry'
+   assert page.evaluate('messages.en.summaryInvalid') in page.locator('#episode-summary').inner_text()
+   assert page.evaluate('messages.en.summaryRecoveryUnavailable') in page.locator('#episode-summary').inner_text()
+   for language in ['en','de','ru','es','fr']:
+    page.evaluate('(lang)=>{setLanguage(lang);reader.localize()}',language)
+    assert page.evaluate('(lang)=>messages[lang].summaryInvalid',language) in page.locator('#episode-summary').inner_text()
+    assert page.locator('#episode-summary-recover').count()==0
+   page.evaluate("setLanguage('en');reader.localize()")
+   assert page.evaluate('posts()')==before,'read-only eligibility cannot POST'
+   mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}},{'statusError':True})
+   assert page.locator('#episode-summary-recover').count()==0,'failed status read is not permission'
+   page.get_by_text(page.evaluate('messages.en.summaryStatusUnavailable'),exact=True).wait_for()
+   page.get_by_role('button',name=page.evaluate('messages.en.summaryRefreshStatus'),exact=True).click()
+   page.locator('#episode-summary-recover:enabled').wait_for()
+   assert page.evaluate('posts()')==before,'status refresh is GET-only'
+   mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}},{'deferStatus':True})
+   assert page.locator('#episode-summary-recover').count()==0,'pending status is not permission'
+   page.evaluate("reader.identity({user:{id:'status-next-owner'},csrf_token:'synthetic'});mount({summary:{state:'attention',error_code:'summary_invalid_output'}},{noOffer:true});resolveStatus({recovery_token:'a'.repeat(64)})")
+   ready();assert page.locator('#episode-summary-recover').count()==0,'stale read cannot enable replacement owner'
+   assert page.evaluate('posts()')==before
    mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}})
    assert page.locator('#episode-summary button:enabled').count()==1,'completed invalid output needs explicit cost-consent recovery action'
    assert page.evaluate('posts()')==before,'opening rejected summary cannot send'
@@ -198,6 +229,7 @@ try:
    app_page=browser.new_page();app_errors=[];app_calls=[]
    app_page.on('pageerror',lambda e:app_errors.append(str(e)))
    app_job={**live,'id':'Synthetic_Live_Summary','title':'Synthetic live summary'}
+   app_offer=True
    def app_fixture(route):
     path=urlsplit(route.request.url).path
     if not route.request.url.startswith(ORIGIN+'/'):route.abort();return
@@ -209,7 +241,7 @@ try:
      elif path=='/v1/podcasts':body={'items':[{**app_job,'segments':[]}],'worker_available':True}
      elif path in ['/v1/translations','/v1/podcasts/subscriptions']:body={'items':[]}
      elif path=='/v1/podcasts/'+app_job['id']:body=app_job
-     elif path.endswith('/summary'):body={'state':'attention','error_code':'summary_invalid_output','recovery_token':'a'*64}
+     elif path.endswith('/summary'):body={'state':'attention','error_code':'summary_invalid_output',**({'recovery_token':'a'*64} if app_offer else {})}
      elif path.endswith('/analysis'):body={'state':'pending'}
      elif path.startswith('/v1/learning/profiles/'):body={'cefr':'unknown'}
      elif path.startswith('/v1/learning/vocabulary'):body={'items':[]}
@@ -235,15 +267,31 @@ try:
     app_page.goto(ORIGIN+'/#podcasts')
     app_page.get_by_role('link',name='Synthetic live summary',exact=True).click()
     action=app_page.locator('#episode-summary-recover:enabled');action.wait_for()
+    # Initial navigation restores tab/scroll focus on animation frames. Exercise
+    # the user's keyboard action only after that existing restoration settles.
+    app_page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
     action.focus();dialogs=[]
     app_page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
-    app_page.keyboard.press('Enter');action.wait_for()
+    with app_page.expect_event('dialog'):
+     app_page.keyboard.press('Enter')
+    action.wait_for()
     assert dialogs==[page.evaluate('(lang)=>messages[lang].summaryRecoveryConsent',language)]
     assert action.evaluate('(button)=>document.activeElement===button'),'full-app keyboard cancel returns to same action'
     assert not [c for c in app_calls if c[0]=='POST'],'full-app keyboard cancel cannot POST'
     if os.environ.get('SUMMARY_SCREENSHOT_DIR'):
      app_page.set_viewport_size({'width':390,'height':844})
      app_page.screenshot(path=str(Path(os.environ['SUMMARY_SCREENSHOT_DIR'])/f'p2-{engine}-{language}.png'),full_page=True)
+   app_offer=False
+   for language in ['en','de','ru','es','fr']:
+    app_page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1',"+json.dumps(language)+")")
+    app_page.goto(ORIGIN+'/#podcasts')
+    app_page.get_by_role('link',name='Synthetic live summary',exact=True).click()
+    app_page.get_by_text(page.evaluate('(lang)=>messages[lang].summaryRecoveryUnavailable',language),exact=True).wait_for()
+    assert app_page.locator('#episode-summary-recover').count()==0,'full app must not offer consumed recovery'
+    assert page.evaluate('(lang)=>messages[lang].summaryInvalid',language) in app_page.locator('#episode-summary').inner_text()
+    if os.environ.get('SUMMARY_SCREENSHOT_DIR'):
+     app_page.set_viewport_size({'width':390,'height':844})
+     app_page.screenshot(path=str(Path(os.environ['SUMMARY_SCREENSHOT_DIR'])/f'consumed-{engine}-{language}.png'),full_page=True)
    assert not [c for c in app_calls if c[0]=='POST'],'full app load/navigation must never POST'
    assert not app_errors,app_errors
    app_page.close()

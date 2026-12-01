@@ -5,7 +5,7 @@ const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undef
 const timestamp=value=>Number.isFinite(value)&&value>=0?`${Math.floor(value/60)}:${String(Math.floor(value%60)).padStart(2,'0')}`:'—';
 export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}}) {
  const client=createEpisodeClient({api,unauthorized});let owner=null,jobID=null,run=0,job=null,host=null,feed=null,controls=null,statusRenderer=null,analysis=null,profile=null,items=[],phase='idle',error='',busy=false;
- let generation=null,analysisError='',summaryCreateError='',summaryCreateBlocked=false, segmentLimit=100,extraChunks=new Set();
+ let generation=null,analysisError='',summaryCreateError='',summaryCreateBlocked=false,recoveryAvailable=null,recoveryReadFailed=false,recoveryReadVersion=0, segmentLimit=100,extraChunks=new Set();
  let currentSection='summary',findText='',matches=[],matchIndex=-1,restorePending=false,returnSection=null,returnTarget=null,citationIndex=0;
  // Private drafts stay in memory, never in history.state or shared URLs.
  const positions=new Map();let entry=null,restoring=false,layoutFrame=0,routePath=null,routeHash='';
@@ -75,7 +75,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
  function routeChanged(){routeVersion++;if(!readerActive())stop();}
  globalThis.addEventListener?.('hashchange',routeChanged);globalThis.addEventListener?.('popstate',routeChanged);
  globalThis.document?.addEventListener?.('visibilitychange',()=>{if(document.hidden)stop();});
- function identity(session){client.identity(session);if(owner!==session?.user?.id){stop();owner=session?.user?.id;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;jobID=null;job=null;analysis=null;profile=null;items=[];positions.clear();entry=null;findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;cancelAnimationFrame(layoutFrame);restoring=false;resizeObserver?.disconnect();host?.replaceChildren();host=null;}}
+ function identity(session){client.identity(session);if(owner!==session?.user?.id){stop();owner=session?.user?.id;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;recoveryAvailable=null;recoveryReadFailed=false;jobID=null;job=null;analysis=null;profile=null;items=[];positions.clear();entry=null;findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;cancelAnimationFrame(layoutFrame);restoring=false;resizeObserver?.disconnect();host?.replaceChildren();host=null;}}
  function currentView(){
   const epoch=run,live=host,id=job?.id,url=location.href,position=entry,section=currentSection,route=routeVersion;
   return ()=>epoch===run&&live===host&&id===job?.id&&url===location.href&&position===entry&&section===currentSection&&route===routeVersion&&readerActive();
@@ -98,7 +98,8 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   };return b;
  }
  const analysisURL=()=>`/v1/learning/episodes/${encodeURIComponent(job.id)}/analysis`;
- const recoveryEligible=()=>job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_invalid_output';
+ const recoveryCandidate=()=>job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_invalid_output';
+ const recoveryEligible=()=>recoveryCandidate()&&recoveryAvailable===true;
  async function createSummary(recovery=false){
   if(summaryCreateBlocked||!(recovery?recoveryEligible():summaryCreationEligible(job)))return;
 	 const epoch=run,id=job.id,sameView=currentView();summaryCreateError='';
@@ -107,28 +108,37 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
 	  if(recovery){
 	   const offer=await client.request('summary-recovery-offer',path);
 	   if(!sameView())return;
-	   if(!/^[a-f0-9]{64}$/.test(offer.recovery_token||''))throw Object.assign(new Error('Recovery unavailable'),{code:'summary_recovery_not_permitted'});
+	   if(!/^[a-f0-9]{64}$/.test(offer.recovery_token||'')){recoveryAvailable=false;draw();return;}
 	   if(!globalThis.confirm(t('summaryRecoveryConsent')))return;
 	   if(!sameView())return;
 	   body={recovery_token:offer.recovery_token,accept_additional_usage:true};
 	  }
 	  const saved=await client.request('summary',path,{method:'POST',body});
    if(epoch!==run||job?.id!==id)return;
-   job={...job,summary:{...job.summary,...saved},state:saved.job_state||(['pending','generating'].includes(saved.state)?'queued':job.state)};draw();
+   recoveryAvailable=false;job={...job,summary:{...job.summary,...saved},state:saved.job_state||(['pending','generating'].includes(saved.state)?'queued':job.state)};draw();
   }catch(e){
    if(epoch!==run||job?.id!==id||e.name==='AbortError')return;
    const key=summaryCreateFailureKey(e);summaryCreateError=key;
-   summaryCreateBlocked=['summaryAttention','summaryCreateUnknown'].includes(key);draw();return;
+   summaryCreateBlocked=['summaryAttention','summaryCreateUnknown','summaryInvalid','summaryRecoveryUnavailable'].includes(key);draw();return;
   }
   // Admission has succeeded. A refresh failure cannot turn it into a POST error.
   try{await refresh();}catch{/* Keep the admitted local state until the next library refresh. */}
  }
  let learning={analysis:'idle',profile:'idle',vocabulary:'idle'};
  async function load(){
-  const epoch=run;phase=phase==='loaded'?'loaded':'loading';error='';draw();
+  const epoch=run,recoveryRead=++recoveryReadVersion;phase=phase==='loaded'?'loaded':'loading';error='';draw();
   // Profile and vocabulary readiness never gate independent saved analysis.
   const paths={analysis:analysisURL(),profile:`/v1/learning/profiles/${job.source_language}`,vocabulary:`/v1/learning/vocabulary?language=${job.source_language}&job_id=${encodeURIComponent(job.id)}`};
+  if(recoveryCandidate()){
+   recoveryAvailable=null;recoveryReadFailed=false;
+   paths.recovery=`/v1/learning/episodes/${encodeURIComponent(job.id)}/summary`;
+  }
   await Promise.all(Object.entries(paths).map(async([key,path])=>{
+   if(key==='recovery'){
+    try{const offer=await client.request('summary-recovery-status:'+recoveryRead,path);if(epoch!==run||recoveryRead!==recoveryReadVersion)return;recoveryAvailable=/^[a-f0-9]{64}$/.test(offer.recovery_token||'');}
+    catch(e){if(epoch!==run||recoveryRead!==recoveryReadVersion)return;recoveryReadFailed=true;}
+    if(epoch===run)draw();return;
+   }
    try{const value=await client.request(key,path).catch(e=>{if(key==='analysis'&&e.status===409)return null;throw e;});if(epoch!==run)return;learning[key]='loaded';if(key==='analysis'){analysis=value;analysisError='';}else if(key==='profile')profile=value;else items=value.items;}
    catch(e){if(epoch!==run)return;learning[key]='error';if(key==='analysis')analysisError=analysisFailure(e);if(key!=='profile')error=t('error');}
    if(epoch!==run)return;if(key==='analysis')phase='loaded';draw();
@@ -160,6 +170,8 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    const state=job.summary?.state, pending=summaryRunning(job), stopped=summaryAdmissionStopped(job);
    const status=node('p',pending?t('summaryRunning'):stopped?t('summaryStopped'):t('notGenerated'));status.setAttribute('role','status');summary.append(status);
    if(state==='attention'){const key=summaryCreateFailureKey({code:job.summary.error_code});summary.append(node('p',t(key==='summaryCreateUnknown'?'summaryAttention':key),'error-text'));}
+   if(recoveryCandidate()&&recoveryAvailable===false)summary.append(node('p',t('summaryRecoveryUnavailable'),'muted'));
+   if(recoveryCandidate()&&recoveryReadFailed)summary.append(node('p',t('summaryStatusUnavailable'),'error-text'),button(t('summaryRefreshStatus'),load));
    if(summaryCreateError)summary.append(node('p',t(summaryCreateError),'error-text'));
    if(learning.analysis==='error')summary.append(node('p',analysisError||t('error'),'error-text'),button(t('retry'),load));
    const uncertain=['summary_outcome_unknown','summary_invalid_output'].includes(job.summary?.error_code);
@@ -196,5 +208,5 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   host.querySelectorAll('input,select').forEach((el,index)=>{const draft=drafts[index];if(!draft)return;el.value=draft.value;if(draft.start!==null&&draft.start!==undefined)el.setSelectionRange(draft.start,draft.end);if(draft.focused)el.focus({preventScroll:true});});
   host.querySelectorAll('details').forEach((el,index)=>el.open=!!expanded[index]);
  }
- return {identity,client,localize,routeChanged,render(container,value,options={}){host=container;routePath=location.pathname;routeHash=location.hash;job=value;feed=options.feed;controls=options.controls;statusRenderer=options.status;if(jobID!==value.id){host.replaceChildren();stop();positions.clear();entry=null;restoring=false;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;jobID=value.id;segmentLimit=100;extraChunks=new Set();currentSection='summary';findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;restorePending=true;learning={analysis:'idle',profile:'idle',vocabulary:'idle'};analysis=null;profile=null;items=[];phase='idle';void load();}else draw();},dispose(){stop();run++;host=null;jobID=null;}};
+ return {identity,client,localize,routeChanged,render(container,value,options={}){const refreshRecovery=value.id===jobID&&(job?.summary?.state!==value.summary?.state||job?.summary?.error_code!==value.summary?.error_code||job?.updated_at!==value.updated_at);host=container;routePath=location.pathname;routeHash=location.hash;job=value;feed=options.feed;controls=options.controls;statusRenderer=options.status;if(jobID!==value.id){host.replaceChildren();stop();positions.clear();entry=null;restoring=false;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;recoveryAvailable=null;recoveryReadFailed=false;jobID=value.id;segmentLimit=100;extraChunks=new Set();currentSection='summary';findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;restorePending=true;learning={analysis:'idle',profile:'idle',vocabulary:'idle'};analysis=null;profile=null;items=[];phase='idle';void load();}else if(refreshRecovery&&recoveryCandidate())void load();else draw();},dispose(){stop();run++;host=null;jobID=null;}};
 }

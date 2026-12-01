@@ -1,5 +1,7 @@
 # Receipt-preserving explicit summary recovery
 
+**Superseded live status:** the user's replacement was admitted on 2026-12-01 at 15:34:06 UTC and stopped after one completed leaf response rejected for `citation` grounding. The plan is consumed; sign-in is not the cause of this recurrence. See [the fresh recurrence audit and UI-only correction](SUMMARY-RECURRENCE-CITATION.md). No working summary or provider-output repair is claimed.
+
 ## Candidate / authorization boundary
 
 Base: `b77ae08e59293831afad50d545ca513032d37f1a` (fresh origin/main). Worktree: `KeineMagie-live-summary-diagnosis`, branch `fix/live-summary-diagnosis`. Web flicker and KM001 source remain included, with no native/ops/quota/provider-selection changes.
