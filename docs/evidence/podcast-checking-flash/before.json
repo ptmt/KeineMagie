@@ -1,0 +1,312 @@
+[
+  {
+    "engine": "chromium",
+    "width": 390,
+    "order": "config-first",
+    "initial": {
+      "shells": 0,
+      "noticeOpacity": "0",
+      "top": 230.4375,
+      "slowNoticeOpacity": "1"
+    },
+    "loading": {
+      "retained": false,
+      "busy": "false",
+      "top": 230.4375
+    },
+    "cold": {
+      "trace": [
+        {
+          "notice": "Проверка сеанса …",
+          "skeletons": 0,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "Загрузка подкастов …",
+          "skeletons": 3,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        }
+      ],
+      "mounts": 1,
+      "unmounts": 0,
+      "top": 191,
+      "sessionReads": 1
+    },
+    "refreshHeld": {
+      "trace": [
+        {
+          "notice": "Проверка сеанса …",
+          "skeletons": 0,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "Загрузка подкастов …",
+          "skeletons": 3,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        },
+        {
+          "notice": "Проверка сеанса в фоне …",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        }
+      ],
+      "mounts": 1,
+      "unmounts": 0,
+      "top": 230.4375,
+      "scroll": 359,
+      "retained": true,
+      "focused": true
+    },
+    "final": {
+      "trace": [
+        {
+          "notice": "Проверка сеанса …",
+          "skeletons": 0,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "Загрузка подкастов …",
+          "skeletons": 3,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        },
+        {
+          "notice": "Проверка сеанса в фоне …",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        }
+      ],
+      "mounts": 1,
+      "unmounts": 0,
+      "top": 191,
+      "scroll": 320,
+      "retained": true,
+      "focused": true
+    },
+    "calls": [
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles",
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles",
+      "/v1/web/config",
+      "/v1/web/session"
+    ],
+    "errors": [],
+    "fullContent": {
+      "mounts": 1,
+      "unmounts": 0
+    },
+    "owner_change_and_401": "passed"
+  },
+  {
+    "engine": "webkit",
+    "width": 390,
+    "order": "config-first",
+    "initial": {
+      "shells": 0,
+      "noticeOpacity": "0",
+      "top": 230.4375,
+      "slowNoticeOpacity": "1"
+    },
+    "loading": {
+      "retained": false,
+      "busy": "false",
+      "top": 230.4375
+    },
+    "cold": {
+      "trace": [
+        {
+          "notice": "Проверка сеанса …",
+          "skeletons": 0,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "Загрузка подкастов …",
+          "skeletons": 3,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        }
+      ],
+      "mounts": 1,
+      "unmounts": 0,
+      "top": 191,
+      "sessionReads": 1
+    },
+    "refreshHeld": {
+      "trace": [
+        {
+          "notice": "Проверка сеанса …",
+          "skeletons": 0,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "Загрузка подкастов …",
+          "skeletons": 3,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        },
+        {
+          "notice": "Проверка сеанса в фоне …",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        }
+      ],
+      "mounts": 1,
+      "unmounts": 0,
+      "top": 230.4375,
+      "scroll": 359,
+      "retained": true,
+      "focused": true
+    },
+    "final": {
+      "trace": [
+        {
+          "notice": "Проверка сеанса …",
+          "skeletons": 0,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "Загрузка подкастов …",
+          "skeletons": 3,
+          "lists": 0,
+          "rows": 0,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        },
+        {
+          "notice": "Проверка сеанса в фоне …",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        },
+        {
+          "notice": "",
+          "skeletons": 0,
+          "lists": 2,
+          "rows": 8,
+          "busy": "false"
+        }
+      ],
+      "mounts": 1,
+      "unmounts": 0,
+      "top": 191,
+      "scroll": 320,
+      "retained": true,
+      "focused": true
+    },
+    "calls": [
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles",
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles",
+      "/v1/web/config",
+      "/v1/web/session"
+    ],
+    "errors": [],
+    "fullContent": {
+      "mounts": 1,
+      "unmounts": 0
+    },
+    "owner_change_and_401": "passed"
+  }
+]

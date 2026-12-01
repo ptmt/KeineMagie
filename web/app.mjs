@@ -910,7 +910,7 @@ function mountPodcasts({api, account, unauthorized}) {
     if(library.state.route.kind==='job'){renderBody(content);return;}
     const draft=node('div');renderBody(draft);
     if(draft.dataset.skipped)return;
-    draft.id=content.id;draft.setAttribute('aria-busy',content.getAttribute('aria-busy')||'false');reconcileDOM(content,draft);
+    draft.id=content.id;reconcileDOM(content,draft);
   }
   function renderBody(content) {
     const s=library.state;
@@ -930,9 +930,11 @@ function mountPodcasts({api, account, unauthorized}) {
     $('podcast-signin').hidden=checking||!!session?.user?.id||config?.apple_available!==true;
     $('podcast-notice').classList.toggle('error-text',!!(s.error||s.refreshError));
     $('podcast-notice').textContent=t(checking?'Sitzung wird geprüft …':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):s.error||s.refreshError||((s.refreshing||s.feeds.some(f=>f.refreshing))?'Feeds werden aktualisiert …':'')||(!selectedJob&&['idle','loading'].includes(s.phase)?'Podcasts werden geladen …':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
-    content.setAttribute('aria-busy',String(s.phase==='loading'||s.refreshing));
-    if(checking||!session?.user?.id)return;
-    if(['idle','loading'].includes(s.phase)&&!selectedJob){for(let i=0;i<3;i++)content.append(node('div',undefined,'podcast-skeleton'));return;}
+    content.setAttribute('aria-busy',String(checking||s.phase==='idle'||s.phase==='loading'||s.refreshing));
+    // Identity and library reads share one non-private shell. Never briefly
+    // empty the surface between independently completing readiness requests.
+    if(checking||(session?.user?.id&&['idle','loading'].includes(s.phase)&&!selectedJob)){for(let i=0;i<3;i++){const skeleton=node('div',undefined,'podcast-skeleton');skeleton.setAttribute('aria-hidden','true');content.append(skeleton);}return;}
+    if(!session?.user?.id)return;
     if(s.phase==='error')return;
     const route=s.route;
     if(episodeLocation(location.pathname,location.hash)&&!resolvedPermalink&&!selectedJob){content.replaceChildren();content.append(node('p',resolving?t('Podcasts werden geladen …'):s.error||t('Vorbereitung nicht gefunden.')));return;}
