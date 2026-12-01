@@ -45,7 +45,7 @@ class GlobalDictationOwnership(unittest.TestCase):
         details = accessory.split('private var expandedPlayer:', 1)[1]
         self.assertIn('ProgressView(value:snapshot?.fraction', details)
         self.assertIn('dictation-expanded-elapsed', details)
-        self.assertIn('Menu("Audio details")', (ROOT / 'App/DictationView.swift').read_text())
+        self.assertIn('DisclosureGroup("Audio details")', (ROOT / 'App/DictationView.swift').read_text())
 
     def test_tab_navigation_never_interrupts_or_prepares(self):
         view = (ROOT / 'App/DictationView.swift').read_text()

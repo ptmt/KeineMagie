@@ -7,7 +7,9 @@ class DictationPolicyUI(unittest.TestCase):
  maxDiff=600
  def test_focused_hierarchy_and_explicit_original(self):
   source=(ROOT/'App/DictationView.swift').read_text()
-  self.assertIn('Menu {',source)
+  self.assertIn('.sheet(item: $options, onDismiss: finishOptionsAction)',source)
+  self.assertIn('.presentationDetents([.large])',source)
+  self.assertNotIn('Menu {',source)
   self.assertIn('systemImage: "ellipsis"',source)
   self.assertIn('confirmReveal = true',source)
   self.assertIn('value.assisted || originalVisible == value.id',source)

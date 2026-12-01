@@ -14,6 +14,15 @@ struct DictationView: View {
         let id = UUID()
         let context: DictationPhotoInsertion
     }
+    private struct OptionsPresentation: Identifiable {
+        let id = UUID()
+        let attempt: String
+        let generation: Int
+    }
+    private enum OptionsAction { case reveal, delete, newAttempt, replay(Int) }
+    @State private var options: OptionsPresentation?
+    @State private var pendingOptionsAction: (OptionsPresentation, OptionsAction)?
+    @State private var revealTarget: OptionsPresentation?
     @State private var photo: PhotoPresentation?
     @State private var items: [DictationRecord] = []
     @State private var record: DictationRecord?
@@ -134,6 +143,7 @@ struct DictationView: View {
             if let id = next.last, record?.id != id { record = model.dictationDrafts.record(id) }
             if !old.isEmpty && next.isEmpty {
                 draftFocused = false
+                options = nil; pendingOptionsAction = nil; revealTarget = nil
                 photo = nil
                 // Back/swipe-back never waits on the network; the local draft was
                 // persisted on every keystroke. Show locally created attempts even
@@ -142,7 +152,7 @@ struct DictationView: View {
                 save { load() }
             }
         }
-        .onChange(of: isSelected) { _, selected in if !selected { photo=nil; save() } }
+        .onChange(of: isSelected) { _, selected in if !selected { options=nil; pendingOptionsAction=nil; revealTarget=nil; photo=nil; save() } }
         .task(id: model.session.generation) {
             guard loadedGeneration != model.session.generation else { return }
             loadedGeneration = model.session.generation
@@ -152,6 +162,7 @@ struct DictationView: View {
         }
         .onChange(of: phase) { _, next in if next != .active { save() } }
         .onChange(of: record?.id) { _, id in
+            options=nil; pendingOptionsAction=nil; revealTarget=nil
             photo = nil;completeAttempt=false
             if let record { playbackSession.select(record, model:model) };originalVisible=nil
             path = id.map { [$0] } ?? []
@@ -171,6 +182,28 @@ struct DictationView: View {
             if latest.checked { record = latest }
         }
         .onChange(of: record?.checked) { _, checked in if checked == true { photo=nil } }
+        .sheet(item: $options, onDismiss: finishOptionsAction) { presentation in
+            NavigationStack {
+                Form {
+                    if let value = record, optionsAreCurrent(presentation) {
+                        optionsContent(value, presentation: presentation)
+                    }
+                }
+                .navigationTitle("More options")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button { options = nil } label: {
+                            Text("Fertig").frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("dictation-options-close")
+                    }
+                }
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+        }
         .sheet(item: $photo) { presentation in
             DictationCameraSheet(ownerID: String(presentation.context.generation), attemptID: presentation.context.attempt,
                 onInsert: { text, replace in
@@ -186,7 +219,10 @@ struct DictationView: View {
                 }, onCancel: { if photo?.id == presentation.id { photo=nil } })
         }
         .confirmationDialog("Showing the original counts as help for this attempt. Continue?", isPresented:$confirmReveal,titleVisibility:.visible) {
-            Button("Show original") {action("reveal")}
+            Button("Show original") {
+                guard let context = revealTarget, optionsAreCurrent(context) else { return }
+                revealTarget = nil; action("reveal")
+            }
             Button("Cancel",role:.cancel) {menuAXFocused=true;menuFocused=true}
         }
         .confirmationDialog("Delete this attempt and its draft?", isPresented: $confirmDelete) {
@@ -302,56 +338,109 @@ struct DictationView: View {
         }
     }
     private func attemptMenu(_ value: DictationRecord) -> some View {
-        Menu {
-        if !value.checked {
-                    Toggle("assessment.finished",isOn:$completeAttempt).disabled(busy).accessibilityIdentifier("dictation-complete")
-                Menu("Mode") {
-                Picker("Mode", selection: Binding(get:{record?.mode ?? "whole"},set:{ mode in transition(mode == "whole" ? .whole : .sentences) })) {
-                    Text("Whole text").tag("whole"); Text("By sentences").tag("sentences")
-                }.disabled(value.checked || busy || saving || policyPlayer?.busy == true).accessibilityIdentifier("dictation-mode")
-                }
-                        if let step=value.lastCompletedFragment {
-                            Button("pacing.extra") {playbackSession.replay(step:step)}
-                                .frame(minHeight:44)
-                                .disabled(busy || saving || !playbackSession.canReplay(step:step))
-                                .accessibilityIdentifier("dictation-extra-replay")
-                        }
-            Menu("Speed") {
-            Picker("Speed",selection:Binding(get:{player.rate},set:{player.rate=$0})) {
-                Text(verbatim:"0.75×").tag(Float(0.75));Text(verbatim:"1×").tag(Float(1));Text(verbatim:"1.25×").tag(Float(1.25))
-            }
-            }
+        Button {
+            options = OptionsPresentation(attempt: value.id, generation: model.session.generation)
+        } label: { Label("More options", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width:44,height:44) }
+        .accessibilityIdentifier("dictation-menu").accessibilityFocused($menuAXFocused).focused($menuFocused)
+    }
+    private func optionsAreCurrent(_ context: OptionsPresentation) -> Bool {
+        context.generation == model.session.generation && context.attempt == record?.id && path.last == context.attempt && isSelected
+    }
+    private func queueOptionsAction(_ action: OptionsAction, context: OptionsPresentation) {
+        guard optionsAreCurrent(context), options?.id == context.id else { return }
+        pendingOptionsAction = (context, action)
+        options = nil
+    }
+    private func finishOptionsAction() {
+        menuAXFocused = true; menuFocused = true
+        guard let (context, action) = pendingOptionsAction else { return }
+        pendingOptionsAction = nil
+        guard optionsAreCurrent(context), let value = record else { return }
+        switch action {
+        case .reveal:
+            if value.checked { originalVisible = value.id }
+            else { revealTarget = context; confirmReveal = true }
+        case .delete: requestDelete(value.id)
+        case .replay(let step):
+            guard !busy, !saving, playbackSession.canReplay(step: step) else { return }
+            playbackSession.replay(step: step)
+        case .newAttempt:
+            save { perform { api, current in
+                guard optionsAreCurrent(context) else { return }
+                let body = try model.dictationDrafts.pendingAttempt(source: value.id)
+                let next = try await api.dictation(id: value.id, action: "attempts", method: "POST", body: body)
+                guard current(), optionsAreCurrent(context) else { return }
+                try model.dictationDrafts.finishAttempt(source: value.id, value: next)
+                record = model.dictationDrafts.record(next.id)
+            } }
         }
-                if !value.checked && !player.playing && policyPlayer?.waiting != true && value.playback?.active == nil {
+    }
+    @ViewBuilder private func optionsContent(_ value: DictationRecord, presentation: OptionsPresentation) -> some View {
+        if !value.checked {
+            Section("dictation.options.playback") {
+                Picker("Mode", selection: Binding(get:{record?.mode ?? "whole"},set:{ mode in
+                    guard optionsAreCurrent(presentation) else { return }
+                    transition(mode == "whole" ? .whole : .sentences)
+                })) {
+                    Text("Whole text").tag("whole"); Text("By sentences").tag("sentences")
+                }.pickerStyle(.inline)
+                    .disabled(busy || saving || policyPlayer?.busy == true)
+                    .accessibilityIdentifier("dictation-mode")
+                VStack(alignment: .leading) {
+                    Text("Speed")
+                    Picker("Speed", selection: Binding(get:{player.rate},set:{ if optionsAreCurrent(presentation) { player.rate=$0 } })) {
+                        Text(verbatim:"0.75×").tag(Float(0.75)); Text(verbatim:"1×").tag(Float(1)); Text(verbatim:"1.25×").tag(Float(1.25))
+                    }.pickerStyle(.segmented).accessibilityIdentifier("dictation-options-speed")
+                }
+                if !player.playing && policyPlayer?.waiting != true && value.playback?.active == nil {
                     if value.playbackPolicyVersion == 2 && (value.playback?.listens?.isEmpty != false) {
-                        Menu("pacing.repeats") {
-                        Picker("pacing.repeats",selection:Binding(get:{value.pacing?.repeats ?? 2},set:{configurePacing(repeats:$0,gap:value.pacing?.gapSeconds ?? 3)})) {
-                            Text(verbatim:"2×").tag(2);Text(verbatim:"3×").tag(3)
-                        }.disabled(busy || saving).accessibilityIdentifier("dictation-pacing-repeats")
+                        VStack(alignment: .leading) {
+                            Text("pacing.repeats")
+                            // Missing pacing on an old plan is not a new preference.
+                            // New attempts receive the server's default of three.
+                            Picker("pacing.repeats", selection: Binding(get:{record?.pacing?.repeats ?? 2},set:{
+                                if optionsAreCurrent(presentation) { configurePacing(repeats:$0,gap:record?.pacing?.gapSeconds ?? 3) }
+                            })) {
+                                Text(verbatim:"2×").tag(2); Text(verbatim:"3×").tag(3)
+                            }.pickerStyle(.segmented).disabled(busy || saving).accessibilityIdentifier("dictation-pacing-repeats")
                         }
-                        Toggle("pacing.long",isOn:Binding(get:{value.pacing?.gapSeconds == 8},set:{configurePacing(repeats:value.pacing?.repeats ?? 2,gap:$0 ? 8 : 3)})).disabled(busy || saving).accessibilityIdentifier("dictation-pacing-long")
+                        Toggle("pacing.long", isOn: Binding(get:{record?.pacing?.gapSeconds == 8},set:{
+                            if optionsAreCurrent(presentation) { configurePacing(repeats:record?.pacing?.repeats ?? 2,gap:$0 ? 8 : 3) }
+                        })).disabled(busy || saving).accessibilityIdentifier("dictation-pacing-long")
                     } else if value.playbackPolicyVersion != 2 {
-                        Button("pacing.upgrade") {configurePacing(repeats:2,gap:3)}.disabled(busy || saving)
+                        Button("pacing.upgrade") { configurePacing(repeats:2,gap:3) }.disabled(busy || saving)
                     }
                     if model.dictationDrafts.pacingRequest(id:value.id) != nil {
-                        Button("pacing.retry") {configurePacing(repeats:value.pacing?.repeats ?? 2,gap:value.pacing?.gapSeconds ?? 3)}.disabled(busy || saving)
+                        Button("pacing.retry") { configurePacing(repeats:value.pacing?.repeats ?? 2,gap:value.pacing?.gapSeconds ?? 3) }.disabled(busy || saving)
                     }
                 }
-        Menu("Audio details") { Text("dictation.paid.notice");Text("dictation.budget.notice");Text("assessment.budget") }
-        Button("New attempt") { save { perform { api,current in
-            let body = try model.dictationDrafts.pendingAttempt(source:value.id)
-            let next = try await api.dictation(id:value.id,action:"attempts",method:"POST",body:body)
-            guard current() else { return };try model.dictationDrafts.finishAttempt(source:value.id,value:next);record = model.dictationDrafts.record(next.id)
-        } } }.disabled(busy || saving || !model.session.canWrite)
-        Button("Delete attempt",role:.destructive) { requestDelete(value.id) }.disabled(busy || saving || deleting.contains(value.id) || !model.session.canWrite)
-        if !(value.text != nil && (value.assisted || originalVisible == value.id)) {
-            Button("Show original") {
-                if value.checked {originalVisible=value.id;menuAXFocused=true;menuFocused=true}
-                else {confirmReveal = true}
-            }.disabled(busy || saving).accessibilityIdentifier("dictation-reveal")
+                if let step = value.lastCompletedFragment {
+                    Button("pacing.extra") { queueOptionsAction(.replay(step), context:presentation) }
+                        .disabled(busy || saving || !playbackSession.canReplay(step:step))
+                        .accessibilityIdentifier("dictation-extra-replay")
+                }
+            }
         }
-        } label: {Label("More options", systemImage: "ellipsis").labelStyle(.iconOnly).frame(width:44,height:44)}
-        .accessibilityIdentifier("dictation-menu").accessibilityFocused($menuAXFocused).focused($menuFocused)
+        Section("dictation.options.assistance") {
+            if !value.checked {
+                Toggle("assessment.finished", isOn:$completeAttempt).disabled(busy).accessibilityIdentifier("dictation-complete")
+            }
+            if !(value.text != nil && (value.assisted || originalVisible == value.id)) {
+                Button("Show original") { queueOptionsAction(.reveal, context:presentation) }
+                    .disabled(busy || saving).accessibilityIdentifier("dictation-reveal")
+            }
+        }
+        Section {
+            DisclosureGroup("Audio details") {
+                Text("dictation.paid.notice"); Text("dictation.budget.notice"); Text("assessment.budget")
+            }
+        }
+        Section {
+            Button("New attempt") { queueOptionsAction(.newAttempt, context:presentation) }
+                .disabled(busy || saving || !model.session.canWrite)
+            Button("Delete attempt", role:.destructive) { queueOptionsAction(.delete, context:presentation) }
+                .disabled(busy || saving || deleting.contains(value.id) || !model.session.canWrite)
+        }
     }
     private func requestDelete(_ id: String) {
         guard model.session.canWrite, !busy, !saving, !deleting.contains(id) else { return }
@@ -421,7 +510,7 @@ struct DictationView: View {
             }
         } else {player.stop(resetTiming:event != .ended);record?.transition(event);if let record {do {try model.dictationDrafts.update(record)} catch {self.error=AppL10n.text("Not saved. Retry before leaving.")}};save()}
     }
-    private func clear() { confirmDelete=false;deleteTarget=nil;deleteGeneration=nil;deleting=[];originalVisible=nil;epoch += 1;saveFence.reset();task?.cancel();saveTask?.cancel();path=[];items=[];speechSpend=nil;record=nil;title="";original="";error=nil;busy=false;loaded=false;historyConfirmed=false;showAdd=false }
+    private func clear() { options=nil;pendingOptionsAction=nil;revealTarget=nil;confirmReveal=false;confirmDelete=false;deleteTarget=nil;deleteGeneration=nil;deleting=[];originalVisible=nil;epoch += 1;saveFence.reset();task?.cancel();saveTask?.cancel();path=[];items=[];speechSpend=nil;record=nil;title="";original="";error=nil;busy=false;loaded=false;historyConfirmed=false;showAdd=false }
     private func saveAddForm() { do { try model.dictationDrafts.editAdd(title:title,original:original) } catch { self.error=AppL10n.text("Not saved. Retry before leaving.") } }
     private func accept(_ value: DictationRecord) throws { try model.dictationDrafts.accept(value);record = model.dictationDrafts.record(value.id);path=[value.id] }
     private func load() {

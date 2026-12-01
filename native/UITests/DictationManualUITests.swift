@@ -16,8 +16,17 @@ final class DictationManualUITests:XCTestCase {
         app.launchArguments=["-AppleLanguages","(\(locale))","-AppleLocale",locale]
         if large {app.launchArguments += ["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"]}
         app.launch()
+        XCTAssertTrue(app.wait(for:.runningForeground,timeout:10))
+        // Finish the system launch zoom before converting AX coordinates to taps.
+        // Failure recordings showed scaled touch coordinates outside the tab.
+        sleep(2)
         let tab=["en":"Dictation","de":"Diktat","ru":"Диктант","es":"Dictado","fr":"Dictée"][locale]!
-        XCTAssertTrue(app.tabBars.buttons[tab].waitForExistence(timeout:10));app.tabBars.buttons[tab].tap()
+        XCTAssertTrue(app.textViews["translator-input"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.tabBars.buttons[tab].waitForExistence(timeout:10))
+        // XCTest's default large-text hit point was y=792, above the actual
+        // tab button's y=795 boundary. Use the observed button's center.
+        app.tabBars.buttons[tab].coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
+        XCTAssertTrue(app.buttons["dictation-add"].waitForExistence(timeout:10))
         app.buttons["dictation-add"].tap()
         let title=app.textFields["dictation-title"];XCTAssertTrue(title.waitForExistence(timeout:5));title.tap();title.typeText(titlePrefix+" "+UUID().uuidString.prefix(5))
         let original=app.textViews["dictation-original"];original.tap();original.typeText(source)
@@ -73,6 +82,149 @@ final class DictationManualUITests:XCTestCase {
             darkest=min(darkest,light);lightest=max(lightest,light)
         }
         XCTAssertGreaterThan(lightest-darkest,100,"Next label must contrast with its real rendered button, not only exist in AX")
+    }
+    @MainActor func testOptionsRemainLargeAcrossSelectionAndPlayback() throws {
+        continueAfterFailure = false
+        let app = try launch(titlePrefix:"GlobalOptions", theme:ProcessInfo.processInfo.environment["KM_COMPACT_THEME"] ?? "Light")
+        defer { app.terminate() }
+        app.buttons["dictation-menu"].tap()
+        let before = XCTAttachment(screenshot:app.screenshot());before.name="options-before-or-after";before.lifetime = .keepAlways;add(before)
+        let close=app.buttons["dictation-options-close"]
+        XCTAssertTrue(close.waitForExistence(timeout:3),"Options must be a persistent native sheet with explicit Close, not a transient menu")
+        XCTAssertLessThan(app.navigationBars["More options"].frame.minY,app.frame.height * 0.2,"Options must open at the large detent")
+        XCTAssertFalse(app.tabBars.firstMatch.isHittable)
+        let repeats=app.segmentedControls["dictation-pacing-repeats"]
+        XCTAssertTrue(repeats.buttons["3×"].isSelected,"New unset attempts default to three readings")
+        repeats.buttons["2×"].tap()
+        wait(repeats.buttons["2×"],"selected == true")
+        XCTAssertTrue(close.exists,"Pacing response must not dismiss options")
+        close.tap()
+        app.buttons["dictation-menu"].tap()
+        XCTAssertTrue(repeats.buttons["2×"].isSelected,"Explicit two survives close/reopen")
+        close.tap()
+        let transport=app.buttons["dictation-manual-transport"]
+        wait(transport,"label == 'Prepare audio' AND enabled == true")
+        transport.tap();wait(transport,"label == 'Play' AND enabled == true")
+        transport.tap();wait(transport,"label == 'Stop' AND enabled == true")
+        app.buttons["dictation-menu"].tap()
+        XCTAssertTrue(close.waitForExistence(timeout:3))
+        let speed=app.segmentedControls["dictation-options-speed"]
+        speed.buttons["1.25×"].tap()
+        XCTAssertTrue(close.exists)
+        sleep(18)
+        XCTAssertTrue(close.exists,"Options must survive actual audio ending and transition to writing wait")
+        XCTAssertFalse(app.staticTexts["dictation-revealed"].exists)
+        let after=XCTAttachment(screenshot:app.screenshot());after.name="options-after-media-ended";after.lifetime = .keepAlways;add(after)
+        close.tap();wait(transport,"label == 'Next' AND enabled == true")
+        XCTAssertFalse(app.otherElements["dictation-player"].exists,"No duplicate root player host on detail")
+        transport.tap();wait(transport,"label == 'Stop' AND enabled == true")
+        transport.tap();wait(transport,"label == 'Play' AND enabled == true")
+        XCTAssertTrue(app.staticTexts["Whole-text starts: 1 of 4"].exists,"Opening options and changing speed do not spend a start")
+        app.buttons["dictation-menu"].tap()
+        let newAttempt=app.buttons["New attempt"]
+        for _ in 0..<8 {
+            if newAttempt.exists && newAttempt.isHittable && newAttempt.frame.maxY < app.frame.maxY-20 {break}
+            app.collectionViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(newAttempt.isHittable);newAttempt.tap()
+        // A new attempt reuses the source's cached audio. Wait for its fresh
+        // allowance first: the old stopped attempt also has a Play button.
+        wait(app.staticTexts["Whole-text starts: 0 of 4"],"exists == true")
+        wait(transport,"label == 'Play' AND enabled == true")
+        XCTAssertFalse(close.exists)
+        app.buttons["dictation-menu"].tap()
+        XCTAssertTrue(repeats.buttons["3×"].isSelected,"New attempt uses three without rewriting the source attempt's explicit two")
+        close.tap()
+    }
+    @MainActor func testOptionsDraftDismissalConfirmationsAndRestoration() throws {
+        continueAfterFailure = false
+        let theme=ProcessInfo.processInfo.environment["KM_COMPACT_THEME"] ?? "Light"
+        let app=try launch(large:true,titlePrefix:"OptionsDraft",theme:theme,source:"Die Katze schläft.")
+        defer {app.terminate()}
+        let title=app.navigationBars.firstMatch.identifier
+        let draft=app.textFields["dictation-draft"]
+        visible(app,draft);draft.tap();draft.typeText("Mein Entwurf.")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout:5))
+        XCTAssertLessThanOrEqual(draft.frame.maxY,app.keyboards.firstMatch.frame.minY)
+        app.buttons["dictation-menu"].tap()
+        let close=app.buttons["dictation-options-close"]
+        XCTAssertTrue(close.waitForExistence(timeout:5))
+        XCTAssertGreaterThanOrEqual(close.frame.height,44)
+        func capture(_ name:String) {
+            let a=XCTAttachment(screenshot:app.screenshot());a.name=name+"-"+theme;a.lifetime = .keepAlways;add(a)
+        }
+        func sheetVisible(_ element:XCUIElement) {
+            for _ in 0..<12 {
+                if element.exists && element.isHittable && element.frame.minY >= close.frame.maxY && element.frame.maxY <= app.frame.maxY-20 {break}
+                app.collectionViews.firstMatch.swipeUp()
+            }
+            XCTAssertTrue(element.isHittable)
+            XCTAssertGreaterThanOrEqual(element.frame.minX,0)
+            XCTAssertLessThanOrEqual(element.frame.maxX,app.frame.maxX)
+            XCTAssertGreaterThanOrEqual(element.frame.minY,close.frame.maxY)
+            XCTAssertLessThanOrEqual(element.frame.maxY,app.frame.maxY-20)
+        }
+        func cancelConfirmation() {
+            let dialog=app.sheets.firstMatch
+            XCTAssertTrue(dialog.waitForExistence(timeout:5))
+            let cancel=app.buttons["Cancel"]
+            if cancel.exists { cancel.tap() }
+            else {
+                // Native popover adaptations omit the Cancel row; outside tap is cancellation.
+                XCTAssertGreaterThan(dialog.frame.minX,8)
+                app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:8,dy:dialog.frame.midY)).tap()
+            }
+            wait(dialog,"exists == false")
+        }
+        capture("options-large-top")
+        let repeats=app.segmentedControls["dictation-pacing-repeats"]
+        sheetVisible(repeats)
+        XCTAssertTrue(repeats.buttons["3×"].isSelected)
+        repeats.buttons["2×"].tap();wait(repeats.buttons["2×"],"selected == true")
+        capture("options-large-repeats")
+        close.tap()
+        XCTAssertEqual(draft.value as? String,"Mein Entwurf.")
+        app.buttons["dictation-menu"].tap()
+        XCTAssertTrue(close.waitForExistence(timeout:5))
+        sleep(1) // Complete native sheet presentation before a drag gesture.
+        // Native drag-to-dismiss keeps edits; it is not an implicit cancel/reset.
+        // Pull the native Form from its top content. On SE the near-status-bar
+        // grabber starts Notification Center; the title label does not pan.
+        let form=app.collectionViews.firstMatch
+        XCTAssertTrue(form.exists)
+        let handle=form.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.15))
+        handle.press(forDuration:0.1,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.95)))
+        capture("options-after-drag")
+        wait(close,"exists == false")
+        app.buttons["dictation-menu"].tap()
+        let reveal=app.buttons["dictation-reveal"];sheetVisible(reveal);capture("options-large-assistance")
+        reveal.tap()
+        cancelConfirmation()
+        XCTAssertFalse(app.staticTexts["dictation-revealed"].exists)
+        XCTAssertEqual(draft.value as? String,"Mein Entwurf.")
+        app.buttons["dictation-menu"].tap()
+        let deletion=app.buttons["Delete attempt"];sheetVisible(deletion);capture("options-large-actions")
+        deletion.tap();cancelConfirmation()
+        XCTAssertEqual(draft.value as? String,"Mein Entwurf.")
+        app.navigationBars.buttons.firstMatch.tap()
+        let row=app.buttons.matching(identifier:"dictation-row").matching(NSPredicate(format:"label CONTAINS %@",title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout:5));row.tap()
+        XCTAssertEqual(draft.value as? String,"Mein Entwurf.")
+        app.buttons["dictation-menu"].tap();sheetVisible(repeats)
+        XCTAssertTrue(repeats.buttons["2×"].isSelected)
+        close.tap();app.terminate();app.launch();XCTAssertTrue(app.wait(for:.runningForeground,timeout:10));sleep(2);app.tabBars.buttons["Dictation"].coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5)).tap()
+        XCTAssertTrue(row.waitForExistence(timeout:10));row.tap()
+        XCTAssertEqual(draft.value as? String,"Mein Entwurf.")
+        app.buttons["dictation-menu"].tap();sheetVisible(repeats)
+        XCTAssertTrue(repeats.buttons["2×"].isSelected,"Saved two survives cold launch")
+        sheetVisible(reveal);reveal.tap()
+        let confirm=app.buttons["Show original"];XCTAssertTrue(confirm.waitForExistence(timeout:5));confirm.tap()
+        XCTAssertTrue(app.staticTexts["dictation-revealed"].waitForExistence(timeout:10))
+        XCTAssertEqual(draft.value as? String,"Mein Entwurf.")
+        app.buttons["dictation-menu"].tap();sheetVisible(deletion);deletion.tap()
+        XCTAssertTrue(deletion.waitForExistence(timeout:5));deletion.tap()
+        wait(app.buttons["dictation-add"],"exists == true")
+        XCTAssertFalse(row.exists)
     }
     @MainActor func testDeleteActivelyPlayingAttemptFromLibrary() throws {
         continueAfterFailure = false
@@ -192,11 +344,11 @@ final class DictationManualUITests:XCTestCase {
         XCTAssertFalse(app.staticTexts["Fragment 2.1"].exists)
         XCTAssertFalse(app.segmentedControls["dictation-pacing-repeats"].exists)
         app.buttons["dictation-menu"].tap()
-        app.buttons["Plays per fragment"].tap()
-        app.buttons["3×"].tap()
-        wait(transport,"enabled == true")
-        app.buttons["dictation-menu"].tap()
-        app.buttons["dictation-pacing-long"].tap()
+        let repeats=app.segmentedControls["dictation-pacing-repeats"]
+        repeats.buttons["2×"].tap();wait(repeats,"enabled == true")
+        repeats.buttons["3×"].tap();wait(repeats,"enabled == true")
+        app.switches["dictation-pacing-long"].tap()
+        app.buttons["dictation-options-close"].tap()
         wait(transport,"enabled == true")
         transport.tap();wait(transport,"label == 'Play' AND enabled == true")
         transport.tap();wait(transport,"label == 'Stop' AND enabled == true")
@@ -262,7 +414,8 @@ final class DictationManualUITests:XCTestCase {
         let draft = app.textFields["dictation-draft"]
         visible(app,draft); draft.tap(); draft.typeText("Die kleine Katze schläft, weil sie sehr müde ist. Der Hund wartet.")
         app.buttons["dictation-menu"].tap()
-        app.buttons["dictation-complete"].tap()
+        app.switches["dictation-complete"].tap()
+        app.buttons["dictation-options-close"].tap()
         let check = app.buttons["dictation-check"]
         visible(app,check); wait(check,"enabled == true"); check.tap()
         let state = app.staticTexts["dictation-assessment-state"]
@@ -282,8 +435,8 @@ final class DictationManualUITests:XCTestCase {
             try readableTransport(app,transport)
             shot(app,"native-transport-contrast-"+theme.lowercased())
             app.buttons["dictation-menu"].tap()
-            app.buttons["Mode"].tap()
             app.buttons["Whole text"].tap()
+            app.buttons["dictation-options-close"].tap()
             wait(transport,"label == 'Play' AND enabled == true")
             for count in 2...4 {
                 transport.tap()
