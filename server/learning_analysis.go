@@ -259,8 +259,21 @@ type learningValidationError string
 
 func (e learningValidationError) Error() string { return "invalid learning output: " + string(e) }
 
+// Branch evidence contains no source text or rejected quote. Keep the legacy
+// category through Unwrap so callers do not accidentally change retry policy.
+type learningCitationError struct {
+	Reason    string `json:"reason"`
+	SegmentID int    `json:"segment_id"`
+}
+
+func (e learningCitationError) Error() string {
+	return "invalid learning output: citation: " + e.Reason
+}
+func (e learningCitationError) Unwrap() error                     { return learningValidationError("citation") }
+func (e learningCitationError) CitationDiagnostic() (string, int) { return e.Reason, e.SegmentID }
+
 func learningDecodeResult(text string, j podcastJob, allowed map[int]bool, profile learningProfile, vocab []learningVocabulary) (learningResult, error) {
-	invalid := learningValidationError("schema")
+	var invalid error = learningValidationError("schema")
 	d := json.NewDecoder(strings.NewReader(text))
 	d.UseNumber()
 	v, e := learningJSONValue(d)
@@ -277,10 +290,12 @@ func learningDecodeResult(text string, j podcastJob, allowed map[int]bool, profi
 	invalid = learningValidationError("citation")
 	ground := func(c *learningCitation) bool {
 		if !allowed[c.SegmentID] || c.SegmentID < 0 || c.SegmentID >= len(j.Segments) {
+			invalid = learningCitationError{Reason: "segment_id", SegmentID: c.SegmentID}
 			return false
 		}
 		s := j.Segments[c.SegmentID]
 		if !strings.Contains(s.Text, c.Quote) {
+			invalid = learningCitationError{Reason: "quote_not_verbatim", SegmentID: c.SegmentID}
 			return false
 		}
 		c.Start, c.End = s.Start, s.End
@@ -340,6 +355,11 @@ func (p *providerService) learningGenerate(ctx context.Context, token, model str
 			return "", e
 		}
 		payload["instructions"] = podcastSummaryInstructions
+		schema, err := summarySourceSchema(content)
+		if err != nil {
+			return "", err
+		}
+		payload["text"].(map[string]any)["format"].(map[string]any)["schema"] = schema
 		body, e = json.Marshal(payload)
 		if e != nil {
 			return "", e

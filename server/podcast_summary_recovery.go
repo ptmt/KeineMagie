@@ -8,13 +8,15 @@ import (
 // Metadata only: no rejected provider prose, transcript, credentials or PII logs.
 // OutputDigest hashes JSON-encoded text, using the existing digest convention.
 type podcastSummaryResponse struct {
-	Step         int       `json:"step"`
-	Stage        string    `json:"stage"`
-	Model        string    `json:"model"`
-	ReceivedAt   time.Time `json:"received_at"`
-	OutputDigest string    `json:"output_digest"`
-	OutputBytes  int       `json:"output_bytes"`
-	Reason       string    `json:"reason"`
+	Step         int                    `json:"step"`
+	Stage        string                 `json:"stage"`
+	Model        string                 `json:"model"`
+	ReceivedAt   time.Time              `json:"received_at"`
+	OutputDigest string                 `json:"output_digest"`
+	OutputBytes  int                    `json:"output_bytes"`
+	Reason       string                 `json:"reason"`
+	Citation     *learningCitationError `json:"citation,omitempty"`
+	Retention    string                 `json:"retention,omitempty"`
 }
 
 // One explicitly authorized bounded replacement plan. This is not a refund or

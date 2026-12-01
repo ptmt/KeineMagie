@@ -45,7 +45,16 @@ func runServer(cfg *serverConfig, signals <-chan os.Signal) error {
 	return serveUntilStopped(server, listener, cfg.lifecycle, p, signals)
 }
 
+func (cfg *serverConfig) summarySweepExpired(now time.Time) error {
+	s := &podcastStore{lock: &historyStore{path: filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json")}}
+	return s.cleanupSummaryRejections(now)
+}
+
 func (cfg *serverConfig) runRetention() {
+	if release, ok := cfg.lifecycle.admit(); ok {
+		cfg.lifecycle.fail(cfg.summarySweepExpired(time.Now()))
+		release()
+	}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
@@ -58,6 +67,7 @@ func (cfg *serverConfig) runRetention() {
 				return
 			}
 			cfg.lifecycle.fail(cfg.spokenSweepExpired(now))
+			cfg.lifecycle.fail(cfg.summarySweepExpired(now))
 			release()
 		}
 	}
