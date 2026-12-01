@@ -40,7 +40,7 @@ try:
       if(config.postError)throw Object.assign(new Error('synthetic admission error'),config.postError);
       return {state:'pending'};
      }
-     if(path.endsWith('/summary')){if(config.deferOffer)return await new Promise(resolve=>{window.resolveOffer=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}
+     if(path.endsWith('/summary')){if(config.offerError)throw Object.assign(new Error('synthetic offer'),config.offerError);if(config.deferOffer)return await new Promise(resolve=>{window.resolveOffer=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}
      if(path.endsWith('/analysis')){if(config.getError)throw Object.assign(new Error('synthetic GET'),config.getError);return {state:'pending'};}
      if(path.includes('/profiles/'))return {cefr:'unknown'};
      if(config.vocabularyError)throw new Error('synthetic vocabulary GET');
@@ -131,9 +131,12 @@ try:
     expected=page.evaluate('(lang)=>messages[lang].summaryRecoveryConsent',language)
     dialogs=[]
     page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
-    page.locator('#episode-summary button:enabled').click()
+    page.locator('#episode-summary button:enabled').focus()
+    page.keyboard.press('Enter')
     page.wait_for_function("!document.querySelector('#episode-summary button').disabled")
     assert dialogs==[expected],'localized explicit usage consent'
+    assert page.locator('#episode-summary button').evaluate('(button)=>document.activeElement===button'), 'Recovery cancel must restore keyboard focus to its action'
+    assert page.evaluate('posts()')==before,'keyboard cancellation cannot POST'
    page.evaluate("setLanguage('en');reader.localize()")
    assert page.evaluate('posts()')==before,'declining consent cannot send'
    page.once('dialog',lambda dialog:dialog.accept())
@@ -146,6 +149,50 @@ try:
    page.locator('#episode-summary button:enabled').click()
    page.evaluate("reader.identity({user:{id:'owner-after-offer'},csrf_token:'synthetic'});mount();resolveOffer({recovery_token:'a'.repeat(64)})")
    ready();assert page.evaluate('posts()')==before,'late recovery offer cannot prompt or send for replacement owner'
+   # Delayed offers must not recover focus or authorize a POST in another view.
+   recovery={'summary':{'state':'attention','error_code':'summary_invalid_output'}}
+   stale_dialogs=[]
+   def reject_stale_dialog(dialog):
+    stale_dialogs.append(dialog.message);dialog.accept()
+   page.on('dialog',reject_stale_dialog)
+   for transition in ['owner','job','route','route-return','section','host']:
+    mount(recovery,{'deferOffer':True})
+    page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+    before=page.evaluate('posts()')
+    page.locator('#episode-summary-recover').focus();page.keyboard.press('Enter')
+    page.wait_for_function("typeof resolveOffer==='function'")
+    page.evaluate('''transition=>{
+     if(transition==='owner'){reader.identity({user:{id:'replacement-owner'},csrf_token:'synthetic'});mount({summary:{state:'attention',error_code:'summary_invalid_output'}});}
+     if(transition==='job')mount({summary:{state:'attention',error_code:'summary_invalid_output'}});
+     if(transition==='route'){history.pushState({},'', '/elsewhere');reader.routeChanged();}
+     if(transition==='route-return'){const url=location.href;history.replaceState(history.state,'','/elsewhere');reader.routeChanged();history.replaceState(history.state,'',url);reader.routeChanged();}
+     if(transition==='section')document.querySelector('#episode-tab-transcript').click();
+     if(transition==='host'){const next=document.createElement('div');document.getElementById('host').replaceWith(next);next.id='host';reader.render(next,job);}
+     const sentinel=document.createElement('button');sentinel.id='destination';sentinel.textContent='Destination';document.body.append(sentinel);sentinel.focus();
+     resolveOffer({recovery_token:'a'.repeat(64)});delete window.resolveOffer;
+    }''',transition)
+    page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+    assert not stale_dialogs, f'{transition}: stale offer must not prompt'
+    assert page.evaluate('posts()')==before, f'{transition}: no stale POST'
+    assert page.locator('#destination').evaluate('(button)=>document.activeElement===button'),f'{transition}: do not steal destination focus'
+    page.evaluate("document.getElementById('destination').remove();history.replaceState({},'', '/harness')")
+   page.remove_listener('dialog',reject_stale_dialog)
+   before=page.evaluate('posts()')
+   mount(recovery,{'offerError':{'status':503,'code':'summary_connection_required'}})
+   page.locator('#episode-summary-recover').focus();page.keyboard.press('Enter')
+   page.get_by_text(page.evaluate('messages.en.summaryConnection'),exact=True).wait_for()
+   assert page.locator('#episode-summary-recover').evaluate('(button)=>!button.disabled&&document.activeElement===button'),'offer failure restores enabled action focus'
+   assert page.evaluate('posts()')==before,'offer failure cannot POST'
+   mount(recovery,{'deferOffer':True})
+   page.evaluate('()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+   page.locator('#episode-summary-recover').focus();page.keyboard.press('Enter')
+   page.wait_for_function("typeof resolveOffer==='function'")
+   page.locator('#episode-tab-summary').focus()
+   page.once('dialog',lambda dialog:dialog.dismiss())
+   page.evaluate("resolveOffer({recovery_token:'a'.repeat(64)});delete window.resolveOffer")
+   page.wait_for_function("!document.querySelector('#episode-summary-recover').disabled")
+   assert page.locator('#episode-tab-summary').evaluate('(button)=>document.activeElement===button'),'cancel must not steal deliberately moved focus'
+   assert page.evaluate('posts()')==before
    assert not errors,errors
    # Exercise the real app's injected status renderer and counts-only library row.
    app_page=browser.new_page();app_errors=[];app_calls=[]
@@ -162,6 +209,7 @@ try:
      elif path=='/v1/podcasts':body={'items':[{**app_job,'segments':[]}],'worker_available':True}
      elif path in ['/v1/translations','/v1/podcasts/subscriptions']:body={'items':[]}
      elif path=='/v1/podcasts/'+app_job['id']:body=app_job
+     elif path.endswith('/summary'):body={'state':'attention','error_code':'summary_invalid_output','recovery_token':'a'*64}
      elif path.endswith('/analysis'):body={'state':'pending'}
      elif path.startswith('/v1/learning/profiles/'):body={'cefr':'unknown'}
      elif path.startswith('/v1/learning/vocabulary'):body={'items':[]}
@@ -181,10 +229,25 @@ try:
     app_page.get_by_role('link',name='Synthetic live summary',exact=True).click()
     app_page.locator('#episode-summary button:enabled').wait_for()
     assert expected in app_page.locator('.episode-header').inner_text(),'real app reader header status'
+   app_job={**app_job,'source_language':'de','target_language':'en','error':'','state':'completed','error_code':'',**recovery}
+   for language in ['en','de','ru','es','fr']:
+    app_page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1',"+json.dumps(language)+")")
+    app_page.goto(ORIGIN+'/#podcasts')
+    app_page.get_by_role('link',name='Synthetic live summary',exact=True).click()
+    action=app_page.locator('#episode-summary-recover:enabled');action.wait_for()
+    action.focus();dialogs=[]
+    app_page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
+    app_page.keyboard.press('Enter');action.wait_for()
+    assert dialogs==[page.evaluate('(lang)=>messages[lang].summaryRecoveryConsent',language)]
+    assert action.evaluate('(button)=>document.activeElement===button'),'full-app keyboard cancel returns to same action'
+    assert not [c for c in app_calls if c[0]=='POST'],'full-app keyboard cancel cannot POST'
+    if os.environ.get('SUMMARY_SCREENSHOT_DIR'):
+     app_page.set_viewport_size({'width':390,'height':844})
+     app_page.screenshot(path=str(Path(os.environ['SUMMARY_SCREENSHOT_DIR'])/f'p2-{engine}-{language}.png'),full_page=True)
    assert not [c for c in app_calls if c[0]=='POST'],'full app load/navigation must never POST'
    assert not app_errors,app_errors
    app_page.close()
-   receipts.append({'engine':engine,'synthetic_only':True,'posts':page.evaluate('posts()'),'page_errors':errors,'full_app_locales':5,'app_posts':0})
+   receipts.append({'engine':engine,'synthetic_only':True,'posts':page.evaluate('posts()'),'page_errors':errors,'full_app_locales':5,'keyboard_cancel_focus_locales':5,'full_app_keyboard_cancel_focus_locales':5,'stale_view_cases':6,'offer_failure_focus':True,'moved_focus_preserved':True,'explicit_accept_posts':1,'app_posts':0})
    browser.close()
 finally:
  print(json.dumps(receipts))
