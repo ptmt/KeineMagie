@@ -1,0 +1,157 @@
+[
+  {
+    "file": "episode.mjs",
+    "matches": true,
+    "sha256": "c8b8bea11a9e563433703e4a59380bbaa5860f27e01bc855f370e6646bc06f80"
+  },
+  {
+    "file": "coach-chat.mjs",
+    "matches": true,
+    "sha256": "56b2e9d522bf8a9fc1288ef56bac5400bb97039bc9eabda2fd3a8e6cf2ef7051"
+  },
+  {
+    "file": "coach-state.mjs",
+    "matches": true,
+    "sha256": "dd1d11d99a5cbfce970417a37c2a3528ed145b4f909a0d2392012ab13f52bdc1"
+  },
+  {
+    "file": "dictation-cache.mjs",
+    "matches": true,
+    "sha256": "cd221b39774f95e627fe0e782888575e167b7025b3de49065b188ca359ad5982"
+  },
+  {
+    "file": "index.html",
+    "matches": true,
+    "sha256": "8fdb23707da84443f7cd5505222d6eea91cac4480701c7a171f73e2bb593bc71"
+  },
+  {
+    "file": "i18n.mjs",
+    "matches": true,
+    "sha256": "4b0178a024a13186bdf416921fe5e7a97d4d828e0151473df88b3a12bb89c19c"
+  },
+  {
+    "file": "styles.css",
+    "matches": true,
+    "sha256": "61f90299307a78c8b0a097ec8dd875136c198193aada4bf7e2bc8cd45533817d"
+  },
+  {
+    "file": "coach-spoken.mjs",
+    "matches": true,
+    "sha256": "c548dc499d23e9118899203aecd3bdaef3714ac45df2bb615d2765d5003b4496"
+  },
+  {
+    "file": "dictation-journal.mjs",
+    "matches": true,
+    "sha256": "7fc92ddf3d1d017feeaef72b381caf8980a42901cbd0ae0b1163d723d37d2f6b"
+  },
+  {
+    "file": "dictation-playback.mjs",
+    "matches": true,
+    "sha256": "d64029d2885ce4f299de83135db2cd2039fb2fb8e81f1fdf8ec583444edddd3e"
+  },
+  {
+    "file": "bootstrap.js",
+    "matches": true,
+    "sha256": "9105f781a39f41564f3c799adc61014089b30b4cd3dbb71f969f86c143e78e6e"
+  },
+  {
+    "file": "translator-followup.mjs",
+    "matches": true,
+    "sha256": "bb36d7572a86a92cdafa8cec2a399035a64384a5c2e9eb46ec0e42dec3647385"
+  },
+  {
+    "file": "coach-activity.mjs",
+    "matches": true,
+    "sha256": "9aaffefdbdaae267386201ccc99935e04aa853eb8f73d7a0deb1c263c52229bb"
+  },
+  {
+    "file": "core.mjs",
+    "matches": true,
+    "sha256": "71518f3fc293739aefa86ad9742ff4f8e10997e78595bdd76fb4b73b9fb648fd"
+  },
+  {
+    "file": "coach.mjs",
+    "matches": true,
+    "sha256": "9bd88093626c2ad19803c6b1ba8d1b60e3d0b8cab7e6478c6566dd230d4b75a3"
+  },
+  {
+    "file": "dictation.css",
+    "matches": true,
+    "sha256": "490aae7274f8716fd6b953231083c07450a338d03f708d266a5def3e71f9e963"
+  },
+  {
+    "file": "coach-spoken-view.mjs",
+    "matches": true,
+    "sha256": "fee1557de5e0e6a15295edcd2c5594d32d600fabcb1a8e002a226686e3553c67"
+  },
+  {
+    "file": "translator-followup.css",
+    "matches": true,
+    "sha256": "daa0f05676219419bfee6b9b861746c6d040e5bb61823b8497dd81ba2d7d6cea"
+  },
+  {
+    "file": "profile-sync.mjs",
+    "matches": true,
+    "sha256": "c72a014e3ad8216c0e85c5ebc0a9ba3bb0ca60f9a3c80f93fb98c8a80c328a80"
+  },
+  {
+    "file": "dictation.mjs",
+    "matches": true,
+    "sha256": "ddbbf41538aca524fc52410b270425eec29eb08d028c847bf462867879694344"
+  },
+  {
+    "file": "coach.css",
+    "matches": true,
+    "sha256": "97f2c9d642203df2236d987a95c57fe21c73cabd8fe7654be2b603bc42332ec2"
+  },
+  {
+    "file": "dictation-i18n.mjs",
+    "matches": true,
+    "sha256": "0a2ee99ac9ff7ed57e830b76c9288c8d5b6d0e15db28ca7e55318b614bda5468"
+  },
+  {
+    "file": "coach-presentation.mjs",
+    "matches": true,
+    "sha256": "25ed925efbd838a641d1ef3e7cafdbefc0a9cb36b7103feae4cac7bad666ce03"
+  },
+  {
+    "file": "app.mjs",
+    "matches": true,
+    "sha256": "aa705064bc7b9e45cd84c9f7259028935ec59a80d5c43cb61c79dd88d3fad105"
+  },
+  {
+    "file": "translator-selection.mjs",
+    "matches": true,
+    "sha256": "280027fa4d00a7b012645859ae6da0c2f0c71a96e233ef9ae28161b2279c5d72"
+  },
+  {
+    "file": "dictation-state.mjs",
+    "matches": true,
+    "sha256": "7f16a823a081dc89ba86bfa36a7f7e93b4945c4dca4213d7ea217bbb781a8044"
+  },
+  {
+    "file": "episode.css",
+    "matches": true,
+    "sha256": "5fbcc6e0ab87a582cad8b3a717615423a16e18943a5442fdd8975f8962c37864"
+  },
+  {
+    "file": "episode-view.mjs",
+    "matches": true,
+    "sha256": "0e05c216dee9c97e977c79d60a038b0f4eb2f736fdfc3cc93fc9094268b3b5bc"
+  },
+  {
+    "file": "dictation-assessment.mjs",
+    "matches": true,
+    "sha256": "af880ca303de0d08d9fd1df61b103cb02443964bdbd66842b42f1017252d00cd"
+  },
+  {
+    "file": "episode-i18n.mjs",
+    "matches": true,
+    "sha256": "5800a10fdcc4aa3c02d4748c40d52f43f43f3cbe8b6ddbe847caf684de6b69fb"
+  },
+  {
+    "file": "coach-camera.mjs",
+    "matches": true,
+    "sha256": "b944016793673c4e3714a49e4b3e7f04a1ff1f870842441d976cbd07dc84a398"
+  }
+]
