@@ -105,9 +105,6 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 		j.Summary.ErrorCode = code
 		return p.store.update(*j)
 	}
-	if err = p.store.summaryRejectionReady(j.Owner); err != nil {
-		return fail("summary_storage_unavailable")
-	}
 	provider := p.cfg.provider
 	consume, release, err := provider.reserveTranslationPlan(j.Owner, time.Now(), len(plan)-len(work.Steps))
 	if err != nil {
@@ -171,13 +168,6 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 			}
 			work.Responses = append(work.Responses, podcastSummaryResponse{Step: len(work.Steps), Stage: stage, Model: chooseModel(models), ReceivedAt: time.Now().UTC(), OutputDigest: learningDigest(text), OutputBytes: len(text), Reason: "valid"})
 			receipt := &work.Responses[len(work.Responses)-1]
-			retainRejected := func() string {
-				receipt.Retention = "failed"
-				if p.store.retainSummaryRejection(*j, *receipt, input, text) == nil {
-					receipt.Retention = "saved"
-				}
-				return "summary_invalid_output"
-			}
 			result, e = learningDecodeResult(text, *j, allowed, learningProfile{CEFR: "unknown"}, nil)
 			if e != nil {
 				receipt.Reason = "validation"
@@ -189,11 +179,11 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 				if errors.As(e, &citation) {
 					receipt.Citation = &citation
 				}
-				return retainRejected()
+				return "summary_invalid_output"
 			}
 			if len(children) > 0 && !summaryChildCitations(result, children) {
 				receipt.Reason = "child_citation"
-				return retainRejected()
+				return "summary_invalid_output"
 			}
 			return ""
 		}()

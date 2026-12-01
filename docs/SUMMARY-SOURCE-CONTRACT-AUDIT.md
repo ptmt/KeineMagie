@@ -1,8 +1,8 @@
-# Summary source contract and private rejection evidence
+# Summary source contract and metadata-only rejection diagnostics
 
 ## Outcome / limits
 
-This is a backend contract-hardening and forensic-retention candidate, **not proof that the historical live summary is repaired**. No production application requests, paid model calls, recovery submissions, deployment, quota changes, marker resets or merge were made. The one authorized replacement remains consumed. The discarded response cannot be recovered from its digest.
+This is a backend contract-hardening and metadata-only diagnostics candidate, **not proof that the historical live summary is repaired**. No production application requests, paid model calls, recovery submissions, deployment, quota changes, marker resets or merge were made. The one authorized replacement remains consumed. The discarded response cannot be recovered from its digest.
 
 Fresh base: `56621e10382b8abf5bc94bc7eb0b67396da8c168` (`origin/main`). Worktree: `/Users/tinyserve/Projects/KeineMagie-summary-contract-forensics`, branch `fix/summary-contract-forensics`. The independent `e75b1c2` UI candidate and original dirty checkout are not inputs to a merge and were not edited. No TODO/shared planning files changed. Post-push independent review of this exact candidate is required before merge/deployment.
 
@@ -50,32 +50,38 @@ Official contract consulted: OpenAI's Structured Outputs guide (`https://platfor
 
 `learningCitationError` distinguishes `segment_id` from `quote_not_verbatim`, records the numeric segment ID, and unwraps to the existing `learningValidationError("citation")`. Existing public error/retry policy is unchanged. The typed branch is saved only in private response metadata, not raw logs or public JSON. Older `citation` receipts remain unknown; they are not retroactively relabeled.
 
-### 3. Complete future rejected text, private and expiring
+### 3. Remove raw-response sidecars before deployment
 
-All completed local rejection paths (schema/grounding/recommendations/child-citation) attempt to write a private sidecar before terminal summary persistence. It contains exact completed output bytes (base64, never a truncated excerpt), supplied source/children, prompt/schema snapshot, model/step/stage/receipt and transcript digest. It does **not** contain credentials, headers, provider stores or a manufactured usage receipt. It is not a raw SSE or provider billing archive.
+**Decision after independent review of `b937403d2d4314c9a33c37f118d50c3dad23f436`: drop the optional raw-retention feature entirely.** The product needs robust summaries, not a new forensic storage platform. Keep only the bounded non-content typed citation branch in the existing receipt, alongside the existing digest/byte count. No rejected prose, source copy, prompt/schema snapshot or raw SSE is newly persisted. Raw historical responses remain unavailable.
 
-- Files live under the existing private podcast storage directory's `summary-rejections`, **not** in Git, web assets, logs or public job JSON. Directory mode 0700, files 0600; names use owner/job/receipt hashes. Directory symlinks are refused.
-- Retention checks current owner, job, claim, non-canceled row and exact transcript digest under the same cross-process store lock. Write → file fsync → rename → directory fsync. No checkpoint, previous attempt, consent token, quota or hold is reset.
-- Policy for review: seven days from response completion, at most eight files per owner, 128 per store, 1 MiB per file. Complete maximum supported 65,536-byte text is tested, including worst-case control characters. No silent truncation/eviction of another receipt.
-- Known storage/capacity obstruction is checked before reserving/dispatching a summary plan. A failure is `summary_storage_unavailable`, with no new attempted marker or provider call. This is a preflight, not a cross-request disk-space reservation: post-dispatch disk failure or concurrent capacity exhaustion remains possible and is explicitly `retention:"failed"` on the completed-invalid receipt, without automatic retry. `retention:"saved"` means the private write/fsync succeeded.
-- Expiry/deleted-job cleanup runs on the existing server retention lifecycle at startup and once per minute, even without a recognition worker. Stopped/maintenance-fenced servers cannot purge until the next active retention pass. Cleanup preserves all durable summary response receipts and attempted markers. Deletion is ordinary filesystem deletion, not a promise of secure erasure from external backups/snapshots. Deployment policy must exclude this directory from longer-lived raw backups or independently expire them.
-- No public forensic download/recovery API or automatic offline publication was added. A future supported owner-bound revalidation tool could use retained bytes only if its source digest still matches and the full unchanged validator passes. The existing discarded response is unrecoverable. Crash/power loss before evidence persistence, storage failure after dispatch, and unsupported older-writer rollback remain explicit forensic limits; no absolute “never lose evidence” claim is made.
+The review found P1 (sidecar cleanup irreversibly fenced global admission) and P2 (an early malformed record prevented other valid expiry). Both affected code paths are **removed, not repaired**: no sidecar writer, capacity/readiness gate, cleanup sweep, lifecycle hook, retention status field or sidecar directory creation remains. `server_runtime.go` returns byte-for-byte to the base. There is no optional forensic storage health state to maintain and no cleanup retry loop to add. Tests of the removed feature are replaced with metadata-only HTTP and unused-path lifecycle regressions; the exact original independent probes were reproduced RED before removal.
+
+#### Backup/retention gate
+
+The existing six-volume backups recursively preserve complete durable data; seven-day expiry in a live directory would not purge archived private payloads. **There is no seven-day total-retention promise.** Rather than add new indefinitely archived private response content or redesign backups for a diagnostic feature, this candidate creates no raw-response sidecars at all. Generic backup preservation, six-volume coverage, archive policy and existing backups are unchanged; there are no new exclusions or metadata-only backup substitutions.
+
+This feature was not deployed: there are no already-deployed sidecars from this candidate requiring a migration. No existing data or backups are deleted, rewritten or restored. Removal is source-code removal only. Synthetic pre-existing files, malformed records and external symlink targets in test directories remain untouched; this is deliberately not a purger for hypothetical out-of-band sidecars. No production inspection was performed as part of this correction. If evidence of a separate deployment appears, stop and review its existing data policy rather than silently deleting it.
+
+The remaining typed metadata preserves `segment_id` versus `quote_not_verbatim` and the numeric ID, with the old broad `citation` category via `Unwrap`. The whitelist, strict schema, exact-quote/child checks, owner/claim boundaries, paid receipts, consumed consent and summary/recovery caps are not relaxed. No new paid call is authorized by this removal.
 
 ## Why not replace quotes with IDs and server-generated excerpts now?
 
 That could eliminate transcription mistakes in quote strings, but choosing an ID does not prove that the claimed fact is supported by that segment. Blindly attaching its whole text can change quotation length/meaning, violate the current 500-rune quote bound, or broaden reduction evidence beyond exact child quotations. Returning offsets or selecting from server-provided bounded excerpts is a separate generation contract requiring explicit semantics and tests. No such redesign, invented quote or relaxed grounding is included here. The conservative enum change removes unavailable IDs without changing what existing citations mean.
 
-## Executed verification / review handoff
+## Verification / independent review handoff
 
-- RED→GREEN: typed citation subtype; real HTTP rejected-output retention; expiry/deleted-owner purge; startup purge without recognition worker; no send with unavailable evidence storage; production request schema binding to supplied IDs.
-- Real loopback HTTP uses production prompt/envelope/SSE parser/validator and **synthetic** completed output. Wrong quote conforms to the source-bound schema and is rejected by grounding; wrong ID deliberately violates the new enum and is still rejected locally. Tests retain full output privately, keep zero saved steps/attempted markers, exclude public leakage, reopen/recover/claim without new AI calls, and verify exact terminal store bytes.
-- The independent candidate's existing synthetic 1,848-segment/12-step recovery HTTP pipeline was copied under a distinct test name and strengthened with retention/branch assertions. Original source, archived prior work/summary, consumed consent and no-reclaim behavior are verified; the preserved candidate was not modified.
-- Boundary tests cover global (not chunk-relative) IDs, 512-ID leaves, child-ID union/deduplication, unchanged schema constraints, owner/claim/source fences, symlink refusal, owner capacity, maximum output, post-dispatch storage fault and no automatic send.
-- Final `go test -race -count=1 -json ./...`: **1,088 passing test/subtest events, 28 skips, zero failures**; `go vet ./...` and `git diff --check`: PASS. Private snapshot audit ran separately and passed (it is deliberately skipped in normal CI). No web/UI code changed.
-- Exact-base archive baseline: **1,055 passing test/subtest events, 27 skips, zero failures**. The first archive included only `server`, so three served-web-assets tests failed from missing `web` fixtures; the failed log was retained, the exact-base `web` tree was added, and the complete baseline passed. No production code was changed to accommodate that setup error.
-- Original checkout preservation: **309/309 file hashes, full status and HEAD identical**. Preserved `e75b1c212d2d319b555c1f2fc9c8997326d432c3` candidate remains clean at that SHA.
-- Test receipts and read-only source audit output are in private scratch `summary-contract-forensics`. No raw private source/output is committed.
+### Prior candidate evidence (historical, not this correction's test totals)
 
-### Required decisions / remaining gate
+The original candidate had 1,088 passing test/subtest events and 28 skips in its race suite. Exact-base archive baseline had 1,055 passing events and 27 skips; its initial missing-web-fixture run was corrected without production edits. Its private source audit ran separately, read-only; normal CI intentionally skips that private input. The original review report and probes are at `/Users/tinyserve/.hermes/cache/scratch/postpush-b937-review.md` and `postpush-b937-probe/server/independent_postpush_test.go`.
 
-Independent review must assess the enum/$defs provider contract and the proposed private retention policy (including backup exclusion and storage-failure limits) at the pushed SHA. No merge/deploy in this task. No new paid run is authorized. The live summary remains absent; this candidate prevents one structural failure family and makes future completed local rejections diagnosable, but it does not establish a cure for the historical unknown quotation/ID error.
+### Correction verification
+
+- Re-ran the exact independent P1/P2 probes against the preserved candidate archive: both failed for the reported reasons, with zero provider calls. P2's obsolete expiry API cannot run against a candidate with no sidecar storage; this is removal, not a claim that the old sweep now passes.
+- New committed metadata-only loopback HTTP regression was RED on the raw-retention receipt, then GREEN after removal. It exercises wrong-ID, non-verbatim-quote and schema rejection through the production request/SSE/validator; checks source whitelist, no sidecar creation, no raw/base64 rejected text in durable fixture files, typed metadata, sanitized public response, preserved attempted markers and byte-identical terminal state after reopen/recovery/claim. All provider responses are synthetic.
+- New lifecycle regression was RED for obstruction, malformed-plus-expired records and a directory symlink, then GREEN after removal. Unrelated admission remains open, obstruction removal does not require marker resets, existing data and symlink targets are unchanged, and maintenance makes zero provider calls.
+- The synthetic 1,848-segment/12-step recovery HTTP pipeline retains exact typed branch/ID assertions, original source, archived prior work/summary, consumed consent replay and no reclaim. No automatic retries or new paid requests are enabled.
+- Full correction suite is recorded in the accompanying `SUMMARY-METADATA-ONLY-REVIEW-HANDOFF.md`; the post-push handoff supplies the exact remote-verified SHA.
+
+### Remaining gates
+
+A fresh independent reviewer must review the pushed correction SHA against `b937403d2d4314c9a33c37f118d50c3dad23f436` and the complete candidate against `56621e10382b8abf5bc94bc7eb0b67396da8c168`. This implementer does not declare independent review PASS. The separate `e75b1c2` UI candidate remains unmerged; integrated review is still required before deployment. No merge/deploy or paid recovery is performed here. The live summary remains absent; the retained schema fix prevents one structural failure family but does not prove a cure for the historical unknown quotation/ID error.

@@ -16,7 +16,6 @@ type podcastSummaryResponse struct {
 	OutputBytes  int                    `json:"output_bytes"`
 	Reason       string                 `json:"reason"`
 	Citation     *learningCitationError `json:"citation,omitempty"`
-	Retention    string                 `json:"retention,omitempty"`
 }
 
 // One explicitly authorized bounded replacement plan. This is not a refund or

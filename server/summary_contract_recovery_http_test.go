@@ -135,8 +135,15 @@ func TestSummaryContractRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 			for _, row := range rows {
 				if row.ID == j.ID {
 					work := row.SummaryWork
-					if *calls != 1 || !work.Attempted || len(work.Steps) != 0 || len(work.Responses) != 1 || work.Responses[0].Stage != "leaf" || work.Responses[0].Reason != "citation" || work.Responses[0].Retention != "saved" || work.Responses[0].Citation == nil {
+					if *calls != 1 || !work.Attempted || len(work.Steps) != 0 || len(work.Responses) != 1 || work.Responses[0].Stage != "leaf" || work.Responses[0].Reason != "citation" || work.Responses[0].Citation == nil {
 						t.Fatal("incorrect completed response receipt")
+					}
+					expectedReason, expectedID := "quote_not_verbatim", 0
+					if mode == "wrong_segment" {
+						expectedReason, expectedID = "segment_id", 1847
+					}
+					if work.Responses[0].Citation.Reason != expectedReason || work.Responses[0].Citation.SegmentID != expectedID {
+						t.Fatal("lost exact typed citation branch")
 					}
 					if learningDigest(row.Segments) != source || learningDigest(work.Recovery.PreviousWork) != previous || learningDigest(work.Recovery.PreviousSummary) != oldSummary || !row.TranslationPending {
 						t.Fatal("lost prior evidence")
