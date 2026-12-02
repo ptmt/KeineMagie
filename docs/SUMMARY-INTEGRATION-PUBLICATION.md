@@ -1,5 +1,7 @@
 # Summary integration published — 2 December 2026
 
+**Follow-up candidate, not deployed:** the user's subsequent request to fix unusable retry is implemented in [repeatable explicit retry](SUMMARY-REPEATABLE-RETRY-HANDOFF.md). It replaces the lifetime one-replacement restriction with receipt-preserving, user-confirmed bounded attempts; separate post-push review and deployment remain required. The historical production facts below are unchanged. No new live paid attempt has been authorized or sent by the implementer.
+
 ## Delivered code, not a recovered summary
 
 Independent post-push review approved exact source `3a29391ffc8024e6d5021e33c0530e17fb3b2d02` against `56621e10382b8abf5bc94bc7eb0b67396da8c168`. The review inspected all 20 preserved backend/UI parent paths and fresh regressions. Its approval is code-quality/admission evidence, **not real-provider success**. This supersedes the pending-review/publication status in the integration handoff.

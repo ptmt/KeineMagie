@@ -204,8 +204,8 @@ func TestSummaryRecoveryCanceledUnknownAndInvalidDoNotReplay(t *testing.T) {
 			if w.Code != 200 {
 				t.Fatal("terminal idempotent replay must not claim new admission", w.Code)
 			}
-			if w = summaryRecoveryRequest(p, j, "GET", ""); strings.Contains(w.Body.String(), "recovery_token") {
-				t.Fatal("second recovery offered")
+			if w = summaryRecoveryRequest(p, j, "GET", ""); strings.Contains(w.Body.String(), "recovery_token") != (mode == "invalid") {
+				t.Fatal("only a completed invalid response may offer fresh explicit consent")
 			}
 			rows, _ := p.store.list(j.Owner)
 			for _, row := range rows {

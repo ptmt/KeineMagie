@@ -134,7 +134,7 @@ try:
    assert page.locator('#episode-summary-recover').count()==0,'new terminal receipt must supersede old eligibility'
    assert page.evaluate('messages.en.summaryStatusUnavailable') not in page.locator('#episode-summary').inner_text(),'superseded read cancellation must not replace fresh status'
    mount({'summary':{'state':'attention','error_code':'summary_invalid_output'}},{'noOffer':True})
-   assert page.locator('#episode-summary-recover').count()==0, 'consumed recovery must not offer another paid retry'
+   assert page.locator('#episode-summary-recover').count()==0, 'a denied recovery offer must not allow a paid retry'
    assert page.evaluate('messages.en.summaryInvalid') in page.locator('#episode-summary').inner_text()
    assert page.evaluate('messages.en.summaryRecoveryUnavailable') in page.locator('#episode-summary').inner_text()
    for language in ['en','de','ru','es','fr']:
@@ -224,6 +224,15 @@ try:
    page.wait_for_function("!document.querySelector('#episode-summary-recover').disabled")
    assert page.locator('#episode-tab-summary').evaluate('(button)=>document.activeElement===button'),'cancel must not steal deliberately moved focus'
    assert page.evaluate('posts()')==before
+   # A stale/rejected offer is not an unknown paid send. Fresh GET may offer
+   # another explicit attempt; the previous POST must not disable it forever.
+   mount(recovery,{'postError':{'status':409,'code':'summary_recovery_not_permitted'}})
+   before=page.evaluate('posts()')
+   page.once('dialog',lambda dialog:dialog.accept())
+   page.locator('#episode-summary-recover').click()
+   page.wait_for_function("!document.querySelector('#episode-summary-recover').disabled")
+   assert page.evaluate('posts()')==before+1,'refused admission must not auto-POST'
+   assert page.evaluate('config.offerReads')>=3,'refused stale consent needs a read-only refresh'
    assert not errors,errors
    # Exercise the real app's injected status renderer and counts-only library row.
    app_page=browser.new_page();app_errors=[];app_calls=[]
@@ -287,11 +296,11 @@ try:
     app_page.goto(ORIGIN+'/#podcasts')
     app_page.get_by_role('link',name='Synthetic live summary',exact=True).click()
     app_page.get_by_text(page.evaluate('(lang)=>messages[lang].summaryRecoveryUnavailable',language),exact=True).wait_for()
-    assert app_page.locator('#episode-summary-recover').count()==0,'full app must not offer consumed recovery'
+    assert app_page.locator('#episode-summary-recover').count()==0,'full app must respect a denied recovery offer'
     assert page.evaluate('(lang)=>messages[lang].summaryInvalid',language) in app_page.locator('#episode-summary').inner_text()
     if os.environ.get('SUMMARY_SCREENSHOT_DIR'):
      app_page.set_viewport_size({'width':390,'height':844})
-     app_page.screenshot(path=str(Path(os.environ['SUMMARY_SCREENSHOT_DIR'])/f'consumed-{engine}-{language}.png'),full_page=True)
+     app_page.screenshot(path=str(Path(os.environ['SUMMARY_SCREENSHOT_DIR'])/f'unavailable-{engine}-{language}.png'),full_page=True)
    assert not [c for c in app_calls if c[0]=='POST'],'full app load/navigation must never POST'
    assert not app_errors,app_errors
    app_page.close()

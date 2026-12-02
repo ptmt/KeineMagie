@@ -123,7 +123,7 @@ func TestSummaryRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 			}
 			p.process(context.Background(), claimed)
 			code, status := request("GET", "")
-			if code != 200 || status["error_code"] != "summary_invalid_output" || status["state"] != "attention" || status["recovery_token"] != nil || status["result"] != nil {
+			if code != 200 || status["error_code"] != "summary_invalid_output" || status["state"] != "attention" || status["recovery_token"] == nil || status["recovery_token"] == offer["recovery_token"] || status["result"] != nil {
 				t.Fatal("rejection public shape")
 			}
 			rows, err := p.store.list(j.Owner)

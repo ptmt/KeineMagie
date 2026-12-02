@@ -296,8 +296,12 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 			}
 			// Idempotency survives terminal failure, cancellation and restart. An
 			// old consent receipt never admits a second replacement attempt.
-			if in.RecoveryToken != "" && j.SummaryWork != nil && j.SummaryWork.Recovery != nil && in.RecoveryToken == j.SummaryWork.Recovery.Token {
-				return nil
+			if in.RecoveryToken != "" {
+				for work := j.SummaryWork; work != nil && work.Recovery != nil; work = work.Recovery.PreviousWork {
+					if in.RecoveryToken == work.Recovery.Token {
+						return nil
+					}
+				}
 			}
 			recovery := false
 			if in.RecoveryToken != "" || in.AcceptAdditionalUsage {

@@ -178,7 +178,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
         const [feeds,jobs] = await Promise.all([request('/v1/podcasts/subscriptions'), request('/v1/podcasts')]);
         if (run !== epoch) return;
         if (!Array.isArray(feeds.items) || !Array.isArray(jobs.items)) throw new Error('Invalid library');
-        state.feeds = feeds.items; state.jobs = jobs.items.map(job=>{const prior=state.jobs.find(j=>j.id===job.id);return prior?.segments&&!job.segments?{...prior,...job}:job;});
+        state.feeds = feeds.items; state.jobs = jobs.items.map(job=>{const prior=state.jobs.find(j=>j.id===job.id);return prior?.segments&&!job.segments?{...prior,...job,segments:prior.segments}:job;});
         if(state.route.kind==='job'&&!state.jobs.some(j=>j.id===state.route.id)){const detailJob=detailCache.get(state.route.id);if(detailJob)state.jobs.push(detailJob);} state.worker = jobs.worker_available === true; state.phase = 'loaded';
         state.limits = jobs.limits || null;
       } catch (error) { if (run === epoch) { state.error = podcastError(error); if (state.phase !== 'loaded') state.phase = 'error'; } }

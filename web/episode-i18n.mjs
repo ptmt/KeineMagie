@@ -50,11 +50,11 @@ for(const [language,values] of Object.entries({
  fr:['Création du résumé arrêtée. Transcription conservée.','Un autre épisode enregistré contient déjà cette transcription. Ouvrez-le dans Podcasts pour créer ou continuer son résumé.']
 }))Object.assign(episodeMessages[language],{summaryStopped:values[0],summaryExistingEpisode:values[1]});
 for(const [language,values] of Object.entries({
- en:['Try summary again…','The previous response failed validation. Authorize one new summary-only plan (up to 12 additional model requests within your existing allowance)? Saved translations and the previous attempt will be retained. No automatic retry after another invalid or unknown response.'],
- de:['Zusammenfassung erneut versuchen…','Die vorige Antwort hat die Prüfung nicht bestanden. Einen neuen Plan nur für die Zusammenfassung erlauben (bis zu 12 zusätzliche Modellanfragen innerhalb deines bestehenden Limits)? Übersetzungen und der vorige Versuch bleiben erhalten. Keine automatische Wiederholung bei erneut ungültiger oder unbestätigter Antwort.'],
- ru:['Повторить создание…','Предыдущий ответ не прошёл проверку. Разрешить один новый план только для краткого содержания (до 12 дополнительных запросов к модели в пределах текущего лимита)? Переводы и запись предыдущей попытки сохранятся. При повторном неверном ответе или неизвестном результате автоматического повтора не будет.'],
- es:['Reintentar resumen…','La respuesta anterior no superó la validación. ¿Autorizar un nuevo plan solo de resumen (hasta 12 solicitudes adicionales al modelo dentro de tu límite actual)? Se conservarán las traducciones y el intento anterior. No habrá reintento automático tras otra respuesta inválida o no confirmada.'],
- fr:['Réessayer le résumé…','La réponse précédente n’a pas passé la validation. Autoriser un nouveau plan limité au résumé (jusqu’à 12 requêtes supplémentaires au modèle dans votre quota actuel) ? Les traductions et la tentative précédente seront conservées. Aucune répétition automatique après une autre réponse invalide ou non confirmée.']
+ en:['Try summary again','Try creating the summary again? This may incur additional cost: up to 12 model requests within your current limits. Translations and previous attempts stay saved. Another failed attempt will not retry automatically.'],
+ de:['Zusammenfassung erneut versuchen','Zusammenfassung erneut erstellen? Dabei können zusätzliche Kosten entstehen: bis zu 12 Modellanfragen innerhalb deiner aktuellen Limits. Übersetzungen und vorige Versuche bleiben gespeichert. Keine automatische Wiederholung nach einem weiteren Fehler.'],
+ ru:['Повторить создание','Повторить создание краткого содержания? Это может потребовать дополнительных расходов: до 12 запросов к модели в пределах текущих лимитов. Переводы и записи прошлых попыток сохранятся. При новой ошибке автоматического повтора не будет.'],
+ es:['Reintentar resumen','¿Volver a crear el resumen? Puede suponer un coste adicional: hasta 12 solicitudes al modelo dentro de tus límites actuales. Las traducciones y los intentos anteriores se conservan. Otro fallo no iniciará un reintento automático.'],
+ fr:['Réessayer le résumé','Réessayer de créer le résumé ? Cela peut entraîner un coût supplémentaire : jusqu’à 12 requêtes au modèle dans vos limites actuelles. Les traductions et les tentatives précédentes restent enregistrées. Aucun nouvel essai automatique après un autre échec.']
 }))Object.assign(episodeMessages[language],{summaryRecover:values[0],summaryRecoveryConsent:values[1]});
 for(const [language,values] of Object.entries({
  en:['The model response failed automatic format or citation checks. The transcript and translations are saved.','Another attempt is unavailable. This needs technical investigation, not a check from you.','Could not read the summary retry status. No request was sent.','Refresh status'],
@@ -63,5 +63,20 @@ for(const [language,values] of Object.entries({
  es:['La respuesta del modelo no superó las comprobaciones automáticas de formato o citas. La transcripción y las traducciones están guardadas.','No hay otro intento disponible. Hace falta un diagnóstico técnico, no una revisión por tu parte.','No se pudo consultar el estado del reintento. No se envió ninguna solicitud al modelo.','Actualizar estado'],
  fr:['La réponse du modèle n’a pas passé les contrôles automatiques du format ou des citations. La transcription et les traductions sont enregistrées.','Aucune nouvelle tentative n’est disponible. Un diagnostic technique est nécessaire, pas une vérification de votre part.','Impossible de lire l’état de la nouvelle tentative. Aucune requête au modèle n’a été envoyée.','Actualiser l’état']
 }))Object.assign(episodeMessages[language],Object.fromEntries(['summaryInvalid','summaryRecoveryUnavailable','summaryStatusUnavailable','summaryRefreshStatus'].map((key,index)=>[key,values[index]])));
+for(const [language,value] of Object.entries({
+ en:'The retry status changed. No new attempt started. Use the available action to try again.',
+ de:'Der Wiederholungsstatus hat sich geändert. Kein neuer Versuch gestartet. Nutze die verfügbare Aktion für einen neuen Versuch.',
+ ru:'Статус повтора изменился. Новая попытка не началась. Если кнопка доступна, можно повторить создание.',
+ es:'El estado del reintento cambió. No se inició otro intento. Usa la acción disponible para reintentarlo.',
+ fr:'L’état de la tentative a changé. Aucun nouvel essai lancé. Utilisez l’action disponible pour réessayer.'
+}))episodeMessages[language].summaryOfferChanged=value;
+for(const [language,value] of Object.entries({
+ en:'The previous request’s outcome could not be confirmed. Retry is blocked to avoid duplicate charges. Your transcript is saved. Contact support to check that attempt.',
+ de:'Das Ergebnis der vorigen Anfrage konnte nicht bestätigt werden. Zum Schutz vor doppelten Kosten ist die Wiederholung gesperrt. Dein Transkript ist gespeichert. Bitte den Support kontaktieren, um den Versuch zu prüfen.',
+ ru:'Результат прошлого запроса не подтверждён. Повтор заблокирован, чтобы избежать двойных расходов. Расшифровка сохранена. Обратитесь в поддержку для проверки той попытки.',
+ es:'No se pudo confirmar el resultado de la solicitud anterior. El reintento está bloqueado para evitar cargos duplicados. La transcripción está guardada. Contacta con soporte para revisar ese intento.',
+ fr:'Le résultat de la requête précédente n’a pas pu être confirmé. Le nouvel essai est bloqué pour éviter une double facturation. La transcription est enregistrée. Contactez l’assistance pour vérifier cette tentative.'
+}))episodeMessages[language].summaryOutcomeUnknown=value;
+for(const [language,value] of Object.entries({en:'Transcript and translation ready',de:'Transkript und Übersetzung fertig',ru:'Расшифровка и перевод готовы',es:'Transcripción y traducción listas',fr:'Transcription et traduction prêtes'}))episodeMessages[language].transcriptReady=value;
 export function episodeText(key) { const language=getInterfaceLanguage();return episodeMessages[language]?.[key] || episodeMessages.de[key] || key; }
 export function relocalizeEpisodeMessage(value){for(const messages of Object.values(episodeMessages)){const key=Object.keys(messages).find(key=>messages[key]===value);if(key)return episodeText(key);}return value;}

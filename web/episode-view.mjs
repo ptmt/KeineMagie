@@ -118,8 +118,13 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    recoveryAvailable=false;job={...job,summary:{...job.summary,...saved},state:saved.job_state||(['pending','generating'].includes(saved.state)?'queued':job.state)};draw();
   }catch(e){
    if(epoch!==run||job?.id!==id||e.name==='AbortError')return;
+   if(recovery&&e.status===409&&e.code==='summary_recovery_not_permitted'){
+    // Refused admission is not an ambiguous paid send. Refresh eligibility,
+    // but require a new click and confirmation before using the fresh offer.
+    summaryCreateError='summaryOfferChanged';summaryCreateBlocked=false;await load();return;
+   }
    const key=summaryCreateFailureKey(e);summaryCreateError=key;
-   summaryCreateBlocked=['summaryAttention','summaryCreateUnknown','summaryInvalid','summaryRecoveryUnavailable'].includes(key);draw();return;
+   summaryCreateBlocked=['summaryAttention','summaryOutcomeUnknown','summaryCreateUnknown','summaryInvalid','summaryRecoveryUnavailable'].includes(key);draw();return;
   }
   // Admission has succeeded. A refresh failure cannot turn it into a POST error.
   try{await refresh();}catch{/* Keep the admitted local state until the next library refresh. */}
@@ -155,7 +160,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
  function draw(){if(!host||!job||!owner)return;const epoch=run,live=host;citationIndex=0;host=node('article');host.className='episode-reader';
   const breadcrumb=node('nav',undefined,'episode-breadcrumb');breadcrumb.setAttribute('aria-label',t('podcasts'));const back=node('a',t('podcasts'));back.href='#podcasts';breadcrumb.append(back);
   if(feed){const f=node('a',feed.title);f.href=`#podcasts/feed/${encodeURIComponent(feed.id)}`;breadcrumb.append(node('span','/'),f);}host.append(breadcrumb);
-  const header=node('header',undefined,'episode-header');if(feed?.artwork_url){const img=node('img');img.src=`/v1/podcasts/subscriptions/${encodeURIComponent(feed.id)}/artwork`;img.alt='';img.width=80;img.height=80;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();header.append(img);}const heading=node('div');heading.append(node('p',feed?.title||`${job.source_language} → ${job.target_language}`,'muted'),node('h2',job.title||t('episode')));const stopped=summaryAdmissionStopped(job);const status=stopped?node('p',t('summaryStopped'),'podcast-progress'):statusRenderer?statusRenderer(job):node('p',t(job.state),'podcast-progress');status.setAttribute('role','status');heading.append(status);if(job.error&&!statusRenderer&&!stopped)heading.append(node('p',job.error,'error-text'));header.append(heading);host.append(header);
+  const header=node('header',undefined,'episode-header');if(feed?.artwork_url){const img=node('img');img.src=`/v1/podcasts/subscriptions/${encodeURIComponent(feed.id)}/artwork`;img.alt='';img.width=80;img.height=80;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();header.append(img);}const heading=node('div');heading.append(node('p',feed?.title||`${job.source_language} → ${job.target_language}`,'muted'),node('h2',job.title||t('episode')));const stopped=summaryAdmissionStopped(job);const status=stopped?node('p',t('summaryStopped'),'podcast-progress'):job.state==='completed'&&job.summary?.state!=='completed'&&job.segments?.length&&job.segments.every(s=>s.translation?.trim())?node('p',t('transcriptReady'),'podcast-progress'):statusRenderer?statusRenderer(job):node('p',t(job.state),'podcast-progress');status.setAttribute('role','status');heading.append(status);if(job.error&&!statusRenderer&&!stopped)heading.append(node('p',job.error,'error-text'));header.append(heading);host.append(header);
   const actions=node('div',undefined,'podcast-actions');controls?.(job,actions);host.append(actions);
   const stats=transcriptStats(job),facts=node('p',`${t('recognized')}: ${stats.recognized} · ${t('translated')}: ${stats.translated}${stats.pending?` · ${t('pending')}: ${stats.pending}`:''}`,'muted episode-facts');host.append(facts);
   const nav=node('div',undefined,'episode-nav');nav.setAttribute('role','tablist');nav.setAttribute('aria-label',t('episode'));for(const key of sectionKeys){const tab=node('button',t(key==='vocabulary'?'navVocabulary':key));tab.type='button';tab.id=`episode-tab-${key}`;tab.dataset.section=key;tab.setAttribute('role','tab');tab.setAttribute('aria-controls',`episode-${key}`);tab.setAttribute('aria-selected',String(key===currentSection));tab.tabIndex=key===currentSection?0:-1;tab.onclick=()=>{if(epoch===run&&owner)jump(key);};nav.append(tab);}host.append(nav);

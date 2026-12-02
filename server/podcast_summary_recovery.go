@@ -33,8 +33,17 @@ type podcastSummaryRecovery struct {
 // The legacy invalid-output code is written only after a completed transport
 // response. Unknown/missing outcomes and any historical twin stay fail-closed.
 func podcastSummaryRecoveryToken(d podcastData, j podcastJob) string {
-	if j.State != "completed" || j.Summary == nil || j.Summary.State != "attention" || j.Summary.ErrorCode != "summary_invalid_output" || j.SummaryWork == nil || !j.SummaryWork.Attempted || j.SummaryWork.Recovery != nil || j.Summary.TranscriptHash != podcastTranscriptHash(j) || !podcastSummaryCheckpointReady(j) {
+	if j.State != "completed" || j.Summary == nil || j.Summary.State != "attention" || j.Summary.ErrorCode != "summary_invalid_output" || j.SummaryWork == nil || !j.SummaryWork.Attempted || j.Summary.TranscriptHash != podcastTranscriptHash(j) || !podcastSummaryCheckpointReady(j) {
 		return ""
+	}
+	// Each consent creates one new bounded attempt, never a lifetime reset.
+	// Keep the full immutable chain; any missing/unknown historical outcome
+	// remains a permanent fence, even if the latest work says invalid output.
+	for work := j.SummaryWork; work.Recovery != nil; work = work.Recovery.PreviousWork {
+		receipt := work.Recovery
+		if receipt.Token == "" || receipt.AcceptedAt.IsZero() || receipt.MaxSteps != 12 || receipt.TranscriptHash != j.Summary.TranscriptHash || receipt.PreviousWork == nil || !receipt.PreviousWork.Attempted || receipt.PreviousSummary.State != "attention" || receipt.PreviousSummary.ErrorCode != "summary_invalid_output" || receipt.PreviousSummary.TranscriptHash != j.Summary.TranscriptHash {
+			return ""
+		}
 	}
 	for _, other := range d.Jobs {
 		if other.ID != j.ID && podcastSameEpisode(storedPodcast(other), j) && ((other.SummaryWork != nil && other.SummaryWork.Attempted) || (other.Summary != nil && (other.Summary.ErrorCode == "summary_outcome_unknown" || other.Summary.ErrorCode == "summary_invalid_output")) || other.State == "completed" || podcastActive(other.State)) {
