@@ -143,7 +143,7 @@ export function latestPodcastEpisodes(feed) {
 // Owner-scoped in-memory library. No credentials, URLs or transcripts are persisted.
 export function createPodcasts({api, changed = () => {}, unauthorized = () => {}, visible = () => true, schedule = setTimeout, unschedule = clearTimeout} = {}) {
   const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', refreshError:'', refreshing:false, pending:new Set(), route:{kind:'library'}};
-  let session = null, epoch = 0, active = false, timer = null, rounds = 0, loading = null, refreshFlight = null;
+  let session = null, epoch = 0, readVersion = 0, active = false, timer = null, rounds = 0, loading = null, refreshFlight = null;
   const controllers = new Set();
   function stop() { unschedule(timer); timer = null; }
   function emit() { changed(state); }
@@ -171,20 +171,28 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   async function load() {
     if (!session?.user?.id) return;
     if (loading) return loading;
-    const run = epoch;
+    const run = epoch, version = readVersion;
     state.phase = state.phase === 'loaded' ? 'loaded' : 'loading'; state.error = ''; emit();
     const task = (async () => {
       try {
         const [feeds,jobs] = await Promise.all([request('/v1/podcasts/subscriptions'), request('/v1/podcasts')]);
-        if (run !== epoch) return;
+        if (run !== epoch || version !== readVersion) return;
         if (!Array.isArray(feeds.items) || !Array.isArray(jobs.items)) throw new Error('Invalid library');
         state.feeds = feeds.items; state.jobs = jobs.items.map(job=>{const prior=state.jobs.find(j=>j.id===job.id);return prior?.segments&&!job.segments?{...prior,...job,segments:prior.segments}:job;});
         if(state.route.kind==='job'&&!state.jobs.some(j=>j.id===state.route.id)){const detailJob=detailCache.get(state.route.id);if(detailJob)state.jobs.push(detailJob);} state.worker = jobs.worker_available === true; state.phase = 'loaded';
         state.limits = jobs.limits || null;
-      } catch (error) { if (run === epoch) { state.error = podcastError(error); if (state.phase !== 'loaded') state.phase = 'error'; } }
-      finally { if (run === epoch) { loading = null; emit(); poll(); } }
+      } catch (error) { if (run === epoch && version === readVersion) { state.error = podcastError(error); if (state.phase !== 'loaded') state.phase = 'error'; } }
+      finally { if (run === epoch) { loading = null; if (version === readVersion) { emit(); poll(); } } }
     })();
     loading = task; return task;
+  }
+  async function reconcile() {
+    // Admission may finish while a pre-admission snapshot is still in flight.
+    // Fence that snapshot, then read again; joining it is not reconciliation.
+    const run = epoch;
+    readVersion++;
+    if (loading) await loading;
+    if (run === epoch) await load();
   }
   function refreshAll(id) {
     if (refreshFlight) return refreshFlight;
@@ -254,7 +262,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   async function detail(id) {
     const value = await request(`/v1/podcasts/${apiID(id)}`); detailCache.set(id,value); saveJob(value); emit(); return value;
   }
-  return {state, identity, activate, pause, load, refreshAll, preparation, directJobs, prepare, detail,
+  return {state, identity, activate, pause, load, reconcile, refreshAll, preparation, directJobs, prepare, detail,
     importURL(url,source_language='de') { return mutation(`${session?.user?.id}:import:${url}`, '/v1/podcasts', {method:'POST',body:{url,source_language}}, saveJob); },
     subscribe(url) { return mutation(`${session?.user?.id}:subscribe`, '/v1/podcasts/subscriptions', {method:'POST',body:{url}}, value => value); },
     refresh(id) { return mutation(`${session?.user?.id}:refresh:${id}`, `/v1/podcasts/subscriptions/${apiID(id)}/refresh`, {method:'POST',body:{}}); },

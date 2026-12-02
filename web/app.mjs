@@ -791,7 +791,7 @@ function mountPodcasts({api, account, unauthorized}) {
   const library=createPodcasts({api,changed:render,unauthorized,visible:()=>!document.hidden});
   let episodeView=null, episodeFlight=null;
   async function ensureEpisode() {
-    if (!episodeFlight) episodeFlight=import('./episode-view.mjs').then(({createEpisodeView})=>{episodeView=createEpisodeView({api,unauthorized,openProfile:account,refresh:()=>library.load()});episodeView.identity(session);return episodeView;});
+    if (!episodeFlight) episodeFlight=import('./episode-view.mjs').then(({createEpisodeView})=>{episodeView=createEpisodeView({api,unauthorized,openProfile:account,refresh:()=>library.reconcile()});episodeView.identity(session);return episodeView;});
     return episodeFlight;
   }
   let renderSignature='', reader=null;

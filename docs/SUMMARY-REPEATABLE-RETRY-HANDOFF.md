@@ -55,6 +55,30 @@ SUMMARY_REPEATABLE_EVIDENCE="$PRIVATE_EVIDENCE_DIR" \
 # Optional pure audit: set SUMMARY_AUDIT_SNAPSHOT privately, never to a live writable store.
 ```
 
+## Post-review stale-library correction
+
+Independent review of `f5ff0c9b5be86ee9eab4406e53d22e8f22e52b93` found a P2 ordering defect: the reader's post-admission `load()` joined a pre-admission library GET. Its old terminal row stopped polling and hid the next real retry offer. That candidate was **not approved**.
+
+The correction is limited to product code in `web/core.mjs` and `web/app.mjs`: the reader now calls read-only `reconcile()`, which increments a read version, discards obsolete library results/errors, drains the previous single flight, then performs an owner-epoch-checked fresh GET. Concurrent reconciliation callers share the fresh load. There are no new POSTs, sleeps, polling intervals, or changes to the existing 120-round polling bound, transcript merge, backend, consent or accounting. A late completion after owner switch/signout cannot publish or start a new owner's read.
+
+Correction evidence: `/Users/tinyserve/Projects/KeineMagie-summary-repeatable-receipts/stale-library-fix/`.
+
+- Independently supplied delayed-list probe reproduced the exact dead end **RED in Chromium and WebKit** against the real synthetic Go fixture, with one admission POST and a fresh backend offer but no enabled UI retry. The committed delayed mode also failed before the production fix, waiting for the missing Retry.
+- `SUMMARY_DELAY_LIBRARY=1` runs the committed full-app regression in both engines: holds each pre-admission list response, confirms exactly once, observes working, releases the old snapshot, and runs the synthetic worker. Known invalid output exposes fresh Retry; the next distinct confirmation persists the 12-step synthetic success. Both terminal transitions work without reload and the saved result survives reload. Explicit event/DOM barriers and 12-second terminal waits replace arbitrary delay sleeps. Seven list reads per engine; two admissions total (one per confirmation), 13 synthetic summary dispatches, zero translations/external requests/page errors, 1848 records hash-preserved and original consumed work unchanged.
+- Delayed mode additionally asserts loaded transcript row count, exact reader-tab focus identity and scroll position across both transitions. Normal full-app mode and the existing five-locale/two-engine stale-view/cancel/GET-only browser suite also pass.
+- Five new Node regressions cover obsolete success/error snapshots, coalesced reconciliation, null-redacted transcript retention, authoritative empty arrays, and late owner/signout completion with no hidden read. Full Node suite: **278 pass, 1 existing skip, 0 failures**.
+- All **314 reviewed server file hashes** match the independent review manifest exactly, and the complete server tree is unchanged. Reuse its **1093 pass / 30 skip** Go race-suite, vet, financial and operator evidence; no redundant full Go run. The actual Go browser fixture was rerun for normal and delayed cases. Original checkout HEAD/status and all **655** recorded hashes remain exact.
+
+Reproduce the correction from this worktree (with Playwright installed):
+
+```sh
+(cd web && node --test tests/*.test.mjs)
+SUMMARY_DELAY_LIBRARY=1 SUMMARY_REPEATABLE_EVIDENCE="$PRIVATE_EVIDENCE_DIR" \
+  /Users/tinyserve/.hermes/cache/scratch/km-session-venv/bin/python web/tests/summary_repeatable_browser.py
+```
+
+This remains implementer evidence, **not approval**. Parent must request a new independent post-push review of the exact corrected remote SHA. No deployment or real paid call was performed.
+
 ## Required post-push review and release handoff
 
 1. Parent dispatches a **separate independent reviewer** for the exact remote-verified candidate SHA against the base above. Inspect history/replay atomicity, unknown/twin/source fences, unchanged 12-step/account budgets, stale-offer/focus/owner races and read-only full-app polling. Review all new tests including the actual-shape optional audit. Do not equate this implementer's results with approval.
