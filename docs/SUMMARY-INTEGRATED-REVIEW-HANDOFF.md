@@ -1,4 +1,6 @@
-# Summary integration — separate post-push review required
+# Summary integration — historical review handoff
+
+**Closed 2 December 2026:** independent post-push review APPROVED exact `3a29391`; hosted CI and normal positive-ACK production deployment completed. See [publication and remaining recovery decision](SUMMARY-INTEGRATION-PUBLICATION.md). Historical pending gates below are superseded; actual summary is still not recovered.
 
 Date: 2026-12-02. Owner: `deleg_5d24dc4c/task-0`. Worktree: `/Users/tinyserve/Projects/KeineMagie-summary-integrated`, branch `candidate/summary-integrated`.
 
