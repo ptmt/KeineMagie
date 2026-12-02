@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// The live receipt proves leaf/citation rejection, not which citation failed.
+// Legacy free-form responses are rejected by the new evidence-only contract.
 // Exercise both possible checks without inventing the discarded provider text.
 func TestSummaryRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 	for _, mode := range []string{"wrong_quote", "wrong_segment"} {
@@ -56,7 +56,7 @@ func TestSummaryRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				*calls++
 				var body map[string]any
-				if json.NewDecoder(r.Body).Decode(&body) != nil || body["instructions"] != podcastSummaryInstructions {
+				if json.NewDecoder(r.Body).Decode(&body) != nil || body["instructions"] != summaryEvidenceInstructions {
 					t.Error("not summary-only")
 				}
 				text := summarySyntheticText(0)
@@ -133,7 +133,7 @@ func TestSummaryRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 			for _, row := range rows {
 				if row.ID == j.ID {
 					work := row.SummaryWork
-					if *calls != 1 || !work.Attempted || len(work.Steps) != 0 || len(work.Responses) != 1 || work.Responses[0].Stage != "leaf" || work.Responses[0].Reason != "citation" {
+					if *calls != 1 || !work.Attempted || len(work.Steps) != 0 || len(work.Responses) != 1 || work.Responses[0].Stage != "leaf" || work.Responses[0].Reason != "schema" {
 						t.Fatal("incorrect completed response receipt")
 					}
 					if learningDigest(row.Segments) != source || learningDigest(work.Recovery.PreviousWork) != previous || learningDigest(work.Recovery.PreviousSummary) != oldSummary || !row.TranslationPending {

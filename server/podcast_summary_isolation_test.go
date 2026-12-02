@@ -115,22 +115,7 @@ func TestSummaryLegacyCompletedTranslationIsolation(t *testing.T) {
 				if !strings.Contains(wire.Instructions, "summary only") {
 					t.Fatal("translation resend")
 				}
-				var input struct {
-					Segments []podcastTranslationItem `json:"segments"`
-					Children []learningResult         `json:"child_summaries"`
-				}
-				if err := json.Unmarshal([]byte(wire.Input[0].Content), &input); err != nil {
-					t.Fatal(err)
-				}
-				c := learningCitation{Quote: "lernen gemeinsam"}
-				if len(input.Segments) > 0 {
-					c.SegmentID = input.Segments[0].ID
-				} else {
-					c = input.Children[0].Narrative[0].Citations[0]
-				}
-				citation := map[string]any{"segment_id": c.SegmentID, "quote": c.Quote}
-				point := map[string]any{"text": "Учимся вместе.", "citations": []any{citation}}
-				text, _ := json.Marshal(map[string]any{"narrative": []any{point}, "topics": []any{map[string]any{"title": "Учёба", "key_points": []any{point}}}, "recommendations": []any{}})
+				text := summarySyntheticForContent(t, wire.Input[0].Content)
 				body, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"status": "completed", "output": []any{map[string]any{"type": "message", "content": []any{map[string]any{"type": "output_text", "text": string(text)}}}}}})
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("data: " + string(body) + "\n\n"))}, nil
 			})

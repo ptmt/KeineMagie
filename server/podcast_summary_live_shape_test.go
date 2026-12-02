@@ -96,7 +96,7 @@ func TestSummaryInvalidFirstResponseLiveStoredShape(t *testing.T) {
 							Digest string `json:"output_digest"`
 						} `json:"responses"`
 					}
-					if json.Unmarshal(encoded, &private) != nil || len(private.Responses) != 1 || private.Responses[0].Reason != kind || private.Responses[0].Stage != "leaf" || private.Responses[0].Digest == "" {
+					if json.Unmarshal(encoded, &private) != nil || len(private.Responses) != 1 || private.Responses[0].Reason != "schema" || private.Responses[0].Stage != "leaf" || private.Responses[0].Digest == "" {
 						t.Fatal("missing typed private completed-response evidence")
 					}
 					if row.State != "completed" || !row.TranslationPending || row.ResumePending || row.SummaryWork == nil || !row.SummaryWork.Only || !row.SummaryWork.Attempted || len(row.SummaryWork.Steps) != 0 || !podcastSummaryCheckpointReady(row) || row.Summary.TranscriptHash != podcastTranscriptHash(row) {

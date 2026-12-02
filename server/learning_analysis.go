@@ -18,10 +18,11 @@ import (
 )
 
 type learningCitation struct {
-	SegmentID int     `json:"segment_id"`
-	Quote     string  `json:"quote"`
-	Start     float64 `json:"start"`
-	End       float64 `json:"end"`
+	EvidenceID string  `json:"evidence_id,omitempty"`
+	SegmentID  int     `json:"segment_id"`
+	Quote      string  `json:"quote"`
+	Start      float64 `json:"start"`
+	End        float64 `json:"end"`
 }
 type learningPoint struct {
 	Text      string             `json:"text"`
@@ -356,6 +357,22 @@ func (p *providerService) learningGenerate(ctx context.Context, token, model str
 		}
 		payload["instructions"] = podcastSummaryInstructions
 		schema, err := summarySourceSchema(content)
+		var contract struct {
+			Contract    string            `json:"contract"`
+			ContextHash string            `json:"context_hash"`
+			Evidence    []summaryEvidence `json:"evidence"`
+		}
+		if e = json.Unmarshal(content, &contract); e != nil {
+			return "", e
+		}
+		if contract.Contract != "" {
+			if contract.Contract != summaryEvidenceVersion || len(contract.ContextHash) != 64 || len(contract.Evidence) == 0 || len(contract.Evidence) > 1000 {
+				return "", errors.New("invalid summary evidence contract")
+			}
+			schema = summaryEvidenceSchema(contract.ContextHash, contract.Evidence, true)
+			err = nil
+			payload["instructions"] = summaryEvidenceInstructions
+		}
 		if err != nil {
 			return "", err
 		}

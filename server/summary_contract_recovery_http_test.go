@@ -11,10 +11,9 @@ import (
 	"time"
 )
 
-// The live receipt proves leaf/citation rejection, not which citation failed.
-// Exercise both possible checks without inventing the discarded provider text.
-// Wrong-quote is schema-conforming; wrong-segment deliberately violates the NEW
-// enum as a defense-in-depth test (the old wire schema permitted that ID).
+// Legacy free-form responses are rejected by the new evidence-only contract.
+// Neither a legacy wrong quote nor a legacy wrong ID may bypass selection-only
+// decoding. Exact legacy quote/ID diagnostic branches remain covered separately.
 func TestSummaryContractRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 	for _, mode := range []string{"wrong_quote", "wrong_segment"} {
 		t.Run(mode, func(t *testing.T) {
@@ -58,7 +57,7 @@ func TestSummaryContractRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 			provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				*calls++
 				var body map[string]any
-				if json.NewDecoder(r.Body).Decode(&body) != nil || body["instructions"] != podcastSummaryInstructions {
+				if json.NewDecoder(r.Body).Decode(&body) != nil || body["instructions"] != summaryEvidenceInstructions {
 					t.Error("not summary-only")
 				}
 				text := summarySyntheticText(0)
@@ -135,16 +134,10 @@ func TestSummaryContractRecoveryCitationRejectionHTTPPipeline(t *testing.T) {
 			for _, row := range rows {
 				if row.ID == j.ID {
 					work := row.SummaryWork
-					if *calls != 1 || !work.Attempted || len(work.Steps) != 0 || len(work.Responses) != 1 || work.Responses[0].Stage != "leaf" || work.Responses[0].Reason != "citation" || work.Responses[0].Citation == nil {
+					if *calls != 1 || !work.Attempted || len(work.Steps) != 0 || len(work.Responses) != 1 || work.Responses[0].Stage != "leaf" || work.Responses[0].Reason != "schema" || work.Responses[0].Citation != nil {
 						t.Fatal("incorrect completed response receipt")
 					}
-					expectedReason, expectedID := "quote_not_verbatim", 0
-					if mode == "wrong_segment" {
-						expectedReason, expectedID = "segment_id", 1847
-					}
-					if work.Responses[0].Citation.Reason != expectedReason || work.Responses[0].Citation.SegmentID != expectedID {
-						t.Fatal("lost exact typed citation branch")
-					}
+					// Old free-form quote/segment payloads must not bypass the new schema.
 					if learningDigest(row.Segments) != source || learningDigest(work.Recovery.PreviousWork) != previous || learningDigest(work.Recovery.PreviousSummary) != oldSummary || !row.TranslationPending {
 						t.Fatal("lost prior evidence")
 					}

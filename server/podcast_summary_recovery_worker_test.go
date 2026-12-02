@@ -85,20 +85,8 @@ func TestSummaryRecoveryTwelveStepPlanAndMatchingCheckpoint(t *testing.T) {
 				if json.NewDecoder(r.Body).Decode(&req) != nil || !strings.Contains(req.Instructions, "summary only") {
 					t.Fatal("non-summary dispatch")
 				}
-				var input struct {
-					Segments []podcastTranslationItem `json:"segments"`
-					Children []learningResult         `json:"child_summaries"`
-				}
-				if json.Unmarshal([]byte(req.Input[0].Content), &input) != nil {
-					t.Fatal("invalid input")
-				}
-				id := 0
-				if len(input.Segments) > 0 {
-					id = input.Segments[0].ID
-				} else {
-					id = input.Children[0].Narrative[0].Citations[0].SegmentID
-				}
-				b, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"status": "completed", "output": []any{map[string]any{"type": "message", "content": []any{map[string]any{"type": "output_text", "text": summarySyntheticText(id)}}}}}})
+				text := summarySyntheticForContent(t, req.Input[0].Content)
+				b, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"status": "completed", "output": []any{map[string]any{"type": "message", "content": []any{map[string]any{"type": "output_text", "text": text}}}}}})
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("data: " + string(b) + "\n\n"))}, nil
 			})
 			body := summaryRecoveryBody(t, p, j)

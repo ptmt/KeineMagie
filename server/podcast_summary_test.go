@@ -37,6 +37,9 @@ func summaryWorkerFixture(t *testing.T) (*podcastService, podcastJob, *int) {
 			t.Error("not a concise original-phrase summary prompt")
 		}
 		result := `{"narrative":[{"text":"Учимся вместе (lernen gemeinsam).","citations":[{"segment_id":0,"quote":"lernen gemeinsam"}]}],"topics":[{"title":"Учёба","key_points":[{"text":"Совместное обучение.","citations":[{"segment_id":0,"quote":"lernen gemeinsam"}]}]}],"recommendations":[]}`
+		if instructions == summaryEvidenceInstructions {
+			result = summarySyntheticForContent(t, req["input"].([]any)[0].(map[string]any)["content"].(string))
+		}
 		b, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"status": "completed", "output": []any{map[string]any{"type": "message", "content": []any{map[string]any{"type": "output_text", "text": result}}}}}})
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("data: " + string(b) + "\n\n")), Header: http.Header{}}, nil
 	})}

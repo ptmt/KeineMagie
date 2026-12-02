@@ -35,27 +35,13 @@ func TestSummaryRepeatableBrowserFixture(t *testing.T) {
 				Content string `json:"content"`
 			} `json:"input"`
 		}
-		if json.NewDecoder(r.Body).Decode(&req) != nil || req.Instructions != podcastSummaryInstructions {
+		if json.NewDecoder(r.Body).Decode(&req) != nil || req.Instructions != summaryEvidenceInstructions {
 			t.Error("non-summary dispatch")
 			return nil, io.ErrUnexpectedEOF
 		}
-		var input struct {
-			Segments []podcastTranslationItem `json:"segments"`
-			Children []learningResult         `json:"child_summaries"`
-		}
-		if len(req.Input) != 1 || json.Unmarshal([]byte(req.Input[0].Content), &input) != nil {
-			t.Error("bad input")
-			return nil, io.ErrUnexpectedEOF
-		}
-		id := 0
-		if len(input.Segments) > 0 {
-			id = input.Segments[0].ID
-		} else {
-			id = input.Children[0].Narrative[0].Citations[0].SegmentID
-		}
-		text := summarySyntheticText(id)
+		text := summarySyntheticForContent(t, req.Input[0].Content)
 		if *calls == 1 {
-			text = strings.ReplaceAll(text, "lernen gemeinsam", "not present in source")
+			text = strings.ReplaceAll(text, `"evidence_id":"`, `"evidence_id":"invalid-`)
 		}
 		b, _ := json.Marshal(map[string]any{"type": "response.completed", "response": map[string]any{"status": "completed", "output": []any{map[string]any{"type": "message", "content": []any{map[string]any{"type": "output_text", "text": text}}}}}})
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("data: " + string(b) + "\n\n"))}, nil

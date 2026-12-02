@@ -44,6 +44,11 @@ func podcastSummaryRecoveryToken(d podcastData, j podcastJob) string {
 		if receipt.Token == "" || receipt.AcceptedAt.IsZero() || receipt.MaxSteps != 12 || receipt.TranscriptHash != j.Summary.TranscriptHash || receipt.PreviousWork == nil || !receipt.PreviousWork.Attempted || receipt.PreviousSummary.State != "attention" || receipt.PreviousSummary.ErrorCode != "summary_invalid_output" || receipt.PreviousSummary.TranscriptHash != j.Summary.TranscriptHash {
 			return ""
 		}
+		prior := j
+		prior.SummaryWork = receipt.PreviousWork
+		if !summaryWorkContextValid(prior) {
+			return ""
+		}
 	}
 	for _, other := range d.Jobs {
 		if other.ID != j.ID && podcastSameEpisode(storedPodcast(other), j) && ((other.SummaryWork != nil && other.SummaryWork.Attempted) || (other.Summary != nil && (other.Summary.ErrorCode == "summary_outcome_unknown" || other.Summary.ErrorCode == "summary_invalid_output")) || other.State == "completed" || podcastActive(other.State)) {
@@ -54,12 +59,15 @@ func podcastSummaryRecoveryToken(d podcastData, j podcastJob) string {
 	if err != nil || len(plan) > 12 || len(j.SummaryWork.Steps) >= len(plan) || !podcastSummaryStepsValid(j, plan) {
 		return ""
 	}
-	return learningDigest([]any{"summary-recovery-v1", j.Owner, j.ID, j.Summary, j.SummaryWork})
+	return learningDigest([]any{"summary-recovery-v2", summaryEvidenceContext(j), j.Owner, j.ID, j.Summary, j.SummaryWork})
 }
 
 // Revalidate saved summary steps against THIS plan and digest, not a learning
 // checkpoint from another profile/context. Provider schema omits server times.
 func podcastSummaryStepsValid(j podcastJob, plan []learningStep) bool {
+	if !summaryWorkContextValid(j) {
+		return false
+	}
 	for i, result := range j.SummaryWork.Steps {
 		if i >= len(plan) {
 			return false
@@ -77,6 +85,12 @@ func podcastSummaryStepsValid(j podcastJob, plan []learningStep) bool {
 			learningResultIDs(j.SummaryWork.Steps[child], allowed)
 		}
 		b, e := json.Marshal(result)
+		if j.SummaryWork.Contract == summaryEvidenceVersion {
+			evidence, err := summaryEvidenceForStep(j, plan[i], children)
+			if err != nil || !summaryEvidenceCheckpointValid(j, result, evidence) {
+				return false
+			}
+		}
 		if e != nil {
 			return false
 		}
@@ -91,6 +105,7 @@ func podcastSummaryStepsValid(j podcastJob, plan []learningStep) bool {
 				if _, ok := x["segment_id"]; ok {
 					delete(x, "start")
 					delete(x, "end")
+					delete(x, "evidence_id")
 				}
 				for _, child := range x {
 					stripTimes(child)
@@ -107,6 +122,22 @@ func podcastSummaryStepsValid(j podcastJob, plan []learningStep) bool {
 			return false
 		}
 		decoded, e := learningDecodeResult(string(b), j, allowed, learningProfile{CEFR: "unknown"}, nil)
+		if j.SummaryWork.Contract == summaryEvidenceVersion {
+			// The legacy decoder checks the unchanged public result schema and
+			// exact quotations; restore only previously verified evidence IDs.
+			for n := range decoded.Narrative {
+				for k := range decoded.Narrative[n].Citations {
+					decoded.Narrative[n].Citations[k].EvidenceID = result.Narrative[n].Citations[k].EvidenceID
+				}
+			}
+			for n := range decoded.Topics {
+				for k := range decoded.Topics[n].KeyPoints {
+					for c := range decoded.Topics[n].KeyPoints[k].Citations {
+						decoded.Topics[n].KeyPoints[k].Citations[c].EvidenceID = result.Topics[n].KeyPoints[k].Citations[c].EvidenceID
+					}
+				}
+			}
+		}
 		if e != nil || learningDigest(decoded) != learningDigest(result) || len(children) > 0 && !summaryChildCitations(decoded, children) {
 			return false
 		}

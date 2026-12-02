@@ -26,6 +26,7 @@ with sync_playwright() as playwright:
     data=json.loads(ready.read_text());origin=data['url'];job_id=data['job_id']
     browser=getattr(playwright,engine).launch()
     page=browser.new_page(viewport={'width':390,'height':844});errors=[];posts=[];external=[]
+    if engine=='chromium':page.context.grant_permissions(['clipboard-read','clipboard-write'])
     page.on('pageerror',lambda e:errors.append(str(e)))
     held=[];list_reads=[];arm_list=[delay_library]
     def route(request):
@@ -99,12 +100,23 @@ with sync_playwright() as playwright:
      page.reload()
      if attempt==2:action.wait_for()
      else:
-      page.locator('#episode-summary').filter(has_text='Synthetic grounded summary.').wait_for()
+      page.locator('#episode-summary').filter(has_text='A grounded synthetic point.').wait_for()
       page.locator('#episode-summary .episode-citation').first.wait_for()
      assert len(posts)==attempt-1,'reload must not submit'
     page.screenshot(path=str(OUT/f'{engine}-saved.png'),full_page=True)
     with urllib.request.urlopen(origin+'/v1/learning/episodes/'+job_id+'/summary') as response:saved=json.load(response)
     assert saved['state']=='completed' and saved['result']['narrative'] and 'recovery_token' not in saved
+    citation=saved['result']['narrative'][0]['citations'][0]
+    assert citation['evidence_id'] and citation['quote'] in saved['result']['narrative'][0]['text']
+    rendered=page.locator('#episode-summary .episode-citation').first
+    assert rendered.text_content().endswith(citation['quote'])
+    # Native selection/copy reads the resolved public quote, not an evidence ID.
+    selected=rendered.evaluate('(el)=>{const r=document.createRange();r.selectNodeContents(el);getSelection().removeAllRanges();getSelection().addRange(r);return getSelection().toString()}')
+    assert selected==rendered.text_content()
+    if engine=='chromium':
+     page.keyboard.press('ControlOrMeta+C')
+     assert page.evaluate('navigator.clipboard.readText()')==selected
+    page.evaluate('getSelection().removeAllRanges()')
     assert not errors,errors
     assert not external,external
     with urllib.request.urlopen(urllib.request.Request(origin+'/__fixture/stop',data=b'',method='POST')) as response:assert response.status==200
