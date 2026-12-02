@@ -142,7 +142,7 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 			if err != nil {
 				return err
 			}
-			input = map[string]any{"contract": work.Contract, "context_hash": work.ContextHash, "source_language": j.SourceLanguage, "target_language": j.TargetLanguage, "evidence": evidence, "child_summaries": children}
+			input = summaryEvidenceInput(*j, evidence, children)
 		}
 		var result learningResult
 		code := func() string {
@@ -173,6 +173,10 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 				return consume(now)
 			}, true)
 			if e != nil {
+				var local learningLocalInputError
+				if errors.As(e, &local) {
+					return "summary_input_rejected"
+				}
 				return "summary_outcome_unknown"
 			}
 			stage := "leaf"

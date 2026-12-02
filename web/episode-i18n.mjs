@@ -78,5 +78,12 @@ for(const [language,value] of Object.entries({
  fr:'Le résultat de la requête précédente n’a pas pu être confirmé. Le nouvel essai est bloqué pour éviter une double facturation. La transcription est enregistrée. Contactez l’assistance pour vérifier cette tentative.'
 }))episodeMessages[language].summaryOutcomeUnknown=value;
 for(const [language,value] of Object.entries({en:'Transcript and translation ready',de:'Transkript und Übersetzung fertig',ru:'Расшифровка и перевод готовы',es:'Transcripción y traducción listas',fr:'Transcription et traduction prêtes'}))episodeMessages[language].transcriptReady=value;
+for(const [language,value] of Object.entries({
+ en:'The next summary request could not be prepared. It was not sent to the provider. Saved work is unchanged. Contact support before continuing.',
+ de:'Die nächste Zusammenfassungsanfrage konnte nicht vorbereitet werden. Sie wurde nicht an den Anbieter gesendet. Gespeicherte Arbeit bleibt erhalten. Bitte vor dem Fortsetzen den Support kontaktieren.',
+ ru:'Не удалось подготовить следующий запрос на краткое содержание. Он не отправлен провайдеру. Сохранённая работа не изменена. Перед продолжением обратитесь в поддержку.',
+ es:'No se pudo preparar la siguiente solicitud de resumen. No se envió al proveedor. El trabajo guardado no cambió. Contacta con soporte antes de continuar.',
+ fr:'La prochaine requête de résumé n’a pas pu être préparée. Elle n’a pas été envoyée au fournisseur. Le travail enregistré est conservé. Contactez l’assistance avant de continuer.'
+}))episodeMessages[language].summaryInputRejected=value;
 export function episodeText(key) { const language=getInterfaceLanguage();return episodeMessages[language]?.[key] || episodeMessages.de[key] || key; }
 export function relocalizeEpisodeMessage(value){for(const messages of Object.values(episodeMessages)){const key=Object.keys(messages).find(key=>messages[key]===value);if(key)return episodeText(key);}return value;}

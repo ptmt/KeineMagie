@@ -59,6 +59,15 @@ try:
     page.locator('#episode-summary button:enabled').last.click()
     page.wait_for_function("!document.querySelector('#episode-summary button:disabled') || document.querySelector('#episode-summary').textContent.includes(messages.en.summaryRunning)")
    ready()
+   for language in ['en','de','ru','es','fr']:
+    page.evaluate('(language)=>setLanguage(language)',language)
+    before=page.evaluate('posts()')
+    mount({'summary':{'state':'attention','error_code':'summary_input_rejected'}})
+    text=page.locator('#episode-summary').inner_text()
+    assert page.evaluate('(language)=>messages[language].summaryInputRejected',language) in text,'local failure needs actionable no-send copy'
+    assert page.evaluate('(language)=>messages[language].summaryOutcomeUnknown',language) not in text,'local failure must not claim unknown paid outcome'
+    assert page.evaluate('posts()')==before,'rendering local failure must not send'
+   page.evaluate("setLanguage('en')")
    live={'state':'failed','error_code':'provider_outcome_uncertain','error':'Summary-only admission rejected','translation_pending':True,'summary':{'state':'pending'},'coverage':{'recognized_segments':1848,'translated_segments':1848,'favorite_passages':7},'segments':[{'text':f'Quelle {i}','translation':f'Translation {i}','start':i,'end':i+1} for i in range(1848)]}
    before=page.evaluate('posts()');mount(live)
    assert page.locator('#episode-summary button:enabled').count()==1,'live terminal pending summary must offer explicit recovery'

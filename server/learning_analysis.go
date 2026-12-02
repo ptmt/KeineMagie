@@ -338,7 +338,23 @@ func learningDecodeResult(text string, j podcastJob, allowed map[int]bool, profi
 	}
 	return result, nil
 }
-func (p *providerService) learningGenerate(ctx context.Context, token, model string, input any, consume func(time.Time) error, summaryOnly ...bool) (string, error) {
+
+// This type is produced only while preparing a request, before invoking the
+// write-ahead admission callback. Attempted=false is NOT evidence of no send:
+// failures in persistence/admission and all transport failures remain ambiguous.
+type learningLocalInputError struct{}
+
+func (learningLocalInputError) Error() string {
+	return "analysis request could not be prepared locally"
+}
+
+func (p *providerService) learningGenerate(ctx context.Context, token, model string, input any, consume func(time.Time) error, summaryOnly ...bool) (text string, err error) {
+	admissionStarted := false
+	defer func() {
+		if err != nil && !admissionStarted && len(summaryOnly) > 0 && summaryOnly[0] {
+			err = learningLocalInputError{}
+		}
+	}()
 	content, e := json.Marshal(input)
 	if e != nil {
 		return "", e
@@ -382,6 +398,11 @@ func (p *providerService) learningGenerate(ctx context.Context, token, model str
 			return "", e
 		}
 	}
+	// Bound the complete serialized summary request, including double-escaped
+	// content, instructions and schema. Never truncate evidence or child points.
+	if len(summaryOnly) > 0 && summaryOnly[0] && len(body) > 300000 {
+		return "", errors.New("summary request exceeds bound")
+	}
 	req, e := http.NewRequestWithContext(ctx, "POST", "https://api.openai.com/v1/responses", bytes.NewReader(body))
 	if e != nil {
 		return "", e
@@ -392,6 +413,7 @@ func (p *providerService) learningGenerate(ctx context.Context, token, model str
 	if e = ctx.Err(); e != nil {
 		return "", e
 	}
+	admissionStarted = true
 	if e = consume(time.Now()); e != nil {
 		return "", e
 	}
