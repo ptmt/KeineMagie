@@ -1,5 +1,7 @@
 # Repeatable explicit summary retry — candidate handoff
 
+**Closed 2 December 2026:** independent POST-PUSH review APPROVED exact `cfa4456`; hosted CI and normal positive-ACK production deployment completed. See [publication and actual-user pending step](SUMMARY-REPEATABLE-PUBLICATION.md). Historical candidate/pending-review wording below is superseded. No real paid attempt was made; actual summary remains pending.
+
 Date: 2 December 2026. Branch: `fix/summary-repeatable-consent`.
 Base: `1cfc8d3440fa4ac9a158417316bb8df69dbbd87a` (documentation atop live source `3a29391ffc8024e6d5021e33c0530e17fb3b2d02`).
 Worktree: `/Users/tinyserve/Projects/KeineMagie-summary-repeatable`.

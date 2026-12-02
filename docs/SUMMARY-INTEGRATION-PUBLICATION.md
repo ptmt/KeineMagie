@@ -1,6 +1,6 @@
 # Summary integration published — 2 December 2026
 
-**Follow-up candidate, not deployed:** the user's subsequent request to fix unusable retry is implemented in [repeatable explicit retry](SUMMARY-REPEATABLE-RETRY-HANDOFF.md). It replaces the lifetime one-replacement restriction with receipt-preserving, user-confirmed bounded attempts; separate post-push review and deployment remain required. The historical production facts below are unchanged. No new live paid attempt has been authorized or sent by the implementer.
+**Superseded by repeatable retry publication, 2 December 2026, 14:20 UTC:** independent review approved `cfa4456`, now deployed with a fresh consent offer for the actual consumed shape. See [verified publication and remaining user action](SUMMARY-REPEATABLE-PUBLICATION.md). The historical no-supported-additional-attempt limitation below describes the previous release, not current capability. Actual summary remains ungenerated; no new paid attempt was sent.
 
 ## Delivered code, not a recovered summary
 
