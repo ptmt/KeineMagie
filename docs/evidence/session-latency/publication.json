@@ -1,0 +1,64 @@
+{
+  "source_sha": "addc0d758b1fc9e1901ec71de1ced85534f8c43e",
+  "image": "ghcr.io/ptmt/diktat-server@sha256:bd9bed76f1d7992eb0ab836f42d68186725dbff250683898d6d010ef360a2227",
+  "ci_run": 47093223859,
+  "ci_job": 144207350475,
+  "public_verified_utc": "2026-12-03T11:15:22.993528+00:00",
+  "container_id": "33afb5d4c8437b7ff7daccc19623f6ae80c7c055384c62e52eb2331ec15e4ee0",
+  "deployment_receipt": "/Users/tinyserve/Projects/KeineMagie-session-latency-release-receipts/deploy-live/20261203T111454-f89de5b781aa",
+  "public_tls_statuses": {
+    "/health": "200",
+    "/v1/history": "401",
+    "/v1/learning/dictations": "401",
+    "/v1/web/session": "401"
+  },
+  "public_assets": 37,
+  "image_assets": 37,
+  "packaged_import_targets": 23,
+  "strict_csp_header_paths": 8,
+  "durable_files": 86,
+  "volumes": 6,
+  "fresh_backups_rehashed": 6,
+  "serialization_exceptions": [],
+  "original_inventory_counts": [
+    655,
+    309
+  ],
+  "generation_matched_ack": true,
+  "no_rollback": true,
+  "paid_calls": 0,
+  "application_post_logout_cookie_reset": 0,
+  "owned_fixtures_removed": true,
+  "native_upload": false,
+  "node": {
+    "pass": 282,
+    "skip": 1,
+    "fail": 0
+  },
+  "ops_tests": 48,
+  "live_browser": {
+    "source_sha": "addc0d758b1fc9e1901ec71de1ced85534f8c43e",
+    "origin": "https://keinemagie.tinyserve.org",
+    "api": "synthetic only; intercepted before bootstrap; zero real mutations",
+    "engines": [
+      "chromium",
+      "webkit"
+    ],
+    "cold_optional_static_cases": 4,
+    "optional_graph_requested_on_cold_podcasts": false,
+    "late_mount_owner_change_and_401_passed": true,
+    "successful_owner_b_and_draft_cases": 8,
+    "usability_assertions": 112,
+    "body_deadline_bfcache_revocation_suites": 2,
+    "page_errors": 0,
+    "usability_forbidden_requests": 0,
+    "runtime_screenshots_inspected": 2,
+    "user_actual_trace_verified": false
+  },
+  "limits": [
+    "Synthetic live-assets browser verification is not a trace from the affected user.",
+    "No claim that all networks are fast or actual signed-in incident is resolved.",
+    "Kribbel translation was not continued; fresh state preserved, not modified."
+  ],
+  "private_evidence_index_sha256": "84c64eff8a213496917c48c5632c85f8e4d33fcdae2b0a346e923b2f5fd65c8b"
+}

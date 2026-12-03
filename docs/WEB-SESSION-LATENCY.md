@@ -1,4 +1,6 @@
-# KM-WEB-SESSION-LATENCY — confirmed startup defect, diagnostic branch publication
+# KM-WEB-SESSION-LATENCY — confirmed startup defect, published
+
+**Published and live-verified December 3, 2026, 11:15:22 UTC.** Unchanged approved source `addc0d758b1fc9e1901ec71de1ced85534f8c43e`, server CI `47093223859`, immutable image `sha256:bd9bed76f1d7992eb0ab836f42d68186725dbff250683898d6d010ef360a2227`. Normal generation-matched ACK deployment, 37 exact assets, 86 durable files / six volumes preserved. Live-assets Chromium/WebKit synthetic acceptance passed; the user's actual signed-in trace remains unverified. See [verified publication](WEB-SESSION-LATENCY-PUBLICATION.md). The diagnostic chronology below describes prepublication work, not the current release status.
 
 2026-12-03. Owner: Codex `/root`, active in isolated
 `KeineMagie-web-session-latency`, branch `diagnostic/web-session-latency`.
