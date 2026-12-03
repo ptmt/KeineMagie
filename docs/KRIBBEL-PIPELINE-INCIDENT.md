@@ -4,8 +4,8 @@
 
 - [x] Diagnose the actual 1582-source / zero-translation record read-only.
 - [x] Reproduce and fix the summary/translation continuation boundary locally.
-- [ ] Independent review of the pushed candidate, including receipt sufficiency and no-resend fences.
-- [ ] Reviewed release through the existing guarded lifecycle; fresh live jobs and six-volume preservation baseline required. Do not interrupt ongoing user work.
+- [x] Independent post-push Codex CLI review APPROVED exact `bcb7e827516f7e8782298327254b52268aa14c33`; static review plus separate verified RED/GREEN receipts.
+- [x] Code-only publication verified December 3, 08:25 UTC: normal positive-generation-ACK lifecycle, fresh six-volume/86-file baseline, current completed summaries and every job/budget byte preserved. See [publication and remaining user action](KRIBBEL-PIPELINE-PUBLICATION.md).
 - [ ] After release, only the user's explicit Continue translation action may reopen this terminal record. No operator retry, new summary POST, paid probe, quota change or hold release was authorized/executed here.
 - [ ] Verify actual saved translation after that action; synthetic tests do not establish user recovery. A later new summary attempt remains a separate explicit additional-usage consent.
 - [ ] UI follow-up: distinguish temporary recognition-worker occupancy from configuration failure, and expose the recognized summary rejection before explicit continuation without mutating forensic stored state. This candidate intentionally does not relabel every unknown summary or add an automatic migration.
