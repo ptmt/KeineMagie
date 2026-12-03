@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/Projects/KeineMagie-transcript-compact/web/tests/transcript_compact_actions_browser.py", line 56, in <module>
+    assert star.evaluate('(e)=>e===document.activeElement'), 'Tab must reach the first star in source order'
+AssertionError: Tab must reach the first star in source order

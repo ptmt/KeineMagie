@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/Projects/KeineMagie-transcript-compact/web/tests/transcript_compact_browser.py", line 60, in <module>
+    assert row.locator('button[aria-pressed]').inner_text()=='☆','whole-passage action must be a star, without repeated Mark fragment text'
+AssertionError: whole-passage action must be a star, without repeated Mark fragment text

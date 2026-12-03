@@ -1,0 +1,59 @@
+[
+  {
+    "name": "layout-chromium-375-light-1x",
+    "row": {
+      "x": 18,
+      "y": 602.640625,
+      "width": 339,
+      "height": 296.984375,
+      "top": 602.640625,
+      "right": 357,
+      "bottom": 899.625,
+      "left": 18
+    },
+    "time": {
+      "x": 18,
+      "y": 623.640625,
+      "width": 339,
+      "height": 19.796875,
+      "top": 623.640625,
+      "right": 357,
+      "bottom": 643.4375,
+      "left": 18
+    },
+    "source": {
+      "x": 18,
+      "y": 651.4375,
+      "width": 339,
+      "height": 59.375,
+      "top": 651.4375,
+      "right": 357,
+      "bottom": 710.8125,
+      "left": 18
+    },
+    "translation": {
+      "x": 18,
+      "y": 718.8125,
+      "width": 339,
+      "height": 59.375,
+      "top": 718.8125,
+      "right": 357,
+      "bottom": 778.1875,
+      "left": 18
+    },
+    "star": {
+      "x": 18,
+      "y": 835.625,
+      "width": 108.984375,
+      "height": 44,
+      "top": 835.625,
+      "right": 126.984375,
+      "bottom": 879.625,
+      "left": 18
+    },
+    "sourceFont": "18px",
+    "translationFont": "18px",
+    "sourceText": "Guten Morgen. Wir sprechen \u00fcber Sprache und Alltag. Satz 0.",
+    "translationText": "\u0414\u043e\u0431\u0440\u043e\u0435 \u0443\u0442\u0440\u043e. \u041c\u044b \u0433\u043e\u0432\u043e\u0440\u0438\u043c \u043e \u044f\u0437\u044b\u043a\u0435 \u0438 \u043f\u043e\u0432\u0441\u0435\u0434\u043d\u0435\u0432\u043d\u043e\u0441\u0442\u0438. \u0424\u0440\u0430\u0437\u0430 0."
+  }
+]
