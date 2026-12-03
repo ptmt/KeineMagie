@@ -449,7 +449,7 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 			if j.State != "queued" && !(podcastActive(j.State) && now.After(j.Lease)) {
 				continue
 			}
-			if j.Summary != nil && podcastSummaryUncertainIdentity(d, storedPodcast(*j)) {
+			if j.Summary != nil && podcastSummaryBlocksPreparation(d, storedPodcast(*j)) {
 				j.Summary.State, j.Summary.ErrorCode = "attention", "summary_outcome_unknown"
 				j.State, j.ErrorCode = "failed", "summary_outcome_unknown"
 				j.Error = "summary outcome uncertain; saved transcript retained"
