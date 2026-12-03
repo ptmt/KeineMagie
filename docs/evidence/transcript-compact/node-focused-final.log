@@ -1,0 +1,21 @@
+(node:28200) ExperimentalWarning: localStorage is not available because --localstorage-file was not provided.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ retry confirmation discloses additional cost and stale offers remain actionable (0.673375ms)
+✔ summary eligibility is independent of failed translation admission, but requires complete saved text (0.121917ms)
+✔ POST errors use summary-specific localized keys, preserving typed causes before status fallbacks (0.156042ms)
+✔ live terminal pending summary can be explicitly recovered without private work metadata (2.586ms)
+✔ summary-only stopped copy requires terminal rejection and complete public evidence (0.246125ms)
+✔ timestamp jumps select containing or nearest valid range, preserve zero, and reject invalid input (0.713083ms)
+✔ transport permits only the documented owner vocabulary filters (0.981458ms)
+✔ permalink hashes the exact opaque job ID, with a cosmetic slug (2.641209ms)
+✔ partial transcripts count saved translations, never job stage percentages (0.251458ms)
+✔ owner-scoped reads coalesce and stale results never revive after identity change (0.374125ms)
+✔ episode mutations bind captured owner independently from UI locale (0.862667ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 79.054125

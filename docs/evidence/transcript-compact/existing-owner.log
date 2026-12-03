@@ -1,0 +1,1 @@
+{"passed": "mounted hidden DOM purged synchronously on owner change/logout; late analysis cannot revive private text", "checks": {"before": true, "cleared": true, "isolated": true, "logoutEmpty": true, "hiddenPanels": 0}}

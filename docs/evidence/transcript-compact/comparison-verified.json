@@ -1,0 +1,322 @@
+[
+  {
+    "case": "layout-chromium-375-light-1x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-375-light-2x",
+    "before_height": 445.421875,
+    "after_height": 336.1875,
+    "reduction_percent": 24.5,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-375-dark-1x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-375-dark-2x",
+    "before_height": 445.421875,
+    "after_height": 336.1875,
+    "reduction_percent": 24.5,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-768-light-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-768-light-2x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-768-dark-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-768-dark-2x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1280-light-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1280-light-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1280-dark-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1280-dark-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1920-light-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1920-light-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1920-dark-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-chromium-1920-dark-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-375-light-1x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-375-light-2x",
+    "before_height": 445.421875,
+    "after_height": 336.1875,
+    "reduction_percent": 24.5,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-375-dark-1x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-375-dark-2x",
+    "before_height": 445.421875,
+    "after_height": 336.1875,
+    "reduction_percent": 24.5,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-768-light-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-768-light-2x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-768-dark-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-768-dark-2x",
+    "before_height": 296.984375,
+    "after_height": 187.75,
+    "reduction_percent": 36.8,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1280-light-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1280-light-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1280-dark-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1280-dark-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1920-light-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1920-light-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1920-dark-1x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  },
+  {
+    "case": "layout-webkit-1920-dark-2x",
+    "before_height": 237.609375,
+    "after_height": 128.375,
+    "reduction_percent": 46.0,
+    "before_source_gap": 8.0,
+    "after_source_gap": 4.0,
+    "before_translation_gap": 8.0,
+    "after_translation_gap": 4.0
+  }
+]

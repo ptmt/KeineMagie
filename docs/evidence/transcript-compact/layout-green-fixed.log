@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/Projects/KeineMagie-transcript-compact/web/tests/transcript_compact_browser.py", line 68, in <module>
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name
+AssertionError: layout-chromium-375-light-2x

@@ -1,0 +1,160 @@
+[
+  {
+    "engine": "chromium",
+    "tab_key": "Tab",
+    "focus": "PASS",
+    "save_requests": [
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": true
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": true
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": true
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      }
+    ],
+    "vocabulary_payload": {
+      "job_id": "Navigation_Fixture_2113",
+      "segment_id": 0,
+      "quote": "Guten Morgen. Wir sprechen \u00fcber Sprache und Alltag. Satz 0.",
+      "term": "Morgen",
+      "kind": "idiom",
+      "translation": "",
+      "notes": "",
+      "favorite": true,
+      "status": "saved",
+      "id": "fixture-word"
+    },
+    "frame_samples": 7,
+    "row_height_drift": 0.0,
+    "coverage": {
+      "favorite_segment_ids": [
+        1
+      ],
+      "favorite_passages": 1,
+      "passage_revision": 7
+    },
+    "owner_fences": {
+      "started": true,
+      "cleared": true,
+      "isolated": true,
+      "logout": true
+    },
+    "errors": [],
+    "blocked": [],
+    "result": "PASS"
+  },
+  {
+    "engine": "webkit",
+    "tab_key": "Alt+Tab",
+    "focus": "PASS",
+    "save_requests": [
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": true
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": true
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": true
+        }
+      },
+      {
+        "path": "/v1/learning/episodes/Navigation_Fixture_2113/passages/0",
+        "body": {
+          "favorite": false
+        }
+      }
+    ],
+    "vocabulary_payload": {
+      "job_id": "Navigation_Fixture_2113",
+      "segment_id": 0,
+      "quote": "Guten Morgen. Wir sprechen \u00fcber Sprache und Alltag. Satz 0.",
+      "term": "Morgen",
+      "kind": "idiom",
+      "translation": "",
+      "notes": "",
+      "favorite": true,
+      "status": "saved",
+      "id": "fixture-word"
+    },
+    "frame_samples": 33,
+    "row_height_drift": 0.0,
+    "coverage": {
+      "favorite_segment_ids": [
+        1
+      ],
+      "favorite_passages": 1,
+      "passage_revision": 7
+    },
+    "owner_fences": {
+      "started": true,
+      "cleared": true,
+      "isolated": true,
+      "logout": true
+    },
+    "errors": [],
+    "blocked": [],
+    "result": "PASS"
+  }
+]
