@@ -1,0 +1,163 @@
+[
+  {
+    "engine": "webkit",
+    "module": "dictation-cache.mjs",
+    "sample_ms": 8520,
+    "held_requests": 0,
+    "session_requests": 1,
+    "notice": "",
+    "calls": [
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles"
+    ],
+    "trace": [
+      {
+        "path": "/v1/web/config",
+        "ms": 50
+      },
+      {
+        "path": "/v1/web/session",
+        "ms": 50
+      },
+      {
+        "path": "/v1/translations",
+        "ms": 55
+      },
+      {
+        "path": "/v1/podcasts/subscriptions",
+        "ms": 56
+      },
+      {
+        "path": "/v1/podcasts",
+        "ms": 56
+      },
+      {
+        "path": "/v1/translation-profiles",
+        "ms": 56
+      }
+    ],
+    "errors": [],
+    "late_mount_after_owner_change_and_401": "passed",
+    "browser_local_requests": []
+  },
+  {
+    "engine": "webkit",
+    "module": "coach-spoken.mjs",
+    "sample_ms": 8515,
+    "held_requests": 0,
+    "session_requests": 1,
+    "notice": "",
+    "calls": [
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles"
+    ],
+    "trace": [
+      {
+        "path": "/v1/web/config",
+        "ms": 36.00000000000001
+      },
+      {
+        "path": "/v1/web/session",
+        "ms": 37
+      },
+      {
+        "path": "/v1/translations",
+        "ms": 45
+      },
+      {
+        "path": "/v1/podcasts/subscriptions",
+        "ms": 45
+      },
+      {
+        "path": "/v1/podcasts",
+        "ms": 45
+      },
+      {
+        "path": "/v1/translation-profiles",
+        "ms": 45
+      }
+    ],
+    "errors": [],
+    "late_mount_after_owner_change_and_401": "passed",
+    "browser_local_requests": [
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      },
+      {
+        "scheme": "blob",
+        "hostname": null,
+        "path": "[browser-local payload omitted]"
+      }
+    ]
+  }
+]

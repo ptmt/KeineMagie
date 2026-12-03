@@ -1,0 +1,146 @@
+{
+  "date": "2026-12-03",
+  "status": "all listed fixed-product acceptances passed; independent narrow precommit re-review NO BLOCKERS",
+  "source_base": "18fa7e3796819c4083f2ec6b5490666a8e50011a",
+  "product_sha256": {
+    "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+    "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+  },
+  "current_test_sha256": {
+    "web/tests/lazy-section.test.mjs": "297a01a1dcf9ef86265d3132277794a74cfa27e8291f403ed0280516709125a5",
+    "web/tests/session_static_module_browser.py": "6a1a520885324c5d5ae6a6c702bace577bcf5c21cbbdc4c152f2c43c113f1909",
+    "web/tests/session_latency_browser.py": "d14f36228d1a4a4d2f9ea1a7bfd6435c974705fb071e78f9da36c8d0e5b096c3"
+  },
+  "node": {
+    "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch node --test web/tests/*.test.mjs > docs/evidence/session-latency/node-fixed.log 2>&1",
+    "exit_code": 0,
+    "tests": 283,
+    "pass": 282,
+    "skip": 1,
+    "fail": 0
+  },
+  "partial_initialization_regression": {
+    "red_exit_code": 1,
+    "red_failures": 2,
+    "red_receipt": "lazy-init-red.log",
+    "green_exit_code": 0,
+    "green_tests": 4,
+    "green_receipt": "lazy-init-green.log",
+    "one_load_and_one_mount_verified": true
+  },
+  "webkit_guard": {
+    "diagnostic_exit_code": 1,
+    "blocked_requests": 14,
+    "all_blocked_schemes": [
+      "blob"
+    ],
+    "receipt": "webkit-guard-blocks.json",
+    "network_guard_relaxed": false,
+    "fixture_correction": "Browser-local data/blob reads distinguished from network; all other traffic must match loopback origin or is aborted and fails",
+    "original_failure_preserved": "webkit-validation.json"
+  },
+  "browser_commands": [
+    {
+      "engine": "chromium",
+      "phase": "static",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=chromium EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-chromium-static-fixed PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/bQYdahcVcNeNkR0v/bin/python web/tests/session_static_module_browser.py > docs/evidence/session-latency/chromium-static-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    },
+    {
+      "engine": "chromium",
+      "phase": "transport",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=chromium EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-chromium-transport-fixed PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/bQYdahcVcNeNkR0v/bin/python web/tests/session_latency_browser.py > docs/evidence/session-latency/chromium-transport-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    },
+    {
+      "engine": "chromium",
+      "phase": "hang",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=chromium PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/bQYdahcVcNeNkR0v/bin/python web/tests/session_hang_browser.py > docs/evidence/session-latency/chromium-hang-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    },
+    {
+      "engine": "chromium",
+      "phase": "checking",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=chromium EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-chromium-checking-fixed PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/bQYdahcVcNeNkR0v/bin/python web/tests/podcast_checking_browser.py > docs/evidence/session-latency/chromium-checking-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    },
+    {
+      "engine": "webkit",
+      "phase": "static",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=webkit EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-webkit-static-fixed PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/bin/python web/tests/session_static_module_browser.py > docs/evidence/session-latency/webkit-static-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    },
+    {
+      "engine": "webkit",
+      "phase": "transport",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=webkit EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-webkit-transport-fixed PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/bin/python web/tests/session_latency_browser.py > docs/evidence/session-latency/webkit-transport-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    },
+    {
+      "engine": "webkit",
+      "phase": "hang",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=webkit PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/bin/python web/tests/session_hang_browser.py > docs/evidence/session-latency/webkit-hang-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    },
+    {
+      "engine": "webkit",
+      "phase": "checking",
+      "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=webkit EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-webkit-checking-fixed PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/bin/python web/tests/podcast_checking_browser.py > docs/evidence/session-latency/webkit-checking-fixed.log 2>&1",
+      "exit_code": 0,
+      "product_sha256": {
+        "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+        "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+      }
+    }
+  ],
+  "new_scratch_TMPDIR": "/Users/tinyserve/.hermes/cache/scratch",
+  "supported_automatic_review": "all browser commands approved narrowly; no rejection or bypass",
+  "publication": {
+    "commit": false,
+    "push": false,
+    "deploy": false
+  },
+  "review": "Final independent narrow precommit re-review NO BLOCKERS reported by supervising agent; precommit only; parent exact-SHA postpush review mandatory and outstanding",
+  "final_guard_chromium_static": {
+    "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=chromium EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-chromium-static-final-guard PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/bQYdahcVcNeNkR0v/bin/python web/tests/session_static_module_browser.py > docs/evidence/session-latency/chromium-static-final-guard.log 2>&1",
+    "exit_code": 0,
+    "receipt": "chromium-static-final-guard.json",
+    "product_sha256": {
+      "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+      "web/core.mjs": "d66a3e30bc005a4839461194c159c66f563886e0a3537003a10660673485895f"
+    },
+    "session_start_ms": [
+      39.200000047683716,
+      34
+    ]
+  },
+  "evidence_normalization": "Whitespace-only lines in lazy-init-red.log normalized for staged diff whitespace checks; assertion content unchanged"
+}

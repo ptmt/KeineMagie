@@ -1,0 +1,286 @@
+{"engine": "webkit", "module": "dictation-cache.mjs", "sample_ms": 8524, "held_requests": 0, "session_requests": 1, "notice": "", "calls": ["/v1/web/config", "/v1/web/session", "/v1/translations", "/v1/podcasts/subscriptions", "/v1/podcasts", "/v1/translation-profiles"], "trace": [{"path": "/v1/web/config", "ms": 52.00000000000001}, {"path": "/v1/web/session", "ms": 52.00000000000001}, {"path": "/v1/translations", "ms": 59.00000000000001}, {"path": "/v1/podcasts/subscriptions", "ms": 59.00000000000001}, {"path": "/v1/podcasts", "ms": 59.00000000000001}, {"path": "/v1/translation-profiles", "ms": 59.00000000000001}], "errors": []}
+{"engine": "webkit", "module": "coach-spoken.mjs", "sample_ms": 8511.000000000002, "held_requests": 0, "session_requests": 1, "notice": "", "calls": ["/v1/web/config", "/v1/web/session", "/v1/translations", "/v1/podcasts/subscriptions", "/v1/podcasts", "/v1/translation-profiles"], "trace": [{"path": "/v1/web/config", "ms": 39}, {"path": "/v1/web/session", "ms": 39}, {"path": "/v1/translations", "ms": 42}, {"path": "/v1/podcasts/subscriptions", "ms": 43}, {"path": "/v1/podcasts", "ms": 43}, {"path": "/v1/translation-profiles", "ms": 43}], "errors": []}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+{"blocked_request": {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 61, in route
+    raise AssertionError("No external fixture traffic: " + json.dumps(safe))
+AssertionError: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Error occurred in event listener
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 305, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 441, in handle
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 464, in _handle_internal
+    await handler_finished_future
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 455, in _handler
+    self.handler(route, route.request)  # type: ignore
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_impl_to_api_mapping.py", line 123, in wrapper_func
+    return handler(
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 60, in route
+    request_route.abort("blockedbyclient")
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/sync_api/_generated.py", line 730, in abort
+    self._sync(self._impl_obj.abort(errorCode=error_code))
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_network.py", line 369, in abort
+    await self._handle_route(
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_network.py", line 468, in _handle_route
+    raise e
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_network.py", line 464, in _handle_route
+    await callback()
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_network.py", line 563, in _race_with_page_close
+    raise cast(BaseException, fut.exception())
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+AssertionError: Route.abort: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}
+Traceback (most recent call last):
+  File "/Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/session_static_module_browser.py", line 128, in <module>
+    page.evaluate("location.hash=" + json.dumps("#" + section))
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/sync_api/_generated.py", line 9122, in evaluate
+    self._sync(
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_sync_base.py", line 115, in _sync
+    return task.result()
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_page.py", line 469, in evaluate
+    return await self._main_frame.evaluate(expression, arg)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_frame.py", line 323, in evaluate
+    await self._channel.send(
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_connection.py", line 69, in send
+    return await self._connection.wrap_api_call(
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_connection.py", line 559, in wrap_api_call
+    raise rewrite_error(error, f"{parsed_st['apiName']}: {error}") from None
+AssertionError: Page.evaluate: Route.abort: No external fixture traffic: {"scheme": "blob", "hostname": null, "path": "[browser-local payload omitted]"}

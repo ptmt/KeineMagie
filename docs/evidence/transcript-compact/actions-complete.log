@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/Projects/KeineMagie-transcript-compact/web/tests/transcript_compact_actions_browser.py", line 95, in <module>
+    assert len(reads)==1 and star.is_disabled() and star.get_attribute('aria-pressed')=='false'
+AssertionError

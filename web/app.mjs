@@ -3,11 +3,9 @@ function episodeLocation(pathname,hash) { return hash ? null : /^\/podcasts\/epi
 async function episodePath(job) { return (await import('./episode.mjs')).episodePath(job); }
 import { createProfileSync, readLegacyProfiles } from './profile-sync.mjs';
 import { mountTranslatorFollowup } from './translator-followup.mjs';
-import { mountCoach } from './coach.mjs';
 import { mountCoachActivity } from './coach-activity.mjs';
-import { mountDictation } from './dictation.mjs';
 import { t, interfaceCatalog, getInterfaceLanguage, setInterfaceLanguage, bindInterfaceText, unbindInterfaceText, applyInterfaceLanguage, registerStaticInterface } from './i18n.mjs';
-import { summaryAdmissionStopped, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
+import { createLazySection, summaryAdmissionStopped, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const api = createAPI();
@@ -260,8 +258,22 @@ $('profile-language').addEventListener('change',()=>{profileLanguage=$('profile-
 $('profile-cefr').addEventListener('change',()=>void loadLearningProfile({cefr:$('profile-cefr').value}));
 $('profile-retry').addEventListener('click',()=>void loadLearningProfile());
 const podcasts = mountPodcasts({api, account:openLearningProfile, unauthorized:handleUnauthorized});
-const coach = mountCoach({host:$('coach'),api,locale:getInterfaceLanguage,unauthorized:handleUnauthorized,account:openLearningProfile});
-const dictation = mountDictation({host:$('dictation'),api,locale:getInterfaceLanguage,unauthorized:handleUnauthorized});
+function lazySection(id, load) {
+  const host = $(id);
+  let retry = null;
+  const section = createLazySection({load, visible:()=>!host.hidden,
+    loading(value) { host.setAttribute('aria-busy', String(value)); if (value) { retry?.remove(); retry = null; } },
+    failed() {
+      retry = document.createElement('button'); retry.type = 'button'; retry.className = 'small-button';
+      bindInterfaceText(retry, 'Erneut versuchen'); retry.onclick = () => section.route(); host.append(retry);
+    }
+  });
+  return section;
+}
+const coach = lazySection('coach', () => import('./coach.mjs').then(({mountCoach}) =>
+  () => mountCoach({host:$('coach'),api,locale:getInterfaceLanguage,unauthorized:handleUnauthorized,account:openLearningProfile})));
+const dictation = lazySection('dictation', () => import('./dictation.mjs').then(({mountDictation}) =>
+  () => mountDictation({host:$('dictation'),api,locale:getInterfaceLanguage,unauthorized:handleUnauthorized})));
 const sectionLinks = [...document.querySelectorAll('.section-nav a')];
 let activeSection = 'translator';
 function renderRoute(focus = false) {

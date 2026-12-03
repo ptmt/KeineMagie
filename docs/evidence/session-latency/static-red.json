@@ -1,0 +1,24 @@
+[
+  {
+    "engine": "chromium",
+    "module": "dictation-cache.mjs",
+    "sample_ms": 8517.900000035763,
+    "held_requests": 1,
+    "session_requests": 0,
+    "notice": "Sitzung wird gepr\u00fcft \u2026",
+    "calls": [],
+    "trace": [],
+    "errors": []
+  },
+  {
+    "engine": "chromium",
+    "module": "coach-spoken.mjs",
+    "sample_ms": 8509.600000023842,
+    "held_requests": 1,
+    "session_requests": 0,
+    "notice": "Sitzung wird gepr\u00fcft \u2026",
+    "calls": [],
+    "trace": [],
+    "errors": []
+  }
+]

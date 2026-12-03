@@ -1,0 +1,90 @@
+[
+  {
+    "engine": "chromium",
+    "source": "base",
+    "key": "Tab",
+    "active": {
+      "tag": "SUMMARY",
+      "id": "",
+      "label": null,
+      "pressed": null
+    }
+  },
+  {
+    "engine": "chromium",
+    "source": "base",
+    "key": "Alt+Tab",
+    "active": {
+      "tag": "SUMMARY",
+      "id": "",
+      "label": null,
+      "pressed": null
+    }
+  },
+  {
+    "engine": "chromium",
+    "source": "candidate",
+    "key": "Tab",
+    "active": {
+      "tag": "BUTTON",
+      "id": "episode-star-0",
+      "label": "Star passage",
+      "pressed": "false"
+    }
+  },
+  {
+    "engine": "chromium",
+    "source": "candidate",
+    "key": "Alt+Tab",
+    "active": {
+      "tag": "BUTTON",
+      "id": "episode-star-0",
+      "label": "Star passage",
+      "pressed": "false"
+    }
+  },
+  {
+    "engine": "webkit",
+    "source": "base",
+    "key": "Tab",
+    "active": {
+      "tag": "SUMMARY",
+      "id": "",
+      "label": null,
+      "pressed": null
+    }
+  },
+  {
+    "engine": "webkit",
+    "source": "base",
+    "key": "Alt+Tab",
+    "active": {
+      "tag": "SUMMARY",
+      "id": "",
+      "label": null,
+      "pressed": null
+    }
+  },
+  {
+    "engine": "webkit",
+    "source": "candidate",
+    "key": "Tab",
+    "active": {
+      "tag": "SUMMARY",
+      "id": "",
+      "label": "Save quote",
+      "pressed": null
+    }
+  },
+  {
+    "engine": "webkit",
+    "source": "candidate",
+    "key": "Alt+Tab",
+    "active": {
+      "tag": "BUTTON",
+      "id": "episode-star-0",
+      "label": "Star passage",
+      "pressed": "false"
+    }
+  }
+]

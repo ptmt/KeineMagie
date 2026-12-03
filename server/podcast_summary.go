@@ -79,6 +79,12 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 	if j.Summary.State == "completed" {
 		return nil
 	}
+	if podcastSummaryRejectedImport(*j) {
+		// Preserve the known received failure and all paid-attempt evidence.
+		// Translation may continue independently; summary never resubmits here.
+		j.Summary.ErrorCode = "summary_invalid_output"
+		return p.store.update(*j)
+	}
 	if j.SummaryWork != nil && j.SummaryWork.Attempted {
 		j.Summary.State = "attention"
 		j.Summary.ErrorCode = "summary_outcome_unknown"
