@@ -137,12 +137,24 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 		}
 		input := map[string]any{"source_language": j.SourceLanguage, "target_language": j.TargetLanguage, "segments": sources, "child_summaries": children}
 		var evidence []summaryEvidence
-		if work.Contract == summaryEvidenceVersion {
+		if summaryEvidenceContract(work.Contract) {
 			evidence, err = summaryEvidenceForStep(*j, step, children)
 			if err != nil {
 				return err
 			}
 			input = summaryEvidenceInput(*j, evidence, children)
+			if work.Contract == summaryEvidenceVersionV2 {
+				// Scope follows the actual plan position, never selected citations:
+				// the root may itself be a leaf, and child coverage may be sparse.
+				input["stage"] = "leaf"
+				if len(step.Children) > 0 {
+					input["stage"] = "reduction"
+				}
+				input["scope"] = "partial"
+				if len(work.Steps) == len(plan)-1 {
+					input["scope"] = "episode"
+				}
+			}
 		}
 		var result learningResult
 		code := func() string {
@@ -185,7 +197,7 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 			}
 			work.Responses = append(work.Responses, podcastSummaryResponse{Step: len(work.Steps), Stage: stage, Model: chooseModel(models), ReceivedAt: time.Now().UTC(), OutputDigest: learningDigest(text), OutputBytes: len(text), Reason: "valid"})
 			receipt := &work.Responses[len(work.Responses)-1]
-			if work.Contract == summaryEvidenceVersion {
+			if summaryEvidenceContract(work.Contract) {
 				result, e = summaryDecodeEvidence(text, *j, evidence, children)
 			} else {
 				result, e = learningDecodeResult(text, *j, allowed, learningProfile{CEFR: "unknown"}, nil)

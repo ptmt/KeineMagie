@@ -85,7 +85,7 @@ func podcastSummaryStepsValid(j podcastJob, plan []learningStep) bool {
 			learningResultIDs(j.SummaryWork.Steps[child], allowed)
 		}
 		b, e := json.Marshal(result)
-		if j.SummaryWork.Contract == summaryEvidenceVersion {
+		if summaryEvidenceContract(j.SummaryWork.Contract) {
 			evidence, err := summaryEvidenceForStep(j, plan[i], children)
 			if err != nil || !summaryEvidenceCheckpointValid(j, result, evidence) {
 				return false
@@ -122,7 +122,7 @@ func podcastSummaryStepsValid(j podcastJob, plan []learningStep) bool {
 			return false
 		}
 		decoded, e := learningDecodeResult(string(b), j, allowed, learningProfile{CEFR: "unknown"}, nil)
-		if j.SummaryWork.Contract == summaryEvidenceVersion {
+		if summaryEvidenceContract(j.SummaryWork.Contract) {
 			// The legacy decoder checks the unchanged public result schema and
 			// exact quotations; restore only previously verified evidence IDs.
 			for n := range decoded.Narrative {

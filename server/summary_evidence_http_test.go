@@ -17,7 +17,7 @@ func summarySyntheticForContent(t *testing.T, content string) string {
 	if json.Unmarshal([]byte(content), &input) != nil {
 		t.Fatal("synthetic input")
 	}
-	if input["contract"] == summaryEvidenceVersion {
+	if input["contract"] == summaryEvidenceVersion || input["contract"] == summaryEvidenceVersionV2 {
 		return summaryEvidenceSynthetic(input)
 	}
 	var legacy struct {

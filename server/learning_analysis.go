@@ -382,12 +382,12 @@ func (p *providerService) learningGenerate(ctx context.Context, token, model str
 			return "", e
 		}
 		if contract.Contract != "" {
-			if contract.Contract != summaryEvidenceVersion || len(contract.ContextHash) != 64 || len(contract.Evidence) == 0 || len(contract.Evidence) > 1000 {
+			if !summaryEvidenceContract(contract.Contract) || len(contract.ContextHash) != 64 || len(contract.Evidence) == 0 || len(contract.Evidence) > 1000 {
 				return "", errors.New("invalid summary evidence contract")
 			}
 			schema = summaryEvidenceSchema(contract.ContextHash, contract.Evidence, true)
 			err = nil
-			payload["instructions"] = summaryEvidenceInstructions
+			payload["instructions"] = summaryEvidencePrompt(contract.Contract)
 		}
 		if err != nil {
 			return "", err
