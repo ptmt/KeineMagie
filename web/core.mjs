@@ -26,6 +26,33 @@ export async function copyText(text) {
   }
 }
 
+// Optional section code must not hold up the shell's identity request. Apply
+// only the latest identity when an import finishes, including a current 401.
+export function createLazySection({load, visible, loading = () => {}, failed = () => {}}) {
+  let view = null, flight = null, identity = [null], initialized = false;
+  function ensure() {
+    if (flight) return flight;
+    loading(true);
+    const task = Promise.resolve().then(() => view ? null : load()).then(mount => {
+      // Retain a partially initialized mount so explicit retry cannot duplicate
+      // its DOM/global listeners; only completed initialization may route alone.
+      if (!view) view = mount();
+      view.identity(...identity);
+      view.route();
+      initialized = true;
+    }).catch(() => { failed(); }).finally(() => {
+      if (flight === task) { flight = null; loading(false); }
+    });
+    flight = task;
+    return task;
+  }
+  return {
+    identity(...args) { identity = args; view?.identity(...args); },
+    route() { if (initialized) view.route(); else if (visible()) void ensure(); },
+    localize() { view?.localize(); }
+  };
+}
+
 export function readiness(session) {
   if (!session?.user?.id) return 'signed-out';
   if (typeof session.csrf_token !== 'string' || !session.csrf_token) return 'session-unavailable';

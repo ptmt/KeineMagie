@@ -1,0 +1,48 @@
+✔ held optional import coalesces, mounts with latest revoked identity and current route only (2.268042ms)
+✔ optional import failure settles independently and exposes explicit retry (0.430292ms)
+✖ partial identity initialization retries latest identity on the same mounted instance (0.849875ms)
+✖ partial route initialization retries latest identity on the same mounted instance (0.737625ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 2
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 70.289625
+
+✖ failing tests:
+
+test at web/tests/lazy-section.test.mjs:54:3
+✖ partial identity initialization retries latest identity on the same mounted instance (0.849875ms)
+  AssertionError [ERR_ASSERTION]: explicit retry must reapply identity initialization
+
+  3 !== 4
+
+      at TestContext.<anonymous> (file:///Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/lazy-section.test.mjs:82:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 4,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at web/tests/lazy-section.test.mjs:54:3
+✖ partial route initialization retries latest identity on the same mounted instance (0.737625ms)
+  AssertionError [ERR_ASSERTION]: explicit retry must reapply identity initialization
+
+  3 !== 4
+
+      at TestContext.<anonymous> (file:///Users/tinyserve/Projects/KeineMagie-web-session-latency/web/tests/lazy-section.test.mjs:82:12)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 3,
+    expected: 4,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,44 @@
+{
+  "date": "2026-12-03",
+  "environment": {
+    "python": "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/bin/python",
+    "python_version": "3.9.6",
+    "playwright_import": "passed",
+    "manifest_webkit_revision": "2287",
+    "manifest_browser_version": "26.4",
+    "installed_default_executable_present": true,
+    "executable_override": false,
+    "install_or_download": false,
+    "TMPDIR": "/Users/tinyserve/.hermes/cache/scratch"
+  },
+  "approval": "exact synthetic command approved by supported automatic reviewer",
+  "command": "TMPDIR=/Users/tinyserve/.hermes/cache/scratch BROWSERS=webkit EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/km-session-webkit-static PYTHONDONTWRITEBYTECODE=1 /Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/bin/python web/tests/session_static_module_browser.py",
+  "static_regression": {
+    "status": "failed",
+    "exit_code": 1,
+    "partial_receipt": "webkit-static-partial.json",
+    "dictation_cold_sample": "one session request, checking cleared",
+    "dictation_late_mount_after_owner_change_and_401": "passed",
+    "coach_cold_sample": "one session request, checking cleared",
+    "coach_late_mount": "failed at request guard",
+    "failure": {
+      "type": "AssertionError",
+      "message": "No external fixture traffic",
+      "origin": "web/tests/session_static_module_browser.py:49",
+      "propagated_at": "web/tests/session_static_module_browser.py:116 Page.evaluate",
+      "rejected_url": "not recorded; no destination inference",
+      "cold_sample_errors_are_not_full_run_success": true
+    }
+  },
+  "transport_phases": "not run: stopped on static regression failure",
+  "hang": "not run: stopped on static regression failure",
+  "checking": "not run: stopped on static regression failure",
+  "stopped_on_failure": true,
+  "product_edits_this_validation_turn": false,
+  "test_edits_this_validation_turn": false,
+  "commit_push_deploy": false,
+  "product_sha256": {
+    "web/app.mjs": "c530d51586add8e29a844c3bbd511bd5e673e1595ddcbbbecae2dd9e12c712ce",
+    "web/core.mjs": "6c4666c0f9328871a293ebb2ad2e4cb48504e29c0360445f1949ca16008a6a3f"
+  }
+}

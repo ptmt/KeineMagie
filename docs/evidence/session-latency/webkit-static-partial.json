@@ -1,0 +1,89 @@
+[
+  {
+    "engine": "webkit",
+    "module": "dictation-cache.mjs",
+    "sample_ms": 8531,
+    "held_requests": 0,
+    "session_requests": 1,
+    "notice": "",
+    "calls": [
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles"
+    ],
+    "trace": [
+      {
+        "path": "/v1/web/config",
+        "ms": 101
+      },
+      {
+        "path": "/v1/web/session",
+        "ms": 102.00000000000001
+      },
+      {
+        "path": "/v1/translations",
+        "ms": 106
+      },
+      {
+        "path": "/v1/podcasts/subscriptions",
+        "ms": 107
+      },
+      {
+        "path": "/v1/podcasts",
+        "ms": 107
+      },
+      {
+        "path": "/v1/translation-profiles",
+        "ms": 107
+      }
+    ],
+    "errors": [],
+    "late_mount_after_owner_change_and_401": "passed"
+  },
+  {
+    "engine": "webkit",
+    "module": "coach-spoken.mjs",
+    "sample_ms": 8513,
+    "held_requests": 0,
+    "session_requests": 1,
+    "notice": "",
+    "calls": [
+      "/v1/web/config",
+      "/v1/web/session",
+      "/v1/translations",
+      "/v1/podcasts/subscriptions",
+      "/v1/podcasts",
+      "/v1/translation-profiles"
+    ],
+    "trace": [
+      {
+        "path": "/v1/web/config",
+        "ms": 35
+      },
+      {
+        "path": "/v1/web/session",
+        "ms": 35
+      },
+      {
+        "path": "/v1/translations",
+        "ms": 50
+      },
+      {
+        "path": "/v1/podcasts/subscriptions",
+        "ms": 51.00000000000001
+      },
+      {
+        "path": "/v1/podcasts",
+        "ms": 51.00000000000001
+      },
+      {
+        "path": "/v1/translation-profiles",
+        "ms": 51.00000000000001
+      }
+    ],
+    "errors": []
+  }
+]
