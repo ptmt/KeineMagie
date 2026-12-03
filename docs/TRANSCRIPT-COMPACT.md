@@ -1,5 +1,7 @@
 # KM-TRANSCRIPT-COMPACT
 
+**Published and verified December 3, 2026.** Approved candidate `8c9b194f0e857e33516419ad02d56738e598b52e` was normally merged without product edits into `460cd9b238c09fa14e611af6af55e8dbc8bec13a`; server CI `47097877639` and normal positive-ACK deployment passed. See [publication receipt and limits](TRANSCRIPT-COMPACT-PUBLICATION.md). The implementation-stage account below is historical; its statements that review/merge/deployment had not occurred describe that earlier stage, not current status.
+
 Candidate based on `addc0d758b1fc9e1901ec71de1ced85534f8c43e` (lazy bootstrap fix). Web only; no backend/native changes, migration, deletion, deployment or merge. Parent TODO left untouched. Distinct post-push review belongs to the caller and has **not** been performed here.
 
 ## Semantics traced before editing
