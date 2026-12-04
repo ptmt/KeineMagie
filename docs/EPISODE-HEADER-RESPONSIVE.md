@@ -1,5 +1,7 @@
 # Responsive episode header regression
 
+**Published 4 December 2026:** exact final source `a494d0e30d592aa6e9eb6a561548a0bc6114e553`, distinct full-delta post-push APPROVED, CI **47394968183**, normal positive-generation ACK deployment. See [actual image, preservation, live verification and limits](EPISODE-HEADER-PUBLICATION.md). Candidate/review statuses below describe historical stages; the final active-reservation correction supersedes the interim accounting implementation.
+
 Base: `74b3d9d2a5b4e8763f55568e06f6d0aeab942004` (header unchanged from
 `c6214c0a4f297f3cca64192e95a0ad3c8607a10a`).
 

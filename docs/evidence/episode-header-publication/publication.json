@@ -1,0 +1,118 @@
+{
+  "publication": {
+    "utc": "2026-12-04T18:16:13.939997+00:00",
+    "source_sha": "a494d0e30d592aa6e9eb6a561548a0bc6114e553",
+    "image": "ghcr.io/ptmt/diktat-server@sha256:177aaa675b2987be3b0c9a02904944961349405221384518d83656ac3df3a0f1",
+    "container_id": "1613b1b4caa022348b9304fc10e29e3c470efb37b2abdd06c4a3065b091cb76f",
+    "started_at": "2026-12-04T18:15:53.802828016Z",
+    "asset_count": 37,
+    "all_assets_exact": true,
+    "asset_sha256": {
+      "/app.mjs": "6c3165bf509ffd212f56d33a3d9c259377e9f6f94e31b7d52b2430a269f27957",
+      "/apple-sign-in-de.png": "5dbc8ad730f76f5665a5ec09f7e9ad73cd8007aad82b04d99c57cedeff5e2fd2",
+      "/apple-sign-in-en.png": "d89a231a4b3a3ba0dc6b86b3e35ec2dbb8748af3b745ef2ecbd8f8239e9cdac2",
+      "/apple-sign-in-es.png": "5eb555f999acebbbf37b60fade5fd804ca2d265533e12aa4b375dc6960f860f0",
+      "/apple-sign-in-fr.png": "1ecdb24a8b11088c5593104999d08101fff6b3cee89ff2477a690f8d69252eb3",
+      "/apple-sign-in-ru.png": "a7e33bfb90122c4d4114690061f64700010357e18b8d1fabb9e612bb207deaf7",
+      "/bootstrap.js": "9105f781a39f41564f3c799adc61014089b30b4cd3dbb71f969f86c143e78e6e",
+      "/coach-activity.mjs": "9aaffefdbdaae267386201ccc99935e04aa853eb8f73d7a0deb1c263c52229bb",
+      "/coach-camera.mjs": "b944016793673c4e3714a49e4b3e7f04a1ff1f870842441d976cbd07dc84a398",
+      "/coach-chat.mjs": "7792d0efdb0edc80361eafd4b46de922d4ae3210d326251dd5cdfc645c0fb70e",
+      "/coach-presentation.mjs": "25ed925efbd838a641d1ef3e7cafdbefc0a9cb36b7103feae4cac7bad666ce03",
+      "/coach-spoken-view.mjs": "fee1557de5e0e6a15295edcd2c5594d32d600fabcb1a8e002a226686e3553c67",
+      "/coach-spoken.mjs": "c548dc499d23e9118899203aecd3bdaef3714ac45df2bb615d2765d5003b4496",
+      "/coach-state.mjs": "dd1d11d99a5cbfce970417a37c2a3528ed145b4f909a0d2392012ab13f52bdc1",
+      "/coach.css": "8775579e6dabe85ff78019b7ccc5807085135fbcb8e8452c24a03cab65f27a91",
+      "/coach.mjs": "e390c3ee9949c86b5fd7f972664132e2ad9191504c44b8dcceb015db2eabb6e1",
+      "/core.mjs": "5eda44edffbb409924fb094a0764ef39619c90fdca4274ce03c4abc8ad2462e3",
+      "/dictation-assessment.mjs": "af880ca303de0d08d9fd1df61b103cb02443964bdbd66842b42f1017252d00cd",
+      "/dictation-cache.mjs": "cd221b39774f95e627fe0e782888575e167b7025b3de49065b188ca359ad5982",
+      "/dictation-i18n.mjs": "0a2ee99ac9ff7ed57e830b76c9288c8d5b6d0e15db28ca7e55318b614bda5468",
+      "/dictation-journal.mjs": "7fc92ddf3d1d017feeaef72b381caf8980a42901cbd0ae0b1163d723d37d2f6b",
+      "/dictation-playback.mjs": "d64029d2885ce4f299de83135db2cd2039fb2fb8e81f1fdf8ec583444edddd3e",
+      "/dictation-state.mjs": "7f16a823a081dc89ba86bfa36a7f7e93b4945c4dca4213d7ea217bbb781a8044",
+      "/dictation.css": "490aae7274f8716fd6b953231083c07450a338d03f708d266a5def3e71f9e963",
+      "/dictation.mjs": "ddbbf41538aca524fc52410b270425eec29eb08d028c847bf462867879694344",
+      "/episode-i18n.mjs": "38b9971508a63348dd9e7ae4803fd016fc784a242e36e185e59fdeef6eb5e90b",
+      "/episode-view.mjs": "7d0db3f62726f2ae8aa572bcd1b7734f9040677e99e6f8dff35a2c885a46788b",
+      "/episode.css": "a89cbbc1797a3024893c686e8f7d28104ce9589e4104ae29a9fe556aa91be3ca",
+      "/episode.mjs": "ced0e9c2b934f5dc8e4ed1046cc5dda2cc92fc6354b52386a58a33c3c1628501",
+      "/favicon.svg": "5e089d1a95402447b6674402b80945b220a1ed93c9f482bef37fefa0d2874ecd",
+      "/i18n.mjs": "37afcd6e1bc8d91a1ebd7c8d7d8120fbbf0bd60d418a0e2142e3ad91c409431d",
+      "/index.html": "2e2265468826a728aaef47bdfec70d42991ed5fdf9b955b91462ab2523c52cdd",
+      "/profile-sync.mjs": "c72a014e3ad8216c0e85c5ebc0a9ba3bb0ca60f9a3c80f93fb98c8a80c328a80",
+      "/styles.css": "94dc0d17a0223bd11b5d8982bb326513fbddcfa4114ca15c773cea1bf41abafd",
+      "/translator-followup.css": "daa0f05676219419bfee6b9b861746c6d040e5bb61823b8497dd81ba2d7d6cea",
+      "/translator-followup.mjs": "bb36d7572a86a92cdafa8cec2a399035a64384a5c2e9eb46ec0e42dec3647385",
+      "/translator-selection.mjs": "280027fa4d00a7b012645859ae6da0c2f0c71a96e233ef9ae28161b2279c5d72"
+    },
+    "public_tls_statuses": {
+      "/health": "200",
+      "/v1/history": "401",
+      "/v1/learning/dictations": "401",
+      "/v1/web/session": "401"
+    },
+    "original_dirty_files_preserved": 655,
+    "no_paid_tests": true,
+    "native_published": false
+  },
+  "ci": {
+    "source_sha": "a494d0e30d592aa6e9eb6a561548a0bc6114e553",
+    "image": "ghcr.io/ptmt/diktat-server@sha256:177aaa675b2987be3b0c9a02904944961349405221384518d83656ac3df3a0f1",
+    "run_id": 47394968183,
+    "run_attempt": 1,
+    "repository": "ptmt/KeineMagie",
+    "workflow": "Build server docker image"
+  },
+  "browser": {
+    "cases": 194,
+    "menu_exposure_checks": 196,
+    "engines": {
+      "chromium": 97,
+      "webkit": 97
+    },
+    "live_https_assets": true,
+    "all_application_apis_synthetic": true,
+    "production_app_mutations": 0,
+    "physical_safari": false,
+    "native_zoom": false,
+    "navigation": {
+      "chromium": true,
+      "webkit": true
+    },
+    "initial_harness_failure": "Deep-link document route omitted from allowlist; corrected only transport allowlist and full rerun passed. Original logs retained."
+  },
+  "preservation": {
+    "volumes": 6,
+    "durable_files": 85,
+    "jobs": 5,
+    "serialization_exceptions": 0,
+    "locked_archive_digests_rehashed": 6,
+    "original_current_head_status_index_contents_exact": true
+  },
+  "retained_exact_source_tests": {
+    "fresh_release_rerun": false,
+    "go_top_level_pass": 581,
+    "go_skips": 32,
+    "race_top_level_pass": 581,
+    "race_skips": 32,
+    "node_pass": 300,
+    "node_skips": 1,
+    "independent_targeted_race_pass": 13,
+    "independent_adversarial_repetitions": 10
+  },
+  "fresh_ci_ops_pass": 48,
+  "registry_artifact_protocol_acceptance": true,
+  "production_app_mutations": 0,
+  "paid_acceptance_calls": 0,
+  "native_upload": false,
+  "source_match": {
+    "source_sha": "a494d0e30d592aa6e9eb6a561548a0bc6114e553",
+    "tracked_files": 3878,
+    "all_tracked_bytes_exact": true,
+    "remote_at_check": "a494d0e30d592aa6e9eb6a561548a0bc6114e553\trefs/heads/main",
+    "full_suites_reused_from_exact_source": true,
+    "independent_review": "/Users/tinyserve/.hermes/cache/scratch/header-final-independent-review-20261204/review.md"
+  },
+  "private_receipts": "/Users/tinyserve/Projects/KeineMagie-header-final-release-receipts"
+}
