@@ -51,7 +51,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  const draftRestores=new Set();
  const state=createCoachState(api,render,unauthorized,locale);
  const spoken=mountSpokenAnswer({host,api,document:doc,locale,unauthorized,canApply:id=>!answerDrafts.get(id)?.trim(),onCreated:()=>state.load(),onApply:async(id,text)=>{const captured=owner;if(answerDrafts.get(id)?.trim())return false;await answerJournal?.set(id,text);if(owner!==captured||answerDrafts.get(id)?.trim())return false;answerDrafts.set(id,text);signature='';render();return true;}});
- const activityHost=el('div',undefined,'coach-activity-host');host.insertBefore(activityHost,messages);
+ const activityHost=el('div',undefined,'coach-activity-host');header.insertBefore(activityHost,actions);
  const activity=mountCoachActivity({host:activityHost,api,locale,document:doc});
  function sendAssessment(action,text='',turnID=''){if(state.busy||!state.signedIn)return;ownSend=true;follow=true;return state.act(action,text,turnID);}
  doc.getElementById('learning-profile')?.append(profile);
@@ -129,7 +129,9 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  const observer=globalThis.IntersectionObserver?new IntersectionObserver(checkSeen,{root:messages,threshold:[0,.6,1]}):null;
  messages.addEventListener('touchstart',e=>{messages.dataset.touch=String(e.touches[0].clientY);},{passive:true});
  messages.addEventListener('touchend',e=>{if(messages.scrollTop===0&&e.changedTouches[0].clientY-Number(messages.dataset.touch)>70)void state.load();},{passive:true});
- const cancelID=()=>state.pendingID||state.value?.turns?.find(t=>t.attempt?.assessment_state==='pending')?.attempt.id||state.value?.turns?.find(t=>t.state==='pending')?.id;
+ let entryQuiet=false,entryQuietTimer=0;
+ const quietEntry=()=>entryQuiet&&state.busy&&state.action==='entry';
+ const cancelID=()=>(!quietEntry()&&state.pendingID)||state.value?.turns?.find(t=>t.attempt?.assessment_state==='pending')?.attempt.id||state.value?.turns?.find(t=>t.state==='pending')?.id;
 
  form.onsubmit=async e=>{
   e.preventDefault();
@@ -177,7 +179,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   if(activeEarlier){const open=button(pl('awaiting',locale()),()=>{const older=coachVisibleTurns(state.value?.turns||[]).filter(t=>!coachRecentTurns([t],historyNow).length),index=older.indexOf(activeEarlier);showEarlier=(Math.floor((older.length-index-1)/50)+1)*50;follow=false;render();[...messages.querySelectorAll('[data-turn]')].find(e=>e.dataset.turn===activeEarlier.id)?.scrollIntoView({block:'center'});});open.className='coach-active-earlier';open.setAttribute('role','menuitem');open.tabIndex=-1;open.addEventListener('click',()=>closeMenu(true));quick.append(open);}
   menuTrigger.disabled=quick.children.length===0;if(!state.signedIn)closeMenu(false);if(!quick.hidden&&focusedCommand>=0)quick.children[focusedCommand]?.focus({preventScroll:true});
   status.textContent=state.error&&!state.value?.turns?.some(t=>t.attempt?.assessment_state==='pending')?ct('coach.error.'+state.error,locale()):'';
-  const next=JSON.stringify([state.value,state.busy,state.pendingID,state.signedIn,state.error,locale(),showEarlier,checkingSession,optimistic]);if(next===signature)return;signature=next;
+  const next=JSON.stringify([quietEntry(),state.value,state.busy,state.pendingID,state.signedIn,state.error,locale(),showEarlier,checkingSession,optimistic]);if(next===signature)return;signature=next;
   const active=doc.activeElement, focusedTurn=(active?.closest?.('[data-turn]')?.dataset.turn||active?.closest?.('[data-edit-turn]')?.dataset.editTurn), selection=focusedTurn&&active.tagName==='INPUT'?[active.selectionStart,active.selectionEnd]:null;
   const expanded=[...messages.querySelectorAll?.('details[open]')||[]].map(e=>e.closest('[data-turn]')?.dataset.turn);
   const scroll=messages.scrollTop,nearBottom=messages.scrollHeight-messages.clientHeight-scroll<80;
@@ -187,7 +189,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   if(olderCount){const earlier=button(pl('earlier',locale()),()=>{showEarlier=showEarlier<olderCount?showEarlier+50:0;follow=false;render();messages.scrollTop=0;});earlier.setAttribute('aria-expanded',String(showEarlier>0));earlier.className='coach-earlier';nextMessages.append(earlier);if(showEarlier){const latest=button(pl('latest',locale()),()=>{showEarlier=0;follow=true;latestScroll=true;render();});latest.className='coach-earlier';nextMessages.append(latest);}}
   const loading=checkingSession||(state.signedIn&&!state.value&&!state.error);
   if(loading){const skeleton=el('div',undefined,'coach-skeleton');skeleton.dataset.key='skeleton';skeleton.setAttribute('aria-hidden','true');for(const cls of ['','coach-user',''])skeleton.append(el('span',undefined,cls));nextMessages.append(skeleton);}
-  else if(!coachVisibleTurns(state.value?.turns||[]).length&&!optimistic){const bubble=el('div',undefined,'coach-bubble');bubble.append(el('p',state.signedIn?l(0):l(26)));nextMessages.append(bubble);}
+  else if(!coachVisibleTurns(state.value?.turns||[]).length&&!optimistic){const bubble=el('div',undefined,'coach-bubble coach-empty');bubble.append(el('p',state.signedIn?l(0):l(26)));nextMessages.append(bubble);}
   for(const turn of coachHistoryWindow(state.value?.turns||[],historyNow,showEarlier)){
    if(turn.text){const user=el('div',turn.text,'coach-bubble coach-user');user.dataset.key='user:'+turn.id;if(turn.image&&Date.parse(turn.image.expires)>Date.now()){const image=el('img');image.className='coach-photo';image.src='data:image/jpeg;base64,'+turn.image.data;image.alt=photoLabel('photo',locale());const captured=owner;user.append(image,button(photoLabel('remove',locale()),()=>{if(owner===captured)void state.act('delete_image','',turn.id);}));}nextMessages.append(user);}
    let answerBubble=null,resultBubble=null,answerEditor=null;
@@ -197,7 +199,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
    if(arriving.has(turn.id))bubble.classList.add('coach-arrival');
    if(coachShowsInstruction(turn))bubble.append(el('p',coachInstruction(turn)));
    if(turn.state==='pending'){bubble.append(checking());}
-   if(turn.state==='failed'||turn.state==='canceled'){bubble.append(el('p',l(turn.state==='failed'?19:20)));
+   if(turn.state==='failed'||turn.state==='canceled'){bubble.classList.add('coach-notice');bubble.append(el('p',l(turn.state==='failed'?19:20)));
     // Offer the retry inline on the latest turn instead of hiding it in the + menu.
     if(turn.id===state.value.turns.at(-1)?.id&&coachQuickActions(state.value).some(a=>a.action==='more')){const retryOwner=owner,retry=button(coachChatLabel('retry',locale()),async()=>{if(owner!==retryOwner||!state.signedIn||state.busy)return;ownSend=true;follow=true;await state.act('more',coachQuickLabel('more',locale()),'');});retry.className='coach-retry';retry.disabled=!state.signedIn||state.busy;bubble.append(retry);}}
    if(turn.kind&&!['clarification','nudge'].includes(turn.kind)){
@@ -241,7 +243,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
    nextMessages.append(bubble);if(answerEditor)nextMessages.append(answerEditor);if(answerBubble)nextMessages.append(answerBubble);if(resultBubble)nextMessages.append(resultBubble);
   }
   if(state.busy&&state.pendingID&&optimistic&&!(state.value?.turns||[]).some(t=>t.id===state.pendingID)){const user=el('div',optimistic,'coach-bubble coach-user');user.dataset.key='user:'+state.pendingID;nextMessages.append(user);}
-  if(state.busy&&!state.value?.turns?.some(t=>t.state==='pending'||t.attempt?.assessment_state==='pending')){const busy=el('div',undefined,'coach-bubble');busy.append(checking());nextMessages.append(busy);}
+  if(state.busy&&!quietEntry()&&!state.value?.turns?.some(t=>t.state==='pending'||t.attempt?.assessment_state==='pending')){const busy=el('div',undefined,'coach-bubble coach-typing');busy.append(checking());nextMessages.append(busy);}
   // Reconcile stable keyed bubbles: refreshing/pending state must not replay
   // every entry animation or discard the currently edited input.
   nextMessages.className=messages.className;nextMessages.setAttribute('role','log');nextMessages.setAttribute('aria-live','polite');
@@ -275,6 +277,6 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  }
  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='visible')enter();else entered=false;});
  render();
- function enter(){if(host.hidden||!state.signedIn){entered=false;return;}if(doc.visibilityState!=='visible')return;activity.refresh();if(!entered){entered=true;void state.act('entry');}else void state.load();}
+ function enter(){if(host.hidden||!state.signedIn){entered=false;return;}if(doc.visibilityState!=='visible')return;activity.refresh();if(!entered){entered=true;const captured=owner;void (state.value?Promise.resolve():state.load()).then(()=>{if(owner!==captured||!entered||host.hidden)return;entryQuiet=true;clearTimeout(entryQuietTimer);entryQuietTimer=setTimeout(()=>{entryQuiet=false;signature='';render();},700);void state.act('entry');});}else void state.load();}
  return {identity(session,options={}){spoken.identity(session);const id=session?.user?.id||null;checkingSession=!!options.checking&&!id;if(id!==owner){composerGeneration++;resizeGrowth=false;observedHeight=0;optimistic=null;composing=false;closeMenu(false);owner=id;void photo.identity(id).catch(()=>{if(owner===id)status.textContent='Photo draft could not be restored.';});replacePickers();answerJournal?.identity(id);draftRestores.clear();input.value='';answerDrafts.clear();signature='';returnSource=null;hydrated=false;showEarlier=false;follow=true;known.clear();seeing.clear();entered=false;}state.identity(session);enter();},route(){if(!host.hidden&&!wasVisible){historyNow=Date.now();showEarlier=false;hydrated=false;follow=true;signature='';render();}wasVisible=!host.hidden;if(host.hidden){entered=false;closeMenu(false);spoken.close();}resize();enter();if(!host.hidden&&returnSource){const link=[...messages.querySelectorAll('[data-coach-source]')].find(e=>e.dataset.coachSource===returnSource);link?.closest('details')?.setAttribute('open','');link?.focus({preventScroll:true});}},localize(){signature='';render();grow();}};
 }

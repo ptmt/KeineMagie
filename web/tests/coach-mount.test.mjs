@@ -10,14 +10,17 @@ test('context translation highlights only literal target without interpreting ma
  assert.ok(f.messages.querySelector('input'));
 });
 test('pending entry exposes cancellation and cancel wins over a late entry response',async()=>{
- let release;const f=fixture({request:async(_,options)=>options.body.action==='entry'?await new Promise(r=>release=r):{turns:[{id:'canceled',state:'canceled'}],observations:[]}});
+ let release;const f=fixture({request:async(_,options)=>options?.body?.action==='entry'?await new Promise(r=>release=r):{turns:[{id:'canceled',state:'canceled'}],observations:[]}});
  f.controller.identity(f.session);await f.show();
- const entry=f.requests[0];const cancel=f.host.querySelector('.coach-stop');
- assert.ok(cancel,'pending entry must expose composer Stop');
+ const entry=f.requests.find(r=>r.body?.action==='entry');assert.ok(entry);
+ assert.equal(f.host.querySelector('.coach-stop'),null,'a fast entry receipt must not flash Stop');
+ await new Promise(r=>setTimeout(r,750));await f.flush();
+ const cancel=f.host.querySelector('.coach-stop');
+ assert.ok(cancel,'slow pending entry must expose composer Stop');
  await f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
  assert.equal(entry.signal.aborted,true);
- assert.equal(f.requests[1].body.action,'cancel');
- assert.equal(f.requests[1].body.turn_id,entry.body.request_id);
+ assert.equal(f.requests.at(-1).body.action,'cancel');
+ assert.equal(f.requests.at(-1).body.turn_id,entry.body.request_id);
  release({turns:[{id:'late',message:'Late entry',state:'completed'}],observations:[]});await f.flush();
  assert.doesNotMatch(f.messages.textContent,/Late entry/);
 });
@@ -42,7 +45,7 @@ test('composer menu includes every command and a detached old-owner command cann
  f.controller.identity(null);assert.ok(menu.children.every(b=>b.disabled));
 });
 test('busy menu stays discoverable with disabled commands and opening sends nothing',async()=>{
- let release;const f=fixture({request:async()=>await new Promise(r=>release=r)});f.controller.identity(f.session);await f.show();
+ let release;const f=fixture({request:async(_,options)=>options?.body?.action==='entry'?await new Promise(r=>release=r):{turns:[],observations:[]}});f.controller.identity(f.session);await f.show();
  const trigger=f.host.querySelector('.coach-menu-trigger'),menu=f.host.querySelector('.coach-command-menu');
  assert.equal(trigger.disabled,false);assert.ok(menu.children.every(b=>b.disabled));const before=f.requests.length;trigger.onclick();assert.equal(f.requests.length,before);
  release({turns:[],observations:[]});await f.flush();
@@ -52,11 +55,11 @@ test('only authenticated visible entry posts; hidden preload and background visi
  const f=fixture({snapshot});f.controller.identity(f.session);await f.flush();assert.equal(f.requests.length,0);
  f.doc.visibilityState='hidden';await f.show();assert.equal(f.requests.length,0);
  f.doc.visibilityState='visible';f.doc.dispatch('visibilitychange');await f.flush();
- assert.deepEqual(f.requests.map(r=>r.body?.action),['entry']);
- assert.equal(f.requests[0].body.time_zone,Intl.DateTimeFormat().resolvedOptions().timeZone);
+ assert.deepEqual(f.requests.map(r=>r.body?.action??r.path),['/v1/learning/coach','entry'],'history renders before entry admission');
+ assert.equal(f.requests[1].body.time_zone,Intl.DateTimeFormat().resolvedOptions().timeZone);
  f.host.hidden=true;f.controller.route();f.doc.dispatch('visibilitychange');await f.flush();
- assert.equal(f.requests.length,1);
- f.controller.identity(null);f.host.hidden=false;f.controller.route();await f.flush();assert.equal(f.requests.length,1);
+ assert.equal(f.requests.length,2);
+ f.controller.identity(null);f.host.hidden=false;f.controller.route();await f.flush();assert.equal(f.requests.length,2);
 });
 test('initial data anchors once; localization, profile receipts, and older reading do not follow',async()=>{
  const f=fixture({snapshot});f.controller.identity(f.session);await f.show();
