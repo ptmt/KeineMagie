@@ -217,8 +217,10 @@ struct PodcastLibraryView: View {
                     .buttonStyle(.borderless).frame(minHeight: 44).disabled(busy || !model.session.canWrite)
             }
             if let job, job.canRetry {
-                Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle()) }
-                    .buttonStyle(.bordered).frame(minHeight: 44).disabled(busy || !model.session.canWrite || !workerAvailable)
+                // Compact secondary action: the list is for scanning; keep a 44pt hit area without a tall capsule.
+                Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").font(.footnote) }
+                    .buttonStyle(.bordered).controlSize(.small).frame(minHeight: 44).contentShape(Rectangle())
+                    .disabled(busy || !model.session.canWrite || !workerAvailable)
             }
             if let error = model.podcasts.episodeErrors[.init(feedID: feed.id, episodeID: episode.id)] {
                 Text(verbatim: error).font(.caption).foregroundStyle(.secondary)
