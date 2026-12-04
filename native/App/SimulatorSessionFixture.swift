@@ -215,6 +215,7 @@ actor SimulatorSessionFixture {
                 var job: [String: Any] = ["id": "synthetic-overview-job-\(index)", "url": episodes[index]["url"]!, "feed_id": feedID, "episode_id": episodes[index]["id"]!, "title": episodes[index]["title"]!, "source_language": "de", "target_language": "ru", "state": ["completed", "failed", "canceled"][index], "progress": index == 0 ? 100 : 0, "segments": index == 0 ? [["start": 0, "end": 8, "text": "Synthetic saved passage at zero", "translation": "Сохранённый отрывок"], ["start": 8, "end": 16, "text": "Synthetic second passage"]] : []]
                 if index == 0 { job["coverage"] = ["recognized_segments": 2, "translated_segments": 1, "favorite_passages": wireLibraryReads > 1 ? 2 : 1] }
                 if index == 1 { job["coverage"] = ["recognized_segments": 0, "translated_segments": 0, "favorite_passages": 0] }
+                if index == 0 && mode == "podcast-overview-studied" { job["coverage"] = ["recognized_segments": 2, "translated_segments": 2, "favorite_passages": 1, "studied_at": "2026-11-20T09:00:00Z"] }
                 if index == 0 && mode == "podcast-overview-actions" { job["state"] = overviewState; job["progress"] = overviewState == "transcribing" ? 35 : 0 }
                 if index == 0 && mode.hasPrefix("podcast-overview-recovery-") {
                     job["coverage"] = ["recognized_segments": 1848, "translated_segments": 1816, "favorite_passages": 0]

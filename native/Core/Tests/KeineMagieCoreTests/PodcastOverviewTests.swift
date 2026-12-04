@@ -37,6 +37,15 @@ final class PodcastOverviewTests: XCTestCase {
         XCTAssertTrue(job.belongs(to: ep, feedID: "feed"))
         XCTAssertFalse(job.belongs(to: ep, feedID: "other"))
     }
+    func testStudiedReceiptDecodesFromLibrarySummary() throws {
+        let raw = #"{"id":"job","url":"https://example.com/a","source_language":"de","target_language":"ru","state":"completed","progress":100,"coverage":{"recognized_segments":3,"translated_segments":3,"favorite_passages":0%@}}"#
+        let studied = try JSONDecoder().decode(PodcastJob.self, from: Data(raw.replacingOccurrences(of: "%@", with: #","studied_at":"2026-12-01T10:00:00Z""#).utf8))
+        XCTAssertEqual(studied.coverage?.studiedAt, "2026-12-01T10:00:00Z")
+        XCTAssertTrue(studied.coverage?.isStudied(groups: nil) == true)
+        let fresh = try JSONDecoder().decode(PodcastJob.self, from: Data(raw.replacingOccurrences(of: "%@", with: "").utf8))
+        XCTAssertNil(fresh.coverage?.studiedAt)
+        XCTAssertFalse(fresh.coverage?.isStudied(groups: nil) == true)
+    }
     func testLatestThreeArePerFeedAndStableWithInvalidDates() throws {
         let episodes = #"[{"id":"undated","title":"Unknown","url":"https://example.com/0"},{"id":"old","title":"Old","url":"https://example.com/1","published":"2026-01-01"},{"id":"new","title":"New","url":"https://example.com/2","published":"2026-11-16T12:00:00Z"},{"id":"tie","title":"Tie","url":"https://example.com/3","published":"2026-11-16T12:00:00Z"},{"id":"invalid","title":"Invalid","url":"https://example.com/4","published":"not a date"}]"#
         let value = try feed(episodes)

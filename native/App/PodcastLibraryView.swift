@@ -177,6 +177,8 @@ struct PodcastLibraryView: View {
             let translated = coverage.flatMap { c in c.knownTotal.flatMap { total in c.translatedSegments.map { (translated: $0, total: total) } } }
             let starred = coverage?.favoritePassageCount(groups: job.flatMap { model.episodeLearning[$0.id]?.passageGroups })
             let untouched = job == nil && !pending
+            let studied = job?.state == "completed" && coverage?.isStudied(groups: job.flatMap { model.episodeLearning[$0.id]?.passageGroups }) == true
+            let status = studied ? String(localized: "episode.studied", table: "PodcastStudy") : state
             NavigationLink {
                 if let job { jobDetail(job) }
                 else { feedDetail(feed.id, episodeID: episode.id) }
@@ -191,8 +193,9 @@ struct PodcastLibraryView: View {
                     }.font(.caption).foregroundStyle(.secondary)
                     Text(verbatim: title.hasPrefix(prefix) ? String(title.dropFirst(prefix.count)) : title)
                         .font(.subheadline).fontWeight(untouched ? .semibold : .regular).lineLimit(3)
+                        .foregroundStyle(studied ? .secondary : .primary)
                     HStack(spacing: 10) {
-                        Label { Text(verbatim: state) } icon: { statusIcon(job: job, pending: pending) }
+                        Label { Text(verbatim: status) } icon: { statusIcon(job: job, pending: pending, studied: studied) }
                             .foregroundStyle(untouched ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                         if let translated, translated.translated < translated.total {
                             Text(verbatim: "\(translated.translated.formatted()) / \(translated.total.formatted())").monospacedDigit()
@@ -206,7 +209,7 @@ struct PodcastLibraryView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(verbatim: ([title.hasPrefix(prefix) ? title : prefix + title]
                         + (episode.publicationDate.map { [$0.formatted(date: .long, time: .omitted)] } ?? [])
-                        + [state]
+                        + [state] + (studied ? [status] : [])
                         + (translated.map { [AppL10n.text("podcast.coverage.translated", $0.translated, $0.total)] } ?? [])
                         + (starred.map { [AppL10n.text("podcast.coverage.starred", $0)] } ?? [])).joined(separator: ", ")))
             }.buttonStyle(.plain).accessibilityIdentifier("podcast-overview-" + feed.id + "-" + episode.id)
@@ -228,8 +231,10 @@ struct PodcastLibraryView: View {
             }
         }
     }
-    @ViewBuilder private func statusIcon(job: PodcastJob?, pending: Bool) -> some View {
-        if pending || job?.active == true || job?.recovering == true {
+    @ViewBuilder private func statusIcon(job: PodcastJob?, pending: Bool, studied: Bool) -> some View {
+        if studied {
+            Image(systemName: "checkmark.seal")
+        } else if pending || job?.active == true || job?.recovering == true {
             Image(systemName: "hourglass")
         } else if let job {
             switch job.state {

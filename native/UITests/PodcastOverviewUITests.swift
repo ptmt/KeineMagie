@@ -83,6 +83,17 @@ final class PodcastOverviewUITests: XCTestCase {
             app.terminate()
         }
     }
+    @MainActor func testStudiedEpisodeIsDistinctFromReadyAndUntouched() {
+        let app = launch("podcast-overview-studied")
+        let studied = app.buttons["podcast-overview-synthetic-feed-000000001-overview-0"]
+        XCTAssertTrue(studied.waitForExistence(timeout: 5))
+        XCTAssertTrue(studied.label.contains("Transcript studied"))
+        XCTAssertTrue(studied.label.contains("Starred passages: 1"))
+        let untouched = app.buttons["podcast-overview-synthetic-feed-000000002-overview-0"]
+        XCTAssertTrue(untouched.label.contains("Not prepared"))
+        XCTAssertFalse(untouched.label.contains("studied"))
+        shot(app, "overview-studied")
+    }
     @MainActor func testSameEpisodeIDInSecondFeedOpensUnpreparedDetail() {
         let app = launch()
         let second = app.buttons["podcast-overview-synthetic-feed-000000002-overview-0"]

@@ -36,14 +36,19 @@ public struct PodcastCoverage: Codable, Sendable {
     public let recognizedSegments: Int?
     public let translatedSegments: Int?
     public let favoritePassages: Int?
+    /// Explicit "transcript studied" receipt; shared with the web reader.
+    public let studiedAt: String?
     public var knownTotal: Int? { recognizedSegments.flatMap { $0 > 0 ? $0 : nil } }
     public func favoritePassageCount(groups: PassageGroups?) -> Int? {
         if let groups, groups.revision > (passageRevision ?? 0) { return groups.favoriteSegmentIDs.count }
         return favoritePassages
     }
+    /// Studying is one-way (no un-mark), so either the summary or a fresher local receipt suffices.
+    public func isStudied(groups: PassageGroups?) -> Bool { studiedAt != nil || groups?.studiedAt != nil }
     enum CodingKeys: String, CodingKey {
         case passageRevision = "passage_revision"
         case recognizedSegments = "recognized_segments", translatedSegments = "translated_segments", favoritePassages = "favorite_passages"
+        case studiedAt = "studied_at"
     }
 }
 public struct PodcastJob: Codable, Sendable, Identifiable {
