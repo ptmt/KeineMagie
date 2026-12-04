@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-func TestCoachVocabularyGenerationRejectsMissingClueWithoutRetry(t *testing.T) {
+func TestCoachVocabularyGenerationRejectsMissingClueAfterOneRepair(t *testing.T) {
 	calls := 0
 	payload := `{"message":"Insert a suitable noun.","kind":"cloze","prompt":"Ich mache ein ___ bei euch.","target":"vocabulary.word_choice","source_id":"translation:fixture","quote":"Ich mache ein Praktikum bei euch.","answers":["Praktikum"],"incorrect_answers":[],"explanation":"Synthetic explanation."}`
 	p := &providerService{client: &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
@@ -17,8 +17,41 @@ func TestCoachVocabularyGenerationRejectsMissingClueWithoutRetry(t *testing.T) {
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(accountTranslationSSE(payload, true, "response.completed")))}, nil
 	})}}
 	_, err := p.coachGenerate(context.Background(), "synthetic", []coachSource{{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}}, nil, coachInput{Action: "practice", Locale: "en"})
-	if err == nil || calls != 1 {
-		t.Fatal("missing clue accepted or hidden retry", err, calls)
+	if err == nil || calls != 2 {
+		t.Fatal("missing clue accepted or unbounded repair", err, calls)
+	}
+}
+
+func TestCoachGenerationRepairsOnceWithValidatorReason(t *testing.T) {
+	bad := `{"message":"Insert a suitable noun.","kind":"cloze","prompt":"Ich mache ein ___ bei euch.","target":"vocabulary.word_choice","source_id":"translation:fixture","quote":"Ich mache ein Praktikum bei euch.","answers":["Praktikum"],"incorrect_answers":[],"explanation":"Synthetic explanation.","clue":"","clue_kind":"","clue_language":""}`
+	good := `{"message":"Fill the gap.","kind":"cloze","prompt":"Ich mache ein ___ bei euch.","target":"vocabulary.word_choice","source_id":"translation:fixture","quote":"Ich mache ein Praktikum bei euch.","answers":["Praktikum"],"incorrect_answers":[],"explanation":"Synthetic explanation.","clue":"internship","clue_kind":"gloss","clue_language":"en"}`
+	calls, repairInput := 0, ""
+	p := &providerService{client: &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+		calls++
+		payload := bad
+		if calls == 2 {
+			b, _ := io.ReadAll(r.Body)
+			repairInput = string(b)
+			payload = good
+		}
+		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(accountTranslationSSE(payload, true, "response.completed")))}, nil
+	})}}
+	result, err := p.coachGenerate(context.Background(), "synthetic", []coachSource{{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}}, nil, coachInput{Action: "practice", Locale: "en"})
+	if err != nil || calls != 2 || result.Clue != "internship" || !strings.Contains(repairInput, "requires a non-empty meaning clue") {
+		t.Fatal(err, calls, result.Clue)
+	}
+}
+
+func TestCoachDecodeRepairsHarmlessSlips(t *testing.T) {
+	sources := []coachSource{{ID: "translation:original", Text: "Ich warte  auf den Bus,\nder in die Stadt fährt.", Language: "de"}}
+	text := `{"message":"Fill in the gap.","kind":"preposition_case","prompt":"Ich warte ___ den Bus, der in die Stadt fährt.","target":"verb_government.preposition_case","source_id":"translation:original","quote":"Ich warte auf den Bus, der in die Stadt fährt.","answers":["auf"," Auf "],"incorrect_answers":["für","auf"],"explanation":"warten auf + Akkusativ","target_text":"Bus","answer_language":"en"}`
+	r, e := decodeCoach(text, sources)
+	if e != nil || len(r.Answers) != 1 || len(r.IncorrectAnswers) != 1 || r.TargetText != "" || r.Quote != "Ich warte  auf den Bus,\nder in die Stadt fährt." {
+		t.Fatal(e, r.Answers, r.IncorrectAnswers, r.Quote)
+	}
+	// Short answers still may not appear in the instruction or clue.
+	if _, e := decodeCoach(strings.Replace(text, "Fill in the gap.", "Use auf here.", 1), sources); e == nil {
+		t.Fatal("short answer leak in message accepted")
 	}
 }
 

@@ -21,7 +21,11 @@ func TestDailyEntryRejectsNonExerciseResultWithoutRetry(t *testing.T) {
 	if d.Turns[0].State != "failed" {
 		t.Fatal("daily entry accepted another offer", d.Turns[0])
 	}
-	if w = dailyCall(f, "second", "Europe/Berlin"); w.Code != 200 || f.calls.Load() != 1 {
+	// One bounded in-request repair, never a retry across requests or days.
+	if f.calls.Load() != 2 {
+		t.Fatal("expected exactly one in-request repair", f.calls.Load())
+	}
+	if w = dailyCall(f, "second", "Europe/Berlin"); w.Code != 200 || f.calls.Load() != 2 {
 		t.Fatal("automatic retry")
 	}
 }

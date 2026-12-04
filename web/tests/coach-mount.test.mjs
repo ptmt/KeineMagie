@@ -172,3 +172,12 @@ for(const change of ['remove','replace','expire'])test(`mounted send cannot disp
   await sending;assert.equal(f.requests.filter(r=>r.body?.action==='message').length,0);
  }finally{Date.now=oldNow;}
 });
+test('latest failed turn offers an inline retry that requests another exercise',async()=>{
+ const f=fixture({snapshot:{turns:[{id:'failed',state:'failed',at:new Date().toISOString()}],observations:[],actions:[{action:'more',turn_id:''},{action:'progress',turn_id:''}]}});
+ f.controller.identity(f.session);await f.show();
+ const retry=f.messages.querySelector('.coach-retry');
+ assert.ok(retry,'failed latest turn must expose retry');
+ assert.match(f.messages.textContent,/Couldn’t prepare this exercise/);
+ const before=f.requests.length;await retry.onclick();await f.flush();
+ assert.equal(f.requests.slice(before).find(r=>r.body?.action==='more')?.body.action,'more');
+});

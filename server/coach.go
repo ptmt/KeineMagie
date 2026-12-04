@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -968,34 +969,59 @@ func decodeCoachInput(text string, sources []coachSource, photo bool) (coachResu
 	if json.Unmarshal(b, &result) != nil {
 		return result, invalid
 	}
-	if strings.TrimSpace(result.Message) == "" || runeCount(result.Message) > 1200 || runeCount(result.Prompt) > 500 || (!photo && strings.TrimSpace(result.Explanation) == "") || runeCount(result.Explanation) > 1200 || (!photo && result.Quote == "") || runeCount(result.Quote) > 1800 || len(result.Answers) > 5 || len(result.IncorrectAnswers) > 5 {
-		return result, invalid
+	reject := func(reason string) (coachResult, error) { return result, fmt.Errorf("%w: %s", errCoachResult, reason) }
+	// Repair harmless model slips before strict validation; only grounding,
+	// answer leakage and structural contract violations reject a turn.
+	result.Quote = strings.TrimSpace(result.Quote)
+	if result.Kind == "context_translation" {
+		result.Prompt = strings.TrimSpace(result.Prompt)
+	} else {
+		result.TargetText, result.AnswerLanguage = "", ""
+	}
+	result.Answers = coachDistinct(result.Answers, nil)
+	result.IncorrectAnswers = coachDistinct(result.IncorrectAnswers, result.Answers)
+	if strings.TrimSpace(result.Message) == "" || runeCount(result.Message) > 1200 {
+		return reject("message must be non-empty and at most 1200 characters")
+	}
+	if runeCount(result.Prompt) > 500 {
+		return reject("prompt must be at most 500 characters")
+	}
+	if (!photo && strings.TrimSpace(result.Explanation) == "") || runeCount(result.Explanation) > 1200 {
+		return reject("explanation must be non-empty and at most 1200 characters")
+	}
+	if (!photo && result.Quote == "") || runeCount(result.Quote) > 1800 {
+		return reject("quote must be a non-empty exact source excerpt")
+	}
+	if len(result.Answers) > 5 || len(result.IncorrectAnswers) > 5 {
+		return reject("at most five answers and five incorrect answers")
 	}
 	switch result.Kind {
 	case "cloze", "preposition_case", "short_rephrase", "context_translation":
 		if len(result.Answers) == 0 || strings.TrimSpace(result.Prompt) == "" {
-			return result, invalid
+			return reject("an exercise needs a prompt and at least one valid answer")
 		}
 	case "clarification":
-		if len(result.Answers) != 0 || len(result.IncorrectAnswers) != 0 {
-			return result, invalid
-		}
+		result.Answers, result.IncorrectAnswers = nil, nil
 	default:
-		return result, invalid
+		return reject("unknown kind")
 	}
 	if result.Kind == "context_translation" {
-		if result.Prompt != result.Quote || strings.TrimSpace(result.TargetText) == "" || runeCount(result.TargetText) > 120 || result.TargetText == result.Prompt || strings.Count(result.Prompt, result.TargetText) != 1 || !strings.HasPrefix(result.Target, "vocabulary.") {
-			return result, invalid
+		if result.Prompt != result.Quote {
+			return reject("for context_translation, prompt must equal quote exactly")
+		}
+		if strings.TrimSpace(result.TargetText) == "" || runeCount(result.TargetText) > 120 || result.TargetText == result.Prompt || strings.Count(result.Prompt, result.TargetText) != 1 {
+			return reject("target_text must be one word or short expression occurring exactly once in prompt")
+		}
+		if !strings.HasPrefix(result.Target, "vocabulary.") {
+			return reject("context_translation must target a vocabulary skill")
 		}
 		// Highlight whole words/expressions, never a substring inside a word.
 		index := strings.Index(result.Prompt, result.TargetText)
 		before, after := []rune(result.Prompt[:index]), []rune(result.Prompt[index+len(result.TargetText):])
 		word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) }
 		if (len(before) > 0 && word(before[len(before)-1])) || (len(after) > 0 && word(after[0])) {
-			return result, invalid
+			return reject("target_text must be whole words, not part of a word")
 		}
-	} else if result.TargetText != "" || result.AnswerLanguage != "" {
-		return result, invalid
 	}
 	validSkill := false
 	for _, skill := range coachSkills {
@@ -1004,15 +1030,12 @@ func decodeCoachInput(text string, sources []coachSource, photo bool) (coachResu
 		}
 	}
 	if !validSkill {
-		return result, invalid
+		return reject("target must be one of the listed skills")
 	}
-	seen := map[string]bool{}
 	for _, a := range append(append([]string{}, result.Answers...), result.IncorrectAnswers...) {
-		n := strings.ToLower(strings.TrimSpace(a))
-		if n == "" || runeCount(a) > 300 || seen[n] {
-			return result, invalid
+		if runeCount(a) > 300 {
+			return reject("answers must be at most 300 characters")
 		}
-		seen[n] = true
 	}
 	if result.Kind != "clarification" {
 		words := func(s string) string {
@@ -1020,20 +1043,72 @@ func decodeCoachInput(text string, sources []coachSource, photo bool) (coachResu
 		}
 		visible := words(result.Message + " " + result.Prompt + " " + result.Clue)
 		for _, answer := range result.Answers {
-			if strings.Contains(visible, words(answer)) {
-				return result, invalid
+			w, scope := words(answer), visible
+			// Short function words (in, an, der, zu…) naturally recur elsewhere in
+			// the prompt sentence; they still may not appear in message or clue.
+			if runeCount(strings.TrimSpace(w)) < 4 || result.Kind == "context_translation" {
+				scope = words(result.Message + " " + result.Clue)
+			}
+			if strings.Contains(scope, w) {
+				return reject("message, prompt and clue must not reveal an expected answer")
 			}
 		}
 	}
 	for _, s := range sources {
-		if result.SourceID == s.ID && strings.Contains(s.Text, result.Quote) {
-			if result.Kind == "context_translation" && (s.AnswerLanguage == "" || result.AnswerLanguage != s.AnswerLanguage || s.AnswerLanguage == s.Language) {
-				return result, invalid
-			}
-			return result, nil
+		if result.SourceID != s.ID {
+			continue
 		}
+		if !strings.Contains(s.Text, result.Quote) {
+			if exact, ok := coachLocateQuote(s.Text, result.Quote); ok {
+				if result.Kind == "context_translation" {
+					result.Prompt = exact
+				}
+				result.Quote = exact
+			}
+		}
+		if !strings.Contains(s.Text, result.Quote) {
+			return reject("quote must be copied exactly and contiguously from the source with that source_id")
+		}
+		if result.Kind == "context_translation" && (s.AnswerLanguage == "" || result.AnswerLanguage != s.AnswerLanguage || s.AnswerLanguage == s.Language) {
+			return reject("context_translation needs a source with a different answer_language, copied exactly")
+		}
+		return result, nil
 	}
-	return result, invalid
+	return reject("source_id must be copied exactly from one supplied source")
+}
+
+// coachLocateQuote finds quote in text when only whitespace differs and returns
+// the exact source substring, so provenance stays verbatim.
+func coachLocateQuote(text, quote string) (string, bool) {
+	fields := strings.Fields(quote)
+	if len(fields) == 0 || len(quote) > 4000 {
+		return "", false
+	}
+	for i, f := range fields {
+		fields[i] = regexp.QuoteMeta(f)
+	}
+	match := regexp.MustCompile(strings.Join(fields, `\s+`)).FindString(text)
+	return match, match != ""
+}
+
+// coachDistinct trims, drops empty and case-insensitive duplicate entries,
+// and drops entries already present in exclude.
+func coachDistinct(values, exclude []string) []string {
+	seen := map[string]bool{}
+	for _, v := range exclude {
+		seen[strings.ToLower(strings.TrimSpace(v))] = true
+	}
+	out := []string{}
+	for _, v := range values {
+		v = strings.TrimSpace(v)
+		n := strings.ToLower(v)
+		if n == "" || seen[n] {
+			continue
+		}
+		seen[n] = true
+		out = append(out, v)
+	}
+	return out
 }
 func (p *providerService) coachGenerate(ctx context.Context, token string, sources []coachSource, prior []map[string]string, in coachInput) (coachResult, error) {
 	content, _ := json.Marshal(map[string]any{"sources": sources, "recent_conversation": prior, "question": in.Text, "action": in.Action, "referenced_turn": in.TurnID, "interface_locale": in.Locale})
@@ -1057,7 +1132,8 @@ func (p *providerService) coachGenerate(ctx context.Context, token string, sourc
 		body, _ = json.Marshal(payload)
 	}
 	var result coachResult
-	_, e := p.responseText(ctx, token, body, func(text string) (string, error) {
+	rejected := ""
+	decode := func(text string) (string, error) {
 		var e error
 		if in.Image != "" {
 			result, e = decodeCoachInput(text, []coachSource{{ID: "", Text: ""}}, true)
@@ -1066,11 +1142,39 @@ func (p *providerService) coachGenerate(ctx context.Context, token string, sourc
 			}
 		} else {
 			result, e = decodeCoach(text, sources)
+			if e == nil && !coachClueRequired(result) {
+				result.Clue, result.ClueKind, result.ClueLanguage = "", "", ""
+			}
+			if e == nil && in.Action == "practice" && result.Kind == "clarification" {
+				e = fmt.Errorf("%w: action practice requires an exercise, not clarification", errCoachResult)
+			}
 		}
 		if e == nil {
 			e = validateCoachClue(result, sources, in.Locale)
 		}
+		if e != nil {
+			rejected = text
+		}
 		return text, e
-	})
+	}
+	_, e := p.responseText(ctx, token, body, decode)
+	// One bounded repair inside the same admitted request: the first response was
+	// definitively received but violated the grounding contract. The validator
+	// reason (fixed text, no user content) is returned to the model once.
+	deadline, ok := ctx.Deadline()
+	if errors.Is(e, errCoachResult) && in.Image == "" && rejected != "" && ctx.Err() == nil && (!ok || time.Until(deadline) > 20*time.Second) {
+		reason := strings.TrimPrefix(strings.TrimPrefix(e.Error(), errCoachResult.Error()), ": ")
+		fmt.Printf("coach_repair reason=%q\n", reason)
+		var payload map[string]any
+		_ = json.Unmarshal(body, &payload)
+		payload["input"] = []any{
+			map[string]any{"role": "user", "content": string(content)},
+			map[string]any{"role": "assistant", "content": rejected},
+			map[string]any{"role": "user", "content": "The validator rejected that coach_turn: " + reason + ". Return a corrected coach_turn that follows every rule, using only the supplied sources."},
+		}
+		repaired, _ := json.Marshal(payload)
+		rejected = ""
+		_, e = p.responseText(ctx, token, repaired, decode)
+	}
 	return result, e
 }
