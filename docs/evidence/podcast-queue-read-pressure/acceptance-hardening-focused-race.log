@@ -1,0 +1,30 @@
+=== RUN   TestPodcastHTTPExistingSecurityBoundaries
+=== RUN   TestPodcastHTTPExistingSecurityBoundaries/guest
+=== RUN   TestPodcastHTTPExistingSecurityBoundaries/foreign
+=== RUN   TestPodcastHTTPExistingSecurityBoundaries/browser_missing_csrf
+=== RUN   TestPodcastHTTPExistingSecurityBoundaries/browser_foreign_origin
+=== RUN   TestPodcastHTTPExistingSecurityBoundaries/browser_accepted
+--- PASS: TestPodcastHTTPExistingSecurityBoundaries (0.05s)
+    --- PASS: TestPodcastHTTPExistingSecurityBoundaries/guest (0.00s)
+    --- PASS: TestPodcastHTTPExistingSecurityBoundaries/foreign (0.00s)
+    --- PASS: TestPodcastHTTPExistingSecurityBoundaries/browser_missing_csrf (0.00s)
+    --- PASS: TestPodcastHTTPExistingSecurityBoundaries/browser_foreign_origin (0.00s)
+    --- PASS: TestPodcastHTTPExistingSecurityBoundaries/browser_accepted (0.00s)
+=== RUN   TestPodcastHTTPConcurrentNewImport
+--- PASS: TestPodcastHTTPConcurrentNewImport (0.05s)
+=== RUN   TestPodcastHTTPExistingBeforeReadiness
+--- PASS: TestPodcastHTTPExistingBeforeReadiness (0.05s)
+=== RUN   TestPodcastWorkerFIFOFailureDrainStopHandoff
+--- PASS: TestPodcastWorkerFIFOFailureDrainStopHandoff (6.12s)
+=== RUN   TestPodcastHTTPLostAdmissionResponseReplay
+--- PASS: TestPodcastHTTPLostAdmissionResponseReplay (0.06s)
+=== RUN   TestPodcastWorkerCheckpointSuccessDrain
+--- PASS: TestPodcastWorkerCheckpointSuccessDrain (1.18s)
+=== RUN   TestPodcastHTTPMultipleAdmissionsDisconnect
+--- PASS: TestPodcastHTTPMultipleAdmissionsDisconnect (0.19s)
+=== RUN   TestPodcastAdmittedJobsWaitDurably
+--- PASS: TestPodcastAdmittedJobsWaitDurably (0.11s)
+=== RUN   TestPodcastLibraryReadPressure
+--- PASS: TestPodcastLibraryReadPressure (0.10s)
+PASS
+ok  	diktat/server	9.471s

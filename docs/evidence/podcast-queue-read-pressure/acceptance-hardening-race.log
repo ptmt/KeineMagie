@@ -1,0 +1,8 @@
+=== RUN   TestPodcastWorkerFIFOFailureDrainStopHandoff
+--- PASS: TestPodcastWorkerFIFOFailureDrainStopHandoff (6.15s)
+=== RUN   TestPodcastHTTPLostAdmissionResponseReplay
+--- PASS: TestPodcastHTTPLostAdmissionResponseReplay (0.05s)
+=== RUN   TestPodcastWorkerCheckpointSuccessDrain
+--- PASS: TestPodcastWorkerCheckpointSuccessDrain (1.18s)
+PASS
+ok  	diktat/server	8.830s

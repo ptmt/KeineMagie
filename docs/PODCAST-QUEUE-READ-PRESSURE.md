@@ -96,8 +96,10 @@ all eight new read-pressure tests. No baseline failures are called successes.
 - Real HTTP synthetic burst: 16 concurrent submissions for four distinct
   identities => exactly **4 durable jobs / 4 admissions / 4 readiness checks /
   0 provider calls**; duplicate replays coalesce. Fifth rejected at daily cap;
-  client disconnects do not own accepted work; reopen/startup preserves jobs;
-  claim/cancel settles each once, with no later claim. Existing 20-request
+  cancellation after the decoded response does not remove accepted work;
+  reopen/startup preserves jobs; claim/cancel settles each once, with no later
+  claim. This historical test does not prove a lost acknowledgement or real
+  worker drain; the hardening below supplies separate acceptance. Existing 20-request
   same-identity burst, readiness-order, owner/guest, Origin and CSRF tests pass.
 - Full Node: **291 tests, 290 pass, 1 existing skip, 0 failures**.
 - **Unmodified existing** `web/tests/podcast_refresh_browser.py`: PASS in
@@ -169,7 +171,9 @@ settlement. Explicit later reads still honor cooldown. The existing five-retry,
 No Go source or Go test changed in this correction. The already tested removal
 of the former two-active admission gate is intentionally retained: ordinary
 explicit operations wait durably. Legacy `max_active:2` is a compatibility
-field, **not an enforced admission cap**; `active` includes queued jobs. Daily4,
+field, **not an enforced ordinary import/retry admission cap**; `active` includes
+queued jobs. The separate summary-continuation handler still enforces its own
+cap, described below. Daily4,
 owner storage30, global unsettled32, global storage500, provider/cost safeguards
 and the single global worker remain unchanged. No further cap was expanded.
 
@@ -190,3 +194,76 @@ public `core.mjs` bytes equal base `7ec11f5`. This is separate provenance,
 not private traces or evidence of the original screenshot cause. No production
 access or paid calls were made here. No main push or deployment; independent
 parent post-push review remains pending.
+
+
+## Final acceptance hardening from 65005e2
+
+Changes in this hardening are tests and repository evidence only. Production
+Go/web sources remain byte identical to
+`65005e29a003a99ac3a6ddfd7b862ada163f67a7`. No regression required a policy or
+production change. The earlier exact-production-source full-race and browser
+receipts remain retained evidence; **no new full suite or browser run is
+claimed**. The new Go test file was not part of that earlier full-suite run.
+
+New bounded tests in `server/podcast_queue_acceptance_test.go`:
+
+- `TestPodcastWorkerFIFOFailureDrainStopHandoff`: four distinct store admissions,
+  real `p.run` ownership/startup recovery, OS worker flock, `runBatch`, `process`
+  and durable settlement. The first synthetic source blocks longer than one
+  scheduler tick; the other three stay `queued` with zero worker attempts and a
+  second service with a freshly reopened store cannot acquire ownership. Fence
+  the first lifecycle, release its current batch and join it; the standby then
+  acquires ownership and drains the remaining pending jobs. Exact source order
+  equals admission order, each source is invoked once, maximum simultaneous
+  source work is one, all four finish with one attempt and the deliberately
+  supplied terminal failure. A synthetic retained completed result is readable
+  through authenticated library GET and detail GET while blocked and after
+  drain, with identical transcript/translation. Final reopen and future claim
+  find no runnable work. This is **failure-drain proof**, not four successful
+  imports. Admissions here use the real store API; HTTP admission is separately
+  tested. Handoff uses two in-process services and actual flock descriptors,
+  not SIGKILL or two OS processes. Existing subprocess evidence is not expanded.
+- `TestPodcastWorkerCheckpointSuccessDrain`: actual `p.run` recovers the existing
+  fixture's interrupted translated-transcript checkpoint, claims via `runBatch`
+  and completes through the production worker using one synthetic summary
+  response. Reopen preserves the completed summary and identical segments;
+  worker attempt count does not increase on resume and no future claim exists.
+  Source and recognition calls are forbidden. This proves checkpoint success,
+  not fresh audio decoding, real recognition, or provider inference quality.
+- `TestPodcastHTTPLostAdmissionResponseReplay`: real authenticated handler commits
+  a new admission into a private response recorder, then the loopback wrapper
+  hijacks/closes the socket without sending headers or body. Client `Do` returns
+  a transport error and no response. Reopen and replay return the identical job;
+  durable store bytes stay identical, with one job, zero worker attempts, one
+  daily reservation, one readiness call total and zero provider calls. No
+  scheduler runs in this test. This is a deliberately injected lost acknowledgement
+  after commit, not a cancellation after decoding a successful response.
+
+All external-looking fixture URLs are inert identities or intercepted synthetic
+transports. Only the lost-response client uses a loopback listener. No production
+or paid traffic, production data access, saved-summary rewrites, or external
+TODO/Obsidian edits occurred.
+
+The initial new-test race invocation passed failure-drain but failed to bind the
+loopback HTTP listener under the intact sandbox (`operation not permitted`). The
+supported approve-for-me escalation enabled the loopback test; all three then
+passed. After adding authenticated root-library assertions, the final focused
+race receipt includes all three new tests and six existing handler/store tests.
+Final result: **9 top-level tests + 5 security subtests PASS**,
+`ok diktat/server 9.471s`; `go vet ./...` and `git diff --check`: PASS.
+See `evidence/podcast-queue-read-pressure/acceptance-hardening-focused-race.log`;
+`acceptance-hardening-race.log` records the preceding three-test pass. Vet output
+is in `acceptance-hardening-vet.log` (empty on success). No test failures are
+silently counted as passes.
+
+**Remaining separate cap:** `server/podcast_summary.go` still returns
+`summary_queue_full` when `ownerActive >= 2` or global active jobs `>= 32` for
+summary continuation. This cap includes queued jobs. The ordinary import/retry
+queue fix does **not** remove all podcast caps. Summary/coherence/recovery policy
+is untouched. Authentication, Origin/CSRF, daily4, owner storage30, global
+unsettled32, global retained500 and cost/provider safeguards remain intact.
+
+Only this candidate branch may receive the non-force push. The parent must
+perform an independent post-push gate against the returned exact remote SHA;
+this hardening does not satisfy that independent gate and authorizes no main
+integration or deployment.
