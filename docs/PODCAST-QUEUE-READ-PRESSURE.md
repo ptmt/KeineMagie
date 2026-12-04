@@ -1,11 +1,11 @@
-# Podcast read wall and durable waiting — candidate only
+# Podcast read wall and durable waiting — implementation history
 
-**Owned TODO `KM-PODCAST-QUEUE-READ-PRESSURE`: in-review, unpublished.**
-The b6a24f52 post-push verdict was NOT APPROVED. The correction below supersedes
-the historical remaining-summary-cap note. A NEW DISTINCT parent post-push
-review is pending at the new exact pushed SHA, recorded in the completion
-receipt `/Users/tinyserve/.hermes/cache/scratch/podcast-correction-postpush.json`.
-No main push or deployment is authorized or claimed.
+**Published 4 December 2026:** exact `eff417ba0e04b19109e7b31d6b1535e9882a58cb`
+received distinct post-push Codex APPROVED, was fast-forwarded to main and
+verified on the actual CI registry image. See [publication and current limits](PODCAST-QUEUE-PUBLICATION.md).
+The rejected b6a24f52 and earlier candidate-only/pending statements below are
+historical evidence, not current release status. Final summary owner-two removal
+retains global32; no automatic paid generation is authorized.
 
 Base `7ec11f55b1b63be537cd64293daec045dcb6767e`; branch
 `fix/podcast-queue-read-pressure`; fresh owned worktree only. No applicable
