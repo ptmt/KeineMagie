@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"syscall"
 	"time"
@@ -63,7 +64,11 @@ func (p *providerService) reserveTranslationPlan(user string, now time.Time, att
 			if e != nil && !errors.Is(e, os.ErrNotExist) {
 				return e
 			}
+			original := append([]byte(nil), b...)
 			if e == nil {
+				if e = coachValidStoredJSON(b); e != nil {
+					return e
+				}
 				if e = json.Unmarshal(b, &q); e != nil {
 					return e
 				}
@@ -82,6 +87,12 @@ func (p *providerService) reserveTranslationPlan(user string, now time.Time, att
 			b, e = json.Marshal(q)
 			if e != nil {
 				return e
+			}
+			if len(original) != 0 {
+				b, e = coachPreserveFields(original, b, reflect.TypeOf(q))
+				if e != nil {
+					return e
+				}
 			}
 			f, e := os.CreateTemp(dir, ".quota-*")
 			if e != nil {

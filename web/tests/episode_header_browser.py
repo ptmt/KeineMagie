@@ -82,6 +82,34 @@ try:
                     for selector in ['.episode-header a, .episode-actions button:visible, .episode-actions summary', '.episode-nav [role=tab]']:
                         for el in page.locator(selector).all():
                             assert el.evaluate('(e)=>{const r=e.getBoundingClientRect();return r.width>=44&&r.height>=44&&parseFloat(getComputedStyle(e).fontSize)>=13}'), ('readable 44px target', el.inner_text())
+                    # Open the actual disclosure without invoking its destructive action.
+                    menu_checks = []
+                    overflow = page.locator('.episode-actions summary')
+                    if overflow.count():
+                        overflow.focus(); page.keyboard.press('Enter')
+                        assert overflow.evaluate('(e)=>e.parentElement.open'), 'keyboard open'
+                        for scroll in [0, 24]:
+                            page.evaluate('(y)=>scrollTo(0,y)', scroll)
+                            page.wait_for_timeout(80)
+                            items = page.locator('.episode-actions .podcast-overflow-panel button').all()
+                            assert items, 'open disclosure has an action'
+                            for item in items:
+                                assert item.evaluate('''(e)=>{
+                                  const r=e.getBoundingClientRect();
+                                  const hit=(x,y)=>{const a=document.elementFromPoint(x,y);return a===e||e.contains(a)};
+                                  return r.height>=44&&r.width>=44&&r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight
+                                    &&hit(r.x+r.width/2,r.y+r.height/2)&&hit(r.x+2,r.y+2)&&hit(r.right-2,r.bottom-2);
+                                }'''), ('full visible menu target', item.inner_text(), scroll)
+                                menu_checks.append(item.evaluate('''(e)=>{
+                                  const r=e.getBoundingClientRect(),at=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+                                  return {text:e.textContent,center_hit:at?.textContent,x:r.x,y:r.y,width:r.width,height:r.height,scrollY};
+                                }'''))
+                        if width==320 and (mode=='original-repro' or state=='failed'):
+                            page.screenshot(path=str(OUT/(name+'-overflow.png')))
+                        page.keyboard.press('Escape')
+                        assert not overflow.evaluate('(e)=>e.parentElement.open'), 'Escape closes'
+                        assert overflow.evaluate('(e)=>e===document.activeElement'), 'focus returns'
+                        page.evaluate('scrollTo(0,0)')
                     # Keyboard activation and auto-scroll must make each tab reachable.
                     for tab in page.locator('.episode-nav [role=tab]').all():
                         tab.focus(); page.keyboard.press('Enter')
@@ -101,7 +129,7 @@ try:
                     page.evaluate('scrollTo(0,0)')
                     if mode=='original-repro' or (width==320 and state=='failed'):
                         page.screenshot(path=str(OUT/(name+'.png')))
-                    results.append({**case,'geometry':before,'actions':page.locator('.episode-actions').inner_text() if page.locator('.episode-actions').count() else '', 'passed':True})
+                    results.append({**case,'geometry':before,'open_menu_checks':menu_checks,'actions':page.locator('.episode-actions').inner_text() if page.locator('.episode-actions').count() else '', 'passed':True})
                 except Exception as e:
                     page.screenshot(path=str(OUT/'failure.png'), full_page=True)
                     (OUT/'failure.json').write_text(json.dumps({**case,'geometry':geometry(page),'error':str(e)},indent=2))

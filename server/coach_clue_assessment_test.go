@@ -16,7 +16,7 @@ func TestCoachVocabularyGenerationRejectsMissingClueAfterOneRepair(t *testing.T)
 		calls++
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(accountTranslationSSE(payload, true, "response.completed")))}, nil
 	})}}
-	_, err := p.coachGenerate(context.Background(), "synthetic", []coachSource{{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}}, nil, coachInput{Action: "practice", Locale: "en"})
+	_, err := p.coachGenerate(context.Background(), "synthetic", []coachSource{{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}}, nil, coachInput{Action: "practice", Locale: "en"}, func() error { return nil })
 	if err == nil || calls != 2 {
 		t.Fatal("missing clue accepted or unbounded repair", err, calls)
 	}
@@ -36,7 +36,7 @@ func TestCoachGenerationRepairsOnceWithValidatorReason(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(accountTranslationSSE(payload, true, "response.completed")))}, nil
 	})}}
-	result, err := p.coachGenerate(context.Background(), "synthetic", []coachSource{{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}}, nil, coachInput{Action: "practice", Locale: "en"})
+	result, err := p.coachGenerate(context.Background(), "synthetic", []coachSource{{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}}, nil, coachInput{Action: "practice", Locale: "en"}, func() error { return nil })
 	if err != nil || calls != 2 || result.Clue != "internship" || !strings.Contains(repairInput, "requires a non-empty meaning clue") {
 		t.Fatal(err, calls, result.Clue)
 	}

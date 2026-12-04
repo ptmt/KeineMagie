@@ -12,8 +12,9 @@ link smaller than 44px before its minimum height was corrected.
 
 At widths up to 700px the cover and title now occupy two columns, and the
 existing actions occupy a wrapping row below them. The feed link has a 44px
-minimum height. Existing title and action font sizes remain unchanged. No
-application logic, server code, or user changes are modified.
+minimum height. Existing title and action font sizes remain unchanged. The initial
+header correction changed CSS only; the review follow-up below also changes
+Coach admission and validation.
 
 ## Repeat locally
 
@@ -24,7 +25,7 @@ KM_EPISODE_HEADER_EVIDENCE=/absolute/scratch/evidence \
   python web/tests/episode_header_browser.py
 node --test web/tests/*.test.mjs
 (cd server && go test ./...)
-(cd server && go test -race -run 'TestCoach|TestDailyEntry' -timeout 3m ./...)
+(cd server && go test -race ./...)
 ```
 
 The browser test serves shipped web assets through `episode_fixture.py`. All
@@ -65,3 +66,57 @@ one bounded in-request provider repair after a rejected result. That extra
 provider attempt is material behavior for parent review; the existing synthetic
 tests cover the two-call bound and rejection behavior. No unrelated server fix
 is included here.
+
+
+## Independent-review blocker follow-up (2026-12-04)
+
+Status: **candidate in review** on
+`candidate/episode-header-responsive-20261204`. The parent must perform a new,
+distinct review of the pushed follow-up before any main integration or deployment.
+This work does not publish web/backend or native releases.
+
+Each physical Coach dispatch now consumes one durable shared quota attempt.
+The one optional quality repair has a separate one-attempt reservation and
+charge; a daily limit of one permits the first call only, while two available
+slots permit the existing maximum of two calls. The daily claim remains one
+logical exercise. Repair admission atomically rechecks the owner session and
+pending turn under the existing authorization/store fences. Those fences and
+the quota/credential locks are released before inference. A concurrent request
+can consume the remaining quota, in which case repair stops. Counts remain
+charged for rejected, interrupted and uncertain sends, with no automatic retry
+on reopen or replay. This retains attempt liability; it does not infer a dollar
+cost from provider responses. The existing quota schema is unchanged, and its
+writer now preserves unknown historical fields and holds using the existing
+additive-field merge.
+
+Quote/whitespace repair runs before final validation of the whole result. An
+exact target lost by normalization is rejected, as are overlong normalized
+prompts/quotes and partial-word targets. A genuinely mismatched prompt cannot
+be silently replaced. Legitimate bounded whitespace repair remains supported.
+
+Only an open episode-header action row rises above the reader's sticky tabs.
+At narrow widths its disclosure panel anchors within that row, retaining a full
+44px action even when overflow is the sole action. The existing 194-case browser
+matrix now also checks keyboard-open menu items for full viewport bounds and
+center/corner hit tests before and after scroll, then Escape and focus return.
+The synthetic APIs reject non-GET traffic, so Delete is never activated.
+
+RED/GREEN logs and generated screenshots are retained outside Git under
+`/Users/tinyserve/.hermes/cache/scratch/header-blockers-fix-20261204/`.
+The regression tests use production handlers/decoder and synthetic providers.
+Deterministic response-close barriers cover cancel/revocation after a rejected
+response and before repair admission, another request taking the last quota
+slot, late cancellation fencing, and uncertain first/second calls across
+handler reopen and daily/idempotent replay. No real paid provider calls occur.
+
+Final follow-up validation: Node **300 passed, 1 skipped**. Full Go and full Go
+race each passed **580 top-level tests** (**1,207 pass events including subtests**),
+with **32 opt-in/helper skips**, zero failures. Elapsed times were 160.251s and
+259.536s respectively. Coach durability tests are included in both full runs.
+Browser **194/194 passed**, including **98 keyboard-open menu cases** and **196
+menu exposure/hit checks** at scrollY 0 and 24. Both engines' English repro
+records report `center_hit: Delete`, width 170px and height 44px. Generated
+Chromium/WebKit light/dark and localized menu screenshots were directly
+inspected. The earlier completed-state offscreen menu was also reproduced and
+fixed by the scoped row anchoring. `git diff --check` passed. No native runtime,
+physical Safari or real zoom acceptance is claimed by this follow-up.
