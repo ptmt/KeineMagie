@@ -69,3 +69,4 @@ main>section:not([hidden]){animation:km-section .2s ease-out}
 @media(prefers-reduced-motion:reduce){main>section,html[data-checking] #connection-notice,html[data-checking] #podcast-notice,html[data-checking] #history-status{animation:none!important}}
 /* Visible feed refresh keeps the same target height as its adjacent menu. */
 .podcast-feed-controls > .small-button{min-height:44px}
+.podcast-library-episodes .podcast-episode-title{font-weight:500}.podcast-library-episodes .podcast-episode[data-state=unprepared] .podcast-episode-title{font-weight:700}.podcast-episode small.podcast-new{color:var(--accent);display:inline-flex;align-items:center;gap:6px}.podcast-new::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.podcast-episode[data-studied] .podcast-episode-title a{color:var(--muted)}.podcast-studied::before{content:'✓ '}

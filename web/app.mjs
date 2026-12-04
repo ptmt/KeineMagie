@@ -894,7 +894,9 @@ function mountPodcasts({api, account, unauthorized}) {
     heading.append(link(overview&&!episodeTitle.startsWith(prefix)?prefix+episodeTitle:episodeTitle,job?podcastRoute('job',job.id):`${podcastRoute('feed',feed.id)}?episode=${encodeURIComponent(episode.id)}`));title.append(heading);
     const metadata=node('div',undefined,'podcast-episode-meta');
     if(episode.published){const date=new Date(episode.published);if(!Number.isNaN(date.valueOf()))metadata.append(node('small',date.toLocaleDateString(getInterfaceLanguage()),'muted'));}
-    if(job)metadata.append(status(job));else metadata.append(node('small',t('Nicht vorbereitet'),'muted'));
+    // Same scan states as iOS: untouched (accent), studied (dimmed, shared receipt), else live status.
+    const studied=job?.state==='completed'&&!!job.coverage?.studied_at;if(studied)row.dataset.studied='';
+    if(studied)metadata.append(node('small',t('Transkript gelernt'),'muted podcast-studied'));else if(job)metadata.append(status(job));else metadata.append(node('small',t('Nicht vorbereitet'),'podcast-new'));
     const saved=coverage(job);if(saved)metadata.append(saved);title.append(metadata);row.append(title);
     const actions=node('div',undefined,'podcast-actions');
     if(job)controls(job,actions);

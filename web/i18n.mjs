@@ -9,6 +9,7 @@ Feed konnte nicht aktualisiert werden.|Could not refresh feed.|Не удалос
 Feeds konnten nicht aktualisiert werden. Gespeicherte Folgen bleiben verfügbar.|Could not refresh feeds. Saved episodes remain available.|Не удалось обновить ленты. Сохранённые эпизоды доступны.|No se pudieron actualizar los feeds. Los episodios guardados siguen disponibles.|Impossible d’actualiser les flux. Les épisodes enregistrés restent disponibles.
 Alle Folgen|All episodes|Все эпизоды|Todos los episodios|Tous les épisodes
 Nicht vorbereitet|Not prepared|Не подготовлен|Sin preparar|Non préparé
+Transkript gelernt|Transcript studied|Расшифровка изучена|Transcripción estudiada|Transcription étudiée
 Folgen werden geladen …|Loading episodes …|Загрузка эпизодов …|Cargando episodios …|Chargement des épisodes …
 Übersetzte Passagen {translated} / {total}|Translated passages {translated} / {total}|Переведено {translated} / {total} фрагментов|Pasajes traducidos {translated} / {total}|Passages traduits {translated} / {total}
 Markierte Passagen: {count}|Starred passages: {count}|Отмеченные фрагменты: {count}|Pasajes destacados: {count}|Passages favoris : {count}
