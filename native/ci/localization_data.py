@@ -279,6 +279,7 @@ APP += [
 ('podcast.review', 'Import prüfen', 'Review import', 'Проверить импорт', 'Revisar importación', 'Vérifier l’importation'),
 ('podcast.discard', 'Verwerfen', 'Discard', 'Отклонить', 'Descartar', 'Ignorer'),
 ('podcast.library', 'Mediathek', 'Library', 'Библиотека', 'Biblioteca', 'Bibliothèque'),
+('podcast.subscribed', 'Deine Podcasts', 'Your podcasts', 'Ваши подкасты', 'Tus pódcasts', 'Vos podcasts'),
 ('podcast.empty', 'Noch keine Episoden importiert.', 'No episodes imported.', 'Эпизоды ещё не импортированы.', 'No hay episodios importados.', 'Aucun épisode importé.'),
 ('podcast.cancel', 'Abbrechen', 'Cancel', 'Отменить', 'Cancelar', 'Annuler'),
 ('podcast.continue_translation', 'Übersetzung fortsetzen', 'Continue translation', 'Продолжить перевод', 'Continuar traducción', 'Continuer la traduction'),

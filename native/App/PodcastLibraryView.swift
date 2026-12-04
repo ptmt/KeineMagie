@@ -98,25 +98,10 @@ struct PodcastLibraryView: View {
             }
             if !subscriptions.isEmpty {
                 Section {
-                    ForEach(subscriptions) { subscription in
-                        NavigationLink { feedDetail(subscription.id) } label: {
-                            HStack(spacing: 12) {
-                                PodcastArtwork(subscription: subscription, client: { try api() })
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(subscription.title.isEmpty ? subscription.url : subscription.title).font(.subheadline).fontWeight(.medium)
-                                    if let date = subscription.lastRefresh {
-                                        (Text("podcast.refresh.updated") + Text(verbatim: " ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    if subscription.refreshError != nil { Text("podcast.refresh.failed").font(.caption).foregroundStyle(.secondary) }
-                                    if subscription.episodes.isEmpty { Text("podcast.empty").font(.caption).foregroundStyle(.secondary) }
-                                }
-                            }.padding(.vertical, 4)
-                        }.accessibilityIdentifier("podcast-all-" + subscription.id)
-                        .swipeActions {
-                            Button("podcast.unsubscribe", role: .destructive) { Task { await subscriptionAction(subscription, "delete") } }.disabled(busy || !model.session.canWrite)
-                        }
-                    }
+                    subscriptionStrip()
+                        .listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+                } header: {
+                    Text("podcast.subscribed")
                 }
             }
         }
@@ -187,26 +172,43 @@ struct PodcastLibraryView: View {
                 .accessibilityLabel(Text(verbatim: feed.title + ", " + AppL10n.text("podcast.all.episodes")))
                 .accessibilityIdentifier("podcast-source-" + feed.id + "-" + episode.id)
             VStack(alignment: .leading, spacing: 4) {
+            let state = pending ? AppL10n.text("podcast.state.queued") : job.map { jobStateLabel($0) } ?? AppL10n.text("podcast.state.unprepared")
+            let coverage = job?.coverage
+            let translated = coverage.flatMap { c in c.knownTotal.flatMap { total in c.translatedSegments.map { (translated: $0, total: total) } } }
+            let starred = coverage?.favoritePassageCount(groups: job.flatMap { model.episodeLearning[$0.id]?.passageGroups })
+            let untouched = job == nil && !pending
             NavigationLink {
                 if let job { jobDetail(job) }
                 else { feedDetail(feed.id, episodeID: episode.id) }
             } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: title.hasPrefix(prefix) ? title : prefix + title).font(.subheadline).fontWeight(.medium)
-                    if let date = episode.publicationDate { Text(date, style: .date).font(.caption).foregroundStyle(.secondary) }
-                    Text(verbatim: pending ? AppL10n.text("podcast.state.queued") : job.map { jobStateLabel($0) } ?? AppL10n.text("podcast.state.unprepared"))
-                        .font(.caption).foregroundStyle(.secondary)
-                    if let coverage = job?.coverage {
-                        if let total = coverage.knownTotal, let translated = coverage.translatedSegments {
-                            Text(verbatim: AppL10n.text("podcast.coverage.translated", translated, total))
-                                .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 4) {
+                        if !feed.title.isEmpty { Text(verbatim: feed.title).lineLimit(1) }
+                        if let date = episode.publicationDate {
+                            if !feed.title.isEmpty { Text(verbatim: "·") }
+                            Text(verbatim: Self.shortDate(date)).fixedSize()
                         }
-                        if let count = coverage.favoritePassageCount(groups: job.flatMap { model.episodeLearning[$0.id]?.passageGroups }) {
-                            Text(verbatim: AppL10n.text("podcast.coverage.starred", count))
-                                .font(.caption).foregroundStyle(.secondary)
+                    }.font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: title.hasPrefix(prefix) ? String(title.dropFirst(prefix.count)) : title)
+                        .font(.subheadline).fontWeight(untouched ? .semibold : .regular).lineLimit(3)
+                    HStack(spacing: 10) {
+                        Label { Text(verbatim: state) } icon: { statusIcon(job: job, pending: pending) }
+                            .foregroundStyle(untouched ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                        if let translated, translated.translated < translated.total {
+                            Text(verbatim: "\(translated.translated.formatted()) / \(translated.total.formatted())").monospacedDigit()
                         }
-                    }
-                }.frame(minHeight: 44, alignment: .leading).padding(.vertical, 4)
+                        if let starred, starred > 0 {
+                            Label { Text(verbatim: starred.formatted()) } icon: { Image(systemName: "star.fill").foregroundStyle(.yellow) }
+                        }
+                    }.font(.caption).foregroundStyle(.secondary).labelStyle(CompactLabelStyle())
+                }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 2)
+                    .contentShape(Rectangle())
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: ([title.hasPrefix(prefix) ? title : prefix + title]
+                        + (episode.publicationDate.map { [$0.formatted(date: .long, time: .omitted)] } ?? [])
+                        + [state]
+                        + (translated.map { [AppL10n.text("podcast.coverage.translated", $0.translated, $0.total)] } ?? [])
+                        + (starred.map { [AppL10n.text("podcast.coverage.starred", $0)] } ?? [])).joined(separator: ", ")))
             }.buttonStyle(.plain).accessibilityIdentifier("podcast-overview-" + feed.id + "-" + episode.id)
             if pending { ProgressView() }
             if let job, job.active {
@@ -222,6 +224,56 @@ struct PodcastLibraryView: View {
                 Text(verbatim: error).font(.caption).foregroundStyle(.secondary)
             }
             }
+        }
+    }
+    @ViewBuilder private func statusIcon(job: PodcastJob?, pending: Bool) -> some View {
+        if pending || job?.active == true || job?.recovering == true {
+            Image(systemName: "hourglass")
+        } else if let job {
+            switch job.state {
+            case "completed": Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+            case "failed", "canceled": Image(systemName: "exclamationmark.circle").foregroundStyle(.orange)
+            default: Image(systemName: "circle.dashed")
+            }
+        } else {
+            Image(systemName: "circle.fill").imageScale(.small)
+        }
+    }
+    private static func shortDate(_ date: Date) -> String {
+        Calendar.current.isDate(date, equalTo: .now, toGranularity: .year)
+            ? date.formatted(.dateTime.day().month(.abbreviated))
+            : date.formatted(.dateTime.day().month(.abbreviated).year())
+    }
+    private func subscriptionStrip() -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: 14) {
+                ForEach(subscriptions) { subscription in
+                    Button { sourceFeed = PodcastFeedRoute(id: subscription.id) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            PodcastArtwork(subscription: subscription, size: 84, client: { try api() })
+                                .overlay(alignment: .topTrailing) {
+                                    if subscription.refreshError != nil {
+                                        Image(systemName: "exclamationmark.circle.fill").symbolRenderingMode(.multicolor)
+                                            .padding(4)
+                                    }
+                                }
+                            Text(verbatim: subscription.title.isEmpty ? subscription.url : subscription.title)
+                                .font(.caption).lineLimit(2).multilineTextAlignment(.leading)
+                                .frame(width: 84, alignment: .topLeading)
+                        }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: (subscription.title.isEmpty ? subscription.url : subscription.title)
+                        + (subscription.refreshError != nil ? ", " + AppL10n.text("podcast.refresh.failed") : "")))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("podcast-all-" + subscription.id)
+                    .contextMenu {
+                        Button("podcast.unsubscribe", role: .destructive) { Task { await subscriptionAction(subscription, "delete") } }
+                            .disabled(busy || !model.session.canWrite)
+                    }
+                }
+            }.padding(.horizontal).padding(.vertical, 4)
         }
     }
     private func feedDetail(_ id: String, episodeID: String? = nil) -> AnyView {
@@ -270,6 +322,8 @@ struct PodcastLibraryView: View {
             Section {
                 Button("podcast.feed.refresh") { Task { await subscriptionAction(feed, "refresh") } }.disabled(busy || model.podcasts.feedRefreshing || !model.session.canWrite)
                 if episodeID != nil { NavigationLink("podcast.all.episodes") { feedDetail(id) } }
+                Button("podcast.unsubscribe", role: .destructive) { Task { await subscriptionAction(feed, "delete") } }
+                    .disabled(busy || !model.session.canWrite)
                 if busy { ProgressView().accessibilityIdentifier("podcast.feed.busy") }
             }
             }
@@ -394,6 +448,7 @@ struct PodcastLibraryView: View {
         do {
             try await api().subscriptionAction(id: subscription.id, action: action)
             guard isCurrent(generation) else { return }
+            if action == "delete", sourceFeed?.id == subscription.id { sourceFeed = nil }
             message = nil; await refresh()
         } catch { if isCurrent(generation) { message = AppL10n.text("podcast.source.failed") } }
     }
@@ -414,6 +469,7 @@ private struct PodcastArtwork: View {
     @Environment(AppModel.self) private var model
     let subscription: PodcastSubscription
     var episode: PodcastEpisode? = nil
+    var size: CGFloat = 52
     let client: () throws -> PodcastAPI
     @State private var image: UIImage?
 
@@ -422,12 +478,13 @@ private struct PodcastArtwork: View {
             if let image { Image(uiImage: image).resizable().scaledToFill() }
             else { Image(systemName: "headphones").font(.title2).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity).background(.quaternary) }
         }
-        .frame(width: 52, height: 52).clipShape(RoundedRectangle(cornerRadius: 8)).accessibilityHidden(true)
+        .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size > 60 ? 12 : 8)).accessibilityHidden(true)
         .task(id: [String(model.session.generation), subscription.id, episode?.id ?? "", episode?.artworkURL ?? "", subscription.artworkURL ?? ""]) {
             image = nil
             let generation = model.session.generation
             guard let api = try? client() else { return }
-            let candidates: [String?] = (episode?.artworkURL != nil ? [episode?.id] : []) + (subscription.artworkURL != nil ? [nil] : [])
+            // Podcast cover first so every episode row is recognizable by its show.
+            let candidates: [String?] = (subscription.artworkURL != nil ? [nil] : []) + (episode?.artworkURL != nil ? [episode?.id] : [])
             for episodeID in candidates {
               do {
                 guard !Task.isCancelled, model.session.generation == generation else { return }
@@ -436,7 +493,7 @@ private struct PodcastArtwork: View {
                 guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                       let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                         kCGImageSourceCreateThumbnailFromImageAlways: true,
-                        kCGImageSourceThumbnailMaxPixelSize: 156,
+                        kCGImageSourceThumbnailMaxPixelSize: Int(size * 3),
                         kCGImageSourceCreateThumbnailWithTransform: true
                       ] as CFDictionary) else { continue }
                 image = UIImage(cgImage: thumbnail)
@@ -444,5 +501,11 @@ private struct PodcastArtwork: View {
               } catch { if Task.isCancelled { return } }
             }
         }
+    }
+}
+
+private struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 3) { configuration.icon; configuration.title }
     }
 }
