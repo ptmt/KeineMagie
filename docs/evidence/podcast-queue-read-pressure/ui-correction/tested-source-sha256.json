@@ -1,0 +1,8 @@
+{
+  "web/core.mjs": "8de4ddd85290df7cd4bc5d6a42479b9ede15c703bb6ebe6e884ef4338e1b9670",
+  "web/app.mjs": "f86ede5fd5a3ce6fce3d26dffb4bf0f8614bc8b220522146b444b01d96482093",
+  "web/i18n.mjs": "854db4f29423f9d252d701f2fe167d1e75cd6a8b91c01f69cc18e1592d18726a",
+  "web/tests/podcast-read-pressure.test.mjs": "0a4d4e6725abc5fa7d4d9fab2be6f6008c615b1f5e62bcdf98efff89d7a1a2a2",
+  "web/tests/podcast_read_pressure_browser.py": "ee835d869ff432072c616642a33364fff5f0616346276e1a63b094d66e3c8756",
+  "web/tests/podcast_refresh_browser.py": "d156432de795daf83988fb3f5d111493c2d2b8769a5d9f5a21b1d538658a1920"
+}

@@ -18,12 +18,13 @@ test('read 429 keeps list, coalesces retries, respects server window and stops o
  try {
   lib.identity({user:{id:'a'}});await lib.activate('#podcasts');limited=true;await lib.load();
   assert.equal(lib.state.feeds[0].id,'f');assert.equal(lib.state.phase,'loaded');
+  assert.equal(lib.state.readWaiting,true);assert.ok(lib.state.error,'real read failure retained internally');
   assert.equal(timers.size,1,'rate limit must schedule a bounded read retry');
   assert.ok([...timers.values()][0].delay>=23000);
   const count=reads;await Promise.all([lib.load(),lib.load(),lib.activate('#podcasts')]);assert.equal(reads,count,'route/reload cannot bypass cooldown');
   now=24000;limited=false;const [id,tick]=timers.entries().next().value;timers.delete(id);await tick.fn();
   assert.equal(lib.state.error,'');assert.equal(reads,count+2);
-  lib.pause();assert.equal(timers.size,0);
+  lib.pause();assert.equal(timers.size,0);assert.equal(lib.state.readWaiting,false);
  } finally {lib.dispose();}
 });
 
@@ -48,11 +49,13 @@ test('a dequeued retry cannot read or rearm after pause, owner change or pending
   }}});
   lib.identity({user:{id:'a'}});await lib.activate('#podcasts');const stale=tick;
   let pending;
+  assert.equal(lib.state.readWaiting,true);
   if(boundary==='pause')lib.pause();
   if(boundary==='owner')lib.identity({user:{id:'b'}});
   if(boundary==='cancel')pending=lib.jobAction('j','cancel');
+  assert.equal(lib.state.readWaiting,false,`${boundary} must remove retry promise`);
   const before=calls;await stale();assert.equal(calls,before,`${boundary} must fence dequeued timer`);
-  if(pending){releaseCancel({id:'j',state:'canceled'});await pending;}
+  if(pending){const prior=tick;releaseCancel({id:'j',state:'canceled'});await pending;assert.equal(tick,prior,'settled cancel must not rearm read retry');assert.equal(lib.state.readWaiting,false);}
   lib.dispose();
  }
 });
@@ -78,10 +81,10 @@ test('read recovery has a finite retry budget and never shortens a long server w
  for(const retryAfter of [undefined,900]) {
   let now=0,tick,delay,scheduled=0,reads=0;const lib=createPodcasts({now:()=>now,random:()=>0,schedule:(fn,d)=>{scheduled++;tick=fn;delay=d;return scheduled;},unschedule:()=>{},api:{request:async()=>{reads++;throw Object.assign(new Error(),{status:429,retry_after:retryAfter});}}});
   lib.identity({user:{id:'a'}});await lib.activate('#podcasts');
-  if(retryAfter===900){assert.equal(scheduled,0);await lib.load();assert.equal(reads,2);}
+  if(retryAfter===900){assert.equal(lib.state.readWaiting,false);assert.equal(lib.state.phase,'error');assert.ok(lib.state.error);assert.equal(scheduled,0);await lib.load();assert.equal(reads,2);}
   else {
    for(let i=0;i<5;i++){assert.ok(delay>=5000&&delay<=60000);now+=delay;await tick();}
-   assert.equal(scheduled,5);assert.equal(reads,12);
+   assert.equal(scheduled,5);assert.equal(reads,12);assert.equal(lib.state.readWaiting,false);assert.equal(lib.state.phase,'error');assert.ok(lib.state.error);
   }
   lib.dispose();
  }
@@ -98,4 +101,32 @@ test('post-cancel detail cannot join the older generation flight and restore que
   await assert.rejects(stale,{name:'AbortError'});await fresh;
  }
  assert.equal(lib.state.jobs[0].state,'canceled');lib.dispose();
+});
+
+ test('cold retry status requires an actual timer and does not mask a mutation cap',async()=>{
+  for(const schedulable of [true,false]) {
+   const lib=createPodcasts({random:()=>0,schedule:()=>schedulable?1:null,unschedule:()=>{},api:{request:async(path,opts={})=>{throw Object.assign(new Error(),{status:429,code:opts.method==='POST'?'podcast_daily_limit':'podcast_read_rate_limit'});}}});
+   lib.identity({user:{id:'a'}});await lib.activate('#podcasts');
+   assert.equal(lib.state.readWaiting,schedulable);assert.equal(lib.state.phase,'error');assert.ok(lib.state.error);
+   await assert.rejects(lib.prepare('f','e'));assert.equal(lib.state.readWaiting,false);assert.match(lib.state.error,/00:00 UTC/);
+   lib.dispose();
+  }
+ });
+
+test('provider and hard cap 429 codes remain genuine errors without automatic read waiting',async()=>{
+ for(const code of ['provider_rate_limit','podcast_daily_limit','podcast_storage_limit','podcast_global_active_limit','podcast_global_storage_limit']) {
+  let scheduled=0;const lib=createPodcasts({schedule:()=>++scheduled,unschedule:()=>{},api:{request:async()=>{throw Object.assign(new Error(),{status:429,code});}}});
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');
+  assert.equal(lib.state.phase,'error');assert.equal(lib.state.readWaiting,false);assert.equal(scheduled,0);assert.ok(lib.state.error);lib.dispose();
+ }
+});
+
+test('a mutation rejection remains visible when an overlapping read enters recovery',async()=>{
+ let rejectPost;const lib=createPodcasts({schedule:()=>1,unschedule:()=>{},api:{request:async(path,opts={})=>{
+  if(opts.method==='POST')return new Promise((resolve,reject)=>rejectPost=reject);
+  throw Object.assign(new Error(),{status:429,code:'podcast_read_rate_limit'});
+ }}});
+ lib.identity({user:{id:'a'}});const post=lib.prepare('f','e');await lib.activate('#podcasts');assert.equal(lib.state.readWaiting,true);
+ rejectPost(Object.assign(new Error(),{status:429,code:'podcast_daily_limit'}));await assert.rejects(post);
+ assert.equal(lib.state.readWaiting,false);assert.match(lib.state.error,/00:00 UTC/);lib.dispose();
 });

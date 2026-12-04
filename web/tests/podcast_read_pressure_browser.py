@@ -64,24 +64,31 @@ if __name__ == '__main__':
                     context=browser.new_context(viewport={'width':width,'height':1000},color_scheme=theme)
                     # No fixture request may reach a provider or any other host.
                     context.route('**/*',lambda route:route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
-                    context.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','ru')")
+                    context.add_init_script("new MutationObserver(()=>{window.__firstPodcastSkeleton ||= document.querySelector('.podcast-skeleton');}).observe(document,{childList:true,subtree:true}); localStorage.setItem('keinemagie:interface-language:v1','ru')")
                     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
                     WALL_UNTIL=time.monotonic()+3
                     page.goto(origin+'/#podcasts')
-                    expect(page.locator('#podcast-notice')).to_contain_text('Слишком много запросов')
+                    expect(page.locator('#podcast-notice')).to_contain_text('Повторим загрузку автоматически.')
+                    expect(page.locator('#podcast-notice')).not_to_have_class('error-text')
+                    expect(page.locator('.podcast-skeleton')).to_have_count(3)
+                    assert page.evaluate("__firstPodcastSkeleton === document.querySelector('.podcast-skeleton')")
                     assert not JOBS and not [c for c in CALLS if c[0]=='POST']
-                    page.screenshot(path=str(out/f'{engine}-{width}-initial-wall.png'))
+                    page.wait_for_timeout(450)
+                    page.screenshot(path=str(out/f'{engine}-{width}-initial-waiting.png'))
                     expect(page.get_by_text('Синтетический выпуск 1',exact=False).first).to_be_visible(timeout=9000)
                     assert len(CALLS)==4, CALLS
                     WALL_UNTIL=time.monotonic()+3
                     page.evaluate("location.hash='#podcasts/feed/Feed_A'")
-                    expect(page.locator('#podcast-notice')).to_contain_text('Слишком много запросов')
+                    expect(page.locator('#podcast-notice')).to_contain_text('Повторим загрузку автоматически.')
                     expect(page.get_by_text('Синтетический выпуск 1',exact=True)).to_be_visible()
                     before=len(CALLS)
                     for h in ['#podcasts','#podcasts/feed/Feed_A','#podcasts','#podcasts/feed/Feed_A']:
                         page.evaluate('(h)=>location.hash=h',h);page.wait_for_timeout(70)
                     assert len(CALLS)==before, CALLS
-                    page.screenshot(path=str(out/f'{engine}-{width}-retained-wall.png'))
+                    expect(page.locator('#podcast-notice')).not_to_have_class('error-text')
+                    expect(page.locator('.podcast-skeleton')).to_have_count(0)
+                    page.wait_for_timeout(450)
+                    page.screenshot(path=str(out/f'{engine}-{width}-retained-waiting.png'))
                     expect(page.locator('#podcast-notice')).to_have_text('',timeout=9000)
                     for i in range(4):
                         row=page.locator(f'[data-key="episode:Feed_A:Episode_{i}"]')
@@ -103,5 +110,5 @@ if __name__ == '__main__':
                     context.close()
                 browser.close()
         (out/'results.json').write_text(json.dumps({'synthetic_only':True,'results':results},ensure_ascii=False,indent=2))
-        print('PASS: initial GET wall recovers; retained rows; cooldown coalescing; four explicit Russian queued jobs; daily cap; cancel; Chromium/WebKit mobile/desktop')
+        print('PASS: neutral initial GET waiting with skeleton recovers; retained rows; cooldown coalescing; four explicit Russian queued jobs; daily cap; cancel; Chromium/WebKit mobile/desktop')
     finally:server.shutdown();server.server_close()

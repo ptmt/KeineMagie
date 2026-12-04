@@ -172,18 +172,19 @@ export function latestPodcastEpisodes(feed) {
 
 // Owner-scoped in-memory library. No credentials, URLs or transcripts are persisted.
 export function createPodcasts({api, changed = () => {}, unauthorized = () => {}, visible = () => true, schedule = setTimeout, unschedule = clearTimeout, now = Date.now, random = Math.random} = {}) {
-  const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', refreshError:'', refreshing:false, pending:new Set(), route:{kind:'library'}};
+  const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', readError:false, readWaiting:false, refreshError:'', refreshing:false, pending:new Set(), route:{kind:'library'}};
   let session = null, epoch = 0, readVersion = 0, active = false, timer = null, rounds = 0, loading = null, refreshFlight = null;
   const controllers = new Set();
   const reads = new Map();
   let readUntil = 0, readFailures = 0, readThrottle = null;
-  let pollVersion = 0;
-  function stop() { pollVersion++; unschedule(timer); timer = null; }
+  const isReadThrottle = error => error.status === 429 && (!error.code || error.code === 'podcast_read_rate_limit');
+  let pollVersion = 0, readRecoveryStopped = false;
+  function stop() { pollVersion++; unschedule(timer); timer = null; state.readWaiting = false; }
   function emit() { changed(state); }
   function identity(value) {
     if (session?.user?.id !== value?.user?.id) {
       epoch++; inflight.clear(); detailCache.clear(); stop(); controllers.forEach(c => c.abort()); controllers.clear(); loading = null; refreshFlight = null; state.refreshing = false;
-      reads.clear(); readUntil = 0; readFailures = 0; readThrottle = null;
+      reads.clear(); readUntil = 0; readFailures = 0; readThrottle = null; readRecoveryStopped = false; state.readError = false;
       state.feeds = []; state.jobs = []; state.pending = new Set(); state.error = ''; state.refreshError = ''; state.worker = false;
       state.limits = null;
       state.phase = value?.user?.id ? 'idle' : 'guest'; rounds = 0;
@@ -209,7 +210,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
       return value;
     } catch (error) {
       if (run === epoch && error.status === 401) { identity(null); unauthorized(error); }
-      if (run === epoch && version === readVersion && reading && error.status === 429 && now() >= readUntil) {
+      if (run === epoch && version === readVersion && reading && isReadThrottle(error) && now() >= readUntil) {
         readFailures++;
         const serverDelay = Number.isFinite(error.retry_after) && error.retry_after >= 0 ? error.retry_after*1000 : 0;
         readUntil = now() + Math.max(serverDelay, Math.min(60000, 5000*2**Math.min(readFailures-1,4))) + Math.floor(random()*1000);
@@ -228,8 +229,9 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   async function load() {
     if (!session?.user?.id) return;
     if (loading) return loading;
-    if (now() < readUntil) { poll(); return; }
+    if (now() < readUntil) { poll(); emit(); return; }
     const run = epoch, version = readVersion;
+    readRecoveryStopped = false; state.readError = false;
     state.phase = state.phase === 'loaded' ? 'loaded' : 'loading'; state.error = ''; emit();
     const task = (async () => {
       try {
@@ -243,8 +245,8 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
         if(state.route.kind==='job'&&!state.jobs.some(j=>j.id===state.route.id)){const detailJob=detailCache.get(state.route.id);if(detailJob)state.jobs.push(detailJob);} state.worker = jobs.worker_available === true; state.phase = 'loaded';
         state.limits = jobs.limits || null;
         if (now() >= readUntil) { readUntil = 0; readFailures = 0; readThrottle = null; }
-      } catch (error) { if (run === epoch && version === readVersion) { state.error = podcastError(error); if (state.phase !== 'loaded') state.phase = 'error'; } }
-      finally { if (run === epoch) { loading = null; if (version === readVersion) { emit(); poll(); } } }
+      } catch (error) { if (run === epoch && version === readVersion) { state.error = podcastError(error); state.readError = isReadThrottle(error); if (state.phase !== 'loaded') state.phase = 'error'; } }
+      finally { if (run === epoch) { loading = null; if (version === readVersion) { poll(); emit(); } } }
     })();
     loading = task; return task;
   }
@@ -280,7 +282,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
       await load();
       if (run === epoch) state.refreshError = failure;
     })().finally(() => {
-      if (run === epoch) { refreshFlight = null; state.refreshing = false; emit(); poll(); }
+      if (run === epoch) { refreshFlight = null; state.refreshing = false; poll(); emit(); }
     });
     refreshFlight = task; return task;
   }
@@ -296,8 +298,9 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     // without holding an unbounded timer; a later explicit read may try again.
     if (readThrottle) {
       const delay = Math.max(0, readUntil-now());
-      if (readFailures > 5 || delay > 600000) return;
+      if (readRecoveryStopped || readFailures > 5 || delay > 600000) return;
       timer = schedule(tick, delay);
+      state.readWaiting = timer != null && state.readError;
     } else if (!state.error && (state.jobs.some(j => isActive(j)) || state.feeds.some(f => f.refreshing === true))) {
       timer = schedule(tick, 5000);
     }
@@ -316,7 +319,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
       } else await load();
     }
   }
-  function pause() { active = false; stop(); }
+  function pause() { active = false; stop(); emit(); }
   function preparation(feed, episode) { return state.jobs.find(j => j.feed_id === feed.id && j.episode_id === episode.id) || state.jobs.find(j => j.id === episode.preparation?.id) || episode.preparation || null; }
   function directJobs() {
     const linked = new Set(state.feeds.flatMap(f => (f.episodes || []).map(e => e.preparation?.id).filter(Boolean)));
@@ -325,12 +328,12 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   const inflight = new Map();
   function mutation(key, path, options, project = value => value) {
     if (inflight.has(key)) return inflight.get(key);
-    const run = epoch; state.pending.add(key); state.error = ''; emit();
+    const run = epoch; state.pending.add(key); state.error = ''; state.readError = false; emit();
     const task = request(path, options).then(value => {
       if (run !== epoch) throw new DOMException('Stale account', 'AbortError');
       return project(value);
-    }).catch(error => { if (run === epoch && error.name !== 'AbortError') state.error = podcastError(error); throw error; })
-      .finally(() => { if (inflight.get(key) === task) inflight.delete(key); if (run === epoch) { state.pending.delete(key); emit(); poll(); } });
+    }).catch(error => { if (run === epoch && error.name !== 'AbortError') { state.error = podcastError(error); state.readError = false; state.readWaiting = false; } throw error; })
+      .finally(() => { if (inflight.get(key) === task) inflight.delete(key); if (run === epoch) { state.pending.delete(key); poll(); emit(); } });
     inflight.set(key,task); return task;
   }
   function saveJob(job) { state.jobs = [job, ...state.jobs.filter(j => j.id !== job.id)]; return job; }
@@ -352,6 +355,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     jobAction(id,action) {
       if (!['retry','cancel','delete'].includes(action)) throw new Error('Invalid action');
       readVersion++; stop();
+      if (action === 'cancel') readRecoveryStopped = true;
       return mutation(`${session?.user?.id}:${action}:${id}`, `/v1/podcasts/${apiID(id)}${action === 'delete' ? '' : '/'+action}`, {method:action === 'delete'?'DELETE':'POST', ...(action === 'delete'?{}:{body:{}})}, value => { if (action === 'delete') state.jobs = state.jobs.filter(j => j.id !== id); else saveJob(value); return value; });
     },
     dispose() { pause(); identity(null); },

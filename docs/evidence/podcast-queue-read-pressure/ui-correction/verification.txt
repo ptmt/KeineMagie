@@ -1,0 +1,24 @@
+Correction starts at c3769ff3897dbd32e8e01549bbf783f14977ffa9.
+RED actual Chromium assertion: chromium-ui-red.log (old exact Russian red wall).
+Sandbox bind failure retained separately: sandbox-bind-failure.log.
+Final-source commands (from repository root, except Go from server):
+node --test web/tests/*.test.mjs
+  294 tests / 293 pass / 1 existing skip / 0 failure.
+go test -race -count=1 -v -run 'TestPodcast(HTTP|AdmittedJobsWaitDurably|LibraryReadPressure)' .
+  PASS, ok diktat/server 1.835s. Real Go handlers, no provider calls.
+go vet ./...
+  PASS, empty output, exit 0.
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.build/podcast-queue/browsers" EVIDENCE_DIR="$PWD/.build/podcast-queue/ui-correction-pressure-exact" .build/podcast-queue/venv/bin/python web/tests/podcast_read_pressure_browser.py
+  PASS Chromium/WebKit at 390 light and 1440 dark (4 configurations).
+PLAYWRIGHT_BROWSERS_PATH="$PWD/.build/podcast-queue/browsers" EVIDENCE_DIR="$PWD/.build/podcast-queue/ui-correction-refresh-exact" .build/podcast-queue/venv/bin/python web/tests/podcast_refresh_browser.py
+  PASS Chromium/WebKit at 375/1280 and light/dark (8 configurations).
+Browser APIs synthetic; actual shipped UI. Not integrated Go+browser proof.
+Both browser commands and Go handler tests used supported localhost escalation.
+Go source and Go tests unchanged from starting commit; prior full Go race
+receipt remains in parent evidence directory; no full repeat claimed.
+Reviewed settled exact-source cold and retained PNGs in Chromium390 light and
+WebKit1440 dark: neutral retry notice, cold stable skeleton, retained list.
+All pressure PNGs retained here; full refresh captures remain in ignored .build.
+git diff --check PASS.
+No external notes edited. No production/provider access, main push or deploy.
+Independent parent post-push review pending.

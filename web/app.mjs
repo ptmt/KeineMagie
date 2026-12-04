@@ -926,26 +926,27 @@ function mountPodcasts({api, account, unauthorized}) {
   }
   function renderBody(content) {
     const s=library.state;
-    const signature=JSON.stringify([session?.user?.id,checking,identityError,config?.apple_available,s.phase,s.error,s.refreshError,s.refreshing,s.worker,s.route,s.feeds,s.jobs,[...s.pending],resolvedPermalink,resolving,getInterfaceLanguage(),!!episodeView]);
+    const signature=JSON.stringify([session?.user?.id,checking,identityError,config?.apple_available,s.phase,s.error,s.readWaiting,s.refreshError,s.refreshing,s.worker,s.route,s.feeds,s.jobs,[...s.pending],resolvedPermalink,resolving,getInterfaceLanguage(),!!episodeView]);
     if(signature===renderSignature){content.dataset.skipped="true";return;}
     renderSignature=signature;
     const selectedJob=s.route.kind==='job'&&s.jobs.find(j=>j.id===s.route.id);
+    const keepSkeleton=!selectedJob&&(checking||['idle','loading'].includes(s.phase)||s.readWaiting&&s.phase==='error')&&content.children.length===3&&[...content.children].every(child=>child.classList.contains('podcast-skeleton'));
     const keepReader=!!(selectedJob&&reader?.isConnected&&reader.dataset.job===selectedJob.id);
-    if(!keepReader){content.replaceChildren();reader=null;}
+    if(!keepReader&&!keepSkeleton){content.replaceChildren();reader=null;}
     unbindInterfaceText($('podcast-notice'));
     const feedTitle=s.route.kind==='feed'&&s.feeds.find(feed=>feed.id===s.route.id)?.title;
     unbindInterfaceText($('podcasts-title'));$('podcasts-title').textContent=feedTitle||t('Podcasts');
     bindInterfaceText($('podcast-reload'),identityFailed?'Erneut prüfen':'Aktualisieren');
     $('podcast-reload').hidden=s.route.kind==='feed'&&!identityFailed;
     $('podcast-add').disabled=checking||!session?.user?.id;
-    $('podcast-reload').disabled=checking||(!identityFailed&&((!session?.user?.id&&!identityError)||s.phase==='loading'||s.refreshing));
+    $('podcast-reload').disabled=checking||(!identityFailed&&((!session?.user?.id&&!identityError)||s.phase==='loading'||s.readWaiting&&s.phase==='error'||s.refreshing));
     $('podcast-signin').hidden=checking||!!session?.user?.id||config?.apple_available!==true;
-    $('podcast-notice').classList.toggle('error-text',!!(s.error||s.refreshError));
-    $('podcast-notice').textContent=t(checking?'Sitzung wird geprüft …':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):s.error||s.refreshError||((s.refreshing||s.feeds.some(f=>f.refreshing))?'Feeds werden aktualisiert …':'')||(!selectedJob&&['idle','loading'].includes(s.phase)?'Podcasts werden geladen …':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
-    content.setAttribute('aria-busy',String(checking||s.phase==='idle'||s.phase==='loading'||s.refreshing));
+    $('podcast-notice').classList.toggle('error-text',!!((s.error&&!s.readWaiting)||s.refreshError));
+    $('podcast-notice').textContent=t(checking?'Sitzung wird geprüft …':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):(s.readWaiting?(s.refreshError||'Podcasts werden geladen. Automatischer Leseversuch folgt.'):s.error)||s.refreshError||((s.refreshing||s.feeds.some(f=>f.refreshing))?'Feeds werden aktualisiert …':'')||(!selectedJob&&['idle','loading'].includes(s.phase)?'Podcasts werden geladen …':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
+    content.setAttribute('aria-busy',String(checking||s.phase==='idle'||s.phase==='loading'||s.readWaiting&&s.phase==='error'||s.refreshing));
     // Identity and library reads share one non-private shell. Never briefly
     // empty the surface between independently completing readiness requests.
-    if(checking||(session?.user?.id&&['idle','loading'].includes(s.phase)&&!selectedJob)){for(let i=0;i<3;i++){const skeleton=node('div',undefined,'podcast-skeleton');skeleton.setAttribute('aria-hidden','true');content.append(skeleton);}return;}
+    if(checking||(session?.user?.id&&(['idle','loading'].includes(s.phase)||s.readWaiting&&s.phase==='error')&&!selectedJob)){if(!keepSkeleton)for(let i=0;i<3;i++){const skeleton=node('div',undefined,'podcast-skeleton');skeleton.setAttribute('aria-hidden','true');content.append(skeleton);}return;}
     if(!session?.user?.id)return;
     if(s.phase==='error')return;
     const route=s.route;

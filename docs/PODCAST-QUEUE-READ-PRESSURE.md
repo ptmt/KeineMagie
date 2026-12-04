@@ -87,7 +87,7 @@ all eight new read-pressure tests. No baseline failures are called successes.
   job. No positions, admission promises or queued work are invented from GET
   errors, views, RSS discovery or rejection responses.
 
-## Actual final acceptance
+## Prior candidate acceptance (before presentation correction)
 
 - Full Go production-source race suite: `go test -race -count=1 ./...`:
   **PASS**, `ok diktat/server 229.941s`. Final additional/extended HTTP tests
@@ -132,5 +132,61 @@ This candidate is not deployed and does not establish recovery in the screenshot
 session. No actual provider 429 or real signed-in production journey was tested.
 No native/iOS build, production read/mutation, paid call, main push, deployment,
 quota reset, provider reconfiguration or saved-result rewrite was performed.
-Only the named candidate branch is authorized for a non-force push; remote SHA
-verification is recorded in the owned shared TODO and completion response.
+Only the named candidate branch is authorized for a non-force push. The coordinator
+exclusively owns external TODO consolidation; this correction writes repository
+evidence only. Exact remote SHA verification is returned in the completion response.
+
+## Read-waiting presentation correction from c3769ff
+
+The prior browser assertions explicitly expected the generic red 429 message.
+Their PASS proved recovery behavior, not removal of the reported presentation.
+The retained historical wall PNGs and receipts above remain evidence of that
+limitation. The original production screenshot incident remains unproven.
+
+Before implementation, changed the **actual Chromium UI assertion** to require
+`Повторим загрузку автоматически.`. It failed against the exact old wall:
+`Actual value: Слишком много запросов. Попробуйте позже.` and
+`class="error-text"`. The first sandbox attempt failed on localhost binding;
+the supported escalated run produced the genuine UI RED. Both receipts are
+retained in `evidence/podcast-queue-read-pressure/ui-correction/`.
+
+The correction retains the read failure internally. A neutral waiting status is
+shown only when a bounded automatic read retry is actually scheduled (or its
+read is running). Cold reads retain the same three existing skeleton DOM nodes;
+loaded feeds remain visible. Russian copy is concise:
+`Загружаем подкасты. Повторим загрузку автоматически.` No GET error is labeled
+`В очереди`. That label still requires a durable accepted queued job.
+
+Only untyped or `podcast_read_rate_limit` GET 429s qualify. Provider and hard-cap
+codes, mutation rejections (including a rejection overlapping read recovery),
+and refresh failures stay errors. Exhausted budget, unsupported long cooldown,
+unavailable timer, pause, owner change, and cancellation remove the retry
+promise. Exhaustion keeps phase `error` and the actionable genuine message;
+there is no indefinite skeleton. Cancellation prevents cooldown rearm after
+settlement. Explicit later reads still honor cooldown. The existing five-retry,
+120-round, jitter, 401 clearing and generation fences remain; zero autoPOST.
+
+No Go source or Go test changed in this correction. The already tested removal
+of the former two-active admission gate is intentionally retained: ordinary
+explicit operations wait durably. Legacy `max_active:2` is a compatibility
+field, **not an enforced admission cap**; `active` includes queued jobs. Daily4,
+owner storage30, global unsettled32, global storage500, provider/cost safeguards
+and the single global worker remain unchanged. No further cap was expanded.
+
+Final-source verification receipts and settled PNGs are in the correction
+subdirectory. Full Node: **294 tests, 293 pass, 1 existing skip, 0 failures**.
+Focused actual Go handler race tests: **PASS (1.835s)**; vet: **PASS**.
+Both actual Chromium/WebKit browser harnesses cover four pressure and eight
+refresh configurations respectively. Browser APIs are explicitly
+synthetic and block external hosts; they are **UI proof, not integrated
+Go+browser proof**. Actual Go handler tests separately cover admission/queue
+behavior. The previous full Go race receipt remains applicable because all Go
+source/tests are byte unchanged; that multi-minute suite was not repeated.
+
+Coordinator-reported safe production metadata (not independently read here):
+container `fed190c7992e`, OCI revision
+`1f7d75b644e3ed037e11067cd85ffc42fd2bb279`, health 200 / podcast guest 401,
+public `core.mjs` bytes equal base `7ec11f5`. This is separate provenance,
+not private traces or evidence of the original screenshot cause. No production
+access or paid calls were made here. No main push or deployment; independent
+parent post-push review remains pending.
