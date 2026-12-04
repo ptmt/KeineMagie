@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createAPI,createPodcasts} from '../core.mjs';
+
+test('API preserves Retry-After seconds and HTTP date for read throttles',async()=>{
+ for(const header of ['23',new Date(Date.now()+30000).toUTCString()]) {
+  const api=createAPI(async()=>new Response('{"error":"limited"}',{status:429,headers:{'Retry-After':header}}));
+  await assert.rejects(api.request('/v1/podcasts'),e=>e.status===429 && e.retry_after>=23 && e.retry_after<=30);
+ }
+});
+
+test('read 429 keeps list, coalesces retries, respects server window and stops on pause',async()=>{
+ let now=0,limited=false,reads=0,serial=0;const timers=new Map();
+ const lib=createPodcasts({now:()=>now,random:()=>0.5,schedule:(fn,delay)=>{timers.set(++serial,{fn,delay});return serial;},unschedule:id=>timers.delete(id),api:{request:async path=>{
+  reads++; if(limited)throw Object.assign(new Error(),{status:429,retry_after:23});
+  return {items:path.endsWith('subscriptions')?[{id:'f'}]:[{id:'j',state:'queued'}]};
+ }}});
+ try {
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');limited=true;await lib.load();
+  assert.equal(lib.state.feeds[0].id,'f');assert.equal(lib.state.phase,'loaded');
+  assert.equal(timers.size,1,'rate limit must schedule a bounded read retry');
+  assert.ok([...timers.values()][0].delay>=23000);
+  const count=reads;await Promise.all([lib.load(),lib.load(),lib.activate('#podcasts')]);assert.equal(reads,count,'route/reload cannot bypass cooldown');
+  now=24000;limited=false;const [id,tick]=timers.entries().next().value;timers.delete(id);await tick.fn();
+  assert.equal(lib.state.error,'');assert.equal(reads,count+2);
+  lib.pause();assert.equal(timers.size,0);
+ } finally {lib.dispose();}
+});
+
+test('detail GETs share a flight and 401 wins over sibling 429, with no retry under next owner',async()=>{
+ let release,reads=0;const timers=new Map();
+ const lib=createPodcasts({schedule:(fn,d)=>{timers.set(1,fn);return 1;},unschedule:id=>timers.delete(id),api:{request:path=>{
+  reads++;return new Promise(r=>release=r);
+ }}});
+ lib.identity({user:{id:'a'}});
+ const a=lib.detail('j'),b=lib.detail('j');assert.equal(reads,1);
+ release({id:'j',state:'completed'});await Promise.all([a,b]);lib.dispose();
+ const other=createPodcasts({schedule:(fn,d)=>{timers.set(1,fn);return 1;},unschedule:id=>timers.delete(id),api:{request:async path=>{throw Object.assign(new Error(),{status:path.endsWith('subscriptions')?429:401,retry_after:20});}}});
+ other.identity({user:{id:'a'}});await other.activate('#podcasts');await Promise.resolve();
+ assert.equal(other.state.phase,'guest');assert.equal(timers.size,0);assert.deepEqual(other.state.jobs,[]);other.dispose();
+});
+
+test('a dequeued retry cannot read or rearm after pause, owner change or pending cancellation',async()=>{
+ for(const boundary of ['pause','owner','cancel']) {
+  let tick,calls=0,releaseCancel;const lib=createPodcasts({random:()=>0,schedule:fn=>{tick=fn;return 1;},unschedule:()=>{},api:{request:async(path,opts={})=>{
+   calls++;if(opts.method==='POST')return new Promise(r=>releaseCancel=r);
+   throw Object.assign(new Error(),{status:429,retry_after:0});
+  }}});
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');const stale=tick;
+  let pending;
+  if(boundary==='pause')lib.pause();
+  if(boundary==='owner')lib.identity({user:{id:'b'}});
+  if(boundary==='cancel')pending=lib.jobAction('j','cancel');
+  const before=calls;await stale();assert.equal(calls,before,`${boundary} must fence dequeued timer`);
+  if(pending){releaseCancel({id:'j',state:'canceled'});await pending;}
+  lib.dispose();
+ }
+});
+
+test('late detail and library cannot restore queued state over a canceled job',async()=>{
+ const releases=new Map();const lib=createPodcasts({api:{request:(path,opts={})=>new Promise(r=>releases.set(path+(opts.method||'GET'),r))}});
+ lib.identity({user:{id:'a'}});const initial=lib.load(),detail=lib.detail('j');
+ const cancel=lib.jobAction('j','cancel');releases.get('/v1/podcasts/j/cancelPOST')({id:'j',state:'canceled'});await cancel;
+ releases.get('/v1/podcasts/subscriptionsGET')({items:[]});releases.get('/v1/podcastsGET')({items:[{id:'j',state:'queued'}]});
+ releases.get('/v1/podcasts/jGET')({id:'j',state:'queued'});
+ await assert.rejects(detail,{name:'AbortError'});await initial;assert.equal(lib.state.jobs[0].state,'canceled');lib.dispose();
+});
+
+test('401 headers clear private rows before a stalled error body or sibling throttle finishes',async()=>{
+ let finish;const api=createAPI(async path=>path.endsWith('subscriptions')?new Response('{}',{status:429,headers:{'Retry-After':'60'}}):new Response(new ReadableStream({start(c){finish=()=>{c.enqueue(new TextEncoder().encode('{}'));c.close();};}}),{status:401}));
+ const lib=createPodcasts({api});lib.identity({user:{id:'a'}});lib.state.jobs=[{id:'private',state:'completed'}];
+ const pending=lib.activate('#podcasts');await new Promise(r=>setImmediate(r));
+ try {assert.equal(lib.state.phase,'guest');assert.deepEqual(lib.state.jobs,[]);}
+ finally {finish();await pending;lib.dispose();}
+});
+
+test('read recovery has a finite retry budget and never shortens a long server window',async()=>{
+ for(const retryAfter of [undefined,900]) {
+  let now=0,tick,delay,scheduled=0,reads=0;const lib=createPodcasts({now:()=>now,random:()=>0,schedule:(fn,d)=>{scheduled++;tick=fn;delay=d;return scheduled;},unschedule:()=>{},api:{request:async()=>{reads++;throw Object.assign(new Error(),{status:429,retry_after:retryAfter});}}});
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');
+  if(retryAfter===900){assert.equal(scheduled,0);await lib.load();assert.equal(reads,2);}
+  else {
+   for(let i=0;i<5;i++){assert.ok(delay>=5000&&delay<=60000);now+=delay;await tick();}
+   assert.equal(scheduled,5);assert.equal(reads,12);
+  }
+  lib.dispose();
+ }
+});
+
+test('post-cancel detail cannot join the older generation flight and restore queued state',async()=>{
+ const reads=[];const lib=createPodcasts({api:{request:(path,opts={})=>opts.method==='POST'?Promise.resolve({id:'j',state:'canceled'}):new Promise(r=>reads.push(r))}});
+ lib.identity({user:{id:'a'}});const stale=lib.detail('j');
+ await lib.jobAction('j','cancel');const fresh=lib.detail('j');
+ try {
+  assert.equal(reads.length,2,'post-cancel read needs its own generation');
+ } finally {
+  reads[0]({id:'j',state:'queued'});reads[1]?.({id:'j',state:'canceled'});
+  await assert.rejects(stale,{name:'AbortError'});await fresh;
+ }
+ assert.equal(lib.state.jobs[0].state,'canceled');lib.dispose();
+});

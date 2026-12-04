@@ -1,0 +1,136 @@
+# Podcast read wall and durable waiting — candidate only
+
+Base `7ec11f55b1b63be537cd64293daec045dcb6767e`; branch
+`fix/podcast-queue-read-pressure`; fresh owned worktree only. No applicable
+AGENTS.md was found in the worktree or ancestor directories. Read the shared
+TODO and podcast web, quota, resilience, refresh, checking-flash, Kribbel and
+coherence contracts. Own NEW TODO row: `KM-PODCAST-QUEUE-READ-PRESSURE`.
+
+## Diagnosis before production changes
+
+The screenshot contains only “Подкасты” and “Слишком много запросов.
+Попробуйте позже.” It establishes a generic 429 presentation, not its endpoint,
+request method, owner, timing or upstream cause. No production credentials,
+private prose, application logs or stores were read. Repository ops has a
+publication/lifecycle workflow, not an established allowlisted aggregate
+request-rate diagnostic; no ad hoc production probe was substituted.
+
+Ranked hypotheses, with falsifiable predictions:
+
+| Rank | Hypothesis | Prediction and local finding |
+| --- | --- | --- |
+| 1 | Library GET local shared limiter (IP/auth vs owner) | Exact `GET /v1/podcasts` returns generic 429 after other podcast traffic consumes the minute bucket; no POST/provider required. Proven locally. `podcastService.handle` authenticates first, then uses **owner**, not IP, plus `podcasts` as the shared key. Subscription reads, detail, artwork and mutations all consumed its 60/minute budget. Same-IP second owner remains readable. Auth endpoint throttles do not wrap this GET. |
+| 2 | Admission POST concurrency | Third distinct explicit job returns typed `podcast_active_limit`; library GET remains readable. Separately reproduced: queued jobs were counted against the two-active admission gate. This is a requested queue behavior defect, not evidence for the screenshot. |
+| 3 | Provider HTTP429 | Requires admitted processing/provider traffic and persisted job failure/recovery evidence. Library GET does not forward provider 429: worker readiness changes only `worker_available`. No provider failure was inferred or paid probe made. |
+| 4 | Frontend refresh storm | Network trace would show excess overlapping GETs or repeated activation/poll chains. Existing library load was already single-flight and normal polling bounded. Detail GETs were not coalesced; Retry-After was discarded and polling stopped on any read error. Those local defects were reproduced; an actual user storm remains unproven. |
+
+## Vertical RED / GREEN receipts
+
+Before the corresponding production edits, executed these tight tests:
+
+- `cd server && go test -run '^TestPodcastLibraryReadPressure$' -count=1 .`
+  **RED:** `library wall at read 1: status=429 body={"error":"podcast rate limited"}`.
+  Test uses the actual authenticated handler and exact wall endpoint, exhausting
+  shared traffic first; no worker/provider network. Final GREEN additionally
+  covers artwork fanout, preserved read cap/Retry-After, 401 priority, another
+  owner on the same IP, minute-window expiry, and zero jobs/budgets from GETs.
+- `TestPodcastAdmittedJobsWaitDurably` **RED:** `explicit job 3 must wait durably:
+  Two podcast preparations are already active; wait or cancel one.`
+  **GREEN:** four accepted identities persist across reopen; fifth is rejected;
+  foreign cancellation fails, canceled jobs never rearm, other jobs claim once.
+- `node --test web/tests/podcast-read-pressure.test.mjs` initially **0 pass / 3
+  fail**: Retry-After absent, no read-recovery timer (`0 !== 1`), duplicate detail
+  requests (`2 !== 1`). All three turned GREEN before extending the next slice.
+- Dequeued retry **RED:** owner switch issued reads (`4 !== 2`). **GREEN:**
+  timer-generation fence also covers pause and pending cancel. Late detail and
+  library responses cannot restore queued state over a cancellation.
+- Post-cancel detail coalescing **RED:** a new read joined the old generation
+  (`1 !== 2`). **GREEN:** coalescing keys include read generation and obsolete
+  429 responses cannot install a cooldown after cancellation.
+- Header-level 401 **RED:** stalled error body left phase `loading`, expected
+  `guest`. **GREEN:** headers synchronously clear private rows and invalidate
+  sibling 429/backoff before body completion.
+
+Final focused Go output and browser/Node/full-race receipts are in
+[evidence](evidence/podcast-queue-read-pressure/). The full Node output includes
+all eight new read-pressure tests. No baseline failures are called successes.
+
+## Scoped behavior
+
+- `server/podcast.go`: independent **60/minute per-owner** read, artwork and
+  mutation buckets. The aggregate HTTP allowance is intentionally separated by
+  traffic class; this is not unlimited reads. Each rejection has a typed code
+  and a `Retry-After` matching the existing fixed minute window via
+  `server/provider.go`. Authentication still precedes rate checks; Origin,
+  browser-cookie/native-bearer separation and mutation CSRF remain intact.
+- `server/podcast_admission.go`: queued identities no longer reject ordinary
+  explicit admission at two active jobs. Reuses `jobs.json` and the existing
+  file lock, FIFO claim scan, global worker flock and synchronous one-job
+  `runBatch`; no second queue, goroutine pool or increased processing parallelism.
+  The legacy `max_active:2`/`active` wire fields are retained for compatibility;
+  `active` still includes waiting jobs and is no longer an admission ceiling.
+  Actual execution remains one global worker. Daily **4**, retained owner **30**,
+  global unsettled **32**, global retained **500**, audio/store ceilings and all
+  attempt, personal budget, provider and cost accounting remain unchanged.
+- Duplicate identity still precedes readiness/admission under the durable lock.
+  Unknown paid attempts are never automatically resent. No worker/recovery,
+  summary, Kribbel v1/v2, bootstrap, compact reader or coherence code changed.
+- `web/core.mjs`: owner-scoped in-flight GET coalescing; Retry-After seconds or
+  HTTP date preserved. Read 429 keeps loaded rows and retries reads only, with
+  5/10/20/40/60 second fallback plus up to 999ms jitter, never earlier than the
+  server window. At most five automatic recoveries and the existing 120-round
+  bound. Windows over ten minutes stop automatic timers instead of being
+  shortened. Manual activation/read cannot bypass an unexpired cooldown.
+  Pause/hidden/owner/cancel/generation boundaries fence timers and responses;
+  401 headers clear private data first. No mutation/provider request is retried.
+- Existing Russian **“В очереди”** is used only for a server-accepted `queued`
+  job. No positions, admission promises or queued work are invented from GET
+  errors, views, RSS discovery or rejection responses.
+
+## Actual final acceptance
+
+- Full Go production-source race suite: `go test -race -count=1 ./...`:
+  **PASS**, `ok diktat/server 229.941s`. Final additional/extended HTTP tests
+  separately ran under race: **PASS**, `ok diktat/server 1.945s`.
+  `go vet ./...` and `git diff --check`: PASS.
+- Real HTTP synthetic burst: 16 concurrent submissions for four distinct
+  identities => exactly **4 durable jobs / 4 admissions / 4 readiness checks /
+  0 provider calls**; duplicate replays coalesce. Fifth rejected at daily cap;
+  client disconnects do not own accepted work; reopen/startup preserves jobs;
+  claim/cancel settles each once, with no later claim. Existing 20-request
+  same-identity burst, readiness-order, owner/guest, Origin and CSRF tests pass.
+- Full Node: **291 tests, 290 pass, 1 existing skip, 0 failures**.
+- **Unmodified existing** `web/tests/podcast_refresh_browser.py`: PASS in
+  Chromium + WebKit, eight light/dark × narrow/desktop configurations, plus
+  pending/partial/error/success, CSRF, POST-before-GET and zero AI admission.
+- New `web/tests/podcast_read_pressure_browser.py`: PASS in both engines at
+  390/light and 1440/dark. Actual initial GET wall recovers automatically,
+  loaded list survives later 429, route churn sends no GET during cooldown,
+  no automatic POST, four explicit preparations display Russian queued status,
+  fifth rejection creates no job, explicit cancel settles, no overflow/page
+  errors. All APIs synthetic; non-local requests blocked. No paid dispatch.
+- Personally inspected real screenshots: Chromium mobile retained wall/accepted
+  queue, WebKit desktop dark retained wall/accepted queue, and existing refresh
+  mobile/desktop captures. Four representative PNGs are committed with receipts.
+
+Initial full HTTP run required supported escalation for localhost binding.
+Initial browser environment had no Playwright module/matching WebKit; installed
+only into ignored `.build/podcast-queue/`. Initial new browser harness selected
+an overflow menu for an active row; corrected the harness to the actual existing
+Russian `Отмена` button, then reran all four configurations. These are harness
+failures, not hidden product successes. Temporary test-generated lock/pycache
+files were removed; no other worktree or old PTY touched.
+
+## Publication and limits
+
+- [x] Local diagnosis, RED/GREEN implementation and synthetic acceptance.
+- [x] Own NEW shared TODO row and repository diagnostic/evidence.
+- [ ] Distinct **parent independent post-push gate**, exact candidate SHA review.
+- [ ] Parent-controlled integration/publication only after that gate.
+
+This candidate is not deployed and does not establish recovery in the screenshot
+session. No actual provider 429 or real signed-in production journey was tested.
+No native/iOS build, production read/mutation, paid call, main push, deployment,
+quota reset, provider reconfiguration or saved-result rewrite was performed.
+Only the named candidate branch is authorized for a non-force push; remote SHA
+verification is recorded in the owned shared TODO and completion response.

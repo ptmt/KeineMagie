@@ -37,8 +37,18 @@ func (p *podcastService) handle(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !p.cfg.provider.allow(owner+"podcasts", 60) {
-		writeError(w, 429, "podcast rate limited")
+	// Saved-library reads must not compete with explicit mutations or artwork
+	// fanout. Each class keeps the existing bounded per-owner minute allowance.
+	key, code := owner+"podcasts", "podcast_rate_limit"
+	if r.Method == http.MethodGet {
+		key, code = owner+"podcast_reads", "podcast_read_rate_limit"
+		if strings.HasSuffix(r.URL.Path, "/artwork") {
+			key = owner + "podcast_artwork"
+		}
+	}
+	if !p.cfg.provider.allow(key, 60) {
+		w.Header().Set("Retry-After", p.cfg.provider.retryAfter(key))
+		writeJSON(w, 429, map[string]string{"error": "podcast rate limited", "code": code})
 		return
 	}
 	suffix := strings.TrimPrefix(r.URL.Path, "/v1/podcasts")

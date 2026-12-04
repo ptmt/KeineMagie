@@ -152,6 +152,9 @@ export function createAPI(fetcher = globalThis.fetch.bind(globalThis)) {
         error.code = typeof value?.code === 'string' ? value.code : '';
         error.remaining = Number.isInteger(value?.remaining) ? value.remaining : undefined;
         error.retry_after = Number.isInteger(value?.retry_after) ? value.retry_after : undefined;
+        const retryHeader = response.headers?.get('Retry-After');
+        const retrySeconds = retryHeader && (/^\d+$/.test(retryHeader) ? Number(retryHeader) : Math.ceil((Date.parse(retryHeader)-Date.now())/1000));
+        if (Number.isFinite(retrySeconds) && retrySeconds >= 0) error.retry_after = Math.max(error.retry_after || 0, retrySeconds);
         error.limits = value?.limits && typeof value.limits === 'object' ? value.limits : null;
         throw error;
       }
@@ -168,46 +171,78 @@ export function latestPodcastEpisodes(feed) {
 }
 
 // Owner-scoped in-memory library. No credentials, URLs or transcripts are persisted.
-export function createPodcasts({api, changed = () => {}, unauthorized = () => {}, visible = () => true, schedule = setTimeout, unschedule = clearTimeout} = {}) {
+export function createPodcasts({api, changed = () => {}, unauthorized = () => {}, visible = () => true, schedule = setTimeout, unschedule = clearTimeout, now = Date.now, random = Math.random} = {}) {
   const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', refreshError:'', refreshing:false, pending:new Set(), route:{kind:'library'}};
   let session = null, epoch = 0, readVersion = 0, active = false, timer = null, rounds = 0, loading = null, refreshFlight = null;
   const controllers = new Set();
-  function stop() { unschedule(timer); timer = null; }
+  const reads = new Map();
+  let readUntil = 0, readFailures = 0, readThrottle = null;
+  let pollVersion = 0;
+  function stop() { pollVersion++; unschedule(timer); timer = null; }
   function emit() { changed(state); }
   function identity(value) {
     if (session?.user?.id !== value?.user?.id) {
       epoch++; inflight.clear(); detailCache.clear(); stop(); controllers.forEach(c => c.abort()); controllers.clear(); loading = null; refreshFlight = null; state.refreshing = false;
+      reads.clear(); readUntil = 0; readFailures = 0; readThrottle = null;
       state.feeds = []; state.jobs = []; state.pending = new Set(); state.error = ''; state.refreshError = ''; state.worker = false;
       state.limits = null;
       state.phase = value?.user?.id ? 'idle' : 'guest'; rounds = 0;
     }
     session = value; emit();
   }
-  async function request(path, options = {}) {
-    if (!session?.user?.id) throw new Error('Sign in required');
+  function request(path, options = {}) {
+    if (!session?.user?.id) return Promise.reject(new Error('Sign in required'));
+    const reading = !options.method || options.method === 'GET';
+    const version = readVersion, readKey = `${version}:${path}`;
+    if (reading && reads.has(readKey)) return reads.get(readKey);
+    if (reading && now() < readUntil) return Promise.reject(readThrottle);
     const run = epoch, controller = new AbortController(); controllers.add(controller);
+    const task = (async () => {
     try {
-      const value = await api.request(path, {...options, csrf:session.csrf_token, signal:controller.signal});
-      if (run !== epoch) throw new DOMException('Stale account', 'AbortError');
+      const value = await api.request(path, {...options, csrf:session.csrf_token, signal:controller.signal, onResponse:response=>{
+        if (run === epoch && response.status === 401) {
+          identity(null); unauthorized(Object.assign(new Error('Authentication required'), {status:401}));
+        }
+        options.onResponse?.(response);
+      }});
+      if (run !== epoch || (reading && version !== readVersion)) throw new DOMException('Stale account or preparation', 'AbortError');
       return value;
     } catch (error) {
       if (run === epoch && error.status === 401) { identity(null); unauthorized(error); }
+      if (run === epoch && version === readVersion && reading && error.status === 429 && now() >= readUntil) {
+        readFailures++;
+        const serverDelay = Number.isFinite(error.retry_after) && error.retry_after >= 0 ? error.retry_after*1000 : 0;
+        readUntil = now() + Math.max(serverDelay, Math.min(60000, 5000*2**Math.min(readFailures-1,4))) + Math.floor(random()*1000);
+        readThrottle = error;
+      }
       throw error;
     } finally { controllers.delete(controller); }
+    })();
+    if (reading) {
+      reads.set(readKey, task);
+      const clear = () => { if (reads.get(readKey) === task) reads.delete(readKey); };
+      task.then(clear, clear);
+    }
+    return task;
   }
   async function load() {
     if (!session?.user?.id) return;
     if (loading) return loading;
+    if (now() < readUntil) { poll(); return; }
     const run = epoch, version = readVersion;
     state.phase = state.phase === 'loaded' ? 'loaded' : 'loading'; state.error = ''; emit();
     const task = (async () => {
       try {
-        const [feeds,jobs] = await Promise.all([request('/v1/podcasts/subscriptions'), request('/v1/podcasts')]);
+        const results = await Promise.allSettled([request('/v1/podcasts/subscriptions'), request('/v1/podcasts')]);
+        const failed = results.find(r=>r.status==='rejected'&&r.reason.status===401) || results.find(r=>r.status==='rejected');
+        if (failed) throw failed.reason;
+        const [feeds,jobs] = results.map(r=>r.value);
         if (run !== epoch || version !== readVersion) return;
         if (!Array.isArray(feeds.items) || !Array.isArray(jobs.items)) throw new Error('Invalid library');
         state.feeds = feeds.items; state.jobs = jobs.items.map(job=>{const prior=state.jobs.find(j=>j.id===job.id);return prior?.segments&&!job.segments?{...prior,...job,segments:prior.segments}:job;});
         if(state.route.kind==='job'&&!state.jobs.some(j=>j.id===state.route.id)){const detailJob=detailCache.get(state.route.id);if(detailJob)state.jobs.push(detailJob);} state.worker = jobs.worker_available === true; state.phase = 'loaded';
         state.limits = jobs.limits || null;
+        if (now() >= readUntil) { readUntil = 0; readFailures = 0; readThrottle = null; }
       } catch (error) { if (run === epoch && version === readVersion) { state.error = podcastError(error); if (state.phase !== 'loaded') state.phase = 'error'; } }
       finally { if (run === epoch) { loading = null; if (version === readVersion) { emit(); poll(); } } }
     })();
@@ -249,7 +284,24 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     });
     refreshFlight = task; return task;
   }
-  function poll() { stop(); if (active && visible() && session && !state.refreshing && !state.error && rounds < 120 && (state.jobs.some(j => isActive(j)) || state.feeds.some(f => f.refreshing === true))) timer = schedule(async () => { rounds++; await load(); }, 5000); }
+  function poll() {
+    stop();
+    if (!active || !visible() || !session || state.refreshing || rounds >= 120 || [...state.pending].some(key=>key.includes(':cancel:'))) return;
+    const version = pollVersion, run = epoch;
+    const tick = async () => {
+      if (version !== pollVersion || run !== epoch || !active || !visible()) return;
+      timer = null; rounds++; await load();
+    };
+    // At most five automatic read recoveries. Long server windows are honored
+    // without holding an unbounded timer; a later explicit read may try again.
+    if (readThrottle) {
+      const delay = Math.max(0, readUntil-now());
+      if (readFailures > 5 || delay > 600000) return;
+      timer = schedule(tick, delay);
+    } else if (!state.error && (state.jobs.some(j => isActive(j)) || state.feeds.some(f => f.refreshing === true))) {
+      timer = schedule(tick, 5000);
+    }
+  }
   async function activate(hash) {
     active = hash === '#podcasts' || hash.startsWith('#podcasts/'); stop();
     state.route = parsePodcastRoute(hash); emit();
@@ -287,7 +339,10 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   }
   const detailCache=new Map();
   async function detail(id) {
-    const value = await request(`/v1/podcasts/${apiID(id)}`); detailCache.set(id,value); saveJob(value); emit(); return value;
+    const version = readVersion;
+    const value = await request(`/v1/podcasts/${apiID(id)}`);
+    if (version !== readVersion) throw new DOMException('Stale preparation', 'AbortError');
+    detailCache.set(id,value); saveJob(value); emit(); return value;
   }
   return {state, identity, activate, pause, load, reconcile, refreshAll, preparation, directJobs, prepare, detail,
     importURL(url,source_language='de') { return mutation(`${session?.user?.id}:import:${url}`, '/v1/podcasts', {method:'POST',body:{url,source_language}}, saveJob); },
@@ -296,6 +351,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     unsubscribe(id) { return mutation(`${session?.user?.id}:unsubscribe:${id}`, `/v1/podcasts/subscriptions/${apiID(id)}`, {method:'DELETE'}); },
     jobAction(id,action) {
       if (!['retry','cancel','delete'].includes(action)) throw new Error('Invalid action');
+      readVersion++; stop();
       return mutation(`${session?.user?.id}:${action}:${id}`, `/v1/podcasts/${apiID(id)}${action === 'delete' ? '' : '/'+action}`, {method:action === 'delete'?'DELETE':'POST', ...(action === 'delete'?{}:{body:{}})}, value => { if (action === 'delete') state.jobs = state.jobs.filter(j => j.id !== id); else saveJob(value); return value; });
     },
     dispose() { pause(); identity(null); },

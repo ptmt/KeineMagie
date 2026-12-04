@@ -52,11 +52,12 @@ func podcastCheckAdmission(d podcastData, owner string, now time.Time) error {
 	limits := podcastLimitsFor(d, owner, now)
 	code, message, limit := "", "", 0
 	switch {
-	case limits.Active >= limits.MaxActive:
-		code, message, limit = "podcast_active_limit", "Two podcast preparations are already active; wait or cancel one.", 2
 	case limits.Retained >= limits.MaxRetained:
 		code, message, limit = "podcast_storage_limit", "Thirty podcast preparations are retained; delete an unneeded inactive item.", 30
 	default:
+		// Queued identities wait in this store for the existing single global
+		// runner. Occupancy is not a reason to reject explicit admission. Keep
+		// daily accounting and both durable queue/storage bounds unchanged.
 		active := 0
 		for _, j := range d.Jobs {
 			if podcastActive(j.State) {

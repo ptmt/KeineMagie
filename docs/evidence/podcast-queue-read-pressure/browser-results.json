@@ -1,0 +1,137 @@
+{
+  "synthetic_only": true,
+  "results": [
+    {
+      "engine": "chromium",
+      "width": 390,
+      "theme": "light",
+      "accepted": 4,
+      "posts": [
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts/Job_Episode_0/cancel"
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "theme": "dark",
+      "accepted": 4,
+      "posts": [
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts/Job_Episode_0/cancel"
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "engine": "webkit",
+      "width": 390,
+      "theme": "light",
+      "accepted": 4,
+      "posts": [
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts/Job_Episode_0/cancel"
+        ]
+      ],
+      "errors": []
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "theme": "dark",
+      "accepted": 4,
+      "posts": [
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts"
+        ],
+        [
+          "POST",
+          "/v1/podcasts/Job_Episode_0/cancel"
+        ]
+      ],
+      "errors": []
+    }
+  ]
+}

@@ -280,6 +280,18 @@ func (p *providerService) allow(user string, limit int) bool {
 	p.rates[user] = v
 	return true
 }
+
+// Match the existing fixed minute window; an unknown/full-table key waits one
+// window too. Authentication always runs before this admission check.
+func (p *providerService) retryAfter(key string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	seconds := 60
+	if v, ok := p.rates[key]; ok {
+		seconds = max(1, int((time.Until(v.start.Add(time.Minute))+time.Second-1)/time.Second))
+	}
+	return fmt.Sprint(seconds)
+}
 func (p *providerService) handle(w http.ResponseWriter, r *http.Request) {
 	user, ok := p.owner(w, r)
 	if !ok {

@@ -83,7 +83,6 @@ func TestPodcastLimitReasons(t *testing.T) {
 		code, owner, state string
 		count              int
 	}{
-		{"podcast_active_limit", "owner", "queued", 2},
 		{"podcast_storage_limit", "owner", "completed", 30},
 		{"podcast_global_active_limit", "foreign", "queued", 32},
 		{"podcast_global_storage_limit", "foreign", "completed", 500},
