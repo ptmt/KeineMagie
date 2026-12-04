@@ -34,30 +34,39 @@ func (p *providerService) beginTranslation(user string, now time.Time) (func(), 
 // process crash releases the reservation automatically; only durably consumed
 // attempts survive. No compensating refunds or stale persisted holds are needed.
 func (p *providerService) reserveTranslationPlan(user string, now time.Time, attempts int) (func(time.Time) error, func(), error) {
+	consume, _, release, err := p.reserveTranslationPlanWithRepair(user, now, attempts)
+	return consume, release, err
+}
+
+// Coach may admit one additional physical attempt after consuming its original
+// plan. Reuse the held active fence, but check and durably charge fresh capacity
+// only when repair is authorized; a daily limit of one still admits the first.
+func (p *providerService) reserveTranslationPlanWithRepair(user string, now time.Time, attempts int) (func(time.Time) error, func(time.Time) error, func(), error) {
 	if attempts < 1 || attempts > podcastMaxSegments {
-		return nil, nil, errors.New("invalid translation reservation")
+		return nil, nil, nil, errors.New("invalid translation reservation")
 	}
 	limit, err := strconv.Atoi(getenv("TRANSLATION_DAILY_ATTEMPTS", "100"))
 	if err != nil || limit < 1 || limit > 10000 {
-		return nil, nil, errors.New("quota unavailable")
+		return nil, nil, nil, errors.New("quota unavailable")
 	}
 	dir := filepath.Join(p.dir, "quotas")
 	if err = os.MkdirAll(dir, 0700); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	path := filepath.Join(dir, sessionHash(user)+".json")
 	active, err := os.OpenFile(path+".active", os.O_CREATE|os.O_RDWR, 0600)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	release := func() { _ = syscall.Flock(int(active.Fd()), syscall.LOCK_UN); _ = active.Close() }
 	if err = syscall.Flock(int(active.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		active.Close()
-		return nil, nil, errors.New("translation already active")
+		return nil, nil, nil, errors.New("translation already active")
 	}
 	lock := &historyStore{path: path}
 	remaining := attempts
-	update := func(at time.Time, charge bool) error {
+	repaired := false
+	update := func(at time.Time, charge, repair bool) error {
 		return lock.locked(func() error {
 			var q dailyTranslationQuota
 			b, e := os.ReadFile(path)
@@ -77,7 +86,14 @@ func (p *providerService) reserveTranslationPlan(user string, now time.Time, att
 			if q.Day != day {
 				q = dailyTranslationQuota{Day: day}
 			}
-			if q.Attempts < 0 || remaining < 1 || remaining > limit-q.Attempts {
+			needed := remaining
+			if repair {
+				if remaining != 0 || repaired {
+					return errors.New("repair reservation exhausted")
+				}
+				needed = 1
+			}
+			if q.Attempts < 0 || needed < 1 || needed > limit-q.Attempts {
 				return errors.New("daily quota exceeded")
 			}
 			if !charge {
@@ -120,13 +136,16 @@ func (p *providerService) reserveTranslationPlan(user string, now time.Time, att
 			if e = directory.Sync(); e != nil {
 				return e
 			}
-			remaining--
+			remaining = needed - 1
+			if repair {
+				repaired = true
+			}
 			return nil
 		})
 	}
-	if err = update(now, false); err != nil {
+	if err = update(now, false, false); err != nil {
 		release()
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return func(at time.Time) error { return update(at, true) }, release, nil
+	return func(at time.Time) error { return update(at, true, false) }, func(at time.Time) error { return update(at, true, true) }, release, nil
 }

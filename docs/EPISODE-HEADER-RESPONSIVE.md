@@ -76,14 +76,16 @@ distinct review of the pushed follow-up before any main integration or deploymen
 This work does not publish web/backend or native releases.
 
 Each physical Coach dispatch now consumes one durable shared quota attempt.
-The one optional quality repair has a separate one-attempt reservation and
-charge; a daily limit of one permits the first call only, while two available
-slots permit the existing maximum of two calls. The daily claim remains one
-logical exercise. Repair admission atomically rechecks the owner session and
-pending turn under the existing authorization/store fences. Those fences and
-the quota/credential locks are released before inference. A concurrent request
-can consume the remaining quota, in which case repair stops. Counts remain
-charged for rejected, interrupted and uncertain sends, with no automatic retry
+The one optional quality repair checks fresh one-attempt capacity and charges
+under the original active-request reservation; a daily limit of one permits the
+first call only, while two available slots permit the existing maximum of two
+calls. The daily claim remains one logical exercise. Repair admission atomically
+rechecks the owner session and pending turn under the existing authorization/store
+transaction locks. These short-lived transaction locks are released before
+inference. The cross-process active-request reservation and owner credential
+fence remain held through completion/cancellation; concurrent requests for the
+same owner are rejected before inference. Repair never reacquires its own
+exclusive active fence. Counts remain charged for rejected, interrupted and uncertain sends, with no automatic retry
 on reopen or replay. This retains attempt liability; it does not infer a dollar
 cost from provider responses. The existing quota schema is unchanged, and its
 writer now preserves unknown historical fields and holds using the existing
@@ -105,9 +107,9 @@ RED/GREEN logs and generated screenshots are retained outside Git under
 `/Users/tinyserve/.hermes/cache/scratch/header-blockers-fix-20261204/`.
 The regression tests use production handlers/decoder and synthetic providers.
 Deterministic response-close barriers cover cancel/revocation after a rejected
-response and before repair admission, another request taking the last quota
-slot, late cancellation fencing, and uncertain first/second calls across
-handler reopen and daily/idempotent replay. No real paid provider calls occur.
+response and before repair admission, rejection of a concurrent real translation
+request without preventing the authorized repair, late cancellation fencing,
+and uncertain first/second calls across handler reopen and daily/idempotent replay. No real paid provider calls occur.
 
 Final follow-up validation: Node **300 passed, 1 skipped**. Full Go and full Go
 race each passed **580 top-level tests** (**1,207 pass events including subtests**),
@@ -120,3 +122,37 @@ Chromium/WebKit light/dark and localized menu screenshots were directly
 inspected. The earlier completed-state offscreen menu was also reproduced and
 fixed by the scoped row anchoring. `git diff --check` passed. No native runtime,
 physical Safari or real zoom acceptance is claimed by this follow-up.
+
+## Active-reservation correction (2026-12-04)
+
+The interim accounting fix in `b50eaeec795a5899ff2bd50770e523ab8d418b29`
+weakened the existing active-request limit by releasing the quota and owner
+credential fences before inference. This follow-up restores their original
+lifetime and adds one bounded repair charge under the same reservation, with
+no quota increase or schema change. Authorization/content transaction locks
+remain short-lived. The earlier normalization and header overflow fixes remain.
+
+A synthetic real-handler test first reproduced concurrent translation HTTP 201
+and an extra provider dispatch while Coach's first or second send was pending.
+It now requires HTTP 429 with no extra dispatch, checks the durable physical
+charge while each send is pending, checks the fence through another service
+instance, verifies that credential mutation waits, and verifies release after
+completion. The former `other-request-budget` test depended on the weakened
+fence; its replacement proves actual concurrent request rejection followed by
+successful, durably charged repair. Cancel/revocation and uncertain-outcome
+barriers remain covered.
+
+Evidence, including failed harness/setup runs and RED/GREEN output, is retained
+outside Git in
+`/Users/tinyserve/.hermes/cache/scratch/header-active-fence-fix-20261204/`.
+No UI source is changed by this correction; the prior browser evidence remains
+historical validation of the unchanged header. The candidate still requires a
+new distinct postpush review before integration or deployment.
+
+Correction validation: full Go and full Go race each passed **581 top-level
+tests**, **1,210 pass events including subtests**, **32 skips**, zero failures
+(147.517s and 244.103s). Both runs include Coach durability fault-cut tests.
+Node passed **300 tests**, with **1 skipped** and zero failures. The new
+concurrent-handler regression was observed RED before the production correction
+and GREEN afterward. `git diff --check` passed. No paid providers, main push or
+deployment were used.

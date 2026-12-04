@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 const reviewBad = `{"message":"Have 30 seconds?","kind":"clarification","prompt":"","target":"grammar.case","source_id":"translation:original","quote":"Ich warte auf den Bus.","answers":[],"incorrect_answers":[],"explanation":"A clarification, not an exercise."}`
@@ -105,7 +106,7 @@ func (b *repairCloseBarrier) Close() error {
 // Body.Close runs after responseText has decoded the terminal response, before
 // coachGenerate can enter repair admission. No production timing hooks or sleeps.
 func TestCoachRepairAdmissionBarrier(t *testing.T) {
-	for _, mode := range []string{"cancel-before-repair", "revoke-before-repair", "other-request-budget", "cancel-after-repair-admission"} {
+	for _, mode := range []string{"cancel-before-repair", "revoke-before-repair", "concurrent-request-rejected", "cancel-after-repair-admission"} {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("TRANSLATION_DAILY_ATTEMPTS", "2")
 			f := dailyFixture(t)
@@ -144,12 +145,11 @@ func TestCoachRepairAdmissionBarrier(t *testing.T) {
 				}); err != nil {
 					t.Fatal(err)
 				}
-			case "other-request-budget":
-				release, err := f.cfg.provider.beginTranslation(f.owner, f.cfg.auth.now())
-				if err != nil {
-					t.Fatal(err)
+			case "concurrent-request-rejected":
+				w := translationRequest(f.h, "POST", `{"text":"Hallo","source_language":"de","target_language":"ru"}`, f.token)
+				if w.Code != http.StatusTooManyRequests || f.calls.Load() != 1 {
+					t.Errorf("concurrent request must be rejected before inference: HTTP=%d calls=%d", w.Code, f.calls.Load())
 				}
-				release()
 			default:
 				if w := f.call(coachInput{Action: "cancel", RequestID: "barrier-cancel", TurnID: "barrier-turn", Locale: "en"}); w.Code != 200 {
 					t.Fatal(w.Code)
@@ -162,8 +162,8 @@ func TestCoachRepairAdmissionBarrier(t *testing.T) {
 				wantCalls = 2
 				wantCharges = 2
 			}
-			if mode == "other-request-budget" {
-				wantCharges = 2
+			if mode == "concurrent-request-rejected" {
+				wantCalls, wantCharges = 2, 2
 			}
 			if f.calls.Load() != wantCalls {
 				t.Fatalf("calls=%d want %d", f.calls.Load(), wantCalls)
@@ -177,7 +177,11 @@ func TestCoachRepairAdmissionBarrier(t *testing.T) {
 				t.Fatalf("charges: %s %v", b, err)
 			}
 			d := f.read(t)
-			if d.Turns[0].Result != nil {
+			if mode == "concurrent-request-rejected" {
+				if d.Turns[0].State != "completed" || d.Turns[0].Result == nil {
+					t.Fatal("rejected competitor prevented authorized repair")
+				}
+			} else if d.Turns[0].Result != nil {
 				t.Fatal("unauthorized/late result published")
 			}
 			if mode == "revoke-before-repair" {
@@ -185,7 +189,7 @@ func TestCoachRepairAdmissionBarrier(t *testing.T) {
 					t.Fatal(w.Code)
 				}
 			} else {
-				if mode != "other-request-budget" && d.Turns[0].State != "canceled" {
+				if mode != "concurrent-request-rejected" && d.Turns[0].State != "canceled" {
 					t.Fatal("cancel resurrected")
 				}
 				var err error
@@ -237,6 +241,80 @@ func TestCoachRepairUncertainDispatchNeverReplays(t *testing.T) {
 			var q dailyTranslationQuota
 			if err = json.Unmarshal(b, &q); err != nil || q.Attempts != int(uncertain) || f.calls.Load() != uncertain {
 				t.Fatalf("uncertain liability/replay: %s calls=%d %v", b, f.calls.Load(), err)
+			}
+		})
+	}
+}
+
+// Hold the synthetic provider inside RoundTrip, while real handlers compete for
+// the same owner's admission. Both the first send and the repair retain fences.
+func TestCoachActiveReservationThroughInference(t *testing.T) {
+	for _, pending := range []int32{1, 2} {
+		t.Run(fmt.Sprint(pending), func(t *testing.T) {
+			t.Setenv("TRANSLATION_DAILY_ATTEMPTS", "3")
+			f := dailyFixture(t)
+			good := f.reply
+			reached, resume := make(chan struct{}), make(chan struct{})
+			f.reply = func(r *http.Request) (string, error) {
+				call := f.calls.Load()
+				if call == pending {
+					close(reached)
+					<-resume
+				}
+				if call == 1 && pending == 2 {
+					return accountTranslationSSE(reviewBad, true, "response.completed"), nil
+				}
+				if call > pending {
+					return accountTranslationSSE(`{"text":"Hallo"}`, true, "response.completed"), nil
+				}
+				return good(r)
+			}
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() { done <- dailyCall(f, "active-turn", "Europe/Berlin") }()
+			select {
+			case <-reached:
+			case <-time.After(5 * time.Second):
+				t.Fatal("provider did not reach pending send")
+			}
+			// Always resume even when an assertion fails, so the real handler cleans up.
+			defer func() {
+				close(resume)
+				if w := <-done; w.Code != http.StatusOK {
+					t.Errorf("original request: HTTP=%d", w.Code)
+				}
+				if f.calls.Load() != pending || f.read(t).Turns[0].State != "completed" {
+					t.Error("original request did not complete within bounded plan")
+				}
+				release, err := (&providerService{dir: f.cfg.provider.dir}).beginTranslation(f.owner, f.cfg.auth.now())
+				if err != nil {
+					t.Errorf("active fence not released on completion: %v", err)
+				} else {
+					release()
+				}
+			}()
+			w := translationRequest(f.h, "POST", `{"text":"Hallo","source_language":"de","target_language":"ru"}`, f.token)
+			if w.Code != http.StatusTooManyRequests || f.calls.Load() != pending {
+				t.Errorf("concurrent translation: HTTP=%d provider_calls=%d want 429/%d", w.Code, f.calls.Load(), pending)
+			}
+			b, err := os.ReadFile(filepath.Join(f.cfg.provider.dir, "quotas", sessionHash(f.owner)+".json"))
+			var q dailyTranslationQuota
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = json.Unmarshal(b, &q); err != nil || q.Attempts != int(pending) {
+				t.Fatalf("pending physical charge: %s %v", b, err)
+			}
+			// A different service instance must see the same on-disk active fence.
+			other := &providerService{dir: f.cfg.provider.dir}
+			if release, err := other.beginTranslation(f.owner, f.cfg.auth.now()); err == nil {
+				release()
+				t.Error("independent service admitted same active owner")
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+			defer cancel()
+			if unlock, err := f.cfg.provider.lockOwner(ctx, f.owner); err == nil {
+				unlock()
+				t.Error("credential mutation fence released during inference")
 			}
 		})
 	}

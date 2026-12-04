@@ -645,18 +645,18 @@ func (cfg *serverConfig) coachMessage(w http.ResponseWriter, r *http.Request, ow
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
 	p := cfg.provider
-	consume, release, e := p.reserveTranslationPlan(owner, p.cfg.auth.now(), 1)
+	consume, consumeRepair, release, e := p.reserveTranslationPlanWithRepair(owner, p.cfg.auth.now(), 1)
 	if e != nil {
 		coachFailure(w, 429, "quota", "daily attempt quota or active request limit reached")
 		return
 	}
-	defer func() { release() }()
+	defer release()
 	unlock, e := p.lockOwner(ctx, owner)
 	if e != nil {
 		coachFailure(w, 408, "canceled", "request canceled")
 		return
 	}
-	defer func() { unlock() }()
+	defer unlock()
 	w.Header().Set("X-Coach-Phase", "provider_auth")
 	credential, e := p.access(ctx, owner)
 	if e != nil {
@@ -860,11 +860,8 @@ func (cfg *serverConfig) coachMessage(w http.ResponseWriter, r *http.Request, ow
 		coachError(w, e)
 		return
 	}
-	// Only admission holds the quota/credential fences. No locks span inference.
-	release()
-	release = func() {}
-	unlock()
-	unlock = func() {}
+	// Retain the active-request and owner credential fences through completion.
+	// coachWrite's auth/content transaction locks never span provider calls.
 	admitRepair := func() error {
 		// A separate cancel POST need not cancel ctx. Serialize the pending
 		// identity and session authorization checks with durable charging.
@@ -876,11 +873,6 @@ func (cfg *serverConfig) coachMessage(w http.ResponseWriter, r *http.Request, ow
 			if v == nil || v.State != "pending" {
 				return errCoachConflict
 			}
-			consumeRepair, releaseRepair, err := p.reserveTranslationPlan(owner, p.cfg.auth.now(), 1)
-			if err != nil {
-				return err
-			}
-			defer releaseRepair()
 			return consumeRepair(p.cfg.auth.now())
 		})
 	}
