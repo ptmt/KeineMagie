@@ -41,6 +41,9 @@ struct CoachView: View {
     @State private var viewport = CGRect.zero
     @State private var focusedAnswerID: String?
     @State private var pinnedTurnID: String?
+    /// A background entry turns slow only when it generates the daily exercise.
+    @State private var entrySlow = false
+    private var quietEntry: Bool { model.coachBusy && model.coachAction == "entry" && !entrySlow }
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.coachReduceMotionOverride) private var reduceMotionOverride
@@ -76,11 +79,12 @@ struct CoachView: View {
                             .font(.footnote).accessibilityIdentifier("coach-earlier")
                     }
                     if !model.session.canWrite { Text("Offline. Showing saved history").font(.footnote).foregroundStyle(.secondary) }
-                    if model.coach?.turns.filter(\.isVisible).isEmpty != false {
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("coach.welcome")
-
-                        }.padding().background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 18))
+                    if model.coach == nil && !model.coachLoaded && model.session.canWrite {
+                        CoachSkeletonView()
+                    } else if model.coach?.turns.filter(\.isVisible).isEmpty != false {
+                        Text("coach.welcome").foregroundStyle(CoachPalette.secondary)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.vertical, 48)
                     }
                     ForEach(CoachTurn.historyWindow(model.coach?.turns ?? [], now: historyNow, earlierLimit: showEarlier, pinnedID: pinnedTurnID)) { turn in
                         if !turn.text.isEmpty { HStack { Spacer(minLength: 32); VStack(alignment: .trailing) {
@@ -99,7 +103,7 @@ struct CoachView: View {
                                 if visible && nearBottom && presented && scenePhase == .active { Task { await model.seeCoach(turn) } }
                             }
                     }
-                    if model.coachBusy && !(model.coach?.turns.contains { $0.state == "pending" || $0.attempt?.assessmentState == "pending" } ?? false) {
+                    if model.coachBusy && !quietEntry && !(model.coach?.turns.contains { $0.state == "pending" || $0.attempt?.assessmentState == "pending" } ?? false) {
                         CoachCheckingView(reduceMotion: reduceMotion)
                     }
                     if let error = model.coachError { Text(error).font(.callout).foregroundStyle(.secondary).accessibilityIdentifier("coach-error") }
@@ -111,6 +115,7 @@ struct CoachView: View {
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
 
             }
+            .defaultScrollAnchor(.bottom)
             .safeAreaInset(edge: .top, spacing: 0) { ActivityStrip(isSelected: isSelected).background(.background) }
             .scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
@@ -202,6 +207,12 @@ struct CoachView: View {
             }
         }
         .onChange(of: model.session.generation) { _, _ in cameraPresentation = nil; model.expireCoachPhotos() }
+        .task(id: model.coachAction == "entry" ? model.coachPendingID : nil) {
+            entrySlow = false
+            guard model.coachAction == "entry" else { return }
+            try? await Task.sleep(for: .milliseconds(700))
+            if !Task.isCancelled { entrySlow = true }
+        }
         .task {
             while !Task.isCancelled {
                 model.expireCoachPhotos()
@@ -215,7 +226,7 @@ struct CoachView: View {
         "\(model.coach?.turns.filter(\.isVisible).map { "\($0.id):\($0.state):\($0.messageVersion ?? ""):\($0.attempt?.id ?? ""):\($0.attempt?.assessmentState ?? "")" }.joined(separator: "|") ?? "")"
     }
     private var pendingID: String? {
-        model.coachPendingID ?? model.coach?.turns.last(where: { $0.attempt?.assessmentState == "pending" })?.attempt?.id ?? model.coach?.turns.last(where: { $0.state == "pending" })?.id
+        (quietEntry ? nil : model.coachPendingID) ?? model.coach?.turns.last(where: { $0.attempt?.assessmentState == "pending" })?.attempt?.id ?? model.coach?.turns.last(where: { $0.state == "pending" })?.id
     }
     @ViewBuilder private var sendButton: some View {
         if let pendingID {
@@ -311,16 +322,30 @@ private struct CoachCheckingView: View {
         Text(verbatim: "•••")
             .font(.title3.weight(.semibold)).tracking(4)
             .foregroundStyle(CoachPalette.secondary)
-            .padding(.horizontal, 16).padding(.vertical, 12)
-            .background(CoachPalette.surface, in: RoundedRectangle(cornerRadius: 18))
+            .padding(.vertical, 4)
             .accessibilityLabel("coach.working")
             .accessibilityIdentifier("coach-typing")
+    }
+}
+
+/// Placeholder rows while the first read is in flight; replaced in place.
+private struct CoachSkeletonView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            RoundedRectangle(cornerRadius: 18).fill(CoachPalette.surface).frame(width: 220, height: 44)
+            HStack { Spacer(); RoundedRectangle(cornerRadius: 18).fill(CoachPalette.surface).frame(width: 140, height: 44) }
+            RoundedRectangle(cornerRadius: 18).fill(CoachPalette.surface).frame(maxWidth: 300).frame(height: 72)
+        }
+        .accessibilityHidden(true).accessibilityIdentifier("coach-skeleton")
     }
 }
 
 private struct CoachAssistantBubble: ViewModifier {
     var unread = false
     var status = "neutral"
+    /// Exercises sit in a card; plain assistant text has no bubble, like any chat.
+    var card = false
+    private var plain: Bool { status == "neutral" && !card }
     private var surface: Color {
         switch status {
         case "incorrect": CoachPalette.incorrect
@@ -330,19 +355,20 @@ private struct CoachAssistantBubble: ViewModifier {
     }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     func body(content: Content) -> some View {
-        content.foregroundStyle(status == "success" ? CoachPalette.onColor : Color.primary).padding(14)
-            .background(surface, in: RoundedRectangle(cornerRadius: 18))
+        content.foregroundStyle(status == "success" ? CoachPalette.onColor : Color.primary)
+            .padding(.horizontal, plain ? 0 : 14).padding(.vertical, plain ? 2 : 14)
+            .background(plain ? Color.clear : status == "neutral" ? Color(uiColor: .secondarySystemGroupedBackground) : surface, in: RoundedRectangle(cornerRadius: 18))
             .overlay {
-                if status == "incorrect" {
+                if status == "incorrect" || (card && status != "success") {
                     RoundedRectangle(cornerRadius: 18)
-                        .strokeBorder(CoachPalette.incorrectBorder, lineWidth: 1)
+                        .strokeBorder(status == "incorrect" ? CoachPalette.incorrectBorder : Color.primary.opacity(0.12), lineWidth: 1)
                 }
             }
             .overlay(alignment: .leading) {
-                if unread { RoundedRectangle(cornerRadius: 2).fill(.primary.opacity(0.65)).frame(width: 3).padding(.vertical, 12) }
+                if unread { RoundedRectangle(cornerRadius: 2).fill(.primary.opacity(0.65)).frame(width: 3).padding(.vertical, plain ? 2 : 12).offset(x: plain ? -9 : 0) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.trailing, dynamicTypeSize.isAccessibilitySize ? 0 : 24)
+            .padding(.trailing, dynamicTypeSize.isAccessibilitySize || plain ? 0 : 24)
     }
 }
 
@@ -401,7 +427,7 @@ private struct CoachTurnView: View {
                         Text(quote).textSelection(.enabled)
                         if let explanation = turn.explanation { Text(explanation).font(.callout) }
                     }
-                }.modifier(CoachAssistantBubble(unread: turn.isUnread))
+                }.modifier(CoachAssistantBubble(unread: turn.isUnread, card: true))
             } else if let message = turn.message, !message.isEmpty {
                 Text(message).textSelection(.enabled).modifier(CoachAssistantBubble(unread: turn.isUnread))
             }
@@ -444,12 +470,26 @@ private struct CoachTurnView: View {
                                 Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
                             }.accessibilityLabel("coach.assessment.recheck").disabled(!writable)
                         }
-                    }.modifier(CoachAssistantBubble(status: turn.presentationStatus))
+                    }.modifier(CoachAssistantBubble(status: turn.presentationStatus, card: true))
                 }
             }
             if turn.state == "pending" { CoachCheckingView(reduceMotion: reduceMotion) }
             else if turn.state == "failed" || turn.state == "canceled" {
-                Text(LocalizedStringKey("coach." + turn.state)).font(.footnote).modifier(CoachAssistantBubble())
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Circle().fill(CoachPalette.incorrectBorder).frame(width: 6, height: 6).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                            .accessibilityHidden(true)
+                        Text(LocalizedStringKey("coach." + turn.state))
+                    }.font(.footnote).foregroundStyle(CoachPalette.secondary)
+                    if turn.id == model.coach?.turns.last?.id, model.coach?.quickActions.contains(where: { $0.action == "more" }) == true {
+                        Button { model.sendCoach("more", text: AppL10n.text("coach.quick.more"), preserveDraft: true) } label: {
+                            Text("coach.retry").font(.footnote.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 44).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .overlay { Capsule().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1).padding(.vertical, 5) }
+                        .disabled(!writable).accessibilityIdentifier("coach-retry")
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .sheet(isPresented: $showSpokenAnswer) { SpokenAnswerView(turn: turn) }

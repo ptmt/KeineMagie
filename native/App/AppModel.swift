@@ -146,6 +146,8 @@ final class AppModel {
     private(set) var coachError: String?
     private(set) var coachBusy = false
     private(set) var coachPendingID: String?
+    /// The action behind `coachBusy`; lets the view keep a fast background entry quiet.
+    private(set) var coachAction: String?
     @ObservationIgnored private var coachPrivacyTask: Task<Void, Never>?
     private struct CoachPhotoCache: Codable {
         let kind: String
@@ -244,7 +246,7 @@ final class AppModel {
         guard coachOwnerScope != scope else { return }
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
-        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil
+        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil
         coachAnswerDrafts = [:]; coachSpokenPreviews = [:]
         try? SpokenRecordingStore.sweepAbandonedCaptures(in: .temporaryDirectory)
         try? spokenRecordings.sweep()
@@ -356,11 +358,11 @@ final class AppModel {
         }
         if ["message", "practice", "more", "explain", "progress", "answer", "skip", "recheck"].contains(action) { coachOwnSendRevision += 1 }
         if action == "cancel" { coachTask?.cancel() }
-        coachBusy = true; coachError = nil
+        coachBusy = true; coachError = nil; coachAction = action
         coachPendingID = ["entry", "message", "practice", "more", "explain", "progress", "answer", "recheck"].contains(action) ? input.requestID : nil
         if ["answer", "recheck"].contains(action) { coach = coach?.pendingAssessment(input) }
         coachTask = Task { [self] in
-            defer { if epoch == coachEpoch { coachBusy = false; coachPendingID = nil; coachTask = nil } }
+            defer { if epoch == coachEpoch { coachBusy = false; coachPendingID = nil; coachAction = nil; coachTask = nil } }
             do {
                 if ["answer", "recheck"].contains(action), cacheEnabled {
                     guard let snapshot = coach, let lease = cacheSession() else {
@@ -1318,7 +1320,7 @@ final class AppModel {
         dictationChecking.removeAll();dictationDrafts.reset(); dictationHydratedGeneration = nil
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
-        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil; coachOwnerScope = nil
+        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil; coachOwnerScope = nil
         if let lease = cacheLease {
             lease.invalidate()
             Task { try? await contentCache.remove(session: lease) }
