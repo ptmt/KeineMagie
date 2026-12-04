@@ -1,0 +1,21 @@
+✔ API preserves Retry-After seconds and HTTP date for read throttles (21.053167ms)
+✔ read 429 keeps list, coalesces retries, respects server window and stops on pause (0.570916ms)
+✔ detail GETs share a flight and 401 wins over sibling 429, with no retry under next owner (0.663375ms)
+✔ a dequeued retry cannot read or rearm after pause, owner change or pending cancellation (0.351ms)
+✔ late detail and library cannot restore queued state over a canceled job (0.203708ms)
+✔ 401 headers clear private rows before a stalled error body or sibling throttle finishes (1.903292ms)
+✔ read recovery has a finite retry budget and never shortens a long server window (0.345084ms)
+✔ post-cancel detail cannot join the older generation flight and restore queued state (0.091042ms)
+✔ cold retry status requires an actual timer and does not mask a mutation cap (0.262584ms)
+✔ provider and hard cap 429 codes remain genuine errors without automatic read waiting (0.227667ms)
+✔ a mutation rejection remains visible when an overlapping read enters recovery (0.119333ms)
+✔ review: read429 then503 consumes five recoveries with positive delays (0.261209ms)
+✔ review: daily admission rejection survives either GET completion order and later successful reads (0.201375ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 92.056

@@ -1,0 +1,8 @@
+--- FAIL: TestSummaryContinuationQueueBoundary (0.17s)
+    --- FAIL: TestSummaryContinuationQueueBoundary/2 (0.05s)
+        podcast_summary_queue_test.go:24: eligible explicit summary behind 2 active must queue: 409 {"code":"summary_queue_full","error":"summary cannot be continued; saved transcript retained"}
+    --- FAIL: TestSummaryContinuationQueueBoundary/31 (0.06s)
+        podcast_summary_queue_test.go:24: eligible explicit summary behind 31 active must queue: 409 {"code":"summary_queue_full","error":"summary cannot be continued; saved transcript retained"}
+FAIL
+FAIL	diktat/server	0.500s
+FAIL

@@ -1,0 +1,28 @@
+✖ review: mixed recovery honors each response Retry-After including slower siblings and 503 (1.777708ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 71.117833
+
+✖ failing tests:
+
+test at web/tests/podcast-read-pressure.test.mjs:190:1
+✖ review: mixed recovery honors each response Retry-After including slower siblings and 503 (1.777708ms)
+  AssertionError [ERR_ASSERTION]: 503 must not shorten its server window during recovery
+
+  10000 !== 90000
+
+      at TestContext.<anonymous> (file:///Users/tinyserve/Projects/KeineMagie-podcast-queue/web/tests/podcast-read-pressure.test.mjs:197:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 10000,
+    expected: 90000,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

@@ -130,3 +130,101 @@ test('a mutation rejection remains visible when an overlapping read enters recov
  rejectPost(Object.assign(new Error(),{status:429,code:'podcast_daily_limit'}));await assert.rejects(post);
  assert.equal(lib.state.readWaiting,false);assert.match(lib.state.error,/00:00 UTC/);lib.dispose();
 });
+
+function reviewClock() {
+ let serial=0; const timers=new Map();
+ return {timers,schedule:(fn,delay)=>{timers.set(++serial,{fn,delay});return serial;},unschedule:id=>timers.delete(id),pop(){const [id,t]=timers.entries().next().value;timers.delete(id);return t;}};
+}
+const reviewError=(status,code='')=>Object.assign(new Error('synthetic'),{status,code});
+
+test('review: read429 then503 consumes five recoveries with positive delays',async()=>{
+ for(const mixed of [false,true]) {
+ const clock=reviewClock();let now=0,status=429,calls=0;
+ const lib=createPodcasts({...clock,now:()=>now,random:()=>0,api:{request:async()=>{calls++;throw reviewError(status,status===429?'podcast_read_rate_limit':'');}}});
+ try {
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');
+  for(let i=0;i<5;i++) {
+   assert.equal(clock.timers.size,1);const tick=clock.pop();
+   assert.ok(tick.delay>=5000&&tick.delay<=60000,`bounded positive delay: ${tick.delay}`);
+   now+=tick.delay;status=!mixed||i%2===0?503:429;await tick.fn();
+  }
+  assert.equal(clock.timers.size,0);assert.equal(calls,12);assert.equal(lib.state.readWaiting,false);
+ } finally {lib.dispose();}
+ }
+});
+
+test('review: daily admission rejection survives either GET completion order and later successful reads',async()=>{
+ for(const postFirst of [true,false]) {
+  const clock=reviewClock(),rejects=[];let rejectPost,healthy=false,now=0;
+  const lib=createPodcasts({...clock,now:()=>now,random:()=>0,api:{request:(path,opts={})=>opts.method==='POST'?new Promise((r,j)=>rejectPost=j):healthy?Promise.resolve({items:[]}):new Promise((r,j)=>rejects.push(j))}});
+  try {
+   lib.identity({user:{id:'a'}});const get=lib.activate('#podcasts');const post=lib.prepare('f','e');
+   const rejectAdmission=async()=>{rejectPost(reviewError(429,'podcast_daily_limit'));await assert.rejects(post);};
+   const rejectReads=async()=>{rejects.forEach(reject=>reject(reviewError(429,'podcast_read_rate_limit')));await get;};
+   if(postFirst){await rejectAdmission();await rejectReads();}else{await rejectReads();await rejectAdmission();}
+   assert.match(lib.state.error,/00:00 UTC/);assert.equal(lib.state.readWaiting,false);assert.equal(lib.state.readError,false);
+   healthy=true;now=60000; // A successful GET cannot clear a rejected action either.
+   lib.pause();await lib.load();assert.match(lib.state.error,/00:00 UTC/);
+  } finally {lib.dispose();}
+ }
+});
+
+test('review: cancel A invalidates held library flight and B retains one bounded poll',async()=>{
+ const clock=reviewClock(),releases=[];let hold=false,calls=0;
+ const snapshot=path=>({items:path.endsWith('subscriptions')?[]:[{id:'A',state:'queued'},{id:'B',state:'queued'}]});
+ const lib=createPodcasts({...clock,api:{request:(path,opts={})=>{
+  if(opts.method==='POST')return Promise.resolve({id:'A',state:'canceled'});
+  calls++;return hold?new Promise(r=>releases.push({path,signal:opts.signal,resolve:r})):Promise.resolve(snapshot(path));
+ }}});
+ try {
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');hold=true;const old=lib.load();
+  await lib.jobAction('A','cancel');assert.equal(clock.timers.size,1);
+  const tick=clock.pop();assert.equal(tick.delay,5000);const poll=tick.fn();await Promise.resolve();
+  try {assert.equal(calls,6,'next poll must read a fresh generation');}
+  finally {releases.slice(0,2).forEach(r=>r.resolve(snapshot(r.path)));await old;}
+  const joined=lib.load();assert.equal(calls,6,'obsolete finally must not clear current singleflight');
+  releases.slice(2).forEach(r=>r.resolve({items:r.path.endsWith('subscriptions')?[]:[{id:'A',state:'canceled'},{id:'B',state:'queued'}]}));
+  await Promise.all([poll,joined]);assert.equal(clock.timers.size,1);assert.equal(lib.state.jobs.find(j=>j.id==='A').state,'canceled');
+  assert.equal(lib.state.jobs.find(j=>j.id==='B').state,'queued');
+ } finally {lib.dispose();}
+});
+
+test('review: mixed recovery honors each response Retry-After including slower siblings and 503',async()=>{
+ const clock=reviewClock();let now=0,status=429;
+ const lib=createPodcasts({...clock,now:()=>now,random:()=>0,api:{request:async path=>{throw Object.assign(reviewError(status,status===429?'podcast_read_rate_limit':''),{retry_after:status===503?90:path.endsWith('subscriptions')?5:23});}}});
+ try {
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');
+  const first=clock.pop();assert.equal(first.delay,23000,'longer sibling window must win');
+  now+=first.delay;status=503;await first.fn();
+  assert.equal(clock.pop().delay,90000,'503 must not shorten its server window during recovery');
+ } finally {lib.dispose();}
+});
+
+test('review: rejected fifth preparation stays visible while accepted jobs keep polling',async()=>{
+ const clock=reviewClock();let reads=0;
+ const lib=createPodcasts({...clock,api:{request:async(path,opts={})=>{
+  if(opts.method==='POST')throw reviewError(429,'podcast_daily_limit');
+  reads++;return {items:path.endsWith('subscriptions')?[]:[{id:'B',state:'queued'}]};
+ }}});
+ try {
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');
+  await assert.rejects(lib.prepare('f','fifth'));assert.match(lib.state.error,/00:00 UTC/);
+  assert.equal(clock.timers.size,1,'an action rejection cannot stall accepted jobs');
+  await clock.pop().fn();assert.equal(reads,4);assert.match(lib.state.error,/00:00 UTC/);assert.equal(clock.timers.size,1);
+ } finally {lib.dispose();}
+});
+
+test('review: cancel stops obsolete recovery but preserves bounded cooldown recovery for another accepted job',async()=>{
+ const clock=reviewClock();let now=0,limited=false;
+ const lib=createPodcasts({...clock,now:()=>now,random:()=>0,api:{request:async(path,opts={})=>{
+  if(opts.method==='POST')return {id:'A',state:'canceled'};
+  if(limited)throw Object.assign(reviewError(429,'podcast_read_rate_limit'),{retry_after:23});
+  return {items:path.endsWith('subscriptions')?[]:[{id:'A',state:'canceled'},{id:'B',state:'queued'}]};
+ }}});
+ try {
+  lib.identity({user:{id:'a'}});await lib.activate('#podcasts');limited=true;await lib.load();
+  await lib.jobAction('A','cancel');assert.equal(clock.timers.size,1,'B still needs read-only recovery');
+  const tick=clock.pop();assert.equal(tick.delay,23000);now+=tick.delay;limited=false;await tick.fn();
+  assert.equal(clock.timers.size,1);assert.equal(lib.state.jobs.find(j=>j.id==='A').state,'canceled');
+ } finally {lib.dispose();}
+});

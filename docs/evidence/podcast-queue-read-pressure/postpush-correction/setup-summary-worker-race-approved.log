@@ -1,0 +1,14 @@
+=== RUN   TestSummaryContinuationQueueBoundary
+=== RUN   TestSummaryContinuationQueueBoundary/2
+=== RUN   TestSummaryContinuationQueueBoundary/31
+=== RUN   TestSummaryContinuationQueueBoundary/32
+--- PASS: TestSummaryContinuationQueueBoundary (0.22s)
+    --- PASS: TestSummaryContinuationQueueBoundary/2 (0.07s)
+    --- PASS: TestSummaryContinuationQueueBoundary/31 (0.08s)
+    --- PASS: TestSummaryContinuationQueueBoundary/32 (0.07s)
+=== RUN   TestSummaryQueueLostACKRestartWorkerFIFO
+    podcast_summary_queue_test.go:148: All four podcast admissions for today have been used, including failed or deleted preparations; resets at 00:00 UTC. This is separate from the personal translation budget.
+--- FAIL: TestSummaryQueueLostACKRestartWorkerFIFO (0.14s)
+FAIL
+FAIL	diktat/server	0.581s
+FAIL

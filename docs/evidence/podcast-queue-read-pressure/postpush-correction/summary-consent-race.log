@@ -1,0 +1,8 @@
+=== RUN   TestSummaryKnownOutcomeConsentQueuesBehindImports
+=== RUN   TestSummaryKnownOutcomeConsentQueuesBehindImports/false
+=== RUN   TestSummaryKnownOutcomeConsentQueuesBehindImports/true
+--- PASS: TestSummaryKnownOutcomeConsentQueuesBehindImports (0.35s)
+    --- PASS: TestSummaryKnownOutcomeConsentQueuesBehindImports/false (0.19s)
+    --- PASS: TestSummaryKnownOutcomeConsentQueuesBehindImports/true (0.16s)
+PASS
+ok  	diktat/server	1.786s

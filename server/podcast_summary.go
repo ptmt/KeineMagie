@@ -373,18 +373,16 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 					return errors.New("use the existing episode preparation")
 				}
 			}
-			active, ownerActive := 0, 0
+			active := 0
 			for _, other := range d.Jobs {
 				if podcastActive(other.State) {
 					active++
-					if other.Owner == owner {
-						ownerActive++
-					}
 				}
 			}
 			// This retains an existing episode, not a new import or ASR attempt.
-			// Preserve queue capacity; personal model quota is admitted by the worker.
-			if ownerActive >= 2 || active >= 32 {
+			// Waiting imports do not impose an owner concurrency gate. Preserve the
+			// global queue capacity; personal model quota is admitted by the worker.
+			if active >= 32 {
 				code = "summary_queue_full"
 				return errPodcastLimit
 			}
@@ -416,6 +414,11 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 			j.Claim = ""
 			j.Lease = time.Time{}
 			j.UpdatedAt = time.Now().UTC()
+			// This continuation was admitted now, not at the episode's original
+			// import time. Join the same FIFO scan behind already waiting work.
+			queued := *j
+			d.Jobs = append(d.Jobs[:i], d.Jobs[i+1:]...)
+			d.Jobs = append(d.Jobs, queued)
 			return s.write(d)
 		}
 		return errPodcastNotFound

@@ -1,0 +1,33 @@
+=== RUN   TestSummaryContinuationQueueBoundary
+=== RUN   TestSummaryContinuationQueueBoundary/2
+=== RUN   TestSummaryContinuationQueueBoundary/31
+=== RUN   TestSummaryContinuationQueueBoundary/32
+--- PASS: TestSummaryContinuationQueueBoundary (0.22s)
+    --- PASS: TestSummaryContinuationQueueBoundary/2 (0.07s)
+    --- PASS: TestSummaryContinuationQueueBoundary/31 (0.08s)
+    --- PASS: TestSummaryContinuationQueueBoundary/32 (0.07s)
+=== RUN   TestSummaryQueueLostACKRestartWorkerFIFO
+--- FAIL: TestSummaryQueueLostACKRestartWorkerFIFO (0.13s)
+panic: httptest: failed to listen on a port: listen tcp6 [::1]:0: bind: operation not permitted [recovered, repanicked]
+
+goroutine 21 [running]:
+testing.tRunner.func1.2({0x101dffaa8, 0xc00028a700})
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2125 +0x2b8
+testing.tRunner.func1()
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2128 +0x438
+panic({0x101dffaa8?, 0xc00028a700?})
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/runtime/panic.go:859 +0x120
+net/http/httptest.newLocalListener()
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/net/http/httptest/server.go:226 +0x13c
+net/http/httptest.NewUnstartedServer(...)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/net/http/httptest/server.go:284
+net/http/httptest.NewServer({0x101e825a8, 0xc00040a588})
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/net/http/httptest/server.go:267 +0x30
+diktat/server.TestSummaryQueueLostACKRestartWorkerFIFO(0xc0003ac248)
+	/Users/tinyserve/Projects/KeineMagie-podcast-queue/server/podcast_summary_queue_test.go:90 +0x600
+testing.tRunner(0xc0003ac248, 0x101e88f60)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2195 +0x168
+created by testing.(*T).Run in goroutine 1
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2260 +0x7c0
+FAIL	diktat/server	0.741s
+FAIL

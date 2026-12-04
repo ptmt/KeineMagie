@@ -1,0 +1,45 @@
+=== RUN   TestPodcastWorkerFIFOFailureDrainStopHandoff
+--- PASS: TestPodcastWorkerFIFOFailureDrainStopHandoff (6.14s)
+=== RUN   TestPodcastHTTPLostAdmissionResponseReplay
+--- PASS: TestPodcastHTTPLostAdmissionResponseReplay (0.06s)
+=== RUN   TestPodcastWorkerCheckpointSuccessDrain
+--- PASS: TestPodcastWorkerCheckpointSuccessDrain (1.18s)
+=== RUN   TestPodcastHTTPMultipleAdmissionsDisconnect
+--- PASS: TestPodcastHTTPMultipleAdmissionsDisconnect (0.19s)
+=== RUN   TestPodcastAdmittedJobsWaitDurably
+--- PASS: TestPodcastAdmittedJobsWaitDurably (0.12s)
+=== RUN   TestPodcastLibraryReadPressure
+--- PASS: TestPodcastLibraryReadPressure (0.10s)
+=== RUN   TestSummaryTerminalRejectionRemainsInertUntilExplicitPOST
+--- PASS: TestSummaryTerminalRejectionRemainsInertUntilExplicitPOST (0.11s)
+=== RUN   TestSummaryContinuationQueueBoundary
+=== RUN   TestSummaryContinuationQueueBoundary/2
+=== RUN   TestSummaryContinuationQueueBoundary/31
+=== RUN   TestSummaryContinuationQueueBoundary/32
+--- PASS: TestSummaryContinuationQueueBoundary (0.16s)
+    --- PASS: TestSummaryContinuationQueueBoundary/2 (0.06s)
+    --- PASS: TestSummaryContinuationQueueBoundary/31 (0.06s)
+    --- PASS: TestSummaryContinuationQueueBoundary/32 (0.05s)
+=== RUN   TestSummaryQueueLostACKRestartWorkerFIFO
+    podcast_summary_queue_test.go:277: real run/flock FIFO: imports -> summary -> import, concurrency=1; lost ACK/reopen replay unchanged; one intercepted synthetic summary dispatch, actual provider calls=0
+--- PASS: TestSummaryQueueLostACKRestartWorkerFIFO (4.17s)
+=== RUN   TestSummaryAmbiguousRestartDoesNotSend
+--- PASS: TestSummaryAmbiguousRestartDoesNotSend (0.11s)
+=== RUN   TestSummaryContinuationDoesNotRequireNewImportBudget
+--- PASS: TestSummaryContinuationDoesNotRequireNewImportBudget (0.07s)
+=== RUN   TestSummaryEvidenceV2FreshAndV1Resume
+=== RUN   TestSummaryEvidenceV2FreshAndV1Resume/summary-evidence-v1
+    summary_evidence_v2_test.go:171: segments=767 leaves=4 reductions=2 calls=5 maximum_complete_request_bytes=196193
+=== RUN   TestSummaryEvidenceV2FreshAndV1Resume/summary-evidence-v2
+    summary_evidence_v2_test.go:171: segments=767 leaves=4 reductions=2 calls=6 maximum_complete_request_bytes=292602
+--- PASS: TestSummaryEvidenceV2FreshAndV1Resume (2.96s)
+    --- PASS: TestSummaryEvidenceV2FreshAndV1Resume/summary-evidence-v1 (1.39s)
+    --- PASS: TestSummaryEvidenceV2FreshAndV1Resume/summary-evidence-v2 (1.57s)
+=== RUN   TestSummaryEvidenceSingleLeafDispatchScope
+=== RUN   TestSummaryEvidenceSingleLeafDispatchScope/summary-evidence-v1
+=== RUN   TestSummaryEvidenceSingleLeafDispatchScope/summary-evidence-v2
+--- PASS: TestSummaryEvidenceSingleLeafDispatchScope (0.21s)
+    --- PASS: TestSummaryEvidenceSingleLeafDispatchScope/summary-evidence-v1 (0.10s)
+    --- PASS: TestSummaryEvidenceSingleLeafDispatchScope/summary-evidence-v2 (0.11s)
+PASS
+ok  	diktat/server	16.826s

@@ -1,0 +1,1 @@
+{"integrated_real_Go_handler": true, "synthetic_identity_and_readiness": true, "keyboard_admissions": 4, "cold_rate_recovery": true, "daily_rejected_not_queued": true, "cancel_held_GET_fresh_poll": true, "late_GET429_preserves_daily_error": true, "stats": {"admissions": 4, "jobs": 4, "paid": 0, "readiness": 9}, "errors": []}

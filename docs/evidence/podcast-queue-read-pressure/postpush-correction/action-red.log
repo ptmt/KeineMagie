@@ -1,0 +1,28 @@
+✖ review: daily admission rejection survives either GET completion order and later successful reads (1.815625ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67.260208
+
+✖ failing tests:
+
+test at web/tests/podcast-read-pressure.test.mjs:154:1
+✖ review: daily admission rejection survives either GET completion order and later successful reads (1.815625ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /00:00 UTC/. Input:
+
+  'Zu viele Anfragen. Bitte später erneut versuchen.'
+
+      at TestContext.<anonymous> (file:///Users/tinyserve/Projects/KeineMagie-podcast-queue/web/tests/podcast-read-pressure.test.mjs:163:11)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'Zu viele Anfragen. Bitte später erneut versuchen.',
+    expected: /00:00 UTC/,
+    operator: 'match',
+    diff: 'simple'
+  }

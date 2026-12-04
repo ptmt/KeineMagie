@@ -1,0 +1,11 @@
+=== RUN   TestIndependentQueueBrowser
+2026/12/04 10:31:58 http: TLS handshake error from 127.0.0.1:56309: remote error: tls: unknown certificate
+2026/12/04 10:31:58 http: TLS handshake error from 127.0.0.1:56311: remote error: tls: unknown certificate
+2026/12/04 10:31:58 http: TLS handshake error from 127.0.0.1:56312: remote error: tls: unknown certificate
+2026/12/04 10:31:58 http: TLS handshake error from 127.0.0.1:56313: remote error: tls: unknown certificate
+2026/12/04 10:31:58 http: TLS handshake error from 127.0.0.1:56315: remote error: tls: unknown certificate
+2026/12/04 10:31:58 http: TLS handshake error from 127.0.0.1:56314: remote error: tls: unknown certificate
+    podcast_read_pressure_test.go:273: integrated browser production handler: durable jobs=4 admissions=4 paid=0 readiness=9
+--- PASS: TestIndependentQueueBrowser (29.59s)
+PASS
+ok  	diktat/server	31.226s

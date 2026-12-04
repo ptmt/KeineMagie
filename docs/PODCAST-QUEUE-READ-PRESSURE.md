@@ -1,5 +1,12 @@
 # Podcast read wall and durable waiting — candidate only
 
+**Owned TODO `KM-PODCAST-QUEUE-READ-PRESSURE`: in-review, unpublished.**
+The b6a24f52 post-push verdict was NOT APPROVED. The correction below supersedes
+the historical remaining-summary-cap note. A NEW DISTINCT parent post-push
+review is pending at the new exact pushed SHA, recorded in the completion
+receipt `/Users/tinyserve/.hermes/cache/scratch/podcast-correction-postpush.json`.
+No main push or deployment is authorized or claimed.
+
 Base `7ec11f55b1b63be537cd64293daec045dcb6767e`; branch
 `fix/podcast-queue-read-pressure`; fresh owned worktree only. No applicable
 AGENTS.md was found in the worktree or ancestor directories. Read the shared
@@ -267,3 +274,97 @@ Only this candidate branch may receive the non-force push. The parent must
 perform an independent post-push gate against the returned exact remote SHA;
 this hardening does not satisfy that independent gate and authorizes no main
 integration or deployment.
+
+
+## Post-push corrections from b6a24f52 — in-review, unpublished
+
+Read the exact reviewer verdict, review, reproducer JS and JSON before changes.
+Sole Codex implementation writer; no delegated or independent author review is
+claimed. Starting branch HEAD was `b6a24f52b6a50d7236c14459ecd67a33cf20263c`;
+remote main remains `7ec11f55b1b63be537cd64293daec045dcb6767e` at pre-push check.
+No applicable worktree or ancestor AGENTS.md exists. Compact/lazy, Kribbel and
+summary v1/v2 coherence contracts remain present; their source was not edited.
+
+Each regression was added to production tests and run RED before its fix.
+Raw receipts remain in scratch under `podcast-correction-*`. Repository log
+copies normalize trailing whitespace only. Receipts are in [postpush-correction evidence](evidence/podcast-queue-read-pressure/postpush-correction/):
+
+| Vertical | RED | GREEN behavior |
+| --- | --- | --- |
+| Read429 then503 | `mixed-red.log`: zero-delay retry | One failed library round consumes one recovery, across all-503 and alternating failures; five recoveries maximum, positive bounded fallback, no automatic POST. |
+| Late GET429 after daily rejection | `action-red.log`: reset message replaced | Action error survives either completion order and successful later reads; neutral read waiting cannot hide it. |
+| Held GET, cancel A, B queued | `cancel-red.log`: fresh read count 4 instead of 6 | Abort/invalidate old GET flight; one current-generation library flight; obsolete finalizer cannot clear it; B retains one bounded poll and canceled A stays canceled. |
+| Summary owner-two boundary | `summary-red.log`: 409 at 2 and 31 active | Explicit eligible continuations queue with daily import budget exhausted; global 32 still rejects. |
+| Summary/import FIFO | `summary-fifo-red.log`: summary retained old queue position | Atomic continuation admission moves that episode to the existing durable FIFO tail. No new queue or worker parallelism. |
+| Cancel during cooldown with another accepted job | `cancel-cooldown-red.log`: zero timers for B | Stop obsolete recovery when no other accepted job remains; otherwise retain one bounded read-only recovery honoring cooldown. |
+| Response-specific Retry-After | `retryafter-red.log`, `retryafter503-red.log` | Longer sibling server window wins; subsequent 503 server window also honored. Timer floor is positive even for expired windows. |
+| Action rejection versus active-job polling | `action-poll-red.log`: no timer for accepted B | Read error and displayed action error have separate state; retained action rejection does not stall accepted work. |
+
+`server/podcast_summary_queue_test.go` reuses actual summary/worker fixtures.
+`TestSummaryQueueLostACKRestartWorkerFIFO` drops an authenticated HTTP response
+before any headers/body reach the client, after the production summary handler
+commits. A fresh store open and replay leave bytes identical. Actual
+`run`/flock/startup recovery/`runBatch`/`process` execute two imports, then summary,
+then another owner's import, in exactly that order, with maximum concurrent
+instrumented source/summary work one and no duplicate work. Imports deliberately
+settle synthetic source failures; summary completes with one intercepted synthetic
+summary response. Final reopen retains source/translation and summary, spends no
+new import admission for summary, and finds no runnable work. This is not a
+fresh-audio success test, process SIGKILL, or real-provider quality proof.
+
+`TestSummaryKnownOutcomeConsentQueuesBehindImports` additionally proves known
+received rejection can join behind two imports only with explicit current consent;
+unknown outcome/forged consent remain rejected. Original attempted work and
+summary receipts, translated segments, translation uncertainty and daily budget
+are retained. Reopen/replay neither duplicates nor reorders admitted consent.
+Existing guards still enforce holds, retained expense caps, personal budgets,
+source hashes, immutable consent history and unknown-send non-replay. No daily,
+storage, global-active, attempt, request-size or provider ceiling was expanded.
+
+Final verification:
+
+- Full Node: **300 tests, 299 passed, 1 existing skip, zero failures**
+  (`node-settled.log`). New reviewer regressions live in
+  `web/tests/podcast-read-pressure.test.mjs`.
+- Full Go production-source race: **PASS, 243.325s** (`full-race.log`).
+  Focused handler/queue/worker/summary boundary/lost-ACK/restart and v1/v2/single-leaf
+  race suite: **PASS, 16.826s** (`focused-race.log`). The subsequently added
+  known-outcome consent test passed separately under race, **1.786s**
+  (`summary-consent-race.log`); it was not part of that earlier full-suite compile.
+- `go vet ./...` and `git diff --check`: PASS. The historical tracked
+  `ui-correction/chromium-ui-red.log` whitespace is outside this correction.
+- Existing Chromium/WebKit pressure: four mobile-light/desktop-dark cases PASS.
+  Existing refresh: eight engine/theme/width cases PASS. Synthetic APIs only.
+- Reused the independent reviewer's real Go+Chromium TLS fixture, extended by
+  this implementation writer with held-library-GET cancellation and late GET429
+  versus daily rejection. Final actual handler/browser run under race PASS:
+  **4 durable jobs / 4 admissions / 9 readiness checks / 0 actual provider calls**.
+  Readiness is not provider dispatch. A cancels; B is synthetically completed in
+  the temporary store and becomes visible via exactly one fresh GET pair while
+  the obsolete server snapshot is held; releasing it cannot resurrect A.
+  Fifth admission truthfully rejects, and its UTC-reset message survives a later
+  held GET429. Cold read recovers with retained skeletons. No real worker runs in
+  this browser fixture; real worker evidence is the separate Go test above.
+  Sources/overlay and all detailed receipts remain in scratch under
+  `podcast-correction-integrated-*`; committed settled Go/browser logs remain
+  separate. Personally inspected TLS mobile cancel/B-completed and WebKit dark
+  accepted queue screenshots. No live user session or native acceptance inferred.
+
+Preserved setup failures: the first new worker test had a compile-only Hijack
+arity mistake; next run hit the expected sandbox localhost bind restriction.
+Supported scoped approval enabled the listener. Its first fixture run correctly
+hit daily4 because existing fixture setup already used two admissions; the later
+import now belongs to a second synthetic owner, preserving daily4. Browser
+reruns initially lacked WebKit in the default cache; using the already installed
+workspace runtime fixed setup without installation or permission bypass. Final vet including the consent test also required supported approval after
+the sandbox denied the existing Go build cache; approved vet passed. Initial
+networkless `ls-remote` failed DNS; scoped approved read verified the exact refs.
+No denied operation was rerouted through a different executor.
+
+Limits: existing podcast whole-body deadlines were not expanded. Retry budgets
+bound completed failures, not stalled bodies. No native build, production access,
+paid inference, main push or deployment. Test-created lock/pycache artifacts are
+excluded. Other worktrees and original PTYs 655/309 were untouched. Parent owns
+external TODO consolidation; this owned repository TODO remains **in-review**.
+The new exact pushed SHA requires a NEW DISTINCT parent post-push review and is
+not approved or deployed by this implementation report.

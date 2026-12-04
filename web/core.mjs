@@ -175,17 +175,17 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', readError:false, readWaiting:false, refreshError:'', refreshing:false, pending:new Set(), route:{kind:'library'}};
   let session = null, epoch = 0, readVersion = 0, active = false, timer = null, rounds = 0, loading = null, refreshFlight = null;
   const controllers = new Set();
-  const reads = new Map();
-  let readUntil = 0, readFailures = 0, readThrottle = null;
+  const reads = new Map(), readControllers = new Set();
+  let readUntil = 0, readFailures = 0, readThrottle = null, actionError = '', readMessage = '';
   const isReadThrottle = error => error.status === 429 && (!error.code || error.code === 'podcast_read_rate_limit');
   let pollVersion = 0, readRecoveryStopped = false;
   function stop() { pollVersion++; unschedule(timer); timer = null; state.readWaiting = false; }
   function emit() { changed(state); }
   function identity(value) {
     if (session?.user?.id !== value?.user?.id) {
-      epoch++; inflight.clear(); detailCache.clear(); stop(); controllers.forEach(c => c.abort()); controllers.clear(); loading = null; refreshFlight = null; state.refreshing = false;
+      epoch++; inflight.clear(); detailCache.clear(); stop(); controllers.forEach(c => c.abort()); controllers.clear(); readControllers.clear(); loading = null; refreshFlight = null; state.refreshing = false;
       reads.clear(); readUntil = 0; readFailures = 0; readThrottle = null; readRecoveryStopped = false; state.readError = false;
-      state.feeds = []; state.jobs = []; state.pending = new Set(); state.error = ''; state.refreshError = ''; state.worker = false;
+      state.feeds = []; state.jobs = []; state.pending = new Set(); actionError = ''; readMessage = ''; state.error = ''; state.refreshError = ''; state.worker = false;
       state.limits = null;
       state.phase = value?.user?.id ? 'idle' : 'guest'; rounds = 0;
     }
@@ -198,6 +198,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     if (reading && reads.has(readKey)) return reads.get(readKey);
     if (reading && now() < readUntil) return Promise.reject(readThrottle);
     const run = epoch, controller = new AbortController(); controllers.add(controller);
+    if (reading) readControllers.add(controller);
     const task = (async () => {
     try {
       const value = await api.request(path, {...options, csrf:session.csrf_token, signal:controller.signal, onResponse:response=>{
@@ -210,14 +211,13 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
       return value;
     } catch (error) {
       if (run === epoch && error.status === 401) { identity(null); unauthorized(error); }
-      if (run === epoch && version === readVersion && reading && isReadThrottle(error) && now() >= readUntil) {
-        readFailures++;
+      if (run === epoch && version === readVersion && reading && (isReadThrottle(error) || (readThrottle && error.status >= 500))) {
         const serverDelay = Number.isFinite(error.retry_after) && error.retry_after >= 0 ? error.retry_after*1000 : 0;
-        readUntil = now() + Math.max(serverDelay, Math.min(60000, 5000*2**Math.min(readFailures-1,4))) + Math.floor(random()*1000);
+        readUntil = Math.max(readUntil, now() + Math.max(serverDelay, Math.min(60000, 5000*2**Math.min(readFailures,4))) + Math.floor(random()*1000));
         readThrottle = error;
       }
       throw error;
-    } finally { controllers.delete(controller); }
+    } finally { controllers.delete(controller); readControllers.delete(controller); }
     })();
     if (reading) {
       reads.set(readKey, task);
@@ -231,8 +231,8 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     if (loading) return loading;
     if (now() < readUntil) { poll(); emit(); return; }
     const run = epoch, version = readVersion;
-    readRecoveryStopped = false; state.readError = false;
-    state.phase = state.phase === 'loaded' ? 'loaded' : 'loading'; state.error = ''; emit();
+    readRecoveryStopped = false; state.readError = false; readMessage = '';
+    state.phase = state.phase === 'loaded' ? 'loaded' : 'loading'; state.error = actionError; emit();
     const task = (async () => {
       try {
         const results = await Promise.allSettled([request('/v1/podcasts/subscriptions'), request('/v1/podcasts')]);
@@ -245,10 +245,26 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
         if(state.route.kind==='job'&&!state.jobs.some(j=>j.id===state.route.id)){const detailJob=detailCache.get(state.route.id);if(detailJob)state.jobs.push(detailJob);} state.worker = jobs.worker_available === true; state.phase = 'loaded';
         state.limits = jobs.limits || null;
         if (now() >= readUntil) { readUntil = 0; readFailures = 0; readThrottle = null; }
-      } catch (error) { if (run === epoch && version === readVersion) { state.error = podcastError(error); state.readError = isReadThrottle(error); if (state.phase !== 'loaded') state.phase = 'error'; } }
-      finally { if (run === epoch) { loading = null; if (version === readVersion) { poll(); emit(); } } }
+      } catch (error) { if (run === epoch && version === readVersion) {
+        // Count failed library rounds once, regardless of sibling request order
+        // or error class. An expired 429 must not survive as a zero-delay loop.
+        readFailures++;
+        if (isReadThrottle(error) || (readThrottle && (!error.status || error.status >= 500))) {
+          const serverDelay = Number.isFinite(error.retry_after) && error.retry_after >= 0 ? error.retry_after*1000 : 0;
+          readUntil = Math.max(readUntil, now() + Math.max(serverDelay, Math.min(60000, 5000*2**Math.min(readFailures-1,4))));
+          readThrottle = error;
+        } else { readUntil = 0; readThrottle = null; }
+        readMessage = podcastError(error);
+        state.error = actionError || readMessage; state.readError = !actionError && isReadThrottle(error);
+        if (state.phase !== 'loaded') state.phase = 'error';
+      } }
+      finally { if (run === epoch && loading === task) { loading = null; if (version === readVersion) { poll(); emit(); } } }
     })();
     loading = task; return task;
+  }
+  function invalidateReads() {
+    readVersion++; loading = null;
+    readControllers.forEach(controller => controller.abort()); readControllers.clear();
   }
   async function reconcile() {
     // Admission may finish while a pre-admission snapshot is still in flight.
@@ -262,7 +278,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     if (refreshFlight) return refreshFlight;
     if (!session?.user?.id || !session.csrf_token) return Promise.resolve();
     const run = epoch;
-    state.refreshing = true; state.error = ''; stop(); emit();
+    state.refreshing = true; actionError = ''; state.error = ''; stop(); emit();
     const task = (async () => {
       let failure = '';
       try {
@@ -297,11 +313,11 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     // At most five automatic read recoveries. Long server windows are honored
     // without holding an unbounded timer; a later explicit read may try again.
     if (readThrottle) {
-      const delay = Math.max(0, readUntil-now());
+      const delay = Math.max(1000, readUntil-now());
       if (readRecoveryStopped || readFailures > 5 || delay > 600000) return;
       timer = schedule(tick, delay);
-      state.readWaiting = timer != null && state.readError;
-    } else if (!state.error && (state.jobs.some(j => isActive(j)) || state.feeds.some(f => f.refreshing === true))) {
+      state.readWaiting = timer != null && state.readError && !actionError;
+    } else if (!readMessage && (state.jobs.some(j => isActive(j)) || state.feeds.some(f => f.refreshing === true))) {
       timer = schedule(tick, 5000);
     }
   }
@@ -328,11 +344,11 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   const inflight = new Map();
   function mutation(key, path, options, project = value => value) {
     if (inflight.has(key)) return inflight.get(key);
-    const run = epoch; state.pending.add(key); state.error = ''; state.readError = false; emit();
+    const run = epoch; state.pending.add(key); actionError = ''; state.error = ''; state.readError = false; emit();
     const task = request(path, options).then(value => {
       if (run !== epoch) throw new DOMException('Stale account', 'AbortError');
       return project(value);
-    }).catch(error => { if (run === epoch && error.name !== 'AbortError') { state.error = podcastError(error); state.readError = false; state.readWaiting = false; } throw error; })
+    }).catch(error => { if (run === epoch && error.name !== 'AbortError') { actionError = podcastError(error); state.error = actionError; state.readError = false; state.readWaiting = false; } throw error; })
       .finally(() => { if (inflight.get(key) === task) inflight.delete(key); if (run === epoch) { state.pending.delete(key); poll(); emit(); } });
     inflight.set(key,task); return task;
   }
@@ -354,8 +370,8 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     unsubscribe(id) { return mutation(`${session?.user?.id}:unsubscribe:${id}`, `/v1/podcasts/subscriptions/${apiID(id)}`, {method:'DELETE'}); },
     jobAction(id,action) {
       if (!['retry','cancel','delete'].includes(action)) throw new Error('Invalid action');
-      readVersion++; stop();
-      if (action === 'cancel') readRecoveryStopped = true;
+      invalidateReads(); stop();
+      if (action === 'cancel') readRecoveryStopped = !state.jobs.some(job => job.id !== id && isActive(job));
       return mutation(`${session?.user?.id}:${action}:${id}`, `/v1/podcasts/${apiID(id)}${action === 'delete' ? '' : '/'+action}`, {method:action === 'delete'?'DELETE':'POST', ...(action === 'delete'?{}:{body:{}})}, value => { if (action === 'delete') state.jobs = state.jobs.filter(j => j.id !== id); else saveJob(value); return value; });
     },
     dispose() { pause(); identity(null); },
