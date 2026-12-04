@@ -26,7 +26,7 @@ class Handler(SimpleHTTPRequestHandler):
   if not STATE['signed']:return self.reply({},401)
   if path=='/v1/translations':return self.reply({'items':[]})
   if path=='/v1/provider':return self.reply({'connected':True,'status':'connected','selected_model':'fixture'})
-  if path=='/v1/podcasts/subscriptions':return self.reply({'items':[{'id':'Fixture_Feed','title':'Radio fixture','episodes':[]}]})
+  if path=='/v1/podcasts/subscriptions':return self.reply({'items':[{'id':'Fixture_Feed','title':'Radio fixture','artwork_url':STATE.get('artwork_url',''),'episodes':[]}]})
   if path=='/v1/podcasts':return self.reply({'items':[JOB],'worker_available':True})
   if path=='/v1/podcasts/'+JOB['id'] or path.endswith(SUFFIX):return self.reply(JOB)
   if path.startswith('/v1/learning/profiles/'):
