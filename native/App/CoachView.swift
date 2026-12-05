@@ -13,6 +13,12 @@ private enum CoachPalette {
     static let user = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.34, green: 0.25, blue: 0.70, alpha: 1) : UIColor(red: 0.34, green: 0.25, blue: 0.78, alpha: 1) })
 }
 
+/// The language being learned is set in a book face; interface-language text
+/// (instructions, clues, chrome) stays in the system face, smaller and muted.
+enum CoachType {
+    static func target(_ style: Font.TextStyle) -> Font { .system(style, design: .serif) }
+}
+
 private struct CoachReduceMotionOverride: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     var coachReduceMotionOverride: Bool {
@@ -39,10 +45,20 @@ struct CoachView: View {
     @State private var contentHeight: CGFloat = 0
     @State private var presented = false
     @State private var viewport = CGRect.zero
-    @State private var focusedAnswerID: String?
     @State private var pinnedTurnID: String?
     /// A background entry turns slow only when it generates the daily exercise.
     @State private var entrySlow = false
+    /// The exercise the learner chose to ask about instead of answering.
+    @State private var askTurnID: String?
+    @State private var spokenTurn: CoachTurn?
+    /// The open exercise the single composer answers, unless the learner asks instead.
+    private var answerTurn: CoachTurn? {
+        guard model.session.canWrite, let turns = model.coach?.turns,
+              let turn = turns.last(where: { $0.isVisible && $0.kind != nil && !["clarification", "nudge"].contains($0.kind ?? "") }),
+              turn.attempt == nil, turn.prompt != nil, !["pending", "failed", "canceled"].contains(turn.state) else { return nil }
+        return turn
+    }
+    private var answering: CoachTurn? { answerTurn.flatMap { $0.id == askTurnID ? nil : $0 } }
     private var quietEntry: Bool { model.coachBusy && model.coachAction == "entry" && !entrySlow }
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -94,7 +110,7 @@ struct CoachView: View {
                                 Button("coach.photo.remove") { model.sendCoach("delete_image", turnID: turn.id, preserveDraft: true) }.disabled(model.coachBusy || !model.session.canWrite).accessibilityIdentifier("coach-photo-delete-" + turn.id)
                             }
                         }.padding(14).foregroundStyle(CoachPalette.onColor).background(CoachPalette.user, in: RoundedRectangle(cornerRadius: 18)) } }
-                        CoachTurnView(turn: turn, focusedAnswerID: $focusedAnswerID)
+                        CoachTurnView(turn: turn)
                             .id(turn.id)
                             .transition(reduceMotion || !hydrated ? .identity : .opacity.combined(with: .move(edge: .bottom)))
                             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
@@ -120,19 +136,15 @@ struct CoachView: View {
             .scrollDismissesKeyboard(.interactively)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
                 let shrank = frame.height < viewport.height
+                let wasNearBottom = nearBottom
                 viewport = frame
-                if shrank, let focusedAnswerID {
-                    proxy.scrollTo("coach-answer-bottom-" + focusedAnswerID, anchor: .bottom)
-                }
-            }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-                // Native focus scrolling settles after the viewport resize. Keep
-                // the complete answer action row visible, not only the caret.
-                if let focusedAnswerID { proxy.scrollTo("coach-answer-bottom-" + focusedAnswerID, anchor: .bottom) }
+                // The keyboard opens under the one composer: keep the exercise in view.
+                if shrank, composerFocused, wasNearBottom { proxy.scrollTo("coach-bottom", anchor: .bottom) }
             }
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     historyControls(proxy: proxy)
+                    composerChips
                     if let photo = model.coachPhoto, Date() < photo.expires, let image = UIImage(data: photo.data) {
                         HStack {
                             Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? 48 : 120, maxHeight: 96).accessibilityLabel(Text("coach.photo")).accessibilityIdentifier("coach-photo-preview-image")
@@ -146,11 +158,9 @@ struct CoachView: View {
                     VStack(spacing: 0) {
                         HStack(alignment: .bottom, spacing: 4) {
                             if !dynamicTypeSize.isAccessibilitySize { actionsMenu }
-                            TextField("coach.message", text: $model.coachDraft, prompt: Text("coach.message").foregroundStyle(CoachPalette.secondary), axis: .vertical)
+                            composerField
                                 .lineLimit(1...5).focused($composerFocused)
                                 .padding(.horizontal, dynamicTypeSize.isAccessibilitySize ? 8 : 0).padding(.vertical, 12)
-                                .accessibilityIdentifier("coach-composer")
-                                .accessibilityLabel("coach.message")
                                 .accessibilitySortPriority(1)
                             if !dynamicTypeSize.isAccessibilitySize { sendButton }
                         }
@@ -193,13 +203,15 @@ struct CoachView: View {
             if selected { historyNow = Date() } else { visibleTurns.removeAll() }
         }
         .onDisappear { presented = false; model.coachForeground = false; visibleTurns.removeAll() }
-        .onChange(of: model.session.generation) { _, _ in showEarlier = 0; hydrated = false; historyNow = Date(); visibleTurns.removeAll(); focusedAnswerID = nil; pinnedTurnID = nil }
+        .onChange(of: model.session.generation) { _, _ in showEarlier = 0; hydrated = false; historyNow = Date(); visibleTurns.removeAll(); pinnedTurnID = nil; askTurnID = nil }
         .animation(reduceMotion || !hydrated ? nil : .easeOut(duration: 0.2), value: model.coach?.turns.map(\.id))
         .task(id: "\(model.session.generation)-\(model.session.canWrite)-\(isSelected)") {
             guard isSelected else { return }
             await model.loadCoach(replacingRead: true)
             if !Task.isCancelled && model.session.canWrite && scenePhase == .active && presented && model.consumeCoachEntryPermission() { model.sendCoach("entry") }
         }
+        .sheet(item: $spokenTurn) { turn in SpokenAnswerView(turn: turn) }
+        .onChange(of: answerTurn?.id) { _, _ in askTurnID = nil }
          .sheet(item: $cameraPresentation) { presentation in
             CoachCameraSheet(ownerID: presentation.ownerID, generation: presentation.generation, libraryFirst: presentation.library) { data, ownerID, generation in
                 guard cameraPresentation?.id == presentation.id else { return }
@@ -235,6 +247,13 @@ struct CoachView: View {
             }
             .accessibilityLabel("coach.stop").accessibilityIdentifier("coach-stop")
             .disabled(!model.session.canWrite || (model.coachBusy && model.coachPendingID == nil))
+        } else if let turn = answering {
+            let answer = model.coachAnswerDraft(for: turn.id)
+            Button { model.sendCoach("answer", text: answer, turnID: turn.id) } label: {
+                Image(systemName: "arrow.up.circle.fill").font(.system(size: 28)).frame(width: 44, height: 44)
+            }
+                .accessibilityLabel("coach.check").accessibilityIdentifier("coach-check-" + turn.id)
+                .disabled(!model.session.canWrite || model.coachBusy || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || answer.unicodeScalars.count > 300)
         } else {
             Button {
                 followQuickReply = true
@@ -244,6 +263,44 @@ struct CoachView: View {
                 .accessibilityLabel("coach.send").accessibilityIdentifier("coach-send")
                 .disabled(!model.session.canWrite || model.coachBusy || model.coachDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.coachDraft.unicodeScalars.count > 2000)
         }
+    }
+    @ViewBuilder private var composerField: some View {
+        @Bindable var model = model
+        if let turn = answering {
+            TextField("coach.answerPlaceholder", text: Binding(get: { model.coachAnswerDraft(for: turn.id) }, set: { text in do { try model.saveCoachAnswerDraft(text, for: turn.id) } catch { model.reportCoachDraftFailure() } }), prompt: Text("coach.answerPlaceholder").foregroundStyle(CoachPalette.secondary), axis: .vertical)
+                .font(CoachType.target(.body))
+                .accessibilityIdentifier("coach-answer-" + turn.id)
+                .accessibilityLabel("coach.answer")
+        } else {
+            TextField("coach.message", text: $model.coachDraft, prompt: Text("coach.message").foregroundStyle(CoachPalette.secondary), axis: .vertical)
+                .accessibilityIdentifier("coach-composer")
+                .accessibilityLabel("coach.message")
+        }
+    }
+    /// Alternatives to typing an answer, above the one composer.
+    @ViewBuilder private var composerChips: some View {
+        if let turn = answerTurn {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    if answering != nil {
+                        chip("coach.skip", id: "coach-skip-" + turn.id) { model.sendCoach("skip", turnID: turn.id) }
+                        chip(LocalizedStringKey(SpokenCopy.text(0)), id: "coach-spoken-" + turn.id) { spokenTurn = turn }
+                        chip("coach.ask", id: "coach-ask") { askTurnID = turn.id; composerFocused = true }
+                    } else {
+                        chip("coach.backToAnswer", id: "coach-back-to-answer") { askTurnID = nil; composerFocused = true }
+                    }
+                }.padding(.horizontal, 2)
+            }
+        }
+    }
+    private func chip(_ title: LocalizedStringKey, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.footnote).padding(.horizontal, 12).frame(minHeight: 44).contentShape(Capsule())
+        }
+        .buttonStyle(.plain).foregroundStyle(CoachPalette.secondary)
+        .overlay { Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1).padding(.vertical, 6) }
+        .disabled(!model.session.canWrite || model.coachBusy)
+        .accessibilityIdentifier(id)
     }
     private var actionsMenu: some View {
         Menu {
@@ -379,10 +436,6 @@ private struct CoachTurnView: View {
     @Environment(\.coachReduceMotionOverride) private var reduceMotionOverride
     private var reduceMotion: Bool { systemReduceMotion || reduceMotionOverride }
     let turn: CoachTurn
-    @Binding var focusedAnswerID: String?
-    @FocusState private var answerFocused: Bool
-    @State private var showSpokenAnswer = false
-    private var answer: String { model.coachAnswerDraft(for: turn.id) }
     @State private var confirmRecheck = false
     private var writable: Bool { model.session.canWrite && !model.coachBusy }
     private var masked: Bool { turn.masksAnswer(latestID: model.coach?.turns.last(where: \.isVisible)?.id) }
@@ -390,37 +443,18 @@ private struct CoachTurnView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let kind = turn.kind, !["clarification", "nudge"].contains(kind), let prompt = turn.prompt {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(highlightedPrompt(prompt)).font(.body).textSelection(.enabled)
+                    Text(highlightedPrompt(prompt)).font(CoachType.target(.title3)).textSelection(.enabled)
                         .accessibilityIdentifier("coach-prompt-" + turn.id)
                         .accessibilityValue(turn.taskKind == "context_translation" ? turn.targetText ?? "" : "")
                     if let message = turn.instructionText, turn.showsInstruction {
                         Text(message).font(.footnote).foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
                     }
                     if let clue = turn.clue, !clue.isEmpty, turn.instructionText?.contains(clue) != true {
-                        Text(clue).font(.footnote).foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
+                        Text(clue).font(.footnote).italic().foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
                             .accessibilityIdentifier("coach-clue-" + turn.id)
                     }
                     if masked {
                         Button("coach.showAnswer") { model.sendCoach("reveal", text: "answer", turnID: turn.id) }.disabled(!writable)
-                    } else if turn.attempt == nil {
-                        TextField("coach.answer", text: Binding(get: { answer }, set: { text in do { try model.saveCoachAnswerDraft(text, for: turn.id) } catch { model.reportCoachDraftFailure() } }), prompt: Text("coach.answer").foregroundStyle(CoachPalette.secondary), axis: .vertical).font(.title3).lineLimit(2...4)
-                            .focused($answerFocused)
-                            .onChange(of: answerFocused) { _, focused in
-                                if focused { focusedAnswerID = turn.id }
-                                else if focusedAnswerID == turn.id { focusedAnswerID = nil }
-                            }
-                            .padding(.horizontal, 12).padding(.vertical, 2).frame(minHeight: 44)
-                            .background(Color(uiColor: .tertiarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-                            .contentShape(RoundedRectangle(cornerRadius: 14))
-                            .accessibilityIdentifier("coach-answer-" + turn.id)
-                            .accessibilityLabel("coach.answer")
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 32) { checkButton; Spacer(minLength: 0); skipButton }
-                            VStack(alignment: .leading, spacing: 8) { checkButton; HStack { Spacer(); skipButton } }
-                        }
-                        Button(SpokenCopy.text(0)) { showSpokenAnswer = true }
-                            .disabled(!writable).accessibilityIdentifier("coach-spoken-" + turn.id)
-                        Color.clear.frame(height: 1).id("coach-answer-bottom-" + turn.id)
                     }
                     if turn.attempt == nil, (turn.sourceReveals ?? 0) > 0, let quote = turn.quote {
                         Text("coach.hint").font(.caption)
@@ -435,7 +469,7 @@ private struct CoachTurnView: View {
                 if !attempt.answer.isEmpty {
                     HStack {
                         Spacer(minLength: 32)
-                        Text(attempt.answer).textSelection(.enabled)
+                        Text(attempt.answer).font(CoachType.target(.body)).textSelection(.enabled)
                             .padding(14).foregroundStyle(CoachPalette.onColor)
                             .background(CoachPalette.user, in: RoundedRectangle(cornerRadius: 18))
                             .accessibilityIdentifier("coach-submitted-" + turn.id)
@@ -456,7 +490,7 @@ private struct CoachTurnView: View {
                             }.font(.callout.weight(.semibold))
                         }
                         if let assessment = attempt.assessment, !assessment.correctedAnswer.isEmpty {
-                            Text(assessment.correctedAnswer).textSelection(.enabled)
+                            Text(assessment.correctedAnswer).font(CoachType.target(.body)).textSelection(.enabled)
                                 .accessibilityIdentifier("coach-correction")
                         }
                         if let explanation = attempt.assessment?.explanation ?? turn.explanation,
@@ -492,7 +526,6 @@ private struct CoachTurnView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .sheet(isPresented: $showSpokenAnswer) { SpokenAnswerView(turn: turn) }
         .confirmationDialog("coach.assessment.confirm", isPresented: $confirmRecheck, titleVisibility: .visible) {
             Button("coach.assessment.recheck") { model.sendCoach("recheck", turnID: turn.id) }
         }
@@ -500,25 +533,10 @@ private struct CoachTurnView: View {
     private func highlightedPrompt(_ prompt: String) -> AttributedString {
         var text = AttributedString(prompt)
         if turn.taskKind == "context_translation", let target = turn.targetText, !target.isEmpty, let range = text.range(of: target) {
-            text[range].font = .body.bold()
+            text[range].font = CoachType.target(.title3).bold()
             text[range].underlineStyle = .single
         }
         return text
-    }
-    private var checkButton: some View {
-        Button { model.sendCoach("answer", text: answer, turnID: turn.id) } label: {
-            Text("coach.check").font(.body.weight(.medium)).fixedSize().padding(.horizontal, 16).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }
-            .buttonStyle(.plain)
-            .foregroundStyle(Color(uiColor: .systemBackground))
-            .background(Color.primary.opacity(writable && !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 1 : 0.25), in: Capsule())
-            .disabled(!writable || answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || answer.unicodeScalars.count > 300)
-            .accessibilityIdentifier("coach-check-" + turn.id)
-    }
-    private var skipButton: some View {
-        Button { model.sendCoach("skip", turnID: turn.id) } label: {
-            Text("coach.skip").fixedSize().frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
-        }.buttonStyle(.plain).foregroundStyle(CoachPalette.secondary).disabled(!writable)
     }
 }
 
