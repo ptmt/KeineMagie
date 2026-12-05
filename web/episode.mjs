@@ -118,16 +118,39 @@ export function transcriptParagraphs(segments = []) {
 }
 
 // Search the full immutable transcript, including phrases across segment edges.
-// RegExp indices refer to the original UTF16 string (case folding can expand it).
+// Canonical search uses a grapheme map back to immutable original UTF16 bounds.
 export function transcriptSearch(segments=[],query='') {
   if(!query)return [];
   const matches=[];
   for(const field of ['text','translation']){
     const ranges=[];let text='';
     segments.forEach((s,index)=>{if(index)text+=' ';const start=text.length;text+=s[field]||'';ranges.push({index,start,end:text.length});});
-    const pattern=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'giu');
-    for(const match of text.matchAll(pattern)){
-      const start=match.index,end=start+match[0].length;
+    const starts=[],ends=[];let normalized='';
+    for(const {segment,index} of new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(text)){
+      // Match canonical code points to their original decomposed constituents.
+      // This also preserves offsets for marks that NFC cannot compose and emoji.
+      const tokens=new Map();let offset=index;
+      for(const point of segment){
+        for(const part of point.normalize('NFD')){
+          if(!tokens.has(part))tokens.set(part,[]);
+          tokens.get(part).push({start:offset,end:offset+point.length});
+        }
+        offset+=point.length;
+      }
+      const value=segment.normalize('NFC');normalized+=value;
+      for(const point of value){
+        const parts=[...point.normalize('NFD')].map(part=>tokens.get(part).shift());
+        const start=Math.min(...parts.map(p=>p.start)),end=Math.max(...parts.map(p=>p.end));
+        for(let i=0;i<point.length;i++){starts.push(start);ends.push(end);}
+      }
+    }
+    const escaped=query.normalize('NFC').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const pattern=new RegExp(`(?=(${escaped}))`,'giu');
+    const seen=new Set();
+    for(const match of normalized.matchAll(pattern)){
+      let start=Infinity,end=0;
+      for(let i=match.index;i<match.index+match[1].length;i++){start=Math.min(start,starts[i]);end=Math.max(end,ends[i]);}
+      const identity=start+':'+end;if(seen.has(identity))continue;seen.add(identity);
       const spans=ranges.filter(r=>r.start<end&&r.end>start).map(r=>({index:r.index,start:Math.max(start,r.start)-r.start,end:Math.min(end,r.end)-r.start}));
       if(spans.length)matches.push({index:spans[0].index,field,at:spans[0].start,spans});
     }

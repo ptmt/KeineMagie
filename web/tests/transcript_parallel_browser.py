@@ -30,6 +30,7 @@ try:
        else:blocked.append(route.request.url);route.abort()
       page.route('**/*',guard);page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
       page.goto(origin+PATH+'?section=transcript');page.locator('#episode-segment-0').wait_for();page.locator('#episode-segment-0').scroll_into_view_if_needed()
+      page.wait_for_function("()=>[...document.querySelectorAll('main>section:not([hidden])')].every(e=>Number(getComputedStyle(e).opacity)===1)")
       name=f'{MODE}-{engine}-{width}-{theme}-{scale}x'
       page.screenshot(path=str(OUT/(name+'.png')),full_page=True)
       if MODE!='before':

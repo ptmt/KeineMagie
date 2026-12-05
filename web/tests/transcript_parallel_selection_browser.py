@@ -26,7 +26,7 @@ try:
     range.setEnd(host.lastChild.firstChild,3);selection.removeAllRanges();selection.addRange(range);const crossing=transcriptSelection(host,selection);
     host.remove();return {exact,crossing};
    }''')
-   assert result['exact']=={'index':7,'start':8,'end':12,'text':'Echo'},result
+   assert result['exact']=={'index':7,'field':'text','start':8,'end':12,'text':'Echo'},result
    assert result['crossing']=={'unsupported':True},result
    refresh=page.evaluate('''async()=>{
     const {createEpisodeView}=await import('/episode-view.mjs');const host=document.createElement('article');document.body.append(host);let release;
@@ -51,11 +51,11 @@ try:
     const retained=getSelection().toString()==='Echo'&&span===host.querySelector('#episode-segment-0');
     const details=host.querySelector('#episode-controls-0 details');details.open=true;await new Promise(r=>setTimeout(r,20));
     const form=details.querySelector('form'),selected=form.querySelector('input').value==='Echo'&&form.dataset.selectionStart==='8'&&form.dataset.selectionEnd==='12';
-    const editedInput=form.querySelector('input');editedInput.value='Echo,';editedInput.dispatchEvent(new Event('input'));const edited=!form.hasAttribute('data-selection-start')&&!form.hasAttribute('data-selection-end');
+    const editedInput=form.querySelector('input');editedInput.value='Echo,';editedInput.dispatchEvent(new Event('input'));const edited=form.dataset.selectionStart==='8'&&form.dataset.selectionEnd==='12'&&editedInput.readOnly;form.querySelector('[data-clear-selection]').click();
     details.open=false;form.remove();await new Promise(r=>setTimeout(r,20));
     const crossing=document.createRange();crossing.setStart(span.firstChild.firstChild,0);crossing.setEnd(host.querySelector('#episode-segment-1').firstChild.firstChild,3);getSelection().removeAllRanges();getSelection().addRange(crossing);
     details.open=true;await new Promise(r=>setTimeout(r,20));const blocked=details.querySelector('form button').disabled;details.querySelector('input').value='Echo';details.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,20));const noUnsupportedWrite=writes===0;
-    details.open=false;getSelection().removeAllRanges();await new Promise(r=>setTimeout(r,20));details.open=true;await new Promise(r=>setTimeout(r,20));const retry=!details.querySelector('form button').disabled;
+    details.open=false;getSelection().removeAllRanges();await new Promise(r=>setTimeout(r,20));details.open=true;await new Promise(r=>setTimeout(r,20));const stillBlocked=details.querySelector('form button').disabled;details.querySelector('[data-clear-selection]').click();const retry=stillBlocked&&!details.querySelector('form button').disabled;
     view.dispose();host.remove();return {retained,selected,blocked,retry,edited,noUnsupportedWrite};
    }''')
    assert stability=={'retained':True,'selected':True,'blocked':True,'retry':True,'edited':True,'noUnsupportedWrite':True},stability

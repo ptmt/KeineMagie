@@ -2,26 +2,59 @@ import { reconcileDOM as reconcile, summaryAdmissionStopped, artworkSource, artw
 import { transcriptSearch, transcriptParagraphs, transcriptStats, transcriptTimeIndex, createEpisodeClient, createAnalysisRunner, summaryCreationEligible, summaryCreateFailureKey, summaryRunning } from './episode.mjs';
 import { episodeText as t, relocalizeEpisodeMessage } from './episode-i18n.mjs';
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
+// Preinsert transcript siblings before reconciliation so adding an earlier chunk
+// cannot replace an already-mounted later group or original constituent.
+function alignTranscriptChildren(target,next){
+ if(!target||!next)return;
+ const key=el=>el?.nodeType===1&&(el.id||el.dataset.key);
+ for(const [index,child] of [...next.childNodes].entries()){
+  const id=key(child),at=target.childNodes[index];
+  if(id){const old=[...target.children].find(el=>key(el)===id);if(old){if(old!==at)target.insertBefore(old,at||null);}else target.insertBefore(child.cloneNode(true),at||null);}
+  else if(key(at))target.insertBefore(child.cloneNode(true),at);
+ }
+}
 const timestamp=value=>Number.isFinite(value)&&value>=0?`${Math.floor(value/60)}:${String(Math.floor(value%60)).padStart(2,'0')}`:'—';
 // DOM Range offsets are measured in UTF16, including text split by search marks.
-// A range crossing originals/columns is deliberately unsupported by the existing
+// A range crossing segments/columns is deliberately unsupported by the existing
 // single-segment vocabulary endpoint. Never recover provenance by text search.
 export function transcriptSelection(root,selection=document.getSelection()) {
  if(!selection?.rangeCount||selection.isCollapsed)return null;
  const range=selection.getRangeAt(0);
- const source=n=>(n.nodeType===1?n:n.parentElement)?.closest('[data-transcript-text="text"]');
+ const source=n=>(n.nodeType===1?n:n.parentElement)?.closest('[data-transcript-text]');
  const first=source(range.startContainer),last=source(range.endContainer);
- if(!first||!root.contains(first))return null;
- if(first!==last)return {unsupported:true};
+ if(!first||!root.contains(first)){
+  return [...root.querySelectorAll('[data-transcript-text]')].some(el=>range.intersectsNode(el))?{unsupported:true}:null;
+ }
+ if(first!==last||!root.contains(last))return {unsupported:true};
  const before=range.cloneRange();before.selectNodeContents(first);before.setEnd(range.startContainer,range.startOffset);
  const start=before.toString().length,text=range.toString();
- return {index:Number(first.dataset.segment),start,end:start+text.length,text};
+ return {index:Number(first.dataset.segment),field:first.dataset.transcriptText,start,end:start+text.length,text};
 }
 export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}}) {
  const client=createEpisodeClient({api,unauthorized});let owner=null,jobID=null,run=0,job=null,host=null,feed=null,controls=null,statusRenderer=null,analysis=null,profile=null,items=[],phase='idle',error='',busy=false;
- let sourceVersion=null;
+ let sourceVersion=null,selectionIntent=null;
+ // A collapsed DOM range (e.g. focusing an editor) does not revoke selection intent.
+ // Only the visible clear action resets it; owner/source changes invalidate it.
+ function captureSelection(){const selected=host&&transcriptSelection(host);if(selected)selectionIntent=selected;return selectionIntent;}
+ function syncQuoteForm(form){
+  const intent=selectionIntent,index=Number(form.dataset.segment),input=form.querySelector('input');
+  const blocked=!!intent&&(intent.unsupported||intent.index!==index||intent.field!=='text');
+  form.dataset.selectionUnsupported=String(blocked);
+  for(const key of ['selectionStart','selectionEnd','selectionField'])delete form.dataset[key];
+  if(intent&&!intent.unsupported&&intent.index===index){
+   form.dataset.selectionStart=intent.start;form.dataset.selectionEnd=intent.end;form.dataset.selectionField=intent.field;
+   input.value=intent.text;
+  }
+  input.readOnly=!!intent&&!intent.unsupported&&intent.index===index;
+  form.querySelector('[type=submit]').disabled=busy||blocked;
+  const key=intent?.field==='translation'&&!intent.unsupported&&intent.index===index?'selectionTranslation':blocked?'selectionBound':intent?'selectionContext':'quoteHelp';
+  form.querySelector('[data-selection-help]').textContent=t(key);
+  form.querySelector('[data-clear-selection]').hidden=!intent;
+ }
+ function selectionChanged(){if(!host||!captureSelection())return;for(const form of host.querySelectorAll('.episode-quote form'))syncQuoteForm(form);}
+ globalThis.document?.addEventListener('selectionchange',selectionChanged);
  const request=(key,...args)=>client.request(run+':'+key,...args);
- let generation=null,analysisError='',summaryCreateError='',summaryCreateBlocked=false,recoveryAvailable=null,recoveryReadFailed=false,recoveryReadVersion=0, segmentLimit=100,extraChunks=new Set();
+ let generation=null,analysisError='',summaryCreateError='',summaryCreateBlocked=false,recoveryAvailable=null,recoveryReadFailed=false,recoveryReadVersion=0, segmentLimit=100,extraChunks=new Set(),matchChunks=new Set();
  let currentSection='summary',findText='',matches=[],matchIndex=-1,restorePending=false,returnSection=null,returnTarget=null,citationIndex=0;
  // Private drafts stay in memory, never in history.state or shared URLs.
  const positions=new Map();let entry=null,restoring=false,layoutFrame=0,routePath=null,routeHash='';
@@ -50,10 +83,10 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    if(selected){const r=tab.getBoundingClientRect(),nav=tab.parentElement;if(r.left<nav.getBoundingClientRect().left||r.right>nav.getBoundingClientRect().right)nav.scrollLeft+=r.left-nav.getBoundingClientRect().left;}
   }
  }
- function jump(key,{segment,history=true,focus=true,rememberCurrent=true}={}){
+ function jump(key,{segment,history=true,focus=true,rememberCurrent=true,mount=true}={}){
   if(!host?.isConnected||!sectionKeys.includes(key))return;
   syncOffsets();
-  if(segment!==undefined){if(!Number.isInteger(segment)||segment<0||segment>=(job.segments?.length||0))return;if(segment>=segmentLimit&&!extraChunks.has(Math.floor(segment/100))){extraChunks.add(Math.floor(segment/100));draw();}}
+  if(segment!==undefined){if(!Number.isInteger(segment)||segment<0||segment>=(job.segments?.length||0))return;if(mount&&segment>=segmentLimit&&!extraChunks.has(Math.floor(segment/100))){extraChunks.add(Math.floor(segment/100));draw();}}
   const target=host.querySelector(segment===undefined?`#episode-${key}`:`#episode-segment-${segment}`);if(!target)return;
   if(history&&!(key===currentSection&&segment===undefined))record(sectionURL(key,segment),rememberCurrent);
   setCurrent(key);if(segment===undefined){remember();return;}if(focus)target.focus({preventScroll:true});
@@ -66,9 +99,9 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   entry=globalThis.history.state?.episodeEntry||crypto.randomUUID();
   globalThis.history.replaceState({...globalThis.history.state,episode:job.id,episodeEntry:entry},'',location.href);
   const saved=positions.get(entry),raw=url.searchParams.get('segment');
-  if(saved){host.querySelector('#episode-find').value=saved.query;find();matchIndex=saved.match;host.querySelector('#episode-time').value=saved.time;returnSection=saved.returnSection;returnTarget=saved.returnTarget;paintMatches();}
+  if(saved){host.querySelector('#episode-find').value=saved.query;find();matchIndex=saved.match;host.querySelector('#episode-time').value=saved.time;returnSection=saved.returnSection;returnTarget=saved.returnTarget;matchChunks=new Set((matches[matchIndex]?.spans||[]).map(s=>Math.floor(s.index/100)));draw();paintMatches();}
   const segment=key==='transcript'&&raw!==null&&/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw))&&Number(raw)<(job.segments?.length||0)?Number(raw):undefined;
-  jump(key,{segment,history:false});
+  jump(key,{segment,history:false,mount:!saved||matchIndex<0});
   const topic=url.searchParams.get('topic');if(key==='summary'&&/^\d+$/.test(topic||'')){const target=host.querySelector(`#episode-topic-${topic}`);if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'start'});}}
   if(saved)window.scrollTo({top:saved.y,behavior:'instant'});
   // Restore the exact citation/editor, never a hidden descendant or stale tab.
@@ -87,7 +120,8 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   if(source.dataset.highlight===findText&&source.textContent===text)return;
   source.dataset.highlight=findText;source.replaceChildren();let start=0;
   const spans=matches.filter(m=>m.field===field).flatMap(m=>m.spans).filter(s=>s.index===index).sort((a,b)=>a.start-b.start);
-  for(const span of spans){if(span.start<start)continue;source.append(document.createTextNode(text.slice(start,span.start)),node('mark',text.slice(span.start,span.end)));start=span.end;}
+  const union=[];for(const span of spans){const previous=union.at(-1);if(previous&&span.start<=previous.end)previous.end=Math.max(previous.end,span.end);else union.push({...span});}
+  for(const span of union){source.append(document.createTextNode(text.slice(start,span.start)),node('mark',text.slice(span.start,span.end)));start=span.end;}
   source.append(document.createTextNode(text.slice(start)));
  }
  function paintMatches(){
@@ -96,7 +130,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   const count=host.querySelector('#episode-find-count');if(count)count.textContent=!findText?'':matches.length?`${matchIndex<0?0:matchIndex+1} / ${matches.length} ${t('matches')}`:t('noMatches');
   for(const b of host.querySelectorAll('[data-match-direction]'))b.disabled=!matches.length;
  }
- function moveMatch(direction){if(!matches.length)return;remember();matchIndex=matchIndex<0?(direction<0?matches.length-1:0):(matchIndex+direction+matches.length)%matches.length;jump('transcript',{segment:matches[matchIndex].index,rememberCurrent:false});paintMatches();}
+ function moveMatch(direction){if(!matches.length)return;remember();matchIndex=matchIndex<0?(direction<0?matches.length-1:0):(matchIndex+direction+matches.length)%matches.length;matchChunks=new Set(matches[matchIndex].spans.map(s=>Math.floor(s.index/100)));draw();jump('transcript',{segment:matches[matchIndex].index,rememberCurrent:false,mount:false});paintMatches();}
  // Patch existing elements rather than discarding focused editors on status updates.
 
  function stop(){generation?.cancel();generation=null;}
@@ -104,7 +138,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
  function routeChanged(){routeVersion++;if(!readerActive())stop();}
  globalThis.addEventListener?.('hashchange',routeChanged);globalThis.addEventListener?.('popstate',routeChanged);
  globalThis.document?.addEventListener?.('visibilitychange',()=>{if(document.hidden)stop();});
- function identity(session){client.identity(session);if(owner!==session?.user?.id){stop();owner=session?.user?.id;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;recoveryAvailable=null;recoveryReadFailed=false;jobID=null;job=null;analysis=null;profile=null;items=[];positions.clear();entry=null;findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;cancelAnimationFrame(layoutFrame);restoring=false;resizeObserver?.disconnect();host?.replaceChildren();host=null;}}
+ function identity(session){client.identity(session);if(owner!==session?.user?.id){stop();selectionIntent=null;owner=session?.user?.id;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;recoveryAvailable=null;recoveryReadFailed=false;jobID=null;job=null;analysis=null;profile=null;items=[];positions.clear();entry=null;findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;cancelAnimationFrame(layoutFrame);restoring=false;resizeObserver?.disconnect();host?.replaceChildren();host=null;}}
  function currentView(){
   const epoch=run,live=host,id=job?.id,url=location.href,position=entry,section=currentSection,route=routeVersion;
   return ()=>epoch===run&&live===host&&id===job?.id&&url===location.href&&position===entry&&section===currentSection&&route===routeVersion&&readerActive();
@@ -218,16 +252,17 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   const vocabulary=section('vocabulary',t('vocabulary'));if(learning.vocabulary==='loaded'&&!items.length)vocabulary.append(node('p',t('emptyVocabulary'),'muted'));else if(learning.vocabulary!=='loaded'&&!items.length)vocabulary.append(node('p',t(learning.vocabulary==='error'?'error':'loading'),'muted'));
   for(const item of items){const row=node('article',undefined,'episode-vocabulary');row.append(node('h4',item.term),node('p',item.translation||''));addCitation(row,item);row.append(button(t(item.favorite?'unfavorite':'favorite'),()=>mutate('favorite:'+item.id,`/v1/learning/vocabulary/${encodeURIComponent(item.id)}`,'PATCH',{favorite:!item.favorite})));for(const state of ['saved','learning','known']){const b=button(t(state),()=>mutate('status:'+item.id,`/v1/learning/vocabulary/${encodeURIComponent(item.id)}`,'PATCH',{status:state}),item.status===state);b.setAttribute('aria-pressed',String(item.status===state));row.append(b);}if(item.history?.length)row.append(history(item.history,'episode-vocabulary-history',entry=>t(entry.status)));vocabulary.append(row);}host.append(vocabulary);
   const recommendations=section('recommendations',t('recommendations'));const level=node('button',`${profile?.cefr&&profile.cefr!=='unknown'?profile.cefr:t('unknown')} · ${t('changeProfile')}`,'quiet-button episode-profile-link');level.type='button';level.onclick=()=>openProfile(job.source_language);recommendations.append(level);if(profile?.cefr==='unknown'||analysis?.profile_required)recommendations.append(node('p',t('chooseLevel'),'muted'));else if(!analysis?.result?.recommendations?.length)recommendations.append(node('p',phase==='error'?t('error'):t('emptyRecommendations'),'muted'));
+  if(analysis?.estimate){const progress=node('p',`${t('analysisSteps')}: ${analysis.estimate.completed_requests??analysis.completed_steps??0} / ${analysis.estimate.total_requests??((analysis.estimate.completed_requests??0)+(analysis.estimate.remaining_requests??0))}`);progress.setAttribute('role','status');recommendations.append(progress);}
   if(generation){const status=node('p',t('analysisRunning'));status.setAttribute('role','status');recommendations.append(status);}if(analysisError)recommendations.append(node('p',analysisError,'error-text'));
   if(!analysis?.result){recommendations.append(button(analysis?.completed_steps?t('continue'):t('generate'),generate,learning.analysis!=='loaded'||!['completed','translating'].includes(job.state)));if(generation){const cancel=node('button',t('cancel'),'small-button');cancel.onclick=stop;recommendations.append(cancel);}}
   for(const item of analysis?.result?.recommendations||[]){const row=node('article',undefined,'episode-vocabulary');row.append(node('h4',`${item.term} · ${item.cefr}`),node('p',item.translation),node('p',item.reason));addCitation(row,item.citation);row.append(button(t('favorite'),()=>saveQuote(item.citation.segment_id,item.citation.quote,item.term,item.kind,item.translation)));recommendations.append(row);}host.append(recommendations);
   const transcript=section('transcript',t('transcript')),toolbar=node('div',undefined,'episode-find');const findLabel=node('label',t('find'));findLabel.htmlFor='episode-find';const search=node('input');search.id='episode-find';search.type='search';search.value=findText;search.autocomplete='off';const count=node('output');count.id='episode-find-count';count.setAttribute('aria-live','polite');toolbar.append(findLabel,search,count);for(const [direction,key,label] of [[-1,'previousMatch','↑'],[1,'nextMatch','↓']]){const b=node('button',label,'small-button');b.type='button';b.setAttribute('aria-label',t(key));b.dataset.matchDirection=direction;b.onclick=()=>moveMatch(direction);toolbar.append(b);}const timeForm=node('form',undefined,'episode-time-jump'),timeInput=node('input');timeInput.id='episode-time';timeInput.placeholder='00:00';timeInput.pattern='[0-9]+:[0-5][0-9]';timeInput.setAttribute('aria-label',t('jumpTime'));const go=node('button',t('go'),'small-button');go.type='submit';timeForm.append(timeInput,go);timeForm.onsubmit=e=>{e.preventDefault();if(epoch!==run)return;const index=transcriptTimeIndex(job.segments,host.querySelector('#episode-time').value);if(index>=0)jump('transcript',{segment:index});};toolbar.append(timeForm);transcript.append(toolbar);if(job.state==='completed'&&job.segments?.length){const studied=!!job.coverage?.studied_at;const study=button(t(studied?'studied':'markStudied'),async()=>{const id=job.id;const value=await request('studied',`/v1/learning/episodes/${encodeURIComponent(id)}/studied`,{method:'PUT',body:{}});if(epoch!==run||job.id!==id)return;if(value.job_id!==id||!value.studied_at)throw new Error('Invalid study receipt');job.coverage={...job.coverage,studied_at:value.studied_at,passage_revision:value.revision};const saved=await request('study-readback',`/v1/podcasts/${encodeURIComponent(id)}`);if(epoch!==run||job.id!==id)return;job.coverage=saved.coverage;draw();},studied);study.id=studied?'episode-studied':'episode-mark-studied';transcript.append(study);}if(returnSection){const back=node('button',t('backSection'),'quiet-button');back.type='button';back.onclick=()=>{jump(returnSection);const target=host.querySelector(`#${returnTarget}`);if(target){target.focus({preventScroll:true});target.scrollIntoView({block:'center'});}};transcript.append(back);}const segments=node('ol',undefined,'podcast-segments');
   // Clip rendered membership so pagination stays bounded by original segments.
-  const visible=new Set((job.segments||[]).map((_,i)=>i).filter(i=>i<segmentLimit||extraChunks.has(Math.floor(i/100))));
+  const visible=new Set((job.segments||[]).map((_,i)=>i).filter(i=>i<segmentLimit||extraChunks.has(Math.floor(i/100))||matchChunks.has(Math.floor(i/100))));
   const groups=transcriptParagraphs(job.segments||[]);
   for(const group of groups){
    const indices=group.indices.filter(i=>visible.has(i));if(!indices.length)continue;
-   const paragraph=node('li',undefined,'episode-paragraph');paragraph.id=`episode-paragraph-${indices[0]}`;
+   const paragraph=node('li',undefined,'episode-paragraph');paragraph.id=`episode-paragraph-${group.indices[0]}`;
    paragraph.append(node('time',`${timestamp(job.segments[indices[0]].start)}–${timestamp(job.segments[indices.at(-1)].end)}`));
    const columns=node('div',undefined,'episode-parallel'),original=node('div',undefined,'episode-original'),translated=node('div',undefined,'episode-translated');
    original.lang=job.source_language;translated.lang=job.target_language;original.setAttribute('role','group');original.setAttribute('aria-label',job.source_language);translated.setAttribute('role','group');translated.setAttribute('aria-label',job.target_language);
@@ -237,19 +272,37 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
     const li=node('span');li.id=`episode-segment-${index}`;li.tabIndex=-1;
     const source=node('span',segment.text);source.dataset.transcriptText='text';source.dataset.segment=index;highlight(source,index,'text');li.append(source);
     const translation=node('span',segment.translation||t('awaiting'),segment.translation?'segment-translation':'muted episode-pending');
-    if(segment.translation){translation.dataset.transcriptText='translation';translation.dataset.segment=index;highlight(translation,index,'translation');}
+    if(segment.translation){translation.dataset.transcriptText='translation';translation.dataset.segment=index;translation.dataset.key='translation:'+index;highlight(translation,index,'translation');}
     if(position){original.append(document.createTextNode(' '));translated.append(document.createTextNode(' '));}
     original.append(li);translated.append(translation);
     const control=node('div',undefined,'episode-segment-controls');control.id=`episode-controls-${index}`;
     const header=node('div',undefined,'episode-segment-header'),controlTime=node('time',`${timestamp(segment.start)}–${timestamp(segment.end)}`);controlTime.id=`episode-control-time-${index}`;header.append(controlTime);control.append(header);
-   const details=node('details',undefined,'episode-quote');const quoteToggle=node('summary','…');quoteToggle.setAttribute('aria-label',t('save'));quoteToggle.title=t('save');details.append(quoteToggle);details.ontoggle=event=>{const details=event.currentTarget;if(!details.open)return;const existing=details.querySelector('form');if(existing&&!existing.dataset.selectionUnsupported)return;existing?.remove();const selected=transcriptSelection(host);const form=node('form'),input=node('input');input.required=true;input.maxLength=200;input.setAttribute('aria-label',t('term'));input.placeholder=t('term');const kind=node('select');kind.setAttribute('aria-label',t('word'));for(const key of ['word','idiom']){const option=node('option',t(key));option.value=key;kind.append(option);}const submit=node('button',t('favorite'),'small-button');submit.type='submit';const bounded=selected&&(selected.unsupported||selected.index!==index);
-    submit.disabled=busy||!!bounded;if(bounded)form.dataset.selectionUnsupported='true';
-    if(selected&&!bounded){input.value=selected.text;form.dataset.selectionStart=selected.start;form.dataset.selectionEnd=selected.end;input.oninput=()=>{delete form.dataset.selectionStart;delete form.dataset.selectionEnd;};}
-    form.append(node('p',t(bounded?'selectionBound':selected?'selectionContext':'quoteHelp'),'muted'),input,kind,submit);form.onsubmit=async event=>{event.preventDefault();if(epoch!==run||busy||bounded||!segment.text.toLocaleLowerCase().includes(input.value.toLocaleLowerCase()))return;const term=input.value;busy=true;draw();try{await saveQuote(index,segment.text,term,kind.value);if(epoch===run)error=t('savedQuote');}catch{if(epoch===run)error=t('error');}finally{if(epoch===run){busy=false;draw();}}};details.append(form);};control.append(details);const favorite=job.coverage?.favorite_segment_ids?.includes(index)||false;const star=button(t(favorite?'unstarPassage':'starPassage'),async()=>{await request('passage:'+index,`/v1/learning/episodes/${encodeURIComponent(job.id)}/passages/${index}`,{method:'PUT',body:{favorite:!favorite}});if(epoch!==run)return;const saved=await request('passage-readback',`/v1/podcasts/${encodeURIComponent(job.id)}`);if(epoch!==run)return;job.coverage=saved.coverage;draw();},false,`episode-star-${index}`);star.textContent=favorite?'★':'☆';star.classList.add('episode-segment-star');star.setAttribute('aria-label',t(favorite?'unstarPassage':'starPassage'));star.setAttribute('aria-pressed',String(favorite));star.title=t('passageHelp');star.setAttribute('aria-describedby',`episode-control-time-${index}`);header.append(star);actions.append(control);
+   const details=node('details',undefined,'episode-quote');const quoteToggle=node('summary','…');quoteToggle.setAttribute('aria-label',t('save'));quoteToggle.title=t('save');details.append(quoteToggle);details.ontoggle=event=>{
+    const details=event.currentTarget;if(!details.open)return;captureSelection();
+    const existing=details.querySelector('form');if(existing){syncQuoteForm(existing);return;}
+    const form=node('form'),input=node('input');form.dataset.segment=index;input.required=true;input.maxLength=200;input.setAttribute('aria-label',t('term'));input.placeholder=t('term');
+    const kind=node('select');kind.setAttribute('aria-label',t('word'));for(const key of ['word','idiom']){const option=node('option',t(key));option.value=key;kind.append(option);}
+    const help=node('p',undefined,'muted');help.dataset.selectionHelp='';
+    const context=node('p',`${t('source')} (${job.source_language}): ${segment.text}`,'muted');
+    const clear=node('button',t('clearSelection'),'quiet-button');clear.type='button';clear.dataset.clearSelection='';
+    clear.onclick=()=>{selectionIntent=null;document.getSelection()?.removeAllRanges();for(const f of host.querySelectorAll('.episode-quote form')){f.querySelector('input').value='';syncQuoteForm(f);}};
+    const submit=node('button',t('favorite'),'small-button');submit.type='submit';
+    form.append(help,context,input,kind,submit,clear);syncQuoteForm(form);
+    form.onsubmit=async event=>{
+     event.preventDefault();if(epoch!==run||busy)return;
+     const intent=captureSelection();syncQuoteForm(form);
+     if(intent&&(intent.unsupported||intent.index!==index||intent.field!=='text'||input.value!==intent.text))return;
+     if(!input.value.trim()||!segment.text.toLocaleLowerCase().includes(input.value.toLocaleLowerCase()))return;
+     const term=input.value;busy=true;draw();try{await saveQuote(index,segment.text,term,kind.value);if(epoch===run)error=t('savedQuote');}catch{if(epoch===run)error=t('error');}finally{if(epoch===run){busy=false;draw();}}
+    };details.append(form);
+   };control.append(details);const favorite=job.coverage?.favorite_segment_ids?.includes(index)||false;const star=button(t(favorite?'unstarPassage':'starPassage'),async()=>{await request('passage:'+index,`/v1/learning/episodes/${encodeURIComponent(job.id)}/passages/${index}`,{method:'PUT',body:{favorite:!favorite}});if(epoch!==run)return;const saved=await request('passage-readback',`/v1/podcasts/${encodeURIComponent(job.id)}`);if(epoch!==run)return;job.coverage=saved.coverage;draw();},false,`episode-star-${index}`);star.textContent=favorite?'★':'☆';star.classList.add('episode-segment-star');star.setAttribute('aria-label',t(favorite?'unstarPassage':'starPassage'));star.setAttribute('aria-pressed',String(favorite));star.title=t('passageHelp');star.setAttribute('aria-describedby',`episode-control-time-${index}`);header.append(star);actions.append(control);
    }
    columns.append(original,translated);paragraph.append(columns,actions);segments.append(paragraph);
   }transcript.append(segments);if(!job.segments?.length)transcript.append(node('p',t('noTranscript'),'muted'));if(segmentLimit<(job.segments?.length||0)){const more=node('button',t('more'),'small-button');more.type='button';more.dataset.transcriptMore='';more.onclick=()=>{segmentLimit+=100;draw();};transcript.append(more);}host.append(transcript);
-  const next=host;host=live;next.id=host.id;for(const [key,value] of Object.entries(host.dataset))next.dataset[key]=value;host.classList.add('episode-reader');reconcile(host,next);
+  const next=host;host=live;next.id=host.id;for(const [key,value] of Object.entries(host.dataset))next.dataset[key]=value;host.classList.add('episode-reader');
+  const mounted=host.querySelector('.podcast-segments'),incoming=next.querySelector('.podcast-segments');alignTranscriptChildren(mounted,incoming);
+  for(const group of incoming.children){const previous=mounted?.querySelector('#'+group.id);for(const selector of ['.episode-original','.episode-translated','.episode-constituents'])alignTranscriptChildren(previous?.querySelector(selector),group.querySelector(selector));}
+  reconcile(host,next);
   syncOffsets();
   host.querySelector('.episode-nav').onkeydown=event=>{
    const tabs=[...host.querySelectorAll('[role="tab"]')],index=tabs.indexOf(event.target);
@@ -268,7 +321,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   const expanded=[...host.querySelectorAll('details')].map(el=>el.open);
   draw();
   host.querySelectorAll('.episode-quote summary').forEach(summary=>{summary.setAttribute('aria-label',t('save'));summary.title=t('save');});
-  host.querySelectorAll('.episode-quote form').forEach(form=>{form.querySelector('p').textContent=t(form.querySelector('button').disabled&&!busy?'selectionBound':form.dataset.selectionStart!==undefined?'selectionContext':'quoteHelp');const input=form.querySelector('input');input.placeholder=t('term');input.setAttribute('aria-label',t('term'));form.querySelector('select').setAttribute('aria-label',t('word'));for(const option of form.querySelectorAll('option'))option.textContent=t(option.value);form.querySelector('button').textContent=t('favorite');});
+  host.querySelectorAll('.episode-quote form').forEach(form=>{syncQuoteForm(form);const input=form.querySelector('input');input.placeholder=t('term');input.setAttribute('aria-label',t('term'));form.querySelector('select').setAttribute('aria-label',t('word'));for(const option of form.querySelectorAll('option'))option.textContent=t(option.value);form.querySelector('[type=submit]').textContent=t('favorite');form.querySelector('[data-clear-selection]').textContent=t('clearSelection');});
   host.querySelectorAll('input,select').forEach((el,index)=>{const draft=drafts[index];if(!draft)return;el.value=draft.value;if(draft.start!==null&&draft.start!==undefined)el.setSelectionRange(draft.start,draft.end);if(draft.focused)el.focus({preventScroll:true});});
   host.querySelectorAll('details').forEach((el,index)=>el.open=!!expanded[index]);
  }
@@ -278,10 +331,10 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
  if(sourceChanged){
   // Source replacement invalidates pending writes/readbacks and quote closures;
   // ordinary coverage/status refreshes keep mounted panels and drafts intact.
-  stop();run++;busy=false;analysis=null;items=[];analysisError='';learning={analysis:'idle',profile:'idle',vocabulary:'idle'};phase='loading';matches=transcriptSearch(value.segments,findText);matchIndex=-1;
+  stop();selectionIntent=null;run++;busy=false;analysis=null;items=[];analysisError='';learning={analysis:'idle',profile:'idle',vocabulary:'idle'};phase='loading';matches=transcriptSearch(value.segments,findText);matchIndex=-1;
   container.querySelectorAll('.episode-quote form').forEach(form=>form.remove());
   const selection=document.getSelection();if(selection?.anchorNode&&container.contains(selection.anchorNode))selection.removeAllRanges();
  }
  sourceVersion=nextSource;
- const refreshRecovery=value.id===jobID&&(job?.summary?.state!==value.summary?.state||job?.summary?.error_code!==value.summary?.error_code||job?.updated_at!==value.updated_at);host=container;routePath=location.pathname;routeHash=location.hash;job=value;feed=options.feed;controls=options.controls;statusRenderer=options.status;if(jobID!==value.id){host.replaceChildren();stop();positions.clear();entry=null;restoring=false;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;recoveryAvailable=null;recoveryReadFailed=false;jobID=value.id;segmentLimit=100;extraChunks=new Set();currentSection='summary';findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;restorePending=true;learning={analysis:'idle',profile:'idle',vocabulary:'idle'};analysis=null;profile=null;items=[];phase='idle';void load();}else if(sourceChanged||refreshRecovery&&recoveryCandidate())void load();else draw();},dispose(){stop();run++;host=null;jobID=null;}};
+ const refreshRecovery=value.id===jobID&&(job?.summary?.state!==value.summary?.state||job?.summary?.error_code!==value.summary?.error_code||job?.updated_at!==value.updated_at);host=container;routePath=location.pathname;routeHash=location.hash;job=value;feed=options.feed;controls=options.controls;statusRenderer=options.status;if(jobID!==value.id){selectionIntent=null;host.replaceChildren();stop();positions.clear();entry=null;restoring=false;run++;busy=false;error='';analysisError='';summaryCreateError='';summaryCreateBlocked=false;recoveryAvailable=null;recoveryReadFailed=false;jobID=value.id;segmentLimit=100;extraChunks=new Set();matchChunks=new Set();currentSection='summary';findText='';matches=[];matchIndex=-1;returnSection=null;returnTarget=null;restorePending=true;learning={analysis:'idle',profile:'idle',vocabulary:'idle'};analysis=null;profile=null;items=[];phase='idle';void load();}else if(sourceChanged||refreshRecovery&&recoveryCandidate())void load();else draw();},dispose(){stop();document.removeEventListener('selectionchange',selectionChanged);selectionIntent=null;run++;host=null;jobID=null;}};
 }

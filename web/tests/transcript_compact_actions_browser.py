@@ -119,7 +119,7 @@ try:
    page.locator('[data-interface-language]').first.select_option('en')
    assert quote.get_attribute('aria-label')=='Save quote'
    row.locator('.episode-quote select').select_option('idiom')
-   row.locator('.episode-quote form button').click()
+   row.locator('.episode-quote form button[type=submit]').click()
    page.get_by_text('Quote saved',exact=True).wait_for()
    assert len(STATE['items'])==1
    item=STATE['items'][0]

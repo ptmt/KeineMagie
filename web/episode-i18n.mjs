@@ -96,3 +96,11 @@ const selectionMessages={
  fr:{selectionBound:'Sélectionnez le texte dans un seul fragment original ou effacez la sélection pour saisir un mot de ce fragment.',selectionContext:'Enregistre le mot avec ce fragment original comme contexte. Les positions des caractères ne sont pas enregistrées.'}
 };
 for(const [locale,values] of Object.entries(selectionMessages))Object.assign(episodeMessages[locale],values);
+
+for(const [language,values] of Object.entries({
+ en:['Clear selection and enter a source word','Translation selection: no exact source-word correspondence is available. The vocabulary API saves source-language terms only. Clear the selection to enter a word from the source context below.'],
+ de:['Auswahl aufheben und Quellwort eingeben','Übersetzung ausgewählt: Eine genaue Zuordnung zu einem Quellwort ist nicht verfügbar. Die Vokabel-API speichert nur Wörter der Quellsprache. Auswahl aufheben, um ein Wort aus dem Quellkontext unten einzugeben.'],
+ ru:['Снять выделение и ввести исходное слово','Выделен перевод: точное соответствие исходному слову недоступно. API словаря сохраняет только слова исходного языка. Снимите выделение, чтобы ввести слово из исходного контекста ниже.'],
+ es:['Borrar selección e introducir una palabra original','Selección de traducción: no hay correspondencia exacta con una palabra original. La API solo guarda términos del idioma original. Borra la selección para introducir una palabra del contexto original.'],
+ fr:['Effacer la sélection et saisir un mot source','Traduction sélectionnée : aucune correspondance exacte avec un mot source disponible. L’API enregistre uniquement les termes sources. Effacez la sélection pour saisir un mot du contexte source ci-dessous.']
+}))Object.assign(episodeMessages[language],{clearSelection:values[0],selectionTranslation:values[1]});

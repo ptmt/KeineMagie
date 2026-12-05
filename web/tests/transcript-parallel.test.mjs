@@ -16,8 +16,8 @@ test('bounded unpunctuated text, duration and segment count',()=>{
  assert.deepEqual(ids(segments(['a'.repeat(700),'weiter','Ende.'])),[[0],[1,2]]);
 });
 test('gaps, speaker and language changes, missing text/translation are hard fences',()=>{
- for(const patch of [{start:50,end:53},{speaker:'B'},{source_language:'ru'},{target_language:'en'},{text:''},{translation:''}]){
-  const s=segments(['Anfang','Mitte','Ende.']);s[0].speaker='A';s[1]={...s[1],...patch};assert.ok(ids(s).every(g=>!g.includes(0)||!g.includes(1)),JSON.stringify(patch));
+ for(const patch of [{start:50,end:53},{start:-1,end:3},{start:1,end:4},{speaker:'B'},{speaker_id:'b'},{source_language:'ru'},{target_language:'en'},{language:'ru'},{text:''},{translation:''}]){
+  const s=segments(['Anfang','Mitte','Ende.']).map(s=>({...s,speaker:'A',speaker_id:'a',source_language:'de',target_language:'ru',language:'de'}));assert.deepEqual(ids(s),[[0,1,2]]);s[1]={...s[1],...patch};assert.ok(ids(s).every(g=>!g.includes(0)||!g.includes(1)),JSON.stringify(patch));
  }
 });
 test('Unicode text and exact whitespace remain constituent data',()=>{
@@ -31,4 +31,26 @@ test('full-data search joins neighbors and returns exact original UTF16 spans',a
  assert.deepEqual(transcriptSearch(s,'Echo').map(m=>m.at),[3,8]);
  assert.equal(transcriptSearch([...segments(Array(2100).fill('a')), ...s],'Echo weiter')[0].index,2100);
  assert.equal(transcriptSearch(s,'Повтор')[1].at,7);
+});
+
+test('canonical search maps NFC and NFD matches back to immutable original UTF16 in both columns',async()=>{
+ const {transcriptSearch}=await import('../episode.mjs');
+ const s=[{text:'😀 Cafe\u0301 Café Cafe\u0301',translation:'Café Cafe\u0301'}];const before=JSON.stringify(s);
+ for(const q of ['Café','Cafe\u0301']){
+  assert.deepEqual(transcriptSearch(s,q).map(m=>[m.field,m.at,m.spans[0].end]),[['text',3,8],['text',9,13],['text',14,19],['translation',0,4],['translation',5,10]]);
+ }
+ assert.equal(JSON.stringify(s),before);
+});
+test('overlapping phrases remain separate occurrences with complete original spans',async()=>{
+ const {transcriptSearch}=await import('../episode.mjs');
+ assert.deepEqual(transcriptSearch([{text:'Echo Echo Echo'}],'Echo Echo').map(m=>[m.at,m.spans[0].end]),[[0,9],[5,14]]);
+ assert.deepEqual(transcriptSearch([{text:'Echo'},{text:'Echo Echo'}],'Echo Echo').map(m=>m.spans),[[{index:0,start:0,end:4},{index:1,start:0,end:4}],[{index:1,start:0,end:9}]]);
+});
+
+test('canonical search retains accents and exact original bounds for uncomposed marks',async()=>{
+ const {transcriptSearch}=await import('../episode.mjs');
+ assert.equal(transcriptSearch([{text:'Café'}],'Cafe').length,0);
+ const s=[{text:'a\u0323\u0301'}];
+ assert.deepEqual(transcriptSearch(s,'\u0301')[0].spans,[{index:0,start:2,end:3}]);
+ assert.deepEqual(transcriptSearch(s,'ạ')[0].spans,[{index:0,start:0,end:2}]);
 });
