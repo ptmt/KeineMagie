@@ -136,6 +136,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  form.onsubmit=async e=>{
   e.preventDefault();
   if(cancelID()){await state.act('cancel','',cancelID());return;}
+  if(composerMode){const id=composerMode,value=input.value;if(value.trim())await sendAssessment('answer',value,id);if(!host.hidden&&(doc.activeElement===input||doc.activeElement===send))input.focus({preventScroll:true});return;}
   const draft=input.value,generation=composerGeneration;
   let attachment;try{attachment=photo.submission(draft,locale());}catch(error){status.textContent=error.message;return;}
   if(!state.signedIn||state.busy||!draft.trim())return;
@@ -147,8 +148,29 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   if(!host.hidden&&(doc.activeElement===input||doc.activeElement===send))input.focus({preventScroll:true});
  };
  const updateSend=()=>{send.disabled=!state.signedIn||(!cancelID()&&(state.busy||!input.value.trim()));};
- const grow=()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,140)+'px';updateSend();};input.oninput=()=>{photo.text(input.value);grow();};
+ const grow=()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,140)+'px';updateSend();};input.oninput=()=>{if(composerMode){const id=composerMode,value=input.value,captured=owner;answerDrafts.set(id,value);void answerJournal?.set(id,value).catch(()=>{if(owner===captured){state.error='storage';render();}});}else photo.text(input.value);grow();};
  let composing=false;
+ // '' = message mode; otherwise the id of the open exercise the composer answers.
+ let composerMode='',askTurn=null,messageDraft='',chipsKey='';
+ const chips=el('div',undefined,'coach-composer-chips');chips.hidden=true;form.insertBefore(chips,composer);
+ function answerTurn(){if(!state.signedIn)return null;const t=[...coachVisibleTurns(state.value?.turns||[])].reverse().find(t=>t.kind&&!['clarification','nudge'].includes(t.kind));return t&&!t.attempt&&t.prompt&&!['pending','failed','canceled'].includes(t.state)?t:null;}
+ function syncComposer(){
+  const t=answerTurn(),mode=t&&askTurn!==t.id?t.id:'';
+  if(mode!==composerMode){if(!composerMode)messageDraft=input.value;composerMode=mode;input.value=mode?(answerDrafts.get(mode)||''):messageDraft;grow();}
+  else if(mode&&doc.activeElement!==input){const v=answerDrafts.get(mode)||'';if(input.value!==v){input.value=v;grow();}}
+  input.maxLength=mode?300:2000;input.className=mode?'coach-target':'';
+  if(mode&&t.language)input.setAttribute('lang',t.language);else input.removeAttribute('lang');
+ }
+ function renderChips(){
+  const t=answerTurn(),key=JSON.stringify([owner,t?.id,composerMode,state.busy,locale()]);if(key===chipsKey)return;chipsKey=key;
+  chips.replaceChildren();chips.hidden=!t;if(!t)return;
+  const captured=owner,refocus=()=>{signature='';chipsKey='';render();input.focus({preventScroll:true});};
+  if(composerMode){
+   const skip=button(l(4),()=>{if(owner===captured)void sendAssessment('skip','',t.id);});skip.disabled=state.busy;
+   const spokenButton=button(spokenLabel(locale()),()=>{if(owner===captured&&!state.busy)void spoken.open(t);});spokenButton.className='coach-spoken-entry';spokenButton.dataset.spokenTurn=t.id;spokenButton.disabled=state.busy;
+   chips.append(skip,spokenButton,button(coachChatLabel('ask',locale()),()=>{askTurn=t.id;refocus();}));
+  }else chips.append(button(coachChatLabel('backToAnswer',locale()),()=>{askTurn=null;refocus();}));
+ }
  input.addEventListener('compositionstart',()=>{composing=true;});
  input.addEventListener('compositionend',()=>{composing=false;});
  input.addEventListener('keydown',e=>{
@@ -166,10 +188,10 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   form.requestSubmit(send);
  });
  function render(){
-  renderPhoto();
+  renderPhoto();syncComposer();renderChips();
   activity.sync(owner,JSON.stringify((state.value?.turns||[]).filter(t=>t.attempt?.assessment_state==='completed').map(t=>t.attempt.id)));
-  summary.textContent=l(8);refresh.textContent=l(11);input.placeholder=l(1);input.setAttribute('aria-label',l(1));send.textContent=l(2);
-  input.disabled=!state.signedIn;const pending=cancelID();send.className=pending?'coach-stop':'coach-send';send.textContent=pending?'■':'↑';send.setAttribute('aria-label',pending?({en:'Stop',de:'Stoppen',ru:'Остановить',es:'Detener',fr:'Arrêter'}[locale()]||'Stop'):l(2));updateSend();
+  summary.textContent=l(8);refresh.textContent=l(11);const composerLabel=composerMode?coachChatLabel('answerPlaceholder',locale()):l(1);input.placeholder=composerLabel;input.setAttribute('aria-label',composerLabel);send.textContent=l(2);
+  input.disabled=!state.signedIn;const pending=cancelID();send.className=pending?'coach-stop':'coach-send';send.textContent=pending?'■':'↑';send.setAttribute('aria-label',pending?({en:'Stop',de:'Stoppen',ru:'Остановить',es:'Detener',fr:'Arrêter'}[locale()]||'Stop'):composerMode?l(6):l(2));updateSend();
   menuTrigger.setAttribute('aria-label',coachChatLabel('actions',locale()));quick.setAttribute('aria-label',coachChatLabel('actions',locale()));
   const focusedCommand=quick.hidden?-1:[...quick.children].indexOf(doc.activeElement);
   quick.replaceChildren(...coachQuickActions(state.value).map(a=>{const actionOwner=owner;const b=button(a.action==='progress'?coachChatLabel('progressMenu',locale()):coachQuickLabel(a.action,locale()),async()=>{if(owner!==actionOwner||!state.signedIn||state.busy)return;closeMenu(true);ownSend=a.action!=='reveal';if(ownSend)follow=true;await state.act(a.action,a.action==='reveal'?'source':coachQuickLabel(a.action,locale()),a.turn_id);});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;return b;}));for(const key of ['camera','photo']){const actionOwner=owner;const b=button(photoLabel(key,locale()),()=>{if(owner!==actionOwner||state.busy)return;closeMenu(true);openPicker(key==='camera');});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;quick.append(b);}
@@ -197,7 +219,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
    if(coachUnread(turn))bubble.classList.add('coach-unread');
    if(hydrated&&!known.has(turn.id)&&!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches)arriving.add(turn.id);
    if(arriving.has(turn.id))bubble.classList.add('coach-arrival');
-   if(coachShowsInstruction(turn))bubble.append(el('p',coachInstruction(turn)));
+   if(coachShowsInstruction(turn))bubble.append(el('p',coachInstruction(turn),turn.kind&&!['clarification','nudge'].includes(turn.kind)?'coach-support':undefined));
    if(turn.state==='pending'){bubble.append(checking());}
    if(turn.state==='failed'||turn.state==='canceled'){bubble.classList.add('coach-notice');bubble.append(el('p',l(turn.state==='failed'?19:20)));
     // Offer the retry inline on the latest turn instead of hiding it in the + menu.
@@ -205,34 +227,28 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
    if(turn.kind&&!['clarification','nudge'].includes(turn.kind)){
     const presentation=coachExerciseStatus(turn);
     const card=el('section',undefined,'coach-exercise');card.setAttribute('aria-label',target(turn.target));
-    const prompt=el('p',turn.prompt,'coach-prompt'),word=turn.target_text;
+    const prompt=el('p',turn.prompt,'coach-prompt coach-target'),word=turn.target_text;if(turn.language)prompt.setAttribute('lang',turn.language);
     if((turn.original_kind||turn.kind)==='context_translation'&&typeof word==='string'&&word&&turn.prompt?.split(word).length===2){
      const index=turn.prompt.indexOf(word);
      prompt.replaceChildren(el('span',turn.prompt.slice(0,index)),el('strong',word),el('span',turn.prompt.slice(index+word.length)));
     }
     card.append(prompt);
-    if(typeof turn.clue==='string'&&turn.clue&&!coachInstruction(turn)?.includes(turn.clue)){const clue=el('p',turn.clue,'coach-clue');if(turn.clue_language)clue.setAttribute('lang',turn.clue_language);card.append(clue);}
+    if(typeof turn.clue==='string'&&turn.clue&&!coachInstruction(turn)?.includes(turn.clue)){const clue=el('p',turn.clue,'coach-clue coach-support');if(turn.clue_language)clue.setAttribute('lang',turn.clue_language);card.append(clue);}
     if(!turn.attempt){
-     answerEditor=el('div',undefined,'coach-answer-editor coach-exercise');answerEditor.dataset.key='editor:'+turn.id;answerEditor.dataset.editTurn=turn.id;
-     const answerOwner=owner,answer=el('input');answer.value=answerDrafts.get(turn.id)||'';answer.maxLength=300;answer.setAttribute('aria-label',l(10));answer.placeholder=l(10);answer.disabled=state.busy;answer.oninput=e=>{if(owner!==answerOwner)return;const value=e.currentTarget.value,captured=owner;answerDrafts.set(turn.id,value);void answerJournal?.set(turn.id,value).catch(()=>{if(owner===captured){state.error='storage';render();}});};
      if(answerJournal&&!draftRestores.has(turn.id)){const captured=owner;draftRestores.add(turn.id);void answerJournal.restore(turn.id).then(()=>{if(owner===captured&&!answerDrafts.has(turn.id)&&answerJournal.has(turn.id)){answerDrafts.set(turn.id,answerJournal.get(turn.id));signature='';render();}}).catch(()=>{if(owner===captured){state.error='storage';render();}});}
-     const check=button(l(6),()=>{if(owner!==answerOwner)return;const value=answerDrafts.get(turn.id)||'';if(value.trim())sendAssessment('answer',value,turn.id);});check.disabled=state.busy;
-     answer.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();check.click();}};
-     const skip=button(l(4),()=>{if(owner===answerOwner)return sendAssessment('skip','',turn.id);});skip.disabled=state.busy;answerEditor.append(answer,check,skip);
-     const actionOwner=owner,spokenButton=button(spokenLabel(locale()),()=>{if(owner===actionOwner&&!state.busy)void spoken.open(turn);});spokenButton.className='coach-spoken-entry';spokenButton.dataset.spokenTurn=turn.id;spokenButton.disabled=state.busy;answerEditor.append(spokenButton);
     }else if(coachMasksAnswer(turn,state.value.turns)){
      const reveal=button(coachChatLabel('answer',locale()),()=>state.act('reveal','answer',turn.id));reveal.disabled=state.busy;card.append(reveal);
     }else{
      const a=turn.attempt, pending=a.assessment_state&&a.assessment_state!=='completed';
      const feedback=pending?ct('coach.assessment.'+a.assessment_state,locale()):a.assessment&&!a.excluded&&!a.reviewed_at?(a.assessment.verdict==='correct'?l(13):ct('coach.'+a.assessment.verdict,locale())):l(a.excluded?17:({correct:13,wrong:14,ambiguous:15,skipped:16}[a.outcome]||15));
-     answerBubble=el('div',a.answer,'coach-bubble coach-user coach-answer');answerBubble.dataset.key='answer:'+turn.id;
+     answerBubble=el('div',a.answer,'coach-bubble coach-user coach-answer coach-target');if(turn.language)answerBubble.setAttribute('lang',turn.language);answerBubble.dataset.key='answer:'+turn.id;
      resultBubble=el('div',undefined,'coach-bubble coach-assessment coach-'+presentation);resultBubble.dataset.key='assessment:'+turn.id;
      resultBubble.append(a.assessment_state==='pending'?(state.error?el('p',ct('coach.error.'+state.error,locale())):checking()):el(pending||a.outcome==='ambiguous'?'p':'strong',feedback));
 
      if(a.outcome!=='skipped'&&!['pending','completed'].includes(a.assessment_state)){
       const recheck=button(ct('coach.assessment.recheck',locale()),()=>{if(window.confirm(ct('coach.assessment.confirm',locale())))sendAssessment('recheck','',turn.id);});recheck.disabled=state.busy;const menu=el('details',undefined,'coach-secondary');menu.append(el('summary','•••'),recheck);resultBubble.append(menu);
      }
-     if(a.assessment?.corrected_answer&&a.assessment.verdict!=='correct')resultBubble.append(el('p',a.assessment.corrected_answer));
+     if(a.assessment?.corrected_answer&&a.assessment.verdict!=='correct'){const fix=el('p',a.assessment.corrected_answer,'coach-target');if(turn.language)fix.setAttribute('lang',turn.language);resultBubble.append(fix);}
      if(a.assisted)resultBubble.append(el('small',l(21)));
      if(turn.explanation&&!pending)resultBubble.append(el('p',turn.explanation,'coach-explanation'));
     }
@@ -278,5 +294,5 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  doc.addEventListener('visibilitychange',()=>{if(doc.visibilityState==='visible')enter();else entered=false;});
  render();
  function enter(){if(host.hidden||!state.signedIn){entered=false;return;}if(doc.visibilityState!=='visible')return;activity.refresh();if(!entered){entered=true;const captured=owner;void (state.value?Promise.resolve():state.load()).then(()=>{if(owner!==captured||!entered||host.hidden)return;entryQuiet=true;clearTimeout(entryQuietTimer);entryQuietTimer=setTimeout(()=>{entryQuiet=false;signature='';render();},700);void state.act('entry');});}else void state.load();}
- return {identity(session,options={}){spoken.identity(session);const id=session?.user?.id||null;checkingSession=!!options.checking&&!id;if(id!==owner){composerGeneration++;resizeGrowth=false;observedHeight=0;optimistic=null;composing=false;closeMenu(false);owner=id;void photo.identity(id).catch(()=>{if(owner===id)status.textContent='Photo draft could not be restored.';});replacePickers();answerJournal?.identity(id);draftRestores.clear();input.value='';answerDrafts.clear();signature='';returnSource=null;hydrated=false;showEarlier=false;follow=true;known.clear();seeing.clear();entered=false;}state.identity(session);enter();},route(){if(!host.hidden&&!wasVisible){historyNow=Date.now();showEarlier=false;hydrated=false;follow=true;signature='';render();}wasVisible=!host.hidden;if(host.hidden){entered=false;closeMenu(false);spoken.close();}resize();enter();if(!host.hidden&&returnSource){const link=[...messages.querySelectorAll('[data-coach-source]')].find(e=>e.dataset.coachSource===returnSource);link?.closest('details')?.setAttribute('open','');link?.focus({preventScroll:true});}},localize(){signature='';render();grow();}};
+ return {identity(session,options={}){spoken.identity(session);const id=session?.user?.id||null;checkingSession=!!options.checking&&!id;if(id!==owner){composerGeneration++;resizeGrowth=false;observedHeight=0;optimistic=null;composing=false;closeMenu(false);owner=id;void photo.identity(id).catch(()=>{if(owner===id)status.textContent='Photo draft could not be restored.';});replacePickers();answerJournal?.identity(id);draftRestores.clear();input.value='';composerMode='';messageDraft='';askTurn=null;chipsKey='';answerDrafts.clear();signature='';returnSource=null;hydrated=false;showEarlier=false;follow=true;known.clear();seeing.clear();entered=false;}state.identity(session);enter();},route(){if(!host.hidden&&!wasVisible){historyNow=Date.now();showEarlier=false;hydrated=false;follow=true;signature='';render();}wasVisible=!host.hidden;if(host.hidden){entered=false;closeMenu(false);spoken.close();}resize();enter();if(!host.hidden&&returnSource){const link=[...messages.querySelectorAll('[data-coach-source]')].find(e=>e.dataset.coachSource===returnSource);link?.closest('details')?.setAttribute('open','');link?.focus({preventScroll:true});}},localize(){signature='';render();grow();}};
 }

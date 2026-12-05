@@ -76,3 +76,18 @@
 .coach-empty{margin:auto;text-align:center;color:var(--muted,#5d5d64);align-self:center!important}
 .coach-composer-placeholder{height:56px}
 @media(max-width:500px){.coach-header .coach-activity-host .coach-activity{gap:3px}.coach-header .coach-activity-host .coach-activity-day{width:24px;min-width:24px;height:24px;min-height:24px}}
+
+/* One composer. While an exercise is open it takes the answer; chips offer the
+   alternatives (skip, speak, or ask the coach instead). */
+.coach-composer-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px 8px}.coach-composer-chips[hidden]{display:none}
+.coach-page .coach-composer-chips button{min-height:32px;padding:5px 12px;border:1px solid #8884;border-radius:999px;font-size:.84rem;color:var(--muted,#5d5d64);background:light-dark(#ffffffb0,#ffffff08)}
+.coach-page .coach-composer-chips button:hover{color:var(--ink,CanvasText);background:#8882}
+
+/* Two languages, one voice: the language being learned is set in a book face at
+   full ink; the interface language stays in the system face, smaller and muted. */
+.coach-target{font-family:ui-serif,"New York","Iowan Old Style","Palatino Linotype",Charter,Georgia,serif;font-feature-settings:"kern","liga";letter-spacing:.003em}
+.coach-exercise .coach-prompt.coach-target{font-size:1.18rem;line-height:1.55;color:var(--ink,CanvasText)}
+.coach-bubble .coach-support{font-size:.9rem;line-height:1.45;color:var(--muted,#5d5d64)}
+.coach-exercise .coach-clue.coach-support{margin-top:10px;font-style:italic}
+.coach-composer textarea.coach-target{font-size:17px}
+.coach-user.coach-target{font-size:1.05rem}

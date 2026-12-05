@@ -7,7 +7,8 @@ test('context translation highlights only literal target without interpreting ma
  f.controller.identity(f.session);await f.show();
  assert.equal(f.messages.querySelector('.coach-prompt').textContent,prompt);
  assert.equal(f.messages.querySelector('.coach-prompt').querySelector('strong')?.textContent,'abholen');
- assert.ok(f.messages.querySelector('input'));
+ const composer=f.host.querySelector('textarea');assert.equal(composer.placeholder,'Your answer','the composer answers the open exercise');assert.equal(composer.getAttribute('lang'),null);
+ assert.equal(f.messages.querySelector('input'),null,'no second input inside the transcript');
 });
 test('pending entry exposes cancellation and cancel wins over a late entry response',async()=>{
  let release;const f=fixture({request:async(_,options)=>options?.body?.action==='entry'?await new Promise(r=>release=r):{turns:[{id:'canceled',state:'canceled'}],observations:[]}});
@@ -97,16 +98,14 @@ test('profile and seen receipt changes preserve offset, explicit answer follows 
  current.observations=[{target:'grammar',language:'de',count:1}];current.turns[0].seen_version='seen';
  f.doc.dispatch('visibilitychange');await f.flush();assert.equal(f.messages.scrollTop,800);
  f.messages.dispatch('wheel');f.messages.scrollTop=50;f.messages.dispatch('scroll');
- const answer=f.messages.querySelector('input');answer.value='auf';answer.oninput({currentTarget:answer});
- const check=f.messages.querySelectorAll('button').find(b=>b.textContent==='Check');
- await check.onclick();await f.flush();assert.equal(f.messages.scrollTop,1400);
+ await f.answer('auf');assert.equal(f.messages.scrollTop,1400);
 });
 
 test('Coach offers a separate grounded spoken exercise with text fallback',async()=>{
  const f=fixture({snapshot:{turns:[{id:'original',state:'completed',kind:'short_rephrase',prompt:'Explain your original intention.',message:'Use a full sentence.'}],observations:[]}});
  f.controller.identity(f.session);await f.show();
- const button=f.messages.querySelector('.coach-spoken-entry');assert.ok(button,'explicit spoken exercise entry');assert.equal(button.dataset.spokenTurn,'original');
- assert.ok(f.messages.querySelector('input'),'text fallback remains available');
+ const button=f.host.querySelector('.coach-spoken-entry');assert.ok(button,'explicit spoken exercise entry');assert.equal(button.dataset.spokenTurn,'original');
+ assert.equal(f.host.querySelector('textarea').placeholder,'Your answer','text fallback is the composer');
 });
 
 test('spoken intent offers closed privacy disclosure without requests',async()=>{
@@ -183,4 +182,24 @@ test('latest failed turn offers an inline retry that requests another exercise',
  assert.match(f.messages.textContent,/Couldn’t prepare this exercise/);
  const before=f.requests.length;await retry.onclick();await f.flush();
  assert.equal(f.requests.slice(before).find(r=>r.body?.action==='more')?.body.action,'more');
+});
+test('one composer: answers the open exercise, Ask switches to chat and keeps both drafts',async()=>{
+ const f=fixture({snapshot:{turns:[{id:'task',state:'completed',kind:'cloze',language:'de',prompt:'Dann ___ ich nach Hause.',message:'Fill in the missing auxiliary verb.',clue:'Before the championship.'}],observations:[]}});
+ f.controller.identity(f.session);await f.show();
+ const composer=f.host.querySelector('textarea'),chip=label=>f.host.querySelector('.coach-composer-chips').querySelectorAll('button').find(b=>b.textContent===label);
+ assert.equal(composer.getAttribute('lang'),'de');assert.equal(composer.className,'coach-target');
+ assert.equal(f.messages.querySelector('.coach-prompt').getAttribute('lang'),'de');
+ assert.ok(f.messages.querySelector('.coach-clue').className.includes('coach-support'));
+ composer.value='bin';composer.oninput();
+ chip('Ask a question').onclick();await f.flush();
+ assert.equal(composer.placeholder,'Message');assert.equal(composer.value,'');assert.equal(composer.getAttribute('lang'),null);
+ composer.value='Why haben?';composer.oninput();
+ chip('Back to the exercise').onclick();await f.flush();
+ assert.equal(composer.placeholder,'Your answer');assert.equal(composer.value,'bin','answer draft survives');
+ chip('Ask a question').onclick();await f.flush();assert.equal(composer.value,'Why haben?','message draft survives');
+ void f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
+ assert.equal(f.requests.at(-1).body.action,'message');
+ chip('Back to the exercise').onclick();await f.flush();
+ void f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
+ assert.equal(f.requests.at(-1).body.action,'answer');assert.equal(f.requests.at(-1).body.text,'bin');assert.equal(f.requests.at(-1).body.turn_id,'task');
 });
