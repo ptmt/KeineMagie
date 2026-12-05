@@ -439,3 +439,18 @@ export function reconcileDOM(target,next){
    const old=target.childNodes[index];if(!old){target.append(child);return;}if(old.nodeType!==child.nodeType||old.nodeName!==child.nodeName||old.id!==child.id||(old.nodeType===1&&old.dataset.key!==child.dataset.key)){old.replaceWith(child);return;}if(child.nodeType===3){if(old.textContent!==child.textContent)old.textContent=child.textContent;}else reconcileDOM(old,child);});
   while(target.childNodes.length>children.length)target.lastChild.remove();
  }
+
+// Artwork URLs carry a short version of the upstream artwork URL so the private
+// one-day HTTP cache never serves a replaced cover. Covers that already loaded
+// in this page render eagerly so re-renders paint from cache without a blink.
+const loadedArtwork=new Set();
+export function artworkSource(feedID,artworkURL,episodeID){
+ let h=2166136261;for(const c of String(artworkURL||''))h=Math.imul(h^c.codePointAt(0),16777619)>>>0;
+ const q=new URLSearchParams();if(episodeID)q.set('episode',apiID(episodeID));q.set('v',h.toString(36));
+ return `/v1/podcasts/subscriptions/${apiID(feedID)}/artwork?${q}`;
+}
+export function artworkImage(img,src){
+ img.decoding='async';img.loading=loadedArtwork.has(src)?'eager':'lazy';
+ img.addEventListener('load',()=>loadedArtwork.add(img.getAttribute('src')));
+ img.src=src;return img;
+}

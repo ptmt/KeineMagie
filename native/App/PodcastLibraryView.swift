@@ -472,6 +472,16 @@ struct PodcastLibraryView: View {
     }
 }
 
+/// Memory-only decoded covers. Network sessions stay ephemeral; this only keeps
+/// re-rendered rows from refetching and blinking. Keys carry the session
+/// generation, so sign-out or an owner switch never reuses a previous owner's cover.
+@MainActor private enum PodcastArtworkCache {
+    static let images: NSCache<NSString, UIImage> = { let c = NSCache<NSString, UIImage>(); c.countLimit = 300; return c }()
+    static func key(generation: Int, subscription: PodcastSubscription, episode: PodcastEpisode?, size: CGFloat) -> NSString {
+        [String(generation), subscription.id, subscription.artworkURL ?? "", episode?.id ?? "", episode?.artworkURL ?? "", String(Int(size))].joined(separator: "\u{0}") as NSString
+    }
+}
+
 private struct PodcastArtwork: View {
     @Environment(AppModel.self) private var model
     let subscription: PodcastSubscription
@@ -479,16 +489,20 @@ private struct PodcastArtwork: View {
     var size: CGFloat = 52
     let client: () throws -> PodcastAPI
     @State private var image: UIImage?
+    @State private var imageKey: NSString?
 
     var body: some View {
         Group {
-            if let image { Image(uiImage: image).resizable().scaledToFill() }
+            if let image = image ?? PodcastArtworkCache.images.object(forKey: PodcastArtworkCache.key(generation: model.session.generation, subscription: subscription, episode: episode, size: size)) { Image(uiImage: image).resizable().scaledToFill() }
             else { Image(systemName: "headphones").font(.title2).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity).background(.quaternary) }
         }
         .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size > 60 ? 12 : 8)).accessibilityHidden(true)
         .task(id: [String(model.session.generation), subscription.id, episode?.id ?? "", episode?.artworkURL ?? "", subscription.artworkURL ?? ""]) {
-            image = nil
             let generation = model.session.generation
+            let key = PodcastArtworkCache.key(generation: generation, subscription: subscription, episode: episode, size: size)
+            if imageKey == key, image != nil { return }
+            if let cached = PodcastArtworkCache.images.object(forKey: key) { image = cached; imageKey = key; return }
+            image = nil; imageKey = nil
             guard let api = try? client() else { return }
             // Podcast cover first so every episode row is recognizable by its show.
             let candidates: [String?] = (subscription.artworkURL != nil ? [nil] : []) + (episode?.artworkURL != nil ? [episode?.id] : [])
@@ -503,7 +517,9 @@ private struct PodcastArtwork: View {
                         kCGImageSourceThumbnailMaxPixelSize: Int(size * 3),
                         kCGImageSourceCreateThumbnailWithTransform: true
                       ] as CFDictionary) else { continue }
-                image = UIImage(cgImage: thumbnail)
+                let decoded = UIImage(cgImage: thumbnail)
+                PodcastArtworkCache.images.setObject(decoded, forKey: key)
+                image = decoded; imageKey = key
                 return
               } catch { if Task.isCancelled { return } }
             }

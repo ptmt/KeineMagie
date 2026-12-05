@@ -62,3 +62,47 @@ func TestPodcastArtworkOwnerProxyAndBounds(t *testing.T) {
 		}
 	}
 }
+
+func TestPodcastArtworkCachedPerSubscriptionWithRevalidation(t *testing.T) {
+	var imageBytes bytes.Buffer
+	png.Encode(&imageBytes, image.NewRGBA(image.Rect(0, 0, 4, 4)))
+	hits := 0
+	f := podcastFixtureFetcher(t, func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(imageBytes.Bytes())
+	})
+	store, _ := openPodcastStore(filepath.Join(t.TempDir(), "jobs.json"))
+	discovery := podcastDiscovery{URL: "http://fixture.example/feed", ArtworkURL: "http://fixture.example/image.png"}
+	sub, err := store.saveSubscription("owner", "", discovery, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := store.saveSubscription("other", "", discovery, time.Now())
+	if err != nil || other.ID == sub.ID {
+		t.Fatalf("distinct owner subscription expected: %v", err)
+	}
+	p := podcastService{store: store, sourceFetcher: &f}
+	get := func(s podcastSubscription, etag string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/", nil)
+		if etag != "" {
+			r.Header.Set("If-None-Match", etag)
+		}
+		w := httptest.NewRecorder()
+		p.handleArtwork(w, r, s)
+		return w
+	}
+	first := get(sub, "")
+	if first.Code != 200 || first.Header().Get("Cache-Control") != "private, max-age=86400" || first.Header().Get("ETag") == "" {
+		t.Fatalf("first: %d %v", first.Code, first.Header())
+	}
+	if second := get(sub, ""); second.Code != 200 || !bytes.Equal(second.Body.Bytes(), imageBytes.Bytes()) || hits != 1 {
+		t.Fatalf("second response must come from cache: code=%d hits=%d", second.Code, hits)
+	}
+	if revalidated := get(sub, first.Header().Get("ETag")); revalidated.Code != http.StatusNotModified || revalidated.Body.Len() != 0 {
+		t.Fatalf("matching ETag must revalidate: %d", revalidated.Code)
+	}
+	if get(other, ""); hits != 2 {
+		t.Fatalf("another owner's subscription must not share the entry: hits=%d", hits)
+	}
+}

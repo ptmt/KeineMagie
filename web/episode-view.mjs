@@ -1,4 +1,4 @@
-import { reconcileDOM as reconcile, summaryAdmissionStopped } from './core.mjs';
+import { reconcileDOM as reconcile, summaryAdmissionStopped, artworkSource, artworkImage } from './core.mjs';
 import { transcriptStats, transcriptTimeIndex, createEpisodeClient, createAnalysisRunner, summaryCreationEligible, summaryCreateFailureKey, summaryRunning } from './episode.mjs';
 import { episodeText as t, relocalizeEpisodeMessage } from './episode-i18n.mjs';
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el;};
@@ -160,7 +160,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
  function draw(){if(!host||!job||!owner)return;const epoch=run,live=host;citationIndex=0;host=node('article');host.className='episode-reader';
   const breadcrumb=node('nav',undefined,'episode-breadcrumb');breadcrumb.setAttribute('aria-label',t('podcasts'));const back=node('a',t('podcasts'));back.href='#podcasts';breadcrumb.append(back);host.append(breadcrumb);
   // Fixed-size cover slot: the placeholder is always there, so a slow, missing or broken image never moves the layout.
-  const header=node('header',undefined,'episode-header'),cover=node('span','♫','episode-cover');cover.setAttribute('aria-hidden','true');if(feed?.id&&feed.artwork_url){const img=node('img');img.src=`/v1/podcasts/subscriptions/${encodeURIComponent(feed.id)}/artwork`;img.alt='';img.width=72;img.height=72;img.decoding='async';img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();cover.append(img);}header.append(cover);
+  const header=node('header',undefined,'episode-header'),cover=node('span','♫','episode-cover');cover.setAttribute('aria-hidden','true');if(feed?.id&&feed.artwork_url){const img=node('img');artworkImage(img,artworkSource(feed.id,feed.artwork_url));img.alt='';img.width=72;img.height=72;img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();cover.append(img);}header.append(cover);
   const heading=node('div',undefined,'episode-heading');if(feed){const f=node('a',feed.title,'episode-feed');f.href=`#podcasts/feed/${encodeURIComponent(feed.id)}`;heading.append(f);}else heading.append(node('p',`${job.source_language} → ${job.target_language}`,'episode-feed muted'));heading.append(node('h2',job.title||t('episode')));
   const stopped=summaryAdmissionStopped(job);const status=stopped?node('p',t('summaryStopped'),'podcast-progress'):job.state==='completed'&&job.summary?.state!=='completed'&&job.segments?.length&&job.segments.every(s=>s.translation?.trim())?node('p',t('transcriptReady'),'podcast-progress'):statusRenderer?statusRenderer(job):node('p',t(job.state),'podcast-progress');status.setAttribute('role','status');
   const stats=transcriptStats(job),facts=node('p',`${t('recognized')}: ${stats.recognized} · ${t('translated')}: ${stats.translated}${stats.pending?` · ${t('pending')}: ${stats.pending}`:''}`,'muted episode-facts');
