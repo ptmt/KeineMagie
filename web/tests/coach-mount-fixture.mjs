@@ -40,7 +40,10 @@ export function fixture({snapshot={turns:[],observations:[]},request}={}){
  const messages=host.querySelector('.coach-messages');
  return {host,doc,controller,requests,messages,frames,session:{user:{id:'fixture'},csrf_token:'synthetic'},
  async flush(){await tick();while(frames.length)frames.shift()();await tick();},
- async show(){host.hidden=false;controller.route();await this.flush();}};
+ async show(){host.hidden=false;controller.route();await this.flush();},
+ // The single composer answers the open exercise; submission is not awaited so
+ // tests can observe a pending request.
+ async answer(text){const composer=host.querySelector('textarea');composer.value=text;composer.oninput();void host.querySelector('form').onsubmit({preventDefault(){}});await this.flush();}};
 }
 
 // The Node DOM has no pixel decoder. Emulate only that platform boundary;

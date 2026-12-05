@@ -6,7 +6,7 @@ final class CoachUITests: XCTestCase {
         let app = launch()
         let answer = app.textFields["coach-answer-synthetic-coach"]
         XCTAssertTrue(answer.waitForExistence(timeout: 8))
-        let composer = app.textFields["coach-composer"]
+        let composer = app.coachMessageField
         composer.tap(); composer.typeText("keep my draft")
         let actions = app.buttons["coach-actions"]
         XCTAssertTrue(actions.waitForExistence(timeout: 3))
@@ -31,7 +31,7 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Coach"].waitForExistence(timeout: 10)); app.tabBars.buttons["Coach"].tap()
         let receipt = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Synthetic commands:")).firstMatch
         XCTAssertTrue(receipt.waitForExistence(timeout: 8))
-        let composer = app.textFields["coach-composer"]
+        let composer = app.coachMessageField
         composer.tap(); composer.typeText("draft")
         let before = receipt.label
         let actions = app.buttons["coach-actions"]
@@ -112,7 +112,8 @@ final class CoachUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Тренер"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Тренер"].tap()
-        let composer = app.textFields["coach-composer"]
+        XCTAssertTrue(app.textFields["coach-answer-synthetic-coach"].waitForExistence(timeout: 8))
+        let composer = app.coachMessageField
         XCTAssertTrue(composer.waitForExistence(timeout: 8))
         let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge))
         let required = ("Сообщение" as NSString).size(withAttributes: [.font: font]).width
@@ -142,38 +143,41 @@ final class CoachUITests: XCTestCase {
         let answer = app.textFields["coach-answer-synthetic-coach"]
         XCTAssertTrue(answer.waitForExistence(timeout: 8))
         let check = app.buttons["coach-check-synthetic-coach"]
-        let skip = app.buttons["Skip"]
+        let skip = app.buttons["coach-skip-synthetic-coach"]
+        let container = app.otherElements["coach-composer-container"]
         shot(app, "coach-design-active-before-or-after")
         XCTAssertFalse(app.staticTexts["Awaiting answer"].exists,
-                       "The editable answer already communicates the awaiting state")
-        XCTAssertGreaterThanOrEqual(answer.frame.height, 44)
+                       "The answer composer already communicates the awaiting state")
+        XCTAssertFalse(app.textFields["coach-composer"].exists,
+                       "One composer: the open exercise owns it until the learner asks")
+        XCTAssertGreaterThanOrEqual(answer.frame.minY, container.frame.minY, "The answer is typed in the bottom composer")
         XCTAssertGreaterThanOrEqual(check.frame.height, 44)
-        XCTAssertLessThanOrEqual(check.frame.height, 52,
-                                 "Check should have a compact 44-point target, not a padded oversized pill")
+        XCTAssertLessThanOrEqual(check.frame.height, 52, "Check is the composer's compact send target")
         XCTAssertGreaterThanOrEqual(skip.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(skip.frame.minX - check.frame.maxX, 32,
-                                    "Quiet Skip belongs at the trailing edge, separate from Check")
+        XCTAssertLessThanOrEqual(skip.frame.maxY, container.frame.minY, "Skip is a quiet chip above the composer")
         XCTAssertTrue(app.buttons["coach-actions"].exists)
         XCTAssertFalse(app.buttons["coach-reveal"].exists)
-        XCTAssertFalse(app.buttons["coach-progress"].exists)
         XCTAssertFalse(check.isEnabled)
         answer.tap(); answer.typeText("auf")
         XCTAssertTrue(check.isEnabled)
-        XCTAssertLessThanOrEqual(check.frame.maxY, app.otherElements["coach-composer-container"].frame.minY - 8, "The whole Check target must remain above the contextual controls after keyboard presentation")
-        XCTAssertLessThanOrEqual(skip.frame.maxY, app.otherElements["coach-composer-container"].frame.minY - 8)
+        if app.keyboards.firstMatch.exists { XCTAssertLessThanOrEqual(check.frame.maxY, app.keyboards.firstMatch.frame.minY + 1) }
         shot(app, "coach-design-filled-keyboard-before-or-after")
         app.buttons["coach-actions"].tap()
         XCTAssertTrue(app.buttons["coach-reveal"].waitForExistence(timeout: 3))
         app.navigationBars.staticTexts["Coach"].tap()
-        answer.typeText(XCUIKeyboardKey.delete.rawValue); answer.typeText("f")
-        XCTAssertEqual(answer.value as? String, "auf")
-        XCTAssertLessThanOrEqual(check.frame.maxY, app.otherElements["coach-composer-container"].frame.minY - 8)
-        XCTAssertLessThanOrEqual(skip.frame.maxY, app.otherElements["coach-composer-container"].frame.minY - 8)
-        XCTAssertEqual(app.textFields["coach-composer"].label, "Message",
-                       "Discussion stays distinct from the exercise answer")
+        app.buttons["coach-ask"].tap()
+        let composer = app.textFields["coach-composer"]
+        XCTAssertTrue(composer.waitForExistence(timeout: 3))
+        XCTAssertEqual(composer.label, "Message", "Asking switches the composer to discussion")
+        XCTAssertFalse(answer.exists)
+        composer.tap(); composer.typeText("why?")
+        app.buttons["coach-back-to-answer"].tap()
+        XCTAssertTrue(answer.waitForExistence(timeout: 3))
+        XCTAssertEqual(answer.value as? String, "auf", "The answer draft survives asking")
         check.tap()
         XCTAssertTrue(app.staticTexts["Correct"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["coach-explanation"].exists)
+        XCTAssertEqual(app.textFields["coach-composer"].value as? String, "why?", "The discussion draft survives the check")
         shot(app, "coach-design-correct-before-or-after")
     }
 
@@ -207,7 +211,7 @@ final class CoachUITests: XCTestCase {
         answer.tap(); answer.typeText("für"); app.buttons["coach-check-synthetic-coach"].tap()
         XCTAssertTrue(app.staticTexts["Needs practice"].waitForExistence(timeout: 8))
         shot(app, "coach-contextual-after-feedback-release")
-        let composer = app.textFields["coach-composer"]; composer.tap(); composer.typeText("keep my draft")
+        let composer = app.coachMessageField; composer.tap(); composer.typeText("keep my draft")
         app.buttons["coach-actions"].tap()
         XCTAssertTrue(app.buttons["coach-progress"].waitForExistence(timeout: 3))
         app.buttons["coach-progress"].tap()
@@ -251,7 +255,7 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["coach-explanation"].exists)
         XCTAssertFalse(app.buttons["Review observation"].exists)
         shot(app, "coach-release-synthetic-feedback")
-        let composer = app.textFields["coach-composer"]
+        let composer = app.coachMessageField
         composer.tap(); composer.typeText("Can you clarify this?")
         XCTAssertTrue(app.buttons["coach-send"].isHittable)
         if app.keyboards.firstMatch.exists { XCTAssertLessThanOrEqual(app.buttons["coach-send"].frame.maxY, app.keyboards.firstMatch.frame.minY + 1) }
@@ -273,7 +277,7 @@ final class CoachUITests: XCTestCase {
             app.terminate()
         }
         let app = launch()
-        let composer = app.textFields["coach-composer"]; composer.tap(); composer.typeText("pending")
+        let composer = app.coachMessageField; composer.tap(); composer.typeText("pending")
         app.buttons["coach-send"].tap()
         let cancel = app.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 8)); cancel.tap()
@@ -330,7 +334,8 @@ final class CoachUITests: XCTestCase {
             XCTAssertTrue(actions.waitForExistence(timeout: 8))
             XCTAssertGreaterThanOrEqual(actions.frame.width, 44)
             XCTAssertGreaterThanOrEqual(actions.frame.height, 44)
-            let composer = app.textFields["coach-composer"]
+            XCTAssertTrue(app.textFields["coach-answer-synthetic-coach"].waitForExistence(timeout: 8))
+            let composer = app.coachMessageField
             let placeholder = composer.label
             let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge))
             XCTAssertGreaterThanOrEqual(composer.frame.width, ceil((placeholder as NSString).size(withAttributes: [.font: font]).width) + 4)
@@ -376,7 +381,7 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(answer.waitForExistence(timeout: 8)); answer.tap(); answer.typeText("auf")
         app.buttons["coach-check-synthetic-coach"].tap()
         XCTAssertTrue(app.staticTexts["Correct"].waitForExistence(timeout: 8))
-        let composer = app.textFields["coach-composer"]; composer.tap(); composer.typeText("question")
+        let composer = app.coachMessageField; composer.tap(); composer.typeText("question")
         app.buttons["coach-send"].tap()
         let reveal = app.buttons["Show answer & feedback"]
         XCTAssertTrue(reveal.waitForExistence(timeout: 8))
@@ -403,7 +408,7 @@ final class CoachUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); XCTAssertTrue(app.tabBars.buttons["Coach"].waitForExistence(timeout: 10)); app.tabBars.buttons["Coach"].tap()
         XCTAssertTrue(app.staticTexts["Synthetic entry count: 1; validations: 1"].waitForExistence(timeout: 8))
-        let composer = app.textFields["coach-composer"]
+        let composer = app.coachMessageField
         composer.tap(); composer.typeText("keep recovery draft")
         // Explicit synthetic timeout retains the draft and dismisses the keyboard.
         // Never tap an occluded tab-bar AX node: its coordinate can hit emoji keys.
@@ -434,7 +439,7 @@ final class CoachUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch(); XCTAssertTrue(app.tabBars.buttons["Coach"].waitForExistence(timeout: 10)); app.tabBars.buttons["Coach"].tap()
         XCTAssertTrue(app.staticTexts["Synthetic entry count: 1"].waitForExistence(timeout: 8))
-        let composer = app.textFields["coach-composer"]; composer.tap(); composer.typeText("keep this draft")
+        let composer = app.coachMessageField; composer.tap(); composer.typeText("keep this draft")
         XCUIDevice.shared.press(.home); sleep(1); app.activate()
         XCTAssertTrue(app.staticTexts["Synthetic entry count: 2"].waitForExistence(timeout: 8))
         XCTAssertEqual(composer.value as? String, "keep this draft")
@@ -444,14 +449,15 @@ final class CoachUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.textFields["coach-answer-synthetic-coach"].waitForExistence(timeout: 8))
         let snapshot = app.debugDescription
-        let expected = ["Ich warte ___ den Bus.", "coach-answer-synthetic-coach", "coach-check-synthetic-coach", "label: 'Skip'", "identifier: 'coach-composer'", "coach-actions", "coach-send"]
+        let expected = ["Ich warte ___ den Bus.", "coach-skip-synthetic-coach", "coach-ask", "coach-actions", "coach-answer-synthetic-coach", "coach-check-synthetic-coach"]
         var previous = snapshot.startIndex
         for key in expected {
             guard let range = snapshot.range(of: key, range: previous..<snapshot.endIndex) else { XCTFail("Missing/out-of-order accessible element: \(key)"); continue }
             previous = range.upperBound
         }
         XCTAssertEqual(app.textFields["coach-answer-synthetic-coach"].label, "Answer")
-        XCTAssertEqual(app.textFields["coach-composer"].label, "Message")
+        XCTAssertEqual(app.buttons["coach-check-synthetic-coach"].label, "Check")
+        XCTAssertEqual(app.coachMessageField.label, "Message")
         XCTAssertEqual(app.buttons["coach-send"].label, "Send")
         let tree = XCTAttachment(string: snapshot); tree.name = "coach-accessibility-tree"; tree.lifetime = .keepAlways; add(tree)
         shot(app, "coach-accessibility-order")
@@ -488,5 +494,28 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(app.buttons["profile-cefr"].waitForExistence(timeout: 8))
         app.swipeUp()
         shot(app, "coach-release-profile-accessibility")
+    }
+}
+
+extension XCUIApplication {
+    /// The discussion field. While an exercise is open the single composer
+    /// answers it, so the learner taps "Ask a question" first.
+    var coachMessageField: XCUIElement {
+        let field = textFields["coach-composer"]
+        let ask = buttons["coach-ask"]
+        if !field.exists, ask.waitForExistence(timeout: 3) { ask.tap() }
+        return field
+    }
+    /// Returns the composer to the open exercise's answer.
+    func coachBackToAnswer() {
+        let back = buttons["coach-back-to-answer"]
+        if back.waitForExistence(timeout: 3) { back.tap() }
+    }
+    /// Types into a field that a chip may already have focused; a second tap
+    /// on a focused field can drop focus mid-transition.
+    func coachType(_ text: String, into field: XCUIElement) {
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        if (field.value(forKey: "hasKeyboardFocus") as? Bool) != true { field.tap() }
+        field.typeText(text)
     }
 }

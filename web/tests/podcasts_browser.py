@@ -51,7 +51,7 @@ def clicktext(text):js('([...document.querySelectorAll("#podcast-content button"
 check('first load skeleton not empty flash',"document.querySelectorAll('.podcast-skeleton').length===3&&!document.querySelector('#podcast-content').textContent.includes('Noch keine')")
 js('window.__hold=false;window.__release()');settle()
 check('actual list title latest subtitle no subscribed heading',"document.querySelector('#podcast-content').textContent.includes('Unterwegs in Berlin')&&!document.querySelector('#podcast-content').textContent.includes('Abonniert')")
-check('artwork URL is owner proxy only',"document.querySelector('.podcast-cover img').getAttribute('src')==='/v1/podcasts/subscriptions/Feed_A/artwork'")
+check('artwork URL is owner proxy only',"document.querySelector('.podcast-cover img').getAttribute('src').startsWith('/v1/podcasts/subscriptions/Feed_A/artwork?v=')")
 check('artwork pixels load from same-origin fixture endpoint',"document.querySelector('.podcast-cover img').naturalWidth===128")
 for width in [320,390,768,1440]:
  cdp('Emulation.setDeviceMetricsOverride',width=width,height=1000,deviceScaleFactor=1,mobile=width<700)

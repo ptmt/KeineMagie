@@ -40,8 +40,9 @@ final class CoachStableChatUITests: XCTestCase {
         XCTAssertTrue(prompt.waitForExistence(timeout: 10))
         XCTAssertEqual(prompt.value as? String, "abholen")
         XCTAssertFalse(app.staticTexts["Archived synthetic conversation remains collapsed."].exists)
-        let composer = app.textFields["coach-composer"]
+        let composer = app.coachMessageField
         composer.tap(); composer.typeText("Discussion draft")
+        app.coachBackToAnswer()
         let answer = app.textFields["coach-answer-stable-word"]
         answer.tap(); answer.typeText("collect")
         app.buttons["coach-check-stable-word"].tap()
@@ -61,9 +62,10 @@ final class CoachStableChatUITests: XCTestCase {
         let app = launchStable()
         let answer = app.textFields["coach-answer-stable-word"]
         XCTAssertTrue(answer.waitForExistence(timeout: 10))
-        let composer = app.textFields["coach-composer"]
+        let composer = app.coachMessageField
         composer.tap(); composer.typeText("Discussion draft")
-        answer.tap(); answer.typeText("  collect  ")
+        app.coachBackToAnswer()
+        app.coachType("  collect  ", into: answer)
         app.buttons["coach-check-stable-word"].tap()
         let stop = app.buttons["coach-stop"]
         XCTAssertTrue(stop.waitForExistence(timeout: 2)); stop.tap()
@@ -78,9 +80,10 @@ final class CoachStableChatUITests: XCTestCase {
         let app = launchStable(error: true)
         let answer = app.textFields["coach-answer-stable-word"]
         XCTAssertTrue(answer.waitForExistence(timeout: 10))
-        let composer = app.textFields["coach-composer"]
+        let composer = app.coachMessageField
         composer.tap(); composer.typeText("Discussion draft")
-        answer.tap(); answer.typeText("collect")
+        app.coachBackToAnswer()
+        app.coachType("collect", into: answer)
         app.buttons["coach-check-stable-word"].tap()
         XCTAssertTrue(app.staticTexts["coach-error"].waitForExistence(timeout: 15))
         XCTAssertEqual(app.staticTexts["coach-submitted-stable-word"].label, "collect")

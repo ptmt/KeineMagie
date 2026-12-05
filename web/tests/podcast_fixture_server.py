@@ -13,7 +13,7 @@ def png():
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self,*args,**kwargs):super().__init__(*args,directory=str(ROOT),**kwargs)
     def do_GET(self):
-        if self.path=='/v1/podcasts/subscriptions/Feed_A/artwork':
+        if self.path.split('?')[0]=='/v1/podcasts/subscriptions/Feed_A/artwork':
             body=png();self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(body)
         else:super().do_GET()
 if __name__=='__main__':ThreadingHTTPServer(('127.0.0.1',8769),Handler).serve_forever()

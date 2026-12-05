@@ -1,5 +1,5 @@
 """Actual web app, synthetic owner/RSS art only; no AI or production calls."""
-import copy, io, json, os, time
+import copy, io, json, os, re, time
 from pathlib import Path
 from threading import Thread, Event
 from http.server import ThreadingHTTPServer
@@ -80,7 +80,7 @@ if __name__ == '__main__':
           expect(page.locator('.podcast-subscriptions .podcast-feed')).to_have_count(3)
           assert page.locator('#podcast-content a a, #podcast-content a button').count()==0
           expect(rows.first.locator('img')).to_have_js_property('naturalWidth',128)
-          expect(rows.nth(2).locator('img')).to_have_attribute('src','/v1/podcasts/subscriptions/Feed_A/artwork')
+          expect(rows.nth(2).locator('img')).to_have_attribute('src',re.compile(r'^/v1/podcasts/subscriptions/Feed_A/artwork\?v=[0-9a-z]+$'))
           expect(rows.nth(1).locator('img')).to_have_count(0)
           expect(rows.first).to_contain_text('12 / 12')
           expect(rows.first).to_contain_text('2')

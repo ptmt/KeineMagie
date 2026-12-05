@@ -7,17 +7,21 @@ test('context translation highlights only literal target without interpreting ma
  f.controller.identity(f.session);await f.show();
  assert.equal(f.messages.querySelector('.coach-prompt').textContent,prompt);
  assert.equal(f.messages.querySelector('.coach-prompt').querySelector('strong')?.textContent,'abholen');
- assert.ok(f.messages.querySelector('input'));
+ const composer=f.host.querySelector('textarea');assert.equal(composer.placeholder,'Your answer','the composer answers the open exercise');assert.equal(composer.getAttribute('lang'),null);
+ assert.equal(f.messages.querySelector('input'),null,'no second input inside the transcript');
 });
 test('pending entry exposes cancellation and cancel wins over a late entry response',async()=>{
- let release;const f=fixture({request:async(_,options)=>options.body.action==='entry'?await new Promise(r=>release=r):{turns:[{id:'canceled',state:'canceled'}],observations:[]}});
+ let release;const f=fixture({request:async(_,options)=>options?.body?.action==='entry'?await new Promise(r=>release=r):{turns:[{id:'canceled',state:'canceled'}],observations:[]}});
  f.controller.identity(f.session);await f.show();
- const entry=f.requests[0];const cancel=f.host.querySelector('.coach-stop');
- assert.ok(cancel,'pending entry must expose composer Stop');
+ const entry=f.requests.find(r=>r.body?.action==='entry');assert.ok(entry);
+ assert.equal(f.host.querySelector('.coach-stop'),null,'a fast entry receipt must not flash Stop');
+ await new Promise(r=>setTimeout(r,750));await f.flush();
+ const cancel=f.host.querySelector('.coach-stop');
+ assert.ok(cancel,'slow pending entry must expose composer Stop');
  await f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
  assert.equal(entry.signal.aborted,true);
- assert.equal(f.requests[1].body.action,'cancel');
- assert.equal(f.requests[1].body.turn_id,entry.body.request_id);
+ assert.equal(f.requests.at(-1).body.action,'cancel');
+ assert.equal(f.requests.at(-1).body.turn_id,entry.body.request_id);
  release({turns:[{id:'late',message:'Late entry',state:'completed'}],observations:[]});await f.flush();
  assert.doesNotMatch(f.messages.textContent,/Late entry/);
 });
@@ -42,7 +46,7 @@ test('composer menu includes every command and a detached old-owner command cann
  f.controller.identity(null);assert.ok(menu.children.every(b=>b.disabled));
 });
 test('busy menu stays discoverable with disabled commands and opening sends nothing',async()=>{
- let release;const f=fixture({request:async()=>await new Promise(r=>release=r)});f.controller.identity(f.session);await f.show();
+ let release;const f=fixture({request:async(_,options)=>options?.body?.action==='entry'?await new Promise(r=>release=r):{turns:[],observations:[]}});f.controller.identity(f.session);await f.show();
  const trigger=f.host.querySelector('.coach-menu-trigger'),menu=f.host.querySelector('.coach-command-menu');
  assert.equal(trigger.disabled,false);assert.ok(menu.children.every(b=>b.disabled));const before=f.requests.length;trigger.onclick();assert.equal(f.requests.length,before);
  release({turns:[],observations:[]});await f.flush();
@@ -52,11 +56,11 @@ test('only authenticated visible entry posts; hidden preload and background visi
  const f=fixture({snapshot});f.controller.identity(f.session);await f.flush();assert.equal(f.requests.length,0);
  f.doc.visibilityState='hidden';await f.show();assert.equal(f.requests.length,0);
  f.doc.visibilityState='visible';f.doc.dispatch('visibilitychange');await f.flush();
- assert.deepEqual(f.requests.map(r=>r.body?.action),['entry']);
- assert.equal(f.requests[0].body.time_zone,Intl.DateTimeFormat().resolvedOptions().timeZone);
+ assert.deepEqual(f.requests.map(r=>r.body?.action??r.path),['/v1/learning/coach','entry'],'history renders before entry admission');
+ assert.equal(f.requests[1].body.time_zone,Intl.DateTimeFormat().resolvedOptions().timeZone);
  f.host.hidden=true;f.controller.route();f.doc.dispatch('visibilitychange');await f.flush();
- assert.equal(f.requests.length,1);
- f.controller.identity(null);f.host.hidden=false;f.controller.route();await f.flush();assert.equal(f.requests.length,1);
+ assert.equal(f.requests.length,2);
+ f.controller.identity(null);f.host.hidden=false;f.controller.route();await f.flush();assert.equal(f.requests.length,2);
 });
 test('initial data anchors once; localization, profile receipts, and older reading do not follow',async()=>{
  const f=fixture({snapshot});f.controller.identity(f.session);await f.show();
@@ -94,16 +98,14 @@ test('profile and seen receipt changes preserve offset, explicit answer follows 
  current.observations=[{target:'grammar',language:'de',count:1}];current.turns[0].seen_version='seen';
  f.doc.dispatch('visibilitychange');await f.flush();assert.equal(f.messages.scrollTop,800);
  f.messages.dispatch('wheel');f.messages.scrollTop=50;f.messages.dispatch('scroll');
- const answer=f.messages.querySelector('input');answer.value='auf';answer.oninput({currentTarget:answer});
- const check=f.messages.querySelectorAll('button').find(b=>b.textContent==='Check');
- await check.onclick();await f.flush();assert.equal(f.messages.scrollTop,1400);
+ await f.answer('auf');assert.equal(f.messages.scrollTop,1400);
 });
 
 test('Coach offers a separate grounded spoken exercise with text fallback',async()=>{
  const f=fixture({snapshot:{turns:[{id:'original',state:'completed',kind:'short_rephrase',prompt:'Explain your original intention.',message:'Use a full sentence.'}],observations:[]}});
  f.controller.identity(f.session);await f.show();
- const button=f.messages.querySelector('.coach-spoken-entry');assert.ok(button,'explicit spoken exercise entry');assert.equal(button.dataset.spokenTurn,'original');
- assert.ok(f.messages.querySelector('input'),'text fallback remains available');
+ const button=f.host.querySelector('.coach-spoken-entry');assert.ok(button,'explicit spoken exercise entry');assert.equal(button.dataset.spokenTurn,'original');
+ assert.equal(f.host.querySelector('textarea').placeholder,'Your answer','text fallback is the composer');
 });
 
 test('spoken intent offers closed privacy disclosure without requests',async()=>{
@@ -180,4 +182,24 @@ test('latest failed turn offers an inline retry that requests another exercise',
  assert.match(f.messages.textContent,/Couldn’t prepare this exercise/);
  const before=f.requests.length;await retry.onclick();await f.flush();
  assert.equal(f.requests.slice(before).find(r=>r.body?.action==='more')?.body.action,'more');
+});
+test('one composer: answers the open exercise, Ask switches to chat and keeps both drafts',async()=>{
+ const f=fixture({snapshot:{turns:[{id:'task',state:'completed',kind:'cloze',language:'de',prompt:'Dann ___ ich nach Hause.',message:'Fill in the missing auxiliary verb.',clue:'Before the championship.'}],observations:[]}});
+ f.controller.identity(f.session);await f.show();
+ const composer=f.host.querySelector('textarea'),chip=label=>f.host.querySelector('.coach-composer-chips').querySelectorAll('button').find(b=>b.textContent===label);
+ assert.equal(composer.getAttribute('lang'),'de');assert.equal(composer.className,'coach-target');
+ assert.equal(f.messages.querySelector('.coach-prompt').getAttribute('lang'),'de');
+ assert.ok(f.messages.querySelector('.coach-clue').className.includes('coach-support'));
+ composer.value='bin';composer.oninput();
+ chip('Ask a question').onclick();await f.flush();
+ assert.equal(composer.placeholder,'Message');assert.equal(composer.value,'');assert.equal(composer.getAttribute('lang'),null);
+ composer.value='Why haben?';composer.oninput();
+ chip('Back to the exercise').onclick();await f.flush();
+ assert.equal(composer.placeholder,'Your answer');assert.equal(composer.value,'bin','answer draft survives');
+ chip('Ask a question').onclick();await f.flush();assert.equal(composer.value,'Why haben?','message draft survives');
+ void f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
+ assert.equal(f.requests.at(-1).body.action,'message');
+ chip('Back to the exercise').onclick();await f.flush();
+ void f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
+ assert.equal(f.requests.at(-1).body.action,'answer');assert.equal(f.requests.at(-1).body.text,'bin');assert.equal(f.requests.at(-1).body.turn_id,'task');
 });

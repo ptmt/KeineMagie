@@ -5,7 +5,7 @@ import { createProfileSync, readLegacyProfiles } from './profile-sync.mjs';
 import { mountTranslatorFollowup } from './translator-followup.mjs';
 import { mountCoachActivity } from './coach-activity.mjs';
 import { t, interfaceCatalog, getInterfaceLanguage, setInterfaceLanguage, bindInterfaceText, unbindInterfaceText, applyInterfaceLanguage, registerStaticInterface } from './i18n.mjs';
-import { createLazySection, summaryAdmissionStopped, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
+import { artworkSource, artworkImage, createLazySection, summaryAdmissionStopped, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const api = createAPI();
@@ -861,9 +861,9 @@ function mountPodcasts({api, account, unauthorized}) {
     box.dataset.key=JSON.stringify([feed.id,episode?.id,episode?.artwork_url,feed.artwork_url]);
     box.textContent='♫';
     if(!feed.id)return box;
-    const base=`/v1/podcasts/subscriptions/${apiID(feed.id)}/artwork`;
-    const sources=[...(episode?.artwork_url?[`${base}?episode=${apiID(episode.id)}`]:[]),...(feed.artwork_url?[base]:[])];
-    if(sources.length){const img=node('img');img.alt='';img.width=64;img.height=64;img.referrerPolicy='no-referrer';img.loading='lazy';img.src=sources.shift();img.addEventListener('error',()=>{if(feed.artwork_url&&img.getAttribute('src')!==base)img.src=base;else img.remove();});box.append(img);}return box;
+    const base=artworkSource(feed.id,feed.artwork_url);
+    const sources=[...(episode?.artwork_url?[artworkSource(feed.id,episode.artwork_url,episode.id)]:[]),...(feed.artwork_url?[base]:[])];
+    if(sources.length){const img=node('img');img.alt='';img.width=64;img.height=64;img.referrerPolicy='no-referrer';artworkImage(img,sources.shift());img.addEventListener('error',()=>{if(feed.artwork_url&&img.getAttribute('src')!==base)img.src=base;else img.remove();});box.append(img);}return box;
   }
   function status(job) {
     if(summaryAdmissionStopped(job))return node('div',t('Zusammenfassung gestoppt. Transkript bleibt gespeichert.'),'muted podcast-progress');

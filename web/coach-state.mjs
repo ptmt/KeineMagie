@@ -2,8 +2,8 @@
 const errorKey=e=>['storage','session','invalid','quota','canceled','connection_required','catalog_unavailable','model_unavailable','sources_unavailable','sources_required','conflict'].includes(e.code?.replace(/^coach_/,''))?e.code.replace(/^coach_/,''):({401:'session',403:'session',429:'quota'}[e.status]||(e.code==='invalid_response'||e instanceof SyntaxError?'response':e.status?'server':e.name==='TimeoutError'?'timeout':e instanceof TypeError?'network':'unknown'));
 export function createCoachState(api,changed,unauthorized,locale){
  let owner=null,session=null,epoch=0,read=null,controller=null;
- const state={value:null,error:'',busy:false,pendingID:null,
- identity(next){const id=next?.user?.id||null;if(id!==owner){epoch++;controller?.abort();read=null;controller=null;state.value=null;state.error='';state.busy=false;state.pendingID=null;owner=id;}session=next;changed();},
+ const state={value:null,error:'',busy:false,pendingID:null,action:'',
+ identity(next){const id=next?.user?.id||null;if(id!==owner){epoch++;controller?.abort();read=null;controller=null;state.value=null;state.error='';state.busy=false;state.pendingID=null;state.action='';owner=id;}session=next;changed();},
  get signedIn(){return !!owner;},
  async load(){if(!owner||read||state.busy)return;const version=epoch,id=Symbol();read=id;
   try{const value=await api.request('/v1/learning/coach');if(version===epoch){state.value=value;state.error='';}}
@@ -19,7 +19,7 @@ export function createCoachState(api,changed,unauthorized,locale){
  },
  async act(action,text='',turn_id='',photo=null){
   if(!owner||(state.busy&&action!=='cancel')||(photo?.owner_id&&photo.owner_id!==owner))return false;
-  const version=++epoch,request_id=photo?.request_id||crypto.randomUUID(),cancel=action==='cancel';read=null;
+  const version=++epoch,request_id=photo?.request_id||crypto.randomUUID(),cancel=action==='cancel';read=null;state.action=action;
   if(cancel){controller?.abort();state.busy=true;state.pendingID=null;}
   if(!cancel){state.busy=true;controller=new AbortController();if(['entry','message','practice','more','explain','progress','answer','recheck'].includes(action))state.pendingID=request_id;}
   if(['answer','recheck'].includes(action)&&state.value){
@@ -33,7 +33,7 @@ export function createCoachState(api,changed,unauthorized,locale){
    if(cancel){epoch++;controller?.abort();state.busy=false;state.pendingID=null;read=null;}
    state.value=value;changed();return true;
   }catch(error){if(version===epoch){if(error.name!=='AbortError')state.error=errorKey(error);if(error.status===401)unauthorized(error);}return false;}
-  finally{if(version===epoch){state.busy=false;state.pendingID=null;controller=null;changed();}}
+  finally{if(version===epoch){state.busy=false;state.pendingID=null;state.action='';controller=null;changed();}}
  }
  };return state;
 }

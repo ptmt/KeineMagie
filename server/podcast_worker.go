@@ -17,6 +17,7 @@ import (
 )
 
 type podcastService struct {
+	artwork                            artworkCache
 	remote                             *podcastRemote
 	running                            atomic.Bool
 	feedRunning                        atomic.Bool
