@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript_parallel_selection_browser.py", line 32, in <module>
+    assert refresh=={'unlocked':True,'readbacks':0,'exact':'Neuer Text.'},refresh
+AssertionError: {'unlocked': True, 'readbacks': 1, 'exact': 'Neuer Text.'}

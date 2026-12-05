@@ -4,7 +4,7 @@ from http.server import ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import json
+import json, os
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler);Thread(target=server.serve_forever,daemon=True).start()
 origin='http://127.0.0.1:'+str(server.server_port)
 try:
@@ -63,7 +63,7 @@ try:
    page.evaluate('scrollTo(0,1000)')
    assert page.locator('.episode-nav').evaluate('(e)=>Math.abs(e.getBoundingClientRect().top)<2'),width
    assert page.locator('.episode-nav [aria-selected=true]').evaluate('(e)=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth}'),width
-  evidence=Path('/Users/tinyserve/.hermes/cache/scratch/episode-navigation-evidence');evidence.mkdir(exist_ok=True)
+  evidence=Path(os.environ.get('EVIDENCE_DIR','/Users/tinyserve/.hermes/cache/scratch/episode-navigation-evidence'));evidence.mkdir(parents=True,exist_ok=True)
   for width in [320,1440]:
    page.set_viewport_size({'width':width,'height':1000});page.get_by_role('tab',name='Summary',exact=True).click();page.screenshot(path=str(evidence/f'after-{width}.png'));page.evaluate('scrollTo(0,0)');page.screenshot(path=str(evidence/f'after-header-{width}.png'))
   page.locator('#account').click();page.locator('#logout').click();page.wait_for_function("()=>document.querySelector('#podcast-content').textContent===''")

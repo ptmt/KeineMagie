@@ -1,0 +1,30 @@
+Exception in callback Connection.dispatch.<locals>._done_callback(<Task cancell...ntext.py:243>>) at /Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_connection.py:466
+handle: <Handle Connection.dispatch.<locals>._done_callback(<Task cancell...ntext.py:243>>) at /Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_connection.py:466>
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/episode_header_browser.py", line 76, in <module>
+    assert held, 'delayed artwork requested'
+AssertionError: delayed artwork requested
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_browser_context.py", line 258, in _on_route
+    handled = await route_handler.handle(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 428, in handle
+    return await self._handle_internal(route)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_helper.py", line 470, in _handle_internal
+    return await handled_future
+asyncio.exceptions.CancelledError
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/asyncio/events.py", line 80, in _run
+    self._context.run(self._callback, *self._args)
+  File "/Users/tinyserve/.cache/uv/archive-v0/QY_ucUdmk76F1Y6h/lib/python3.9/site-packages/playwright/_impl/_connection.py", line 467, in _done_callback
+    exc = future.exception()
+asyncio.exceptions.CancelledError
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/episode_header_browser.py", line 76, in <module>
+    assert held, 'delayed artwork requested'
+AssertionError: delayed artwork requested

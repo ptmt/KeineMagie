@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript_parallel_browser.py", line 34, in <module>
+    groups=page.locator('.episode-paragraph');assert groups.count()==2, 'four clauses must form two sentence groups'
+AssertionError: four clauses must form two sentence groups

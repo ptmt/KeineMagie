@@ -1,0 +1,23 @@
+✔ joins tiny clauses into modest sentence groups without changing original records (1.898625ms)
+✔ abbreviations and commas are not sentence ends; closing quotes are (0.45525ms)
+✔ bounded unpunctuated text, duration and segment count (0.478541ms)
+✔ gaps, speaker and language changes, missing text/translation are hard fences (0.084542ms)
+✔ Unicode text and exact whitespace remain constituent data (0.060208ms)
+✖ full-data search joins neighbors and returns exact original UTF16 spans (0.191792ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 5
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 69.839834
+
+✖ failing tests:
+
+test at web/tests/transcript-parallel.test.mjs:27:1
+✖ full-data search joins neighbors and returns exact original UTF16 spans (0.191792ms)
+  TypeError: transcriptSearch is not a function
+      at TestContext.<anonymous> (file:///Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript-parallel.test.mjs:30:19)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)

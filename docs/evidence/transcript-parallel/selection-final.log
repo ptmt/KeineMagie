@@ -1,0 +1,2 @@
+{"engine": "chromium", "result": {"exact": {"index": 7, "start": 8, "end": 12, "text": "Echo"}, "crossing": {"unsupported": true}}, "refresh": {"unlocked": true, "readbacks": 0, "exact": "Neuer Text."}}
+{"engine": "webkit", "result": {"exact": {"index": 7, "start": 8, "end": 12, "text": "Echo"}, "crossing": {"unsupported": true}}, "refresh": {"unlocked": true, "readbacks": 0, "exact": "Neuer Text."}}

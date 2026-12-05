@@ -91,3 +91,46 @@ export function createEpisodeClient({api, unauthorized=()=>{}}) {
     return request('resolve:'+permalink,`/v1/podcasts/episodes/${permalink}`);
   }};
 }
+
+// Presentation only: original indices and strings remain the source of truth.
+// A recognizer segment is indivisible, even when it exceeds a reading bound.
+export function transcriptParagraphs(segments = []) {
+  const groups=[];
+  const complete=s=>typeof s.text==='string'&&!!s.text.trim()&&typeof s.translation==='string'&&!!s.translation.trim();
+  const timed=s=>Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.start>=0&&s.end>=s.start;
+  const sentenceEnd=text=>{
+    const tail=text.trimEnd().replace(/[”“’"'»›)\]}]+$/u,'');
+    if(!/[.!?…。！？]$/u.test(tail))return false;
+    if(/(?:\b(?:Dr|Prof|Hr|Fr|bzw|usw|ca|Nr|vgl|etc)|\bz\s*\.\s*B|\bd\s*\.\s*h|\bu\s*\.\s*a|\b[A-ZÄÖÜ])\.$/iu.test(tail))return false;
+    return true;
+  };
+  for(const [index,s] of segments.entries()){
+    const g=groups.at(-1),previous=segments[index-1];
+    const size=(s.text?.length||0)+(s.translation?.length||0);
+    const join=g&&complete(s)&&complete(previous)&&timed(s)&&timed(previous)&&
+      !sentenceEnd(previous.text)&&s.start>=previous.start&&s.start-previous.end<=1.5&&s.start>=previous.end-0.25&&
+      ['speaker','speaker_id','source_language','target_language','language'].every(key=>s[key]===previous[key])&&
+      g.indices.length<6&&s.end-g.start<=24&&g.size+size+2<=680;
+    if(join){g.indices.push(index);g.end=s.end;g.size+=size+2;}
+    else groups.push({indices:[index],start:s.start,end:s.end,size});
+  }
+  return groups;
+}
+
+// Search the full immutable transcript, including phrases across segment edges.
+// RegExp indices refer to the original UTF16 string (case folding can expand it).
+export function transcriptSearch(segments=[],query='') {
+  if(!query)return [];
+  const matches=[];
+  for(const field of ['text','translation']){
+    const ranges=[];let text='';
+    segments.forEach((s,index)=>{if(index)text+=' ';const start=text.length;text+=s[field]||'';ranges.push({index,start,end:text.length});});
+    const pattern=new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'giu');
+    for(const match of text.matchAll(pattern)){
+      const start=match.index,end=start+match[0].length;
+      const spans=ranges.filter(r=>r.start<end&&r.end>start).map(r=>({index:r.index,start:Math.max(start,r.start)-r.start,end:Math.min(end,r.end)-r.start}));
+      if(spans.length)matches.push({index:spans[0].index,field,at:spans[0].start,spans});
+    }
+  }
+  return matches.sort((a,b)=>a.index-b.index||(a.field===b.field?a.at-b.at:a.field==='text'?-1:1));
+}

@@ -1,0 +1,7882 @@
+{
+  "synthetic_only": true,
+  "native_zoom_tested": false,
+  "cases": [
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "original-repro",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 243.328125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 541.765625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 538.765625,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 514.765625,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 617.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 593.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 617.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 593.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 543.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 519.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 543.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 519.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 370.328125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 668.765625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 665.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 641.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 370.328125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 668.765625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 665.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 641.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 308.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 606.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 308.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 606.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 308.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 606.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 308.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 606.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 274.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.09375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 570.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 546.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 274.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.09375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 570.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 546.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 396.71875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 695.15625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 692.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 668.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 396.71875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 695.15625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 692.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 668.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 334.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 633.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 334.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 633.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 334.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 633.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 334.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 633.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.484375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.921875,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 617.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 593.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 320,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.484375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.921875,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 617.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 593.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 274.671875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.109375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 570.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 546.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 274.671875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.109375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 570.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 546.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 200.4375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 200.4375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 617.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 593.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 617.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 593.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 260.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 559.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 543.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 519.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 543.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 519.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 296.109375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 594.546875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 591.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 567.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 296.109375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 594.546875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 591.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 567.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 234.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 532.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 221.875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 520.3125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 517.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 496.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 21
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 375,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 221.875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 520.3125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 517.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 496.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 21
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 638.5625,
+          "height": 214.859375
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 451.296875,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 638.5625,
+          "height": 214.859375
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 451.296875,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 617.28125,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 617.28125,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 624.734375,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 624.734375,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 174.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 410.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 1440,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 126.21875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 424.65625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 126.21875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 424.65625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 160.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 458.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "chromium",
+      "width": 640,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "original-repro",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 243.328125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 541.765625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 538.765625,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 514.765625,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 617.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 593.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 617.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 593.9375,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 543.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 519.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 543.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 519.703125,
+          "width": 67.1875,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 370.328125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 668.765625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 665.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 641.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 370.328125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 668.765625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 665.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 641.765625,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 316.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 614.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 316.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 614.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 316.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 614.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 316.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 614.890625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 274.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.09375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 570.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 546.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 274.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.09375,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 570.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 546.09375,
+          "width": 78.953125,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 396.71875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 695.15625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 692.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 668.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 396.71875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 695.15625,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 692.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 668.15625,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 342.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 641.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 342.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 641.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 342.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 641.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 342.84375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 641.28125,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.484375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.921875,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 617.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 593.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 320,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 216,
+          "height": 322.484375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.921875,
+          "width": 284,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 617.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 593.921875,
+          "width": 79.0625,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 274.671875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.109375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 570.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 546.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 274.671875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 573.109375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 570.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 546.109375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 200.4375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 200.4375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 617.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 593.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 322.5
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 620.9375,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 617.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 593.9375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 268.625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 567.0625,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 543.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 519.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 248.265625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 546.703125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 543.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 519.703125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 296.109375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 594.546875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 591.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 567.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 296.109375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 594.546875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 591.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 567.546875,
+          "width": 170,
+          "height": 44,
+          "scrollY": 24
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 242.234375
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 540.671875,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 221.875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 520.3125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 517.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 496.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 21
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 375,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 271,
+          "height": 221.875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 520.3125,
+          "width": 339,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 517.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 496.3125,
+          "width": 170,
+          "height": 44,
+          "scrollY": 21
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 638.5625,
+          "height": 214.859375
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 451.296875,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 638.5625,
+          "height": 214.859375
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 451.296875,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 784.390625,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 617.28125,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 617.28125,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 759.828125,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 624.734375,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 624.734375,
+          "height": 248.453125
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 484.890625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 777.34375,
+          "height": 182.421875
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 418.859375,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 1440,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "normal",
+      "geometry": {
+        ".episode-cover": {
+          "x": 240,
+          "y": 224.4375,
+          "width": 72,
+          "height": 72
+        },
+        ".episode-heading": {
+          "x": 328,
+          "y": 224.4375,
+          "width": 812,
+          "height": 140.625
+        },
+        ".episode-nav": {
+          "x": 240,
+          "y": 377.0625,
+          "width": 960,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 1025,
+          "y": 277.4375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "failed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "Continue translation\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "queued",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "translating",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Cancel",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "completed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 126.21875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 424.65625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "en",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 126.21875
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 424.65625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "Delete",
+          "center_hit": "Delete",
+          "x": 23,
+          "y": 421.65625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "failed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u00dcbersetzung fortsetzen\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "queued",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "translating",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "Abbrechen",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "completed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "de",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "L\u00f6schen",
+          "center_hit": "L\u00f6schen",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "failed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 200.453125
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 498.890625,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 495.890625,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0438\u0442\u044c \u043f\u0435\u0440\u0435\u0432\u043e\u0434\n\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "queued",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "translating",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 168.015625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 466.453125,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [],
+      "actions": "\u041e\u0442\u043c\u0435\u043d\u0430",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "light",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    },
+    {
+      "engine": "webkit",
+      "width": 640,
+      "locale": "ru",
+      "state": "completed",
+      "theme": "dark",
+      "mode": "200%-reflow-emulation-1280-to-640",
+      "geometry": {
+        ".episode-cover": {
+          "x": 18,
+          "y": 230.4375,
+          "width": 56,
+          "height": 56
+        },
+        ".episode-heading": {
+          "x": 86,
+          "y": 230.4375,
+          "width": 536,
+          "height": 147.65625
+        },
+        ".episode-nav": {
+          "x": 18,
+          "y": 446.09375,
+          "width": 604,
+          "height": 53
+        }
+      },
+      "open_menu_checks": [
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        },
+        {
+          "text": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "center_hit": "\u0423\u0434\u0430\u043b\u0438\u0442\u044c",
+          "x": 23,
+          "y": 443.09375,
+          "width": 170,
+          "height": 44,
+          "scrollY": 0
+        }
+      ],
+      "actions": "\u22ef",
+      "passed": true
+    }
+  ]
+}

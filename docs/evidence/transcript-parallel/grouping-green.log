@@ -1,0 +1,47 @@
+✔ joins tiny clauses into modest sentence groups without changing original records (1.884792ms)
+✖ abbreviations and commas are not sentence ends; closing quotes are (1.065458ms)
+✔ bounded unpunctuated text, duration and segment count (0.508875ms)
+✔ gaps, speaker and language changes, missing text/translation are hard fences (0.094667ms)
+✔ Unicode text and exact whitespace remain constituent data (0.061916ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 4
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 69.09725
+
+✖ failing tests:
+
+test at web/tests/transcript-parallel.test.mjs:10:1
+✖ abbreviations and commas are not sentence ends; closing quotes are (1.065458ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+
+    [
+      [
+        0,
+        1,
+        2,
+        3,
+  -   ],
+  -   [
+        4
+      ]
+    ]
+
+      at TestContext.<anonymous> (file:///Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript-parallel.test.mjs:11:9)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1382:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:960:18)
+      at Test.postRun (node:internal/test_runner/test:1522:19)
+      at Test.run (node:internal/test_runner/test:1447:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: [ [ 0, 1, 2, 3, 4 ] ],
+    expected: [ [ 0, 1, 2, 3 ], [ 4 ] ],
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }

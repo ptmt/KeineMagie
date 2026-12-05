@@ -1,0 +1,13 @@
+✔ joins tiny clauses into modest sentence groups without changing original records (1.377167ms)
+✔ abbreviations and commas are not sentence ends; closing quotes are (0.455625ms)
+✔ bounded unpunctuated text, duration and segment count (0.477834ms)
+✔ gaps, speaker and language changes, missing text/translation are hard fences (0.098125ms)
+✔ Unicode text and exact whitespace remain constituent data (0.055ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 67.176833

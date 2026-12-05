@@ -60,3 +60,26 @@ a.episode-feed:hover{color:var(--ink);text-decoration:underline;text-underline-o
 /* Only an open header disclosure rises above this reader's sticky tabs. */
 .episode-actions:has(.podcast-overflow[open]){position:relative;z-index:6}
 @media(max-width:700px){.episode-actions .podcast-overflow{position:static}.episode-actions .podcast-overflow-panel{left:0;right:auto}}
+
+/* Reading groups align whole original/translation paragraphs, preserving exact
+   constituent spans. At <600 CSS px one readable 18px column takes priority. */
+.episode-reader .episode-paragraph{padding:16px 0;border-bottom:1px solid var(--line)}
+.episode-paragraph>time{display:block;color:var(--muted);font-size:12px;margin:0 0 8px}
+.episode-parallel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+.episode-original,.episode-translated{min-width:0;font-size:18px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.episode-translated{color:var(--muted)}
+.episode-reader .episode-parallel .segment-translation{margin:0}
+.episode-original>[id]:focus{outline:2px solid var(--accent);outline-offset:3px}
+.episode-constituents{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px}
+.episode-segment-controls{position:relative;min-width:168px;font-size:12px;color:var(--muted)}
+.episode-reader .episode-segment-controls .episode-segment-header time{align-self:center;margin:0 48px 0 0}
+.episode-reader .episode-segment-controls .episode-quote summary{top:0}
+.episode-segment-controls:has(details[open]){flex-basis:100%}
+.episode-reader .episode-segment-controls .episode-quote[open] form{max-width:100%;margin-top:8px}
+@media(max-width:599px){.episode-parallel{grid-template-columns:minmax(0,1fr);gap:10px}}
+.episode-segment-controls{min-width:min(168px,100%);max-width:100%}
+@media(max-width:359px){
+ .episode-time-jump{flex-wrap:wrap}
+ .episode-actions .podcast-overflow-panel{min-width:0;max-width:calc(100vw - 36px);width:max-content}
+ .episode-actions .podcast-overflow-panel button{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+}

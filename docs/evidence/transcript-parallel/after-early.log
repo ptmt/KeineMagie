@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript_parallel_browser.py", line 48, in <module>
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),name
+AssertionError: after-chromium-320-light-2x

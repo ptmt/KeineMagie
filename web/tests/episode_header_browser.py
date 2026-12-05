@@ -6,6 +6,7 @@ it is not native browser zoom, text-only zoom, or a device-scale-factor test.
 """
 import json
 import os
+import time
 from pathlib import Path
 from threading import Thread
 from http.server import ThreadingHTTPServer
@@ -73,6 +74,8 @@ try:
                         assert page.locator('.episode-actions').inner_text().find({'en':'Continue translation','de':'Übersetzung fortsetzen','ru':'Продолжить перевод'}[lang])>=0, 'localized retry'
                     if state in ['queued','translating']:
                         assert page.locator('.episode-actions').inner_text().find({'en':'Cancel','de':'Abbrechen','ru':'Отмена'}[lang])>=0, 'localized cancel'
+                    artwork_deadline=time.monotonic()+3
+                    while not held and time.monotonic()<artwork_deadline:page.wait_for_timeout(20)
                     assert held, 'delayed artwork requested'
                     for r in held: r.fulfill(status=404, body='synthetic broken cover')
                     page.wait_for_function('() => !document.querySelector(".episode-cover img")')

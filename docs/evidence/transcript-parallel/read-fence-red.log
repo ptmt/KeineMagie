@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript_parallel_selection_browser.py", line 62, in <module>
+    assert pending_reads=={'count':2,'stale':False},pending_reads
+AssertionError: {'count': 1, 'stale': True}

@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript_parallel_browser.py", line 48, in <module>
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(name,page.evaluate("[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&!e.closest('[hidden]')).map(e=>[e.tagName,e.className,e.getBoundingClientRect().right])"))
+AssertionError: ('after-chromium-320-light-2x', [['DIV', 'podcast-overflow-panel', 198], ['BUTTON', 'small-button destructive-action', 193], ['FORM', 'episode-time-jump', 163.640625], ['BUTTON', 'small-button', 163.640625]])

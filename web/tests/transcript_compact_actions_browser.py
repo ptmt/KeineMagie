@@ -9,6 +9,9 @@ import json, os, time
 
 OUT=Path(os.environ.get('EVIDENCE_DIR','docs/evidence/transcript-compact/actions'))
 OUT.mkdir(parents=True,exist_ok=True)
+if os.environ.get('PARALLEL_FIXTURE'):
+ JOB['segments'][0].update(text='Guten Morgen, wir sprechen',translation='Доброе утро, мы говорим')
+ JOB['segments'][1].update(text='über Sprache und Alltag.',translation='о языке и повседневности.')
 JOB['coverage']={'favorite_segment_ids':[1], 'favorite_passages':1, 'passage_revision':1}
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
 Thread(target=server.serve_forever,daemon=True).start()
@@ -47,10 +50,10 @@ try:
     route.fulfill(json={'job_id':JOB['id'],'segment_id':index,'favorite':body['favorite']})
    page.route('**/*',route_api)
    page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
-   page.goto(origin+PATH+'?section=transcript');row=page.locator('#episode-segment-0');star=row.locator('button[aria-pressed]')
+   page.goto(origin+PATH+'?section=transcript');row=page.locator('#episode-controls-0');star=row.locator('button[aria-pressed]')
    star.wait_for(state='visible');page.wait_for_timeout(100)
    assert star.get_attribute('aria-pressed')=='false'
-   assert page.locator('#episode-segment-1 button[aria-pressed]').get_attribute('aria-pressed')=='true'
+   assert page.locator('#episode-star-1').get_attribute('aria-pressed')=='true'
    assert star.get_attribute('aria-label')=='Star passage'
    tab_key='Alt+Tab' if engine=='webkit' else 'Tab'
    page.locator('#episode-mark-studied').focus();page.keyboard.press(tab_key)
@@ -60,17 +63,17 @@ try:
    page.keyboard.press('Shift+'+tab_key);assert star.evaluate('(e)=>e===document.activeElement')
    page.keyboard.press('Enter');page.wait_for_timeout(100);assert len(pending)==1
    assert star.is_disabled() and star.get_attribute('aria-pressed')=='false'
-   save(pending.pop());page.wait_for_function("()=>document.querySelector('#episode-segment-0 button[aria-pressed]').getAttribute('aria-pressed')==='true'")
-   page.wait_for_function("()=>!document.querySelector('#episode-segment-0 button[aria-pressed]').disabled")
+   save(pending.pop());page.wait_for_function("()=>document.querySelector('#episode-star-0').getAttribute('aria-pressed')==='true'")
+   page.wait_for_function("()=>!document.querySelector('#episode-star-0').disabled")
    assert star.evaluate('(e)=>e===document.activeElement'),'keyboard save must return focus to the same star after disabling/readback'
    assert star.get_attribute('aria-label')=='Unstar passage' and star.inner_text()=='★'
    assert JOB['coverage']['favorite_passages']==2
    # Space unstars, with the original fragment and existing adjacent mark intact.
    hold[0]=False;star.focus();page.keyboard.press('Space')
-   page.wait_for_function("()=>document.querySelector('#episode-segment-0 button[aria-pressed]').getAttribute('aria-pressed')==='false'&&!document.querySelector('#episode-segment-0 button[aria-pressed]').disabled")
+   page.wait_for_function("()=>document.querySelector('#episode-star-0').getAttribute('aria-pressed')==='false'&&!document.querySelector('#episode-star-0').disabled")
    assert JOB['coverage']['favorite_segment_ids']==[1]
    # Observe every animation frame through a slow double click and readback.
-   page.evaluate("window.samples=[];window.watch=true;window.keptRow=document.querySelector('#episode-segment-0');function sample(){if(!window.watch)return;samples.push({rows:document.querySelectorAll('.podcast-segments>li').length,text:document.querySelector('#episode-segment-0 [data-transcript-text=text]')?.textContent,same:keptRow===document.querySelector('#episode-segment-0'),y:document.querySelector('#episode-segment-0')?.getBoundingClientRect().y,checking:document.documentElement.hasAttribute('data-checking')});requestAnimationFrame(sample)};sample()")
+   page.evaluate("window.samples=[];window.watch=true;window.keptRow=document.querySelector('#episode-segment-0');function sample(){if(!window.watch)return;samples.push({rows:document.querySelectorAll('.episode-original>[id]').length,text:document.querySelector('#episode-segment-0 [data-transcript-text=text]')?.textContent,same:keptRow===document.querySelector('#episode-segment-0'),y:document.querySelector('#episode-segment-0')?.getBoundingClientRect().y,checking:document.documentElement.hasAttribute('data-checking')});requestAnimationFrame(sample)};sample()")
    hold[0]=True;before=len(puts);rect=star.bounding_box()
    page.mouse.click(rect['x']+rect['width']/2,rect['y']+rect['height']/2,click_count=2,delay=30)
    page.wait_for_timeout(350);assert len(puts)==before+1 and len(pending)==1
@@ -133,11 +136,11 @@ try:
    assert '/ 1 ' in page.locator('#episode-find-count').inner_text()
    page.locator('#episode-find').press('Enter')
    assert page.evaluate('document.activeElement.id')=='episode-segment-2012'
-   assert page.locator('#episode-segment-2012 [data-transcript-text=translation]').inner_text()==JOB['segments'][2012]['translation']
+   assert page.locator('[data-segment="2012"][data-transcript-text=translation]').inner_text()==JOB['segments'][2012]['translation']
    page.locator('#episode-find').fill('');page.locator('#episode-tab-summary').click()
    citation=page.locator('#episode-summary .episode-citation').first;citation.click()
    assert page.evaluate('document.activeElement.id')=='episode-segment-2012'
-   assert page.locator('#episode-segment-2012 time').inner_text()=='100:36–100:39'
+   assert page.locator('#episode-controls-2012 time').inner_text()=='100:36–100:39'
    page.get_by_role('button',name='Back to section',exact=True).click()
    assert citation.evaluate('(e)=>e===document.activeElement')
    # Late passage save/readback cannot revive old-owner private content.

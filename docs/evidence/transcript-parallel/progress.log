@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript_parallel_progress_browser.py", line 31, in <module>
+    assert result=={'progress':True,'mounted':True,'complete':True,'noRestart':True,'posts':2},result
+AssertionError: {'progress': True, 'mounted': True, 'complete': False, 'noRestart': True, 'posts': 2}

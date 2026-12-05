@@ -1,0 +1,4 @@
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-transcript-parallel-20261205/web/tests/transcript_parallel_selection_browser.py", line 51, in <module>
+    assert stability=={'retained':True,'selected':True,'blocked':True,'retry':True},stability
+AssertionError: {'retained': True, 'selected': True, 'blocked': True, 'retry': False}

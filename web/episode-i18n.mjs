@@ -87,3 +87,12 @@ for(const [language,value] of Object.entries({
 }))episodeMessages[language].summaryInputRejected=value;
 export function episodeText(key) { const language=getInterfaceLanguage();return episodeMessages[language]?.[key] || episodeMessages.de[key] || key; }
 export function relocalizeEpisodeMessage(value){for(const messages of Object.values(episodeMessages)){const key=Object.keys(messages).find(key=>messages[key]===value);if(key)return episodeText(key);}return value;}
+
+const selectionMessages={
+ en:{selectionBound:'Select text within one original segment, or clear the selection to type a word from this segment.',selectionContext:'Saves the word with this original segment as context. Character offsets are not stored.'},
+ de:{selectionBound:'Text innerhalb eines Originalsegments auswählen oder die Auswahl aufheben und ein Wort aus diesem Segment eingeben.',selectionContext:'Speichert das Wort mit diesem Originalsegment als Kontext. Zeichenpositionen werden nicht gespeichert.'},
+ ru:{selectionBound:'Выберите текст в одном исходном фрагменте или снимите выделение и введите слово из этого фрагмента.',selectionContext:'Слово сохраняется с исходным фрагментом как контекстом. Позиции символов не сохраняются.'},
+ es:{selectionBound:'Selecciona texto de un solo fragmento original o borra la selección para escribir una palabra de este fragmento.',selectionContext:'Guarda la palabra con este fragmento original como contexto. No se guardan las posiciones de caracteres.'},
+ fr:{selectionBound:'Sélectionnez le texte dans un seul fragment original ou effacez la sélection pour saisir un mot de ce fragment.',selectionContext:'Enregistre le mot avec ce fragment original comme contexte. Les positions des caractères ne sont pas enregistrées.'}
+};
+for(const [locale,values] of Object.entries(selectionMessages))Object.assign(episodeMessages[locale],values);

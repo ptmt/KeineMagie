@@ -4,12 +4,12 @@ from http.server import ThreadingHTTPServer
 from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import json
+import json, os
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
 Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}'
-evidence=Path('/Users/tinyserve/.hermes/cache/scratch/episode-true-tabs-evidence')
-evidence.mkdir(exist_ok=True)
+evidence=Path(os.environ.get('EVIDENCE_DIR','/Users/tinyserve/.hermes/cache/scratch/episode-true-tabs-evidence'))
+evidence.mkdir(parents=True,exist_ok=True)
 try:
  with sync_playwright() as p:
   browser=p.chromium.launch()
