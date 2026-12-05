@@ -8,7 +8,8 @@ final class CoachGlassUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Тренер"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Тренер"].tap()
-        let composer = app.textFields["coach-composer"]
+        XCTAssertTrue(app.textFields["coach-answer-stable-word"].waitForExistence(timeout: 8))
+        let composer = app.coachMessageField
         XCTAssertTrue(composer.waitForExistence(timeout: 8))
         composer.tap(); composer.typeText("Draft")
         XCTAssertEqual(composer.value as? String, "Draft")
@@ -83,7 +84,8 @@ final class CoachGlassUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Coach"].waitForExistence(timeout: 10)); app.tabBars.buttons["Coach"].tap()
-        let composer = app.textFields["coach-composer"]
+        XCTAssertTrue(app.textFields["coach-answer-stable-word"].waitForExistence(timeout: 8))
+        let composer = app.coachMessageField
         XCTAssertTrue(composer.waitForExistence(timeout: 8))
         composer.tap(); composer.typeText("Opaque draft")
         XCTAssertEqual(composer.value as? String, "Opaque draft")

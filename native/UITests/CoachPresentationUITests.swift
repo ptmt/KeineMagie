@@ -12,7 +12,7 @@ final class CoachPresentationUITests: XCTestCase {
             XCTAssertTrue(app.textFields["coach-answer-history-waiting"].waitForExistence(timeout: 8))
             XCTAssertFalse(app.staticTexts[label].exists, "Editable answer replaces redundant status")
             XCTAssertTrue(app.textFields["coach-answer-history-waiting"].isHittable)
-            XCTAssertLessThanOrEqual(app.textFields["coach-composer"].frame.maxX, app.frame.maxX)
+            XCTAssertLessThanOrEqual(app.otherElements["coach-composer-container"].frame.maxX, app.frame.maxX)
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "coach-history-largest-dark-" + locale; shot.lifetime = .keepAlways; add(shot)
             app.terminate()
         }
@@ -33,7 +33,7 @@ final class CoachPresentationUITests: XCTestCase {
         let initial = XCTAttachment(screenshot: app.screenshot()); initial.name = "coach-history-initial-bottom"; initial.lifetime = .keepAlways; add(initial)
         app.scrollViews.firstMatch.swipeDown()
         XCTAssertTrue(app.buttons["coach-latest"].waitForExistence(timeout: 5))
-        let composer = app.textFields["coach-composer"]; composer.tap(); composer.typeText("preserve draft")
+        let composer = app.coachMessageField; composer.tap(); composer.typeText("preserve draft")
         XCTAssertTrue(app.buttons["coach-latest"].exists, "Typing while reading must not jump")
         app.buttons["coach-send"].tap()
         let arrival = app.staticTexts["Synthetic arrival at the actual bottom."]
@@ -73,7 +73,7 @@ final class CoachPresentationUITests: XCTestCase {
             let reveal = Date(); earlier.tap()
             XCTAssertTrue(app.staticTexts["Archived synthetic exercise \(count - 50)"].waitForExistence(timeout: 10))
             XCTAssertFalse(app.staticTexts["Archived synthetic exercise 0"].exists)
-            XCTAssertTrue(app.textFields["coach-answer-history-archived-\(count - 50)"].exists)
+            XCTAssertFalse(app.textFields["coach-answer-history-archived-\(count - 50)"].exists, "Only the open exercise owns the composer")
             let measurement = XCTAttachment(string: "count=\(count) initial_seconds=\(initialSeconds) reveal_seconds=\(Date().timeIntervalSince(reveal)) page=50")
             measurement.name = "coach-benchmark-\(count)"; measurement.lifetime = .keepAlways; add(measurement)
             app.terminate()

@@ -18,10 +18,11 @@ final class CoachDailyCandidateUITests: XCTestCase {
         let field = app.textFields["coach-answer-synthetic-coach"]
         XCTAssertTrue(field.waitForExistence(timeout: 8))
         let check = app.buttons["coach-check-synthetic-coach"]
-        let skip = app.buttons["Skip"]
+        let skip = app.buttons["coach-skip-synthetic-coach"]
         XCTAssertGreaterThanOrEqual(check.frame.height, 44)
         XCTAssertGreaterThanOrEqual(skip.frame.height, 44)
-        XCTAssertGreaterThanOrEqual(skip.frame.minX - check.frame.maxX, 12)
+        XCTAssertLessThanOrEqual(skip.frame.maxY, app.otherElements["coach-composer-container"].frame.minY,
+                                 "Skip is a chip above the composer, apart from Check")
         shot(app, "daily-native-exercise-targets")
         field.tap(); field.typeText("auf")
         XCTAssertTrue(check.isHittable)

@@ -211,7 +211,6 @@ struct CoachView: View {
             if !Task.isCancelled && model.session.canWrite && scenePhase == .active && presented && model.consumeCoachEntryPermission() { model.sendCoach("entry") }
         }
         .sheet(item: $spokenTurn) { turn in SpokenAnswerView(turn: turn) }
-        .onChange(of: answerTurn?.id) { _, _ in askTurnID = nil }
          .sheet(item: $cameraPresentation) { presentation in
             CoachCameraSheet(ownerID: presentation.ownerID, generation: presentation.generation, libraryFirst: presentation.library) { data, ownerID, generation in
                 guard cameraPresentation?.id == presentation.id else { return }
