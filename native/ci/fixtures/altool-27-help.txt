@@ -1,0 +1,11 @@
+# Relevant excerpts of public altool 27.10.4 (2.2) help captured in run 47635477116.
+altool --upload-package <file>
+          Authentication [Options]
+altool --upload-app -f <file>
+          Authentication [Options]
+altool --validate-app <file>
+          Authentication [Options]
+altool --generate-jwt --apiKey <api_key> --apiIssuer <issuer_id>
+    --api-key <string>            API Key for JWT authentication
+    --api-issuer <id>             Issuer ID (required with --api-key)
+    -t, --platform <platform>     Platform {macos | ios | appletvos | visionos}
