@@ -1,0 +1,145 @@
+{
+  "live_source_sha": "7e51acf43518faa77fa7ba2a22bceafdab098ea3",
+  "image": "ghcr.io/ptmt/diktat-server@sha256:284e1f63152a4c6af565df3738fa1ab79c3b3da44e0385d83d27409c54b880f4",
+  "container_id": "739387bcad833fec17dc2035488e3dc9f2b5c6f5c22778e6087d16aeac4751e3",
+  "started_at": "2026-12-06T06:45:20.587215474Z",
+  "ci_run": 47619164533,
+  "ci_job": 145986079210,
+  "ci_attempt": 1,
+  "asset_count": 37,
+  "relative_import_targets": 23,
+  "public_tls_statuses": {
+    "/health": "200",
+    "/v1/history": "401",
+    "/v1/learning/dictations": "401",
+    "/v1/web/session": "401"
+  },
+  "strict_csp_and_cache_verified": true,
+  "browser": {
+    "photo": {
+      "transport": {
+        "live_static_gets": 313,
+        "synthetic_api_requests": 268,
+        "denied": [],
+        "production_api_requests": 0,
+        "api_methods": {
+          "GET": 238,
+          "POST": 30
+        },
+        "passed": true
+      },
+      "engines": [
+        "chromium",
+        "webkit"
+      ],
+      "cases": 12
+    },
+    "photo-enter": {
+      "transport": {
+        "live_static_gets": 313,
+        "synthetic_api_requests": 264,
+        "denied": [],
+        "production_api_requests": 0,
+        "api_methods": {
+          "GET": 234,
+          "POST": 30
+        },
+        "passed": true
+      },
+      "engines": [
+        "chromium",
+        "webkit"
+      ],
+      "cases": 12
+    },
+    "answer": {
+      "transport": {
+        "live_static_gets": 270,
+        "synthetic_api_requests": 200,
+        "denied": [],
+        "production_api_requests": 0,
+        "api_methods": {
+          "GET": 172,
+          "POST": 28
+        },
+        "passed": true
+      },
+      "engines": [
+        "chromium",
+        "webkit"
+      ],
+      "cases": 12
+    },
+    "search": {
+      "transport": {
+        "live_static_gets": 37,
+        "synthetic_api_requests": 22,
+        "denied": [],
+        "production_api_requests": 0,
+        "api_methods": {
+          "GET": 22
+        },
+        "passed": true
+      },
+      "engines": [
+        "chromium",
+        "webkit"
+      ],
+      "cases": 2
+    },
+    "selection": {
+      "transport": {
+        "live_static_gets": 37,
+        "synthetic_api_requests": 22,
+        "denied": [],
+        "production_api_requests": 0,
+        "api_methods": {
+          "GET": 22
+        },
+        "passed": true
+      },
+      "engines": [
+        "chromium",
+        "webkit"
+      ],
+      "cases": 2
+    },
+    "layout": {
+      "transport": {
+        "live_static_gets": 592,
+        "synthetic_api_requests": 352,
+        "denied": [],
+        "production_api_requests": 0,
+        "api_methods": {
+          "GET": 352
+        },
+        "passed": true
+      },
+      "engines": [
+        "chromium",
+        "webkit"
+      ],
+      "cases": 32
+    }
+  },
+  "durable_files": 85,
+  "volumes": 6,
+  "completed_jobs": 5,
+  "preservation_exceptions": [],
+  "foreground_uncertain_files_preserved": 2,
+  "original_current_head_status_index_and_655_contents_exact": true,
+  "historical_655_309_files_exact": true,
+  "native_upload": false,
+  "native_fix_installed": false,
+  "cancelled_automatic_ios_run": 47619164500,
+  "production_application_mutations": 0,
+  "paid_acceptance_calls": 0,
+  "new_queued_jobs": 0,
+  "artwork_cache": "Bounded in-memory additive/rebuildable cache only; no new disk writes or durable-data exception. All durable bytes remain checked. No reproduced authorization-cache leak is claimed.",
+  "release_receipt": "/Users/tinyserve/Projects/KeineMagie-coach-photo-transcript-release-receipts/deploy-live/20261206T064507-72eeb7e87723",
+  "harness_limits": [
+    "Initial async-route internal method signature failure before app startup; corrected transport using generated Async API wrapper, full photo rerun passed.",
+    "Initial bootstrap cache assertion rejected stricter edge no-store; inspected actual headers, corrected only verifier to accept stricter no-store and reran all 37 assets.",
+    "Live HTTPS assets with all application APIs synthetic; not owner/provider or physical Safari verification."
+  ]
+}

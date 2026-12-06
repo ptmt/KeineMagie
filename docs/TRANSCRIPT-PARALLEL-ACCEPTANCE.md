@@ -1,5 +1,7 @@
 # Web transcript parallel reading candidate — 2026-12-05
 
+> Historical candidate-stage evidence below. Superseded for release status on 6 December 2026: integrated `7e51acf` independently APPROVED, main fast-forwarded and web/backend deployed. See [verified publication](COACH-PHOTO-TRANSCRIPT-PUBLICATION.md). Native installation/upload and the pre-existing star readback recovery gap remain separate. Earlier pending-review/no-deployment statements describe the writer stage, not current live state.
+
 Branch `candidate/transcript-parallel-20261205`, isolated worktree based on `9dd506dc9bd485425cdaba15ad6c0994d4ebeddf`. Fresh origin/main fetch near finish still returned that exact SHA; no incoming commits or overlaps. This is a candidate, not a main merge or deployment. The parent must independently review the exact pushed SHA before integration. No subagent review is claimed.
 
 Read README, PRODUCT, WEB, WEB-UI, WEB-PODCASTS, the compact-transcript acceptance/publication records and the relevant source/tests first. No AGENTS.md was found in the worktree or its scratch parent. All edits, synthetic APIs and evidence are inside this isolated scratch worktree. The original repository working files, Obsidian, native and backend source were not edited. Shared Git fetch/commit/push metadata uses supported approval controls. No production/private content writes, real account login, inference, upload or deployment occurred.

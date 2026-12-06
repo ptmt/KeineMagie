@@ -1,5 +1,7 @@
 # Coach selected-photo candidate — 2026-12-06
 
+> Historical candidate-stage evidence below. Superseded for release status on 6 December 2026: integrated `7e51acf` independently APPROVED, main fast-forwarded and web/backend deployed. See [verified publication](COACH-PHOTO-TRANSCRIPT-PUBLICATION.md). Native installation/upload and the pre-existing star readback recovery gap remain separate. Earlier pending-review/no-deployment statements describe the writer stage, not current live state.
+
 Candidate branch: `candidate/coach-photo-transcript-20261206`. Product commit: `bce1bb2` (this record is a later documentation commit). Stage: locally verified candidate, prepared for ordinary candidate-only push and a NEW distinct independent post-push review by the parent. No deployment approval or native installation/release is established here.
 
 Starting approved transcript: `66db16d5b0657fe675133c9318a23533b0840cb5`, including audited main `9dd506dc9bd485425cdaba15ad6c0994d4ebeddf`. Read the actual base deployment audit and actual transcript post-push `REVIEW.md` in scratch, plus the original photo and Coach browser scripts and their imported fixture. No AGENTS.md exists in this checkout or its ancestor directories. The original dirty project product files and other worktrees/evidence were not edited; Git's linked-worktree metadata is necessarily shared.
