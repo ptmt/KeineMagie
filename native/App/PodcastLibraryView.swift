@@ -120,6 +120,7 @@ struct PodcastLibraryView: View {
             if let jobID = route.jobID ?? route.recordID {
                 let state = readerSessions.state(for: jobID, generation: generation)
                 state.section = route.sourceFamily == "vocabulary" ? "vocabulary" : "transcript"
+                state.visited.insert(state.section)
                 state.selected = route.segmentID
             }
             coachSourceRoute = route

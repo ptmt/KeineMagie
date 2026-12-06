@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Source stores themselves have existing size/count limits. Only one selected
@@ -70,21 +71,15 @@ func (cfg *serverConfig) coachSources(owner string) ([]coachSource, error) {
 				if !ok || v.SegmentID < 0 || v.SegmentID >= len(j.Segments) || v.Language != j.SourceLanguage || v.SourceVersion != j.SourceVersion {
 					continue
 				}
-				text := j.Segments[v.SegmentID].Text
-				if v.Term == "" || !strings.Contains(v.Quote, v.Term) || !strings.Contains(text, v.Quote) {
+				sentence := coachVocabularySentence(v, j)
+				if sentence == "" {
 					continue
 				}
-				// A saved term/translation/notes never supplies invented context.
-				for _, sentence := range dictationSentences(text) {
-					if coachMeaningfulSentence(sentence) && strings.Contains(sentence, v.Term) {
-						before := len(out)
-						add("vocabulary:"+v.ID, sentence, v.Language, j.TargetLanguage, coachVocabularyRevision(v, j))
-						for i := before; i < len(out); i++ {
-							out[i].JobID = j.ID
-							out[i].SegmentID = v.SegmentID
-						}
-						break
-					}
+				before := len(out)
+				add("vocabulary:"+v.ID, sentence, v.Language, j.TargetLanguage, coachVocabularyRevision(v, j))
+				for i := before; i < len(out); i++ {
+					out[i].JobID = j.ID
+					out[i].SegmentID = v.SegmentID
 				}
 			}
 			return nil
@@ -112,8 +107,12 @@ func coachFamily(id string) string {
 }
 func coachMeaningfulSentence(text string) bool {
 	text = strings.TrimSpace(text)
+	return len(strings.Fields(text)) >= 3 && coachCompleteSentence(text)
+}
+func coachCompleteSentence(text string) bool {
+	text = strings.TrimSpace(text)
 	ending := strings.TrimRight(text, "\"”’“»«)]} \t\n\r")
-	return len(strings.Fields(text)) >= 3 && (strings.HasSuffix(ending, ".") || strings.HasSuffix(ending, "!") || strings.HasSuffix(ending, "?"))
+	return text != "" && (strings.HasSuffix(ending, ".") || strings.HasSuffix(ending, "!") || strings.HasSuffix(ending, "?"))
 }
 func coachSourceChunks(id, text, lang, answer, revision string) []coachSource {
 	if strings.TrimSpace(text) == "" || lang == "" || lang == "auto" {
@@ -159,7 +158,7 @@ func coachSourceChunks(id, text, lang, answer, revision string) []coachSource {
 		from := cursor + offset
 		to := from + len(sentence)
 		cursor = to
-		if !coachMeaningfulSentence(sentence) || runeCount(sentence) > 1800 {
+		if !coachCompleteSentence(sentence) || runeCount(sentence) > 1800 {
 			flush()
 			continue
 		}
@@ -196,4 +195,99 @@ func coachValidLanguage(lang string) bool {
 
 func coachVocabularyRevision(v learningVocabulary, j podcastJob) string {
 	return learningDigest([]any{v.JobID, v.SegmentID, v.SourceVersion, v.Quote, v.Term, v.FromUTF16, v.ToUTF16, j.Segments[v.SegmentID].Text})
+}
+
+// Both selection and publication use the writer's exact UTF-16 occurrence in
+// the immutable full segment quote. Missing legacy ranges require a unique
+// whole-word occurrence; malformed/partial ranges never fall back to search.
+func coachVocabularySentence(v learningVocabulary, j podcastJob) string {
+	if canonicalSourcePending(j) || v.SegmentID < 0 || v.SegmentID >= len(j.Segments) || v.SourceVersion != j.SourceVersion || v.Language != j.SourceLanguage {
+		return ""
+	}
+	text := j.Segments[v.SegmentID].Text
+	if v.Term == "" || v.Quote == "" || !strings.Contains(text, v.Quote) || !strings.Contains(v.Quote, v.Term) {
+		return ""
+	}
+	word := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) || r == '_' }
+	boundary := func(from, to int) bool {
+		before, _ := utf8.DecodeLastRuneInString(text[:from])
+		after, _ := utf8.DecodeRuneInString(text[to:])
+		return (from == 0 || !word(before)) && (to == len(text) || !word(after))
+	}
+	from, to := -1, -1
+	if v.FromUTF16 != nil || v.ToUTF16 != nil {
+		if v.FromUTF16 == nil || v.ToUTF16 == nil || v.Quote != text || *v.FromUTF16 < 0 || *v.ToUTF16 <= *v.FromUTF16 {
+			return ""
+		}
+		units := 0
+		for at, r := range text {
+			if units == *v.FromUTF16 {
+				from = at
+			}
+			if units == *v.ToUTF16 {
+				to = at
+			}
+			units++
+			if r > 0xffff {
+				units++
+			}
+		}
+		if units == *v.ToUTF16 {
+			to = len(text)
+		}
+		if from < 0 || to < 0 || text[from:to] != v.Term || !boundary(from, to) {
+			return ""
+		}
+	} else {
+		for cursor := 0; cursor < len(text); {
+			i := strings.Index(text[cursor:], v.Term)
+			if i < 0 {
+				break
+			}
+			i += cursor
+			end := i + len(v.Term)
+			if boundary(i, end) {
+				if from >= 0 {
+					return ""
+				}
+				from, to = i, end
+			}
+			cursor = i + len(v.Term)
+		}
+		if from < 0 {
+			return ""
+		}
+		// A legacy partial quote may itself contain only a substring of the
+		// term (Bankerin). Never borrow a whole word outside that saved quote.
+		covered := false
+		for cursor := 0; cursor < len(text); {
+			at := strings.Index(text[cursor:], v.Quote)
+			if at < 0 {
+				break
+			}
+			at += cursor
+			if at <= from && to <= at+len(v.Quote) {
+				covered = true
+				break
+			}
+			cursor = at + 1
+		}
+		if !covered {
+			return ""
+		}
+	}
+	cursor := 0
+	for _, sentence := range dictationSentences(text) {
+		at := strings.Index(text[cursor:], sentence)
+		if at < 0 {
+			return ""
+		}
+		at += cursor
+		end := at + len(sentence)
+		cursor = end
+		if at <= from && to <= end && coachMeaningfulSentence(sentence) {
+			return sentence
+		}
+	}
+	return ""
 }

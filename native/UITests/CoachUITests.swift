@@ -284,7 +284,7 @@ final class CoachUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Canceled"].waitForExistence(timeout: 8))
         shot(app, "coach-cancel")
     }
-    @MainActor func testSourceControlsAreAbsent() {
+    @MainActor func testSourceControlAppearsAfterDisclosure() {
         let app = launch()
         XCTAssertTrue(app.textFields["coach-answer-synthetic-coach"].waitForExistence(timeout: 8))
         app.buttons["coach-actions"].tap()
@@ -292,7 +292,7 @@ final class CoachUITests: XCTestCase {
         app.buttons["coach-reveal"].tap()
         XCTAssertTrue(app.staticTexts["Ich warte auf den Bus."].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["Source"].exists)
-        XCTAssertFalse(app.buttons["coach-source-synthetic-coach"].exists)
+        XCTAssertTrue(app.buttons["coach-source-synthetic-coach"].exists)
     }
     @MainActor func testFiveLocaleCompactFeedback() {
         let samples = [("de", "Richtig"), ("en", "Correct"), ("ru", "Верно"), ("es", "Correcto"), ("fr", "Correct")]

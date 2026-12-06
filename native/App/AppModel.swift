@@ -356,6 +356,13 @@ final class AppModel {
                       let record = records.first(where: { $0.id == id }) else { throw APIError.invalidResponse }
                 openTranslationDiscussion(record)
             }
+            if route.sourceFamily == "dictation", let id = route.recordID {
+                let record = try await client.dictation(id: id)
+                guard generation == session.generation, owner == session.user?.id, session.canWrite,
+                      record.id == id else { throw APIError.invalidResponse }
+                try hydrateDictations()
+                try dictationDrafts.accept(record)
+            }
             coachSourceNavigation = route
             coachSourceNavigationRevision += 1
         } catch {

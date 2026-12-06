@@ -78,14 +78,8 @@ func (cfg *serverConfig) coachSourceFence(owner, id string, expected *coachSourc
 						if j.ID == "" || canonicalSourcePending(j) || v.SegmentID < 0 || v.SegmentID >= len(j.Segments) || v.Language != j.SourceLanguage || v.SourceVersion != j.SourceVersion {
 							return errCoachConflict
 						}
-						text := j.Segments[v.SegmentID].Text
-						if v.Term == "" || !strings.Contains(v.Quote, v.Term) || !strings.Contains(text, v.Quote) {
-							return errCoachConflict
-						}
-						for _, sentence := range dictationSentences(text) {
-							if coachMeaningfulSentence(sentence) && strings.Contains(sentence, v.Term) {
-								return validate(sentence, v.Language, j.TargetLanguage, coachVocabularyRevision(v, j))
-							}
+						if sentence := coachVocabularySentence(v, j); sentence != "" {
+							return validate(sentence, v.Language, j.TargetLanguage, coachVocabularyRevision(v, j))
 						}
 					}
 					return errCoachConflict

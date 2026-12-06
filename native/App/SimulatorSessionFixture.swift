@@ -44,6 +44,8 @@ actor SimulatorSessionFixture {
     private var coachProgressShown = false
     private var coachEntryCount = 0
     private var coachActionJournal: [String] = []
+    private var balancedSourceStarted = false
+    private var balancedReplacementOwner = false
     private var validations = 0
     private var dictationHistoryReads = 0
     private var profileLevels: [String: String] = [:]
@@ -88,6 +90,38 @@ actor SimulatorSessionFixture {
     private var followupAttempts = 0
     private var followupRequestID: String?
     func send(_ request: URLRequest) async throws -> AuthResponse {
+        // Explicit simulator-only loopback integration with actual Go source,
+        // translation, dictation and episode handlers. Preserve query and owner.
+        if mode == "coach-balanced-local", let path = request.url?.path,
+           path.hasPrefix("/v1/"),
+           let raw = ProcessInfo.processInfo.environment["KM_BALANCED_FIXTURE_URL"],
+           let base = URL(string: raw), base.scheme == "http", base.host == "127.0.0.1", base.path.isEmpty {
+            func response(_ object: [String: Any]) throws -> AuthResponse {
+                AuthResponse(data: try JSONSerialization.data(withJSONObject: object), status: 200)
+            }
+            if path == "/v1/auth/logout" { return AuthResponse(data: Data(), status: 204) }
+            if path == "/v1/auth/session", balancedSourceStarted,
+               ProcessInfo.processInfo.environment["KM_BALANCED_LATE_SOURCE"] == "1" {
+                balancedReplacementOwner = true
+                return try response(["user": ["id": "synthetic-balanced-replacement"], "expires_at": "2099-12-01T12:00:00Z"])
+            }
+            if balancedReplacementOwner {
+                if path == "/v1/learning/coach" { return try response(["turns": [], "observations": [], "actions": [], "model": "synthetic-only"]) }
+                // The replacement owner has no saved datasets. Never replay A's data.
+                return AuthResponse(data: Data(), status: 403)
+            }
+            var local = request
+            local.url = URL(string: raw + path + (request.url?.query.map { "?" + $0 } ?? ""))
+            let response = try await AuthClient.network(local)
+            if path == "/v1/learning/coach", request.httpMethod == "GET",
+               URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "source_turn_id" }) == true,
+               ProcessInfo.processInfo.environment["KM_BALANCED_LATE_SOURCE"] == "1" {
+                balancedSourceStarted = true
+                // Deliver a real captured old-owner reply despite cancellation.
+                await Task.detached { try? await Task.sleep(for: .seconds(15)) }.value
+            }
+            return response
+        }
         if mode.hasPrefix("episode-review"), let response = try await episodeReview.send(request, mode: mode) { return response }
         if mode == "dictation-swipe", let path = request.url?.path,
            path.hasPrefix("/v1/learning/dictations") {

@@ -15,6 +15,7 @@ import KeineMagieCore
     var actions: [CoachAction] = []
     var status = 200
     var bodyOverride: String?
+    var dictationBody = #"{"items":[{"id":"reference","title":"Exact saved reference","language":"de","created":"2026-12-06T00:00:00Z","text":"Wir lernen jeden Tag gemeinsam.","mode":"whole","step":0,"replays":0,"draft":"retained dictation draft","revision":1,"checked":false,"assisted":false,"plan":[],"ready":[]}],"tts_available":false,"languages":["de"]}"#
     var sourceBody: String?
     var lastSourceURL: URL?
     let body = #"{"turns":[{"id":"saved","text":"Practice","state":"completed","at":"2026-11-13T00:00:00Z","assisted":false,"language":"de","message":"Saved coach turn","kind":"cloze","prompt":"Ich warte ___ den Bus."}],"observations":[],"model":"gpt-6.1-terra"}"#
@@ -33,6 +34,11 @@ import KeineMagieCore
             lastSourceURL = r.url
             if hold { await withCheckedContinuation { replies.append($0) } }
             return AuthResponse(data: Data(sourceBody.utf8), status: status)
+        }
+        if r.url?.path == "/v1/learning/dictations/reference" {
+            let history = try JSONSerialization.jsonObject(with: Data(dictationBody.utf8)) as! [String: Any]
+            let records = history["items"] as! [[String: Any]]
+            return AuthResponse(data: try JSONSerialization.data(withJSONObject: records[0]), status: status)
         }
         let capturedBody = bodyOverride ?? body, capturedStatus = status
         if hold { await withCheckedContinuation { replies.append($0) } }
@@ -573,7 +579,8 @@ extension CoachGate {
         gate.sourceBody = "{\"id\":\"\(family):reference\",\"origin_id\":\"\(family):reference\",\"family\":\"\(family)\",\"job_id\":\"episode\",\"segment_id\":0,\"version\":\"synthetic\"}"
         gate.calls.removeAll()
         await model.openCoachOriginal(turn)
-        #expect(gate.calls == ["GET"])
+        #expect(gate.calls == (family == "dictation" ? ["GET", "GET"] : ["GET"]))
+        if family == "dictation" { #expect(model.dictationDrafts.record("reference")?.draft == "retained dictation draft") }
         #expect(gate.lastSourceURL?.query == "source_turn_id=saved")
         #expect(model.coachSourceNavigation?.sourceFamily == family)
         #expect(model.coachSourceNavigation?.recordID == "reference")
