@@ -1,0 +1,26 @@
+warning: /Users/tinyserve/Library/org.swift.swiftpm/configuration is not accessible or not writable, disabling user-level cache features.
+warning: /Users/tinyserve/Library/org.swift.swiftpm/security is not accessible or not writable, disabling user-level cache features.
+warning: /Users/tinyserve/Library/Caches/org.swift.swiftpm is not accessible or not writable, disabling user-level cache features.
+warning: 'core': failed storing manifest for 'core' in cache: attempt to write a readonly database
+Building for debugging...
+[2 / 23] KeineMagieCore
+[4 / 25] KeineMagieCore
+[9 / 26] KeineMagieCore
+[14 / 26] KeineMagieCoreTests-product
+[15 / 26] KeineMagieCoreTests-product
+[26 / 37] KeineMagieCoreTests-product
+[28 / 37] KeineMagieCoreTests-product
+[31 / 37] KeineMagieCoreTests-product
+[33 / 37] KeineMagieCoreTests-product
+Build complete! (5,23 sec)
+Test Suite 'Selected tests' started at 2026-12-06 17:45:20.725.
+Test Suite 'KeineMagieCoreTests.xctest' started at 2026-12-06 17:45:20.729.
+Test Suite 'CoachSourceTests' started at 2026-12-06 17:45:20.729.
+Test Case '-[KeineMagieCoreTests.CoachSourceTests testSourceReferenceAndLegacyFallback]' started.
+Test Case '-[KeineMagieCoreTests.CoachSourceTests testSourceReferenceAndLegacyFallback]' passed (0.001 seconds).
+Test Suite 'CoachSourceTests' passed at 2026-12-06 17:45:20.731.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'KeineMagieCoreTests.xctest' passed at 2026-12-06 17:45:20.731.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'Selected tests' passed at 2026-12-06 17:45:20.731.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.006) seconds

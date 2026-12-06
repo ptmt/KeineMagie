@@ -1,0 +1,5 @@
+--- FAIL: TestCoachBalancedPracticeDoesNotSuppressFamilies (0.00s)
+    coach_balanced_test.go:8: practice suppressed available families: got 1 sources, want 3
+FAIL
+FAIL	diktat/server	0.329s
+FAIL

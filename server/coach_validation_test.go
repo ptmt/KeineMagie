@@ -78,6 +78,13 @@ func TestCoachLegacyAttemptEvidenceAndRecovery(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
+	history, e := openHistory(filepath.Join(dir, "users", sessionHash(s.UserID)+".json"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = history.append(translationRecord{ID: "one", translationInput: translationInput{TargetLanguage: "de"}, translationResult: translationResult{Translation: "Ich warte auf den Bus."}}); e != nil {
+		t.Fatal(e)
+	}
 	result := &coachResult{Message: "Practice", Kind: "preposition_case", Prompt: "Ich warte ___ den Bus.", Target: "verb_government", SourceID: "translation:one", Quote: "Ich warte auf den Bus.", Answers: []string{"auf"}, IncorrectAnswers: []string{"für"}, Explanation: "warten auf"}
 	e = cfg.coachStore(s.UserID).transaction(true, func(d *coachData) error {
 		for _, id := range []string{"wrong", "ambiguous", "skip", "assisted", "pending"} {

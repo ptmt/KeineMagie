@@ -1,0 +1,8 @@
+$ uv run --with playwright python /tmp/km-balanced-baseline/web/tests/coach_composer_keyboard_browser.py
+Traceback (most recent call last):
+  File "/tmp/km-balanced-baseline/web/tests/coach_composer_keyboard_browser.py", line 51, in <module>
+    assert mutations()[-1]['action']=='message' and mutations()[-1]['text']=='Discussion draft ä🙂'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+EXIT_CODE=1

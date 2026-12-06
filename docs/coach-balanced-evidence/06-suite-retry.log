@@ -1,0 +1,24 @@
+--- FAIL: TestIntegratedCapabilityHTTP (0.00s)
+panic: httptest: failed to listen on a port: listen tcp6 [::1]:0: bind: operation not permitted [recovered, repanicked]
+
+goroutine 375 [running]:
+testing.tRunner.func1.2({0x105443a60, 0x42a6fdfe0490})
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2125 +0x1a0
+testing.tRunner.func1()
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2128 +0x2c8
+panic({0x105443a60?, 0x42a6fdfe0490?})
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/runtime/panic.go:859 +0x120
+net/http/httptest.newLocalListener()
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/net/http/httptest/server.go:226 +0xd4
+net/http/httptest.NewUnstartedServer(...)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/net/http/httptest/server.go:284
+net/http/httptest.NewServer({0x1054c4020, 0x1054cb1a0})
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/net/http/httptest/server.go:267 +0x28
+diktat/server.TestIntegratedCapabilityHTTP(0x42a6fe06c008)
+	/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/server/canonical_integrated_test.go:62 +0x40
+testing.tRunner(0x42a6fe06c008, 0x1054ca2b0)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 1
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2260 +0x3b8
+FAIL	diktat/server	3.608s
+FAIL

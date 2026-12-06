@@ -1,0 +1,270 @@
+coach_request request_id=ef92e9c5920d5bc0d9d47163b9365d43 phase=inference status=200 duration_ms=45
+coach_request request_id=3508b7aaecf3fecc1b41713abe4dc055 phase=request status=200 duration_ms=9
+coach_request request_id=5012f86f6f621d21af04491c0592df78 phase=inference status=200 duration_ms=50
+coach_request request_id=d83234f12eec5055f9d00093e21ead0d phase=request status=200 duration_ms=11
+coach_request request_id=173b51eadd4ccee451fc0998b44f53ff phase=inference status=200 duration_ms=47
+coach_request request_id=0ef55b03debfd3b3d31c01657015d591 phase=request status=200 duration_ms=9
+coach_request request_id=96a502f5b635573d635781c91087202c phase=inference status=200 duration_ms=46
+coach_request request_id=6f7d7ad2272bbf062b18b483525d1b98 phase=request status=200 duration_ms=10
+coach_request request_id=87027074d044ed2b3e4049c0f9a671a7 phase=model_response status=200 duration_ms=44
+coach_request request_id=8e01301d2fbea8e9567f77acf22e1404 phase=request status=200 duration_ms=10
+coach_request request_id=069e180b5c9d89e292391f8e7fa83325 phase=model_response status=200 duration_ms=38
+coach_request request_id=d5ba0bba513d631cedd009c069f6f612 phase=request status=200 duration_ms=9
+coach_request request_id=84e0948ec87de7cf38f4e73e422a9d24 phase=model_response status=200 duration_ms=45
+coach_request request_id=a28b5519d1a100548c47b7b051babde5 phase=request status=200 duration_ms=10
+coach_request request_id=b8bcf0c1fbe689dcc0b04c26e47d87e9 phase=model_response status=200 duration_ms=48
+coach_request request_id=c265c9b628c68766331582c10231d6f1 phase=request status=200 duration_ms=9
+coach_request request_id=0821cd09ad13cca24368a35453a485c7 phase=model_response status=200 duration_ms=46
+coach_request request_id=2864fdf3fa8df40894479b978f246cfb phase=request status=200 duration_ms=10
+coach_request request_id=a1d6bd4e2a14217d6a484edfa732ca7b phase=model_response status=200 duration_ms=48
+coach_request request_id=1f18e43b0231afd7c091ab22caf513f2 phase=request status=200 duration_ms=10
+coach_request request_id=4bc4756509e05449acf7206145148897 phase=model_response status=200 duration_ms=49
+coach_request request_id=c5f8612e705a21448329f08be12b4d41 phase=request status=200 duration_ms=8
+coach_request request_id=cb8d50d60a242eb295094ccf06b175de phase=model_response status=200 duration_ms=47
+coach_request request_id=9d50aa4c392d49cd108e5ad6c7a437f6 phase=request status=200 duration_ms=9
+coach_request request_id=46653a3f49c3017ae649cc467f89b772 phase=inference status=200 duration_ms=46
+coach_request request_id=8b6c590f67542dc3c5a2bffd225ee5c6 phase=request status=200 duration_ms=10
+coach_request request_id=3b1b17b2a53337fa9dc903c121ecc059 phase=inference status=200 duration_ms=47
+coach_request request_id=00acc6caf0347805162c6dcc8ac71fd1 phase=request status=200 duration_ms=9
+coach_request request_id=84a113b94d63a93b3e4d80bd49793b81 phase=request status=200 duration_ms=10
+coach_request request_id=f19d7b7060619888e9fe46e8a9e47d30 phase=request status=200 duration_ms=10
+coach_request request_id=93fe8be5ece9122220933fda8ba7a9b9 phase=inference status=200 duration_ms=66
+coach_request request_id=61ab5b013873dc90b3f684468f944375 phase=request status=200 duration_ms=9
+coach_request request_id=eb77bb1feb58d4c0a290e42bd0c83666 phase=inference status=200 duration_ms=58
+coach_request request_id=a1546825fd6b6ed7ba3df1ee61c77cb1 phase=session status=401 duration_ms=45
+coach_request request_id=cd70528245daf3c745a27ea2fe11aa4c phase=storage status=409 duration_ms=1
+coach_request request_id=6761a4d50dcc2071d38e203f63ad5833 phase=inference status=200 duration_ms=56
+coach_request request_id=98763642d7f52951f28d8664c0bcbe1f phase=request status=200 duration_ms=9
+coach_request request_id=ae4da830f688d091fdc36c0d7856468a phase=request status=200 duration_ms=8
+coach_request request_id=f788e77554e90d3cc289237a6a636509 phase=request status=200 duration_ms=11
+coach_request request_id=aea586687a920528f03f00f7cbae2e5c phase=sources status=200 duration_ms=20
+coach_request request_id=6d7fea04b087ffee2a64d8f4e899cff0 phase=inference status=200 duration_ms=82
+coach_request request_id=9f2396e2d49bd482e6a7db70bbcd3266 phase=inference status=200 duration_ms=46
+coach_request request_id=c8a1ea5431acbc9c9d1431aa7cc917dc phase=inference status=200 duration_ms=44
+coach_request request_id=c92f818041319b52b295fe8792c638e0 phase=sources status=200 duration_ms=22
+coach_request request_id=a262aa6454a30947bff4cb29d3323f5c phase=storage status=409 duration_ms=0
+coach_request request_id=9ef5baf4336d83f7b87e72cc2c3c317c phase=sources status=200 duration_ms=19
+coach_request request_id=258d4103ce432a3772ca505dbce041d4 phase=catalog status=200 duration_ms=20
+coach_request request_id=c5a44311200f950241a3d93bd9c1d8d0 phase=inference status=200 duration_ms=44
+coach_request request_id=41e48a2ce1f5bb82e8e087fa23df06bf phase=request status=200 duration_ms=10
+--- FAIL: TestAssessmentPassageExcerptAndLiteralSourceID (0.06s)
+    coach_assessment_lifecycle_test.go:350: malformed index normalized
+coach_request request_id=0949537a3c5fd734900b49aba2fb18a7 phase=inference status=200 duration_ms=55
+coach_request request_id=1c619dbdeb595ef438c366c6f9c8404e phase=inference status=200 duration_ms=46
+coach_request request_id=f3b2fe69da96fb306d29842110e0a7eb phase=request status=200 duration_ms=11
+coach_request request_id=dd6dd03bd3a5fc27ce3aa0ceb31c6d23 phase=storage status=200 duration_ms=0
+coach_repair reason=""
+coach_failure request_id=dbf4eadcfa5a718ea1bda6674ff1a2a6 phase=inference code=inference_failed
+coach_request request_id=dbf4eadcfa5a718ea1bda6674ff1a2a6 phase=inference status=200 duration_ms=42
+coach_request request_id=b7d7929dfe46a85936a17f91564ad6c2 phase=storage status=409 duration_ms=0
+coach_request request_id=72025af1ae36e511c70f00a195f4ce48 phase=storage status=200 duration_ms=0
+coach_request request_id=e09266bb76dab64803f94a6f5a0b164e phase=inference status=200 duration_ms=40
+coach_request request_id=6a23c123008fada7b68d964fe201928a phase=request status=200 duration_ms=8
+coach_request request_id=8ed4f1cd1852de7956e3e4862c99199e phase=storage status=409 duration_ms=0
+coach_request request_id=3fe47fb63d0dd7c5557d7dbfcd8d7c71 phase=storage status=409 duration_ms=0
+coach_request request_id=0ded28ca804703659085e03085f93f13 phase=request status=200 duration_ms=8
+coach_request request_id=ab23216184006fa64d0510ffd06e2c94 phase=request status=200 duration_ms=8
+coach_request request_id=e311ea68240c3426220b1c023a806196 phase=storage status=200 duration_ms=8
+coach_failure request_id=3ba69c918caeedd35338c233b36f7224 phase=inference code=inference_failed
+coach_request request_id=3ba69c918caeedd35338c233b36f7224 phase=inference status=200 duration_ms=49
+coach_request request_id=76d087b117597762294b0e891f0aea3d phase=request status=200 duration_ms=10
+coach_request request_id=eb6ca751fe81f9238e759ebb8fb60c6d phase=request status=200 duration_ms=10
+coach_failure request_id=d5ccfed95d5886aee9a863f76d67717b phase=inference code=inference_failed
+coach_request request_id=d5ccfed95d5886aee9a863f76d67717b phase=inference status=200 duration_ms=47
+coach_request request_id=e61633fa5a530e2cc4553d6b9783c62c phase=request status=200 duration_ms=9
+coach_request request_id=89564c15ae5bf910e2610ad867f494a5 phase=storage status=409 duration_ms=1
+coach_request request_id=580bbb10d560748998994c61596a7f69 phase=request status=200 duration_ms=7
+coach_request request_id=37a4f023cb610d39e06a61a319be74e7 phase=request status=200 duration_ms=8
+coach_request request_id=3a403dc3cddac6954be583e808b142e8 phase=request status=200 duration_ms=17
+coach_request request_id=3ae7ccb4e1f68260bcdd11b7b2758dc3 phase=request status=200 duration_ms=24
+coach_request request_id=0960f112a5ef91082bd450f845925a8b phase=request status=200 duration_ms=31
+coach_request request_id=9812c44710711f4fa3a1b90f2b8d7903 phase=request status=200 duration_ms=38
+coach_request request_id=818e0d2641579aff2520a9df0c6adc7c phase=request status=200 duration_ms=41
+coach_request request_id=fec076256727e70dbfe3c25f554df046 phase=request status=200 duration_ms=21
+coach_request request_id=6bc352ca0de1c166031397a4c77df597 phase=request status=200 duration_ms=17
+coach_request request_id=931c6d8c4f98c0b583cfc9d1468f9ff0 phase=request status=200 duration_ms=24
+coach_request request_id=df7059933f8167a6cf143604c2d25273 phase=request status=200 duration_ms=32
+coach_request request_id=5dca1b9cbede08745ad9a4f709719f3f phase=request status=200 duration_ms=40
+coach_request request_id=ab62195d53bce0f33804065c309602a4 phase=request status=200 duration_ms=48
+coach_request request_id=9dfc68ed23eda02ade1db99baf230195 phase=storage status=409 duration_ms=0
+coach_request request_id=6916cfc3f961abafa3ab2541089d8a00 phase=storage status=409 duration_ms=0
+coach_request request_id=0c24c68c1ca7b633b796cb5abffacc56 phase=storage status=503 duration_ms=0
+coach_repair reason="this exercise requires a non-empty meaning clue"
+coach_repair reason="this exercise requires a non-empty meaning clue"
+coach_request request_id=0ea685f5fb5c99a89746f174eb141d68 phase=storage status=200 duration_ms=0
+coach_request request_id=d711cf996cd4adf56e5346d16963271e phase=inference status=200 duration_ms=29
+coach_request request_id=e2451e424eb02263810f42695b5757ee phase=admission status=429 duration_ms=13
+coach_request request_id=0ce51adf17cc8e7ea1ac2740ead66eba phase=request status=200 duration_ms=8
+coach_request request_id=e56bc136c7294b171d691c3650e7a2eb phase=request status=200 duration_ms=8
+coach_request request_id=1fe5e957656b60a4b84046afa627ba5b phase=request status=200 duration_ms=6
+coach_request request_id=7fd6489542c7898537fcf3125770a85c phase=storage status=503 duration_ms=0
+coach_request request_id=fb0d133fd900253378d82ae7d305fec5 phase=inference status=200 duration_ms=47
+coach_request request_id=2be6859f55003e64b40cd4433189580b phase=sources status=409 duration_ms=17
+--- FAIL: TestDailyEntryOwnerScopeAndNoFallback (0.12s)
+    coach_daily_admission_test.go:70: owner borrowed provider 409
+coach_failure request_id=cee68d5cdd1be1f61e74ef713fe2aa70 phase=inference code=inference_failed
+coach_request request_id=cee68d5cdd1be1f61e74ef713fe2aa70 phase=inference status=200 duration_ms=50
+coach_request request_id=f458054233146ae7342150b3b99080f9 phase=request status=200 duration_ms=9
+coach_request request_id=89146f9a5afe493f9cc633d0f0783c52 phase=inference status=200 duration_ms=106
+coach_request request_id=b854cc86cfc871f725dc599b77751337 phase=inference status=200 duration_ms=318
+coach_request request_id=b55a185d8f671f7de5799591db9db917 phase=inference status=200 duration_ms=45
+coach_request request_id=965ebd2890b07647df4015cff79f1b53 phase=request status=200 duration_ms=8
+coach_request request_id=6a3b83b891cfe801c8de984732357b24 phase=inference status=200 duration_ms=47
+coach_request request_id=00ff0ec4106287b7474c3a8c7c11b721 phase=inference status=200 duration_ms=66
+coach_request request_id=fff02533211026925a67c203822a4e0d phase=request status=200 duration_ms=9
+coach_request request_id=3450f6fa4db5ec4391bfd962490796f7 phase=inference status=200 duration_ms=65
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_failure request_id=89a8f24e4cdd1481baa4ffaa686da90b phase=model_response code=invalid_model_response
+coach_request request_id=89a8f24e4cdd1481baa4ffaa686da90b phase=model_response status=200 duration_ms=91
+coach_request request_id=0ddf3ba4bebfb5664eae29245133ada7 phase=request status=200 duration_ms=9
+coach_request request_id=bac8e6b681666fabc195a51ae5cf15f7 phase=inference status=200 duration_ms=67
+coach_request request_id=2a0d3a508f47526d02ee44e9e78cd111 phase=request status=200 duration_ms=11
+coach_request request_id=62d9af690a6cf9e20639452efa1ff223 phase=request status=200 duration_ms=12
+coach_request request_id=17255c7f0e8270a5e7d4cc12d87b5483 phase=request status=200 duration_ms=11
+coach_request request_id=162cc2ac37424a2cf865dde1ca31c813 phase=request status=200 duration_ms=11
+coach_request request_id=7e1d1dbd01d6f181ae072f7baaedf550 phase=inference status=200 duration_ms=78
+coach_failure request_id=116b40ad6cdc923a95e98952fa71fdea phase=inference code=inference_failed
+coach_request request_id=116b40ad6cdc923a95e98952fa71fdea phase=inference status=200 duration_ms=66
+coach_request request_id=7fcb629874629779691897a31d66672b phase=request status=200 duration_ms=11
+coach_request request_id=a82f6b154ef66847199e51bbb80bc9bb phase=request status=200 duration_ms=10
+coach_request request_id=61f3f422e5c4201deeabb05bb12743aa phase=inference status=200 duration_ms=68
+coach_request request_id=96176a0b742512d771760ec7d13eaa59 phase=request status=200 duration_ms=9
+coach_request request_id=f176da62a78007b088555837dbbc2145 phase=inference status=200 duration_ms=65
+coach_request request_id=fe98c491734251c40a326f2275dfe772 phase=session status=401 duration_ms=36
+coach_request request_id=c4494df5a6fb599df42983dd90210a04 phase=request status=200 duration_ms=10
+coach_request request_id=4339c83351259adc1ad9faa0e6a6fae0 phase=inference status=200 duration_ms=42
+coach_request request_id=ba80ad5ff949fae314dc44f434d76da2 phase=request status=200 duration_ms=10
+coach_request request_id=d583bcfdc9ec3cec38b3356706d70670 phase=inference status=200 duration_ms=64
+coach_request request_id=921cce5c2498090c230832bfa8826d60 phase=inference status=200 duration_ms=44
+coach_request request_id=45530b711b4951a1afc821b53d489494 phase=request status=200 duration_ms=10
+coach_request request_id=be3cc154dd75a26f9823fd87ec307c3b phase=inference status=200 duration_ms=67
+coach_request request_id=211a1c525a1c15b7b6cabda0ec6ba894 phase=inference status=200 duration_ms=48
+coach_request request_id=3c5d00d13a1ca1a47606a96045a7a473 phase=request status=200 duration_ms=11
+coach_request request_id=88f8988a0281388a5e7f95a986127f3c phase=inference status=200 duration_ms=65
+coach_request request_id=5c3f3e12cbc26e34335e61427f28460a phase=request status=200 duration_ms=10
+coach_request request_id=c3ed9b024c0733a3672f88f560b9851c phase=request status=200 duration_ms=10
+coach_request request_id=0e885c20e747c7e7eee786b6a5e9a853 phase=request status=200 duration_ms=7
+coach_request request_id=e33dd7dbb0d25375cc1394fec8509927 phase=storage status=409 duration_ms=56
+coach_request request_id=d0039531511d55cf4a0f28e18306011e phase=request status=200 duration_ms=9
+coach_request request_id=48d6bdd107b2ff84ec27c2cc0d54bd3d phase=request status=200 duration_ms=10
+coach_request request_id=cb6502e993135402a9908fa2ae71e494 phase=inference status=200 duration_ms=84
+coach_request request_id=c6ff8ecf6ca1d71fc2359ca0cc6d2450 phase=request status=200 duration_ms=10
+coach_request request_id=13fbfb74d9201564f3985a3de7a457e7 phase=inference status=200 duration_ms=70
+coach_request request_id=ba8beae08d3d64e802c1b9862707e6e1 phase=session status=401 duration_ms=48
+coach_request request_id=19c42b3cb742f8aec158667b13d862c0 phase=request status=400 duration_ms=0
+coach_request request_id=ce67816ca16903b00d4050874644e575 phase=catalog status=503 duration_ms=38
+coach_request request_id=97c8ca22a4c16b76b17935763c859609 phase=request status=200 duration_ms=7
+coach_request request_id=fc00e42a6e45faa3ac46b723009c8d54 phase=storage status=409 duration_ms=0
+coach_request request_id=3cd8e30ee81bbc7aa68d6d08e2016ddd phase=request status=200 duration_ms=21
+coach_request request_id=118bff8d650c413f4a1cfbba75097fee phase=request status=200 duration_ms=18
+coach_request request_id=d80fe898c21c67e0fda10a5dab21ce57 phase=request status=200 duration_ms=22
+coach_request request_id=54184c5f5afc53e60a3bc27f44b2369d phase=request status=200 duration_ms=30
+coach_request request_id=c71731acef69dc9a762ad87066931a77 phase=request status=200 duration_ms=30
+coach_request request_id=7140a08430a864c6f9f4e7bcb83596b4 phase=request status=200 duration_ms=39
+coach_request request_id=f2c8cfe14bda9a8037e361c3e1093300 phase=request status=200 duration_ms=47
+coach_request request_id=dc70ef48df7c00c2cda866f219f79a82 phase=request status=200 duration_ms=54
+coach_request request_id=8bc01614553339685145d4c894c5c928 phase=request status=200 duration_ms=63
+coach_request request_id=00b4ef0d9725aaeab6e6149b85e304ea phase=request status=200 duration_ms=80
+coach_request request_id=03a7713bcecb13fd14f39f267d69dcaa phase=request status=200 duration_ms=88
+coach_request request_id=76ee7dd12e386fb0ace57a86bfd7d01c phase=inference status=200 duration_ms=142
+coach_request request_id=3d54cfd3a383e2eaea78b93763a4bdbd phase=request status=200 duration_ms=9
+coach_request request_id=1a15a95620a3c295ab4c9fe8228aa5cc phase=request status=405 duration_ms=0
+--- FAIL: TestCoachDiagnosticsPrivacy (0.03s)
+    coach_diagnostics_test.go:44: synthetic diagnostics child failed: coach_request request_id=0143df014bafbb81c2de660b137cb039 phase=request status=400 duration_ms=0
+        coach_request request_id=6c4a11c131d96a4de54f9739ef4c0fec phase=sources status=409 duration_ms=1
+        --- FAIL: TestCoachDiagnosticsPrivacy (0.02s)
+            coach_diagnostics_test.go:110: diagnostic response mismatch: status=409 phase=sources
+        FAIL
+coach_request request_id=fdf0a4d2cdd526e8e43b1e3240a50073 phase=inference status=200 duration_ms=37
+coach_request request_id=5388118845839bdd1928976108500a33 phase=request status=200 duration_ms=0
+coach_request request_id=d73500a48e29174ad87b1315276a532a phase=storage status=409 duration_ms=1
+coach_request request_id=160ebf27f49b8c659bc3db8af2c8bba3 phase=inference status=200 duration_ms=36
+coach_request request_id=5b6f13c450553274bd7af127bd0fb2be phase=request status=200 duration_ms=1
+coach_request request_id=b9611674e90dcbe143aeae48eeccd575 phase=inference status=200 duration_ms=40
+coach_request request_id=ff5dfe98c1d21ff14f1a62a05e06697a phase=request status=200 duration_ms=1
+coach_request request_id=b07c9a919e0344345edaba9bae3b6a74 phase=request status=200 duration_ms=10
+coach_failure request_id=621e32ca48cf2b84bf8a265886123532 phase=model_response code=invalid_model_response
+coach_request request_id=621e32ca48cf2b84bf8a265886123532 phase=model_response status=200 duration_ms=37
+coach_request request_id=26528b0612ed2f25d73ca3b95a8a169b phase=inference status=200 duration_ms=40
+coach_request request_id=f239c69d3c79727f635d978844f10836 phase=inference status=200 duration_ms=38
+coach_request request_id=4c82331a65098fdd461fd0ee473f544a phase=inference status=200 duration_ms=37
+coach_request request_id=59e8411309e936e365d5a79cfd8de85c phase=inference status=200 duration_ms=34
+coach_request request_id=10345082d507df4cccc5917e75067b67 phase=inference status=200 duration_ms=42
+coach_request request_id=3cc5da633a8487a3c1e0979de11e7dd0 phase=request status=200 duration_ms=8
+coach_request request_id=b9a46fc842e60704374fcb3d159d5fb6 phase=inference status=200 duration_ms=50
+coach_request request_id=5b3fd26570135938e2457e5f634d7f8f phase=session status=401 duration_ms=40
+coach_request request_id=cd50eca98b0d3c958c7135bf91a507b9 phase=request status=200 duration_ms=9
+coach_request request_id=38c01639116c72bf6de5d4a15eda423b phase=storage status=409 duration_ms=30
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_failure request_id=15cbf9b2b88d55ff834d51d26ce5255e phase=inference code=inference_failed
+coach_request request_id=15cbf9b2b88d55ff834d51d26ce5255e phase=inference status=200 duration_ms=64
+coach_request request_id=2cca54b5184b001ab4dc6cdd8408d0b0 phase=request status=200 duration_ms=10
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_failure request_id=1adacdc1872fbcacc57b8b17fafd2235 phase=inference code=inference_failed
+coach_request request_id=1adacdc1872fbcacc57b8b17fafd2235 phase=inference status=200 duration_ms=77
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_failure request_id=53878ef8987bf76fc026af213128a314 phase=model_response code=invalid_model_response
+coach_request request_id=53878ef8987bf76fc026af213128a314 phase=model_response status=200 duration_ms=81
+coach_request request_id=9f0431d38c3ea3ca4e02001debdab798 phase=request status=200 duration_ms=10
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_failure request_id=b16713883f526eabb0fc6dfbf6c0d917 phase=inference code=inference_failed
+coach_request request_id=b16713883f526eabb0fc6dfbf6c0d917 phase=inference status=200 duration_ms=72
+coach_request request_id=96efb740c8c3affe4762149e1c59f960 phase=request status=200 duration_ms=10
+coach_request request_id=0696075cc19e839f4684ddffc01197e6 phase=request status=200 duration_ms=8
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_failure request_id=3e03197f4e4c28d96a427c2b63c5cb1a phase=inference code=inference_failed
+coach_request request_id=3e03197f4e4c28d96a427c2b63c5cb1a phase=session status=401 duration_ms=50
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_request request_id=76d572f72f1177dc86b25d2151bb9767 phase=inference status=200 duration_ms=78
+coach_request request_id=274956fec1cd75baaccdfd367a903bd0 phase=request status=200 duration_ms=10
+coach_request request_id=1a32d14bfe68cdeef111627d73b9187a phase=request status=200 duration_ms=10
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_request request_id=afe2f13b55346006bb9c808f855e1409 phase=request status=200 duration_ms=8
+coach_request request_id=52e364b11eaa9a8de85bb9e9b03e0e9e phase=inference status=200 duration_ms=91
+coach_request request_id=97b7f2b89bd8fb8befdebd6a869f9959 phase=request status=200 duration_ms=10
+coach_request request_id=ba5e3fb0edae32dc68c6be73be230213 phase=request status=200 duration_ms=9
+coach_failure request_id=69f3d8fb09b8f680a1086643047e8cd3 phase=inference code=inference_failed
+coach_request request_id=69f3d8fb09b8f680a1086643047e8cd3 phase=inference status=200 duration_ms=55
+coach_request request_id=5e31a580d10d1e02edb9e356a0a03d6d phase=request status=200 duration_ms=9
+coach_request request_id=5b67cb2560ce2d906d520e26a67b0a5b phase=request status=200 duration_ms=10
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_failure request_id=506978b734168cc913068ddcc819ec51 phase=inference code=inference_failed
+coach_request request_id=506978b734168cc913068ddcc819ec51 phase=inference status=200 duration_ms=83
+coach_request request_id=6015944bf7a690ea30e8a18591163e63 phase=request status=200 duration_ms=9
+coach_request request_id=77cda53d0ad781a410784446a264e661 phase=request status=200 duration_ms=10
+coach_request request_id=bd7efd759e522df49bdf9be16452e135 phase=inference status=200 duration_ms=94
+coach_repair reason="action practice requires an exercise, not clarification"
+coach_request request_id=f5323eff89231e68ac6fd443e493fa81 phase=inference status=200 duration_ms=103
+coach_request request_id=a903995053aa04a168f57d7cbfe36de8 phase=inference status=200 duration_ms=39
+coach_request request_id=c6bda0b198c7500bb2a38f18ae7db708 phase=storage status=200 duration_ms=0
+coach_request request_id=b56153311ccafe8bdbcafd36b65485fa phase=storage status=200 duration_ms=0
+coach_request request_id=a9ebddc32f0b0f14b25936b2b8746581 phase=catalog status=503 duration_ms=19
+coach_request request_id=3d1152b0d71fe4165dce1173a829edc7 phase=request status=200 duration_ms=1
+--- FAIL: TestCoachOwnerChat (0.07s)
+    coach_test.go:118: missing typed localized error {"actions":[{"action":"more","turn_id":""},{"action":"progress","turn_id":""}],"model":"gpt-6.1-terra","observations":[],"reset_at":null,"turns":[{"answer_reveals":0,"assisted":false,"at":"2026-12-06T16:43:25.580673Z","id":"turn-1","language":"","message_version":"turn-1:failed","seen_version":"","source_reveals":0,"state":"failed","text":"Practice"}]}
+        
+coach_request request_id=ea04ebd4a4f74b83724e9b233139de8c phase=request status=200 duration_ms=10
+coach_request request_id=417aa937d6e7ba3127cf4ed99dc10679 phase=storage status=409 duration_ms=0
+--- FAIL: TestCoachLegacyAttemptEvidenceAndRecovery (0.03s)
+    coach_validation_test.go:109: reveal: 409 {"code":"coach_conflict","error":"coach action conflicts; reload saved conversation"}
+coach_request request_id=7d90404de022c110ebd718ddff268f40 phase=inference status=200 duration_ms=45
+coach_request request_id=e4c40750e775a7f3856ac8432ef37ddf phase=inference status=200 duration_ms=46
+coach_request request_id=c127bc54a0b40ed2d4af475d7d056002 phase=request status=200 duration_ms=7
+coach_request request_id=eac97975e1f1394a207f10b74a08d877 phase=inference status=200 duration_ms=36
+coach_request request_id=8ed545370abf480266abf5877be92daa phase=inference status=200 duration_ms=34
+coach_request request_id=98731537a641cb24eab9aa8297372917 phase=request status=200 duration_ms=10
+coach_request request_id=70e0676bfaad608f66238d140075c5df phase=storage status=200 duration_ms=0
+coach_request request_id=b1d6528d0ef5e2a0f3586a1e7c3b0e6e phase=inference status=200 duration_ms=49
+coach_request request_id=53bd4dc8460c1c2ca752d57d08e511f5 phase=inference status=200 duration_ms=57
+coach_request request_id=5a9e6c863a61d616cd551a36427746b7 phase=inference status=200 duration_ms=49
+coach_request request_id=c54377b5d2a851ef2d5c138aeee6fc18 phase=request status=200 duration_ms=10
+coach_request request_id=2cc53867969cd63fd15f21a790dab047 phase=storage status=409 duration_ms=63
+coach_request request_id=1a621cffefa53699fcf6766f83decea6 phase=storage status=409 duration_ms=69
+coach_request request_id=33beccc2251ca8b713d879d196f1097e phase=storage status=409 duration_ms=65
+coach_request request_id=e307005476c2e955abac270d48b81f34 phase=storage status=409 duration_ms=62
+coach_request request_id=d9aa7c18274057f7e57b1246d3762dcb phase=inference status=200 duration_ms=55
+coach_request request_id=c84a1561b52aacb6e9e12f2bd40ef6f0 phase=inference status=200 duration_ms=57
+drain failed; no completion acknowledgment: uncertain worker outcome
+FAIL
+FAIL	diktat/server	160.832s
+FAIL

@@ -1,0 +1,8 @@
+$ uv run --with playwright python web/tests/coach_balanced_browser.py
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/web/tests/coach_balanced_browser.py", line 46, in <module>
+    assert not errors,errors
+           ^^^^^^^^^^
+AssertionError: ["Cannot read properties of undefined (reading 'kind')", "Cannot read properties of undefined (reading 'kind')"]
+
+EXIT_CODE=1

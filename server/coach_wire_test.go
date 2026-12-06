@@ -106,6 +106,27 @@ func TestCoachWireExport(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	save("camera-deleted")
+	seedBalancedSources(t, f)
+	sources, e := f.cfg.coachSources(f.owner)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, source := range sources {
+		if source.Family != "dictation" && source.Family != "vocabulary" {
+			continue
+		}
+		id := "balanced-" + source.Family
+		if e = f.cfg.coachStore(f.owner).transaction(true, func(d *coachData) error {
+			d.Turns = append(d.Turns, coachTurn{ID: id, State: "completed", Language: source.Language, Selected: &source, SelectionPolicy: coachSelectionPolicy, Result: &coachResult{Message: "Synthetic exercise.", Kind: "short_rephrase", Prompt: "Rephrase the statement.", Target: "grammar.case", SourceID: source.ID, Quote: source.Text, Answers: []string{"Synthetic alternative."}}})
+			return nil
+		}); e != nil {
+			t.Fatal(e)
+		}
+		if w := f.call(coachInput{Action: "reveal", RequestID: id + "-reveal", TurnID: id, Text: "source", Locale: "en"}); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		save(source.Family + "-source")
+	}
 	if f.calls.Load() != 3 {
 		t.Fatal("GET inferred")
 	}

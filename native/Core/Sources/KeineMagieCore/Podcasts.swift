@@ -574,6 +574,14 @@ public struct PodcastAPI: Sendable {
         do { return try JSONDecoder().decode(CoachSnapshot.self, from: response.data) }
         catch { throw CoachServiceError(status: response.status, message: "coach.error.response") }
     }
+    public func coachSource(turnID: String) async throws -> CoachSourceReference {
+        var value = try request()
+        var url = URLComponents(url: endpoint.url(path: "v1/learning/coach"), resolvingAgainstBaseURL: false)!
+        url.queryItems = [URLQueryItem(name: "source_turn_id", value: turnID)]
+        value.url = url.url
+        value.cachePolicy = .reloadIgnoringLocalCacheData
+        return try JSONDecoder().decode(CoachSourceReference.self, from: await send(value))
+    }
     public func library() async throws -> PodcastLibrary {
         try JSONDecoder().decode(PodcastLibrary.self, from: await send(request()))
     }

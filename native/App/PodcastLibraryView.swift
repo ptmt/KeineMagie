@@ -9,6 +9,7 @@ struct PodcastLibraryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var readerSessions = EpisodeReaderSessions()
     @State private var sourceFeed: PodcastFeedRoute?
+    @State private var coachSourceRoute: CoachSourceReference?
     @State private var url = ""
     @State private var source = "de"
     @State private var mode = "episode"
@@ -107,7 +108,23 @@ struct PodcastLibraryView: View {
         }
         .listStyle(.plain)
         .navigationDestination(item: $sourceFeed) { route in feedDetail(route.id) }
-        .onChange(of: model.session.generation) { _, _ in sourceFeed = nil }
+        .navigationDestination(item: $coachSourceRoute) { route in
+            if let job = jobs.first(where: { $0.id == (route.jobID ?? route.recordID) }) { jobDetail(job) }
+            else { Text("coach.sourceMissing") }
+        }
+        .task(id: model.coachSourceNavigationRevision) {
+            guard let route = model.coachSourceNavigation, ["podcast", "vocabulary"].contains(route.sourceFamily) else { return }
+            let generation = model.session.generation
+            await model.refreshPodcasts()
+            guard generation == model.session.generation else { return }
+            if let jobID = route.jobID ?? route.recordID {
+                let state = readerSessions.state(for: jobID, generation: generation)
+                state.section = route.sourceFamily == "vocabulary" ? "vocabulary" : "transcript"
+                state.selected = route.segmentID
+            }
+            coachSourceRoute = route
+        }
+        .onChange(of: model.session.generation) { _, _ in sourceFeed = nil; coachSourceRoute = nil }
         .overlay {
             if jobs.isEmpty && subscriptions.isEmpty && (model.podcasts.phase == .idle || model.podcasts.phase == .loading) {
                 ProgressView().accessibilityIdentifier("podcast.loading")

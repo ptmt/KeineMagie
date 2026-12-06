@@ -1,0 +1,6 @@
+coach_request request_id=f38415b1649760e5d1beef485bfe3ad4 phase=admission status=429 duration_ms=18
+--- FAIL: TestCoachBalancedDailyReceiptReservesSourceBeforeQuotaPreflight (0.08s)
+    coach_balanced_test.go:643: daily receipt did not atomically reserve source before preflight
+FAIL
+FAIL	diktat/server	0.365s
+FAIL

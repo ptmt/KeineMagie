@@ -1,0 +1,93 @@
+$ uv run --with playwright python web/tests/coach_balanced_browser.py
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/web/tests/coach_balanced_browser.py", line 32, in <module>
+    expect(link).to_be_visible(timeout=10000)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/sync_api/_generated.py", line 14844, in to_be_visible
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.to_be_visible(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+            timeout=to_milliseconds(timeout), visible=visible
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        )
+        ^
+    )
+    ^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 869, in to_be_visible
+    await self._expect_impl(
+    ...<5 lines>...
+    )
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+    ~~~~~~~~~~~~~~~~~~~~~^
+        AssertionError(
+        ^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        self._is_soft,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to be visible
+Actual value: None
+Error: element(s) not found 
+Call log:
+  - Expect "to_be_visible" locator("[data-coach-source=\"balanced-browser\"]") with timeout 10000ms
+  - waiting for locator("[data-coach-source=\"balanced-browser\"]")
+
+Aria snapshot:
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "Keine Magie home":
+    - /url: "#translator"
+    - text: keine magie
+  - navigation "Sections":
+    - link "Translator":
+      - /url: "#translator"
+    - link "Dictation":
+      - /url: "#dictation"
+    - link "Podcasts":
+      - /url: "#podcasts"
+    - link "Coach":
+      - /url: "#coach"
+  - text: Language
+  - combobox "Language":
+    - option "Deutsch"
+    - option "English" [selected]
+    - option "Русский"
+    - option "Español"
+    - option "Français"
+  - button "Profile"
+- main:
+  - region "Coach":
+    - heading "Coach" [level=1]
+    - 'button "2026-12-06: Known completions: 0 · Partial history"': S
+    - 'button "2026-12-07: Known completions: 0 · Partial history"': M
+    - 'button "2026-12-08: Known completions: 0 · Partial history"': T
+    - 'button "2026-12-09: Known completions: 0 · Partial history"': W
+    - 'button "2026-12-10: Known completions: 0 · Partial history"': T
+    - 'button "2026-12-11: Known completions: 0 · Partial history"': F
+    - 'button "2026-12-12: Known completions: 0 · Partial history"': S
+    - log:
+      - paragraph: Formuliere die Aussage anders.
+      - region "Case":
+        - paragraph: Formuliere die Aussage anders.
+        - text: Saved vocabulary context
+      - text: Hint
+      - paragraph: Ich muss das Paket abholen.
+      - paragraph: Synthetic example.
+    - status
+    - button "Skip"
+    - button "Spoken answer"
+    - button "Ask a question"
+    - button "Coach actions": +
+    - textbox "Your answer"
+    - button "Check" [disabled]: ↑
+
+EXIT_CODE=1

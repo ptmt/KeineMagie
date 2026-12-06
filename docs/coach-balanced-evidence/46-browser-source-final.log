@@ -1,0 +1,4 @@
+$ uv run --with playwright python web/tests/coach_balanced_browser.py
+PASS: four human source labels and actual original navigation; zero provider calls
+
+EXIT_CODE=0

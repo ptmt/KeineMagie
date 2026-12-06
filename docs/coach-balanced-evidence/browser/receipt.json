@@ -1,0 +1,28 @@
+{
+  "synthetic_only": true,
+  "real_go_handlers": true,
+  "provider_calls": 0,
+  "links": [
+    {
+      "family": "dictation",
+      "label": "Dictation reference",
+      "href": "/?dictation=reference#dictation"
+    },
+    {
+      "family": "vocabulary",
+      "label": "Saved vocabulary context",
+      "href": "/?section=vocabulary&segment=0#podcasts/job/glqmnPVgWhV_RFxfTa40II22uO8QDGTrjXlSJob0Klo"
+    },
+    {
+      "family": "translation",
+      "label": "Saved translation",
+      "href": "/?translation=original#translator"
+    },
+    {
+      "family": "podcast",
+      "label": "Starred podcast passage",
+      "href": "/?section=transcript&segment=0#podcasts/job/glqmnPVgWhV_RFxfTa40II22uO8QDGTrjXlSJob0Klo"
+    }
+  ],
+  "page_errors": []
+}

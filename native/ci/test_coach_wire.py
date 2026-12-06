@@ -25,6 +25,13 @@ with tempfile.TemporaryDirectory(prefix='coach-wire-', dir=os.environ.get('TMPDI
    if URL(fileURLWithPath:path).lastPathComponent == "camera-deleted.json" {
     precondition(snapshot.turns.first { $0.id == "camera-wire" }!.image == nil)
    }
+   for family in ["dictation", "vocabulary"] where URL(fileURLWithPath:path).lastPathComponent == family + "-source.json" {
+    let turn = snapshot.turns.first { $0.id == "balanced-" + family }!
+    precondition(turn.source?.sourceFamily == family && turn.source?.version?.isEmpty == false)
+    precondition(turn.source?.originID == turn.sourceID && turn.quote?.isEmpty == false && turn.source?.text == "")
+    precondition(turn.sourceReveals == 1 && turn.assisted)
+    if family == "vocabulary" { precondition(turn.source?.jobID?.isEmpty == false) }
+   }
    print("Decoded Go handler: \\(URL(fileURLWithPath:path).lastPathComponent), turns=\\(snapshot.turns.count), observations=\\(snapshot.observations.count)")
   }
  }
@@ -32,5 +39,5 @@ with tempfile.TemporaryDirectory(prefix='coach-wire-', dir=os.environ.get('TMPDI
 ''')
     subprocess.run(['swiftc', '-parse-as-library', str(ROOT/'native/Core/Sources/KeineMagieCore/Coach.swift'), str(folder/'main.swift'), '-o', str(folder/'decode')], check=True)
     paths = sorted(folder.glob('*.json'))
-    assert len(paths) == 12
+    assert len(paths) == 14
     subprocess.run([str(folder/'decode'), *map(str, paths)], check=True)

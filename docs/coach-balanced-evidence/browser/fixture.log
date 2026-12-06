@@ -1,0 +1,20 @@
+=== RUN   TestCoachBalancedBrowserFixture
+coach_request request_id=4800e4ad731e0e9f561b055f5a891543 phase=storage status=200 duration_ms=0
+coach_request request_id=26b022dd7ec288554142c08f2d467946 phase=request status=200 duration_ms=18
+coach_request request_id=1cdc3a7ad1192d698d6e60e8ff8aeac6 phase=request status=200 duration_ms=12
+coach_request request_id=5f073360b50ce5380fef72e38ce1e29a phase=request status=200 duration_ms=11
+coach_request request_id=309b6df89fdc106a94fffdf26692cdc6 phase=storage status=200 duration_ms=0
+coach_request request_id=1bd8662d6d37d775aa1daae99dd24bd4 phase=request status=200 duration_ms=14
+coach_request request_id=52f9ba9354a9887a0e747a5c21170c14 phase=request status=200 duration_ms=8
+coach_request request_id=8d56936b506b8ab06dca5617931a6021 phase=request status=200 duration_ms=11
+coach_request request_id=ae3cc998e93537e7a8dc0f5b55e48621 phase=storage status=200 duration_ms=0
+coach_request request_id=c7677bf9a7eb8da1f61e6ebe6a35152e phase=request status=200 duration_ms=12
+coach_request request_id=83170f67e395e0e2248917d7cdeab01e phase=request status=200 duration_ms=13
+coach_request request_id=47442f318a5f3e379adb2ba692e9f540 phase=request status=200 duration_ms=9
+coach_request request_id=5c1bbe278123c23df9ea1732ee0c6537 phase=storage status=200 duration_ms=0
+coach_request request_id=378172c3376719d4857f6526832e341b phase=request status=200 duration_ms=8
+coach_request request_id=e1f820f682b035f11c937fe97deb3907 phase=request status=200 duration_ms=14
+coach_request request_id=5de8100e1844430858dafd86c16cf9ec phase=request status=200 duration_ms=25
+--- PASS: TestCoachBalancedBrowserFixture (5.06s)
+PASS
+ok  	diktat/server	5.189s

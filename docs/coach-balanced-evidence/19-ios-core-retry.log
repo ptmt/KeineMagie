@@ -1,0 +1,75 @@
+native/Core/Sources/KeineMagieCore/APIClient.swift:7:113: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+  5 |     private let token: String
+  6 |     private let transport: AuthClient.Transport
+  7 |     public init(endpoint: ServerEndpoint, token: String, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                 `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+  8 |         self.endpoint = endpoint
+  9 |         self.token = token
+
+native/Core/Sources/KeineMagieCore/AuthClient.swift:34:87: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+32 |     private let endpoint: ServerEndpoint
+33 |     private let transport: Transport
+34 |     public init(endpoint: ServerEndpoint, transport: @escaping Transport = AuthClient.network) {
+   |                                                                                       `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+35 |         self.endpoint = endpoint
+36 |         self.transport = transport
+
+native/Core/Sources/KeineMagieCore/Podcasts.swift:287:113: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+285 |     private let token: String
+286 |     private let transport: AuthClient.Transport
+287 |     public init(endpoint: ServerEndpoint, token: String, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                 `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+288 |         self.endpoint = endpoint; self.token = token; self.transport = transport
+289 |     }
+
+native/Core/Sources/KeineMagieCore/SessionController.swift:44:221: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 42 |     public private(set) var translationOwnerValidated = false
+ 43 |     public var canWrite: Bool { phase == .signedIn && verifiedOnline && !isOffline && !checking }
+ 44 |     public convenience init(serverURL: String, allowLocalHTTP: Bool = false, readToken: @escaping () throws -> String, saveToken: @escaping (String) throws -> Void, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                                                                                                                             `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 45 |         self.init(serverURL: serverURL, allowLocalHTTP: allowLocalHTTP, readToken: readToken, saveToken: saveToken, readIdentity: { nil }, saveIdentity: { _ in }, transport: transport)
+ 46 |     }
+
+native/Core/Sources/KeineMagieCore/SessionController.swift:47:331: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 45 |         self.init(serverURL: serverURL, allowLocalHTTP: allowLocalHTTP, readToken: readToken, saveToken: saveToken, readIdentity: { nil }, saveIdentity: { _ in }, transport: transport)
+ 46 |     }
+ 47 |     public init(serverURL: String, allowLocalHTTP: Bool = false, readToken: @escaping () throws -> String, saveToken: @escaping (String) throws -> Void, readIdentity: @escaping () throws -> SavedNativeIdentity?, saveIdentity: @escaping (SavedNativeIdentity?) throws -> Void, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                                                                                                                                                                                                                                           `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 48 |         self.serverURL = serverURL; self.allowLocalHTTP = allowLocalHTTP
+ 49 |         self.readToken = readToken; self.saveToken = saveToken; self.transport = transport
+native/Core/Sources/KeineMagieCore/APIClient.swift:7:113: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+  5 |     private let token: String
+  6 |     private let transport: AuthClient.Transport
+  7 |     public init(endpoint: ServerEndpoint, token: String, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                 `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+  8 |         self.endpoint = endpoint
+  9 |         self.token = token
+native/Core/Sources/KeineMagieCore/AuthClient.swift:34:87: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+32 |     private let endpoint: ServerEndpoint
+33 |     private let transport: Transport
+34 |     public init(endpoint: ServerEndpoint, transport: @escaping Transport = AuthClient.network) {
+   |                                                                                       `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+35 |         self.endpoint = endpoint
+36 |         self.transport = transport
+native/Core/Sources/KeineMagieCore/Podcasts.swift:287:113: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+285 |     private let token: String
+286 |     private let transport: AuthClient.Transport
+287 |     public init(endpoint: ServerEndpoint, token: String, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                 `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+288 |         self.endpoint = endpoint; self.token = token; self.transport = transport
+289 |     }
+native/Core/Sources/KeineMagieCore/SessionController.swift:44:221: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 42 |     public private(set) var translationOwnerValidated = false
+ 43 |     public var canWrite: Bool { phase == .signedIn && verifiedOnline && !isOffline && !checking }
+ 44 |     public convenience init(serverURL: String, allowLocalHTTP: Bool = false, readToken: @escaping () throws -> String, saveToken: @escaping (String) throws -> Void, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                                                                                                                             `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 45 |         self.init(serverURL: serverURL, allowLocalHTTP: allowLocalHTTP, readToken: readToken, saveToken: saveToken, readIdentity: { nil }, saveIdentity: { _ in }, transport: transport)
+ 46 |     }
+
+native/Core/Sources/KeineMagieCore/SessionController.swift:47:331: warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 45 |         self.init(serverURL: serverURL, allowLocalHTTP: allowLocalHTTP, readToken: readToken, saveToken: saveToken, readIdentity: { nil }, saveIdentity: { _ in }, transport: transport)
+ 46 |     }
+ 47 |     public init(serverURL: String, allowLocalHTTP: Bool = false, readToken: @escaping () throws -> String, saveToken: @escaping (String) throws -> Void, readIdentity: @escaping () throws -> SavedNativeIdentity?, saveIdentity: @escaping (SavedNativeIdentity?) throws -> Void, transport: @escaping AuthClient.Transport = AuthClient.network) {
+    |                                                                                                                                                                                                                                                                                                                                           `- warning: converting non-Sendable function value to '@Sendable (URLRequest) async throws -> AuthResponse' may introduce data races
+ 48 |         self.serverURL = serverURL; self.allowLocalHTTP = allowLocalHTTP
+ 49 |         self.readToken = readToken; self.saveToken = saveToken; self.transport = transport

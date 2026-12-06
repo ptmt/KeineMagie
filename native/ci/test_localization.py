@@ -24,6 +24,21 @@ class LoginSurfaceTests(unittest.TestCase):
         self.assertIn('session.message', gate)
 
 class LocalizationTests(unittest.TestCase):
+    def test_coach_source_families_resolve_in_the_rendered_table(self):
+        source = (NATIVE / 'App/CoachView.swift').read_text()
+        render = next(line for line in source.splitlines() if 'Text(LocalizedStringKey(source.labelKey)' in line)
+        named = re.search(r'tableName:\s*"([^"\n]+)"', render)
+        table = named.group(1) if named else 'Localizable'
+        strings = json.loads((NATIVE / 'App' / (table + '.xcstrings')).read_text())['strings']
+        for family in ['podcast', 'translation', 'dictation', 'vocabulary']:
+            key = 'coach.source.' + family
+            self.assertTrue(key in strings, ('source label resolves against wrong table', table, key))
+            self.assertEqual(set(strings[key]['localizations']), LOCALES)
+            for locale in LOCALES:
+                value = strings[key]['localizations'][locale]['stringUnit']['value']
+                self.assertTrue(value.strip())
+                self.assertNotEqual(value, key)
+
     def test_app_catalog_covers_every_ui_literal_and_five_locales(self):
         catalog = json.loads((NATIVE / 'App/Localizable.xcstrings').read_text())
         self.assertEqual(catalog['sourceLanguage'], 'de')

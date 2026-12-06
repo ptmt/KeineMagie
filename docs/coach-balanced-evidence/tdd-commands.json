@@ -1,0 +1,107 @@
+[
+  {
+    "log": "01-red.log",
+    "cwd": "server",
+    "command": "go test -run '^TestCoachBalancedPracticeDoesNotSuppressFamilies$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "02-red.log",
+    "cwd": "server",
+    "command": "go test -run '^TestCoachBalancedDictationReferenceAndLongTranslation$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "03-red.log",
+    "cwd": "server",
+    "command": "go test -run '^TestCoachBalancedRotationBoundedGaps$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "04-red.log",
+    "cwd": "server",
+    "command": "go test -run '^TestCoachBalancedTranslationChangeFencesPublication$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "05-red.log",
+    "cwd": "server",
+    "command": "go test -run '^TestCoachBalancedDeletionBeforeRepairDoesNotSpendAgain$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "07-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedDeletedSourceCannotBeDisclosed$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "09-red.log",
+    "cwd": "repository",
+    "command": "node --test web/tests/coach-balanced.test.mjs",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "10-red-retry.log",
+    "cwd": "repository",
+    "command": "CLANG_MODULE_CACHE_PATH=/tmp/km-balanced-clang SWIFTPM_MODULECACHE_OVERRIDE=/tmp/km-balanced-modules swift test --disable-sandbox --package-path native/Core --scratch-path /tmp/km-balanced-swift --filter CoachSourceTests",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "13-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedChangedVersionDoesNotInheritWeakTarget$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "18-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedDailyReceiptReservesSourceBeforeQuotaPreflight$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "41-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedWeakChunkCannotStarveSibling$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "42-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedOverdueChunksCannotStarveUnseenChunkOrRecord$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "43-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedSentenceDoesNotMistakeAbbreviationForCompletion$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "48-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedPublicationRespectsOwnerBeforeReferenceLocks$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  },
+  {
+    "log": "58-red.log",
+    "cwd": "server",
+    "command": "GOCACHE=/tmp/km-balanced-go-cache go test -run '^TestCoachBalancedFuturePassageSchemaFailsClosed$' -count=1 .",
+    "test_result": "FAIL",
+    "receipt_kind": "executed development command; combined output in named file; no inferred shell exit code"
+  }
+]

@@ -115,11 +115,6 @@ func TestCoachDiagnosticsPrivacy(t *testing.T) {
 		return `{"request_id":"` + id + `","action":"message","text":"PRIVATE_SENTINEL learner","locale":"en"}`
 	}
 	call(`{"PRIVATE_SENTINEL":"malformed request"}`, "request", 400)
-	call(body("auth"), "provider_auth", 503)
-	if err = cfg.provider.save(s.UserID, providerCredential{AccessToken: "PRIVATE_SENTINEL provider credential", Expires: time.Now().Add(time.Hour)}); err != nil {
-		t.Fatal(err)
-	}
-	call(body("catalog"), "catalog", 503)
 	history, err := openHistory(filepath.Join(dir, "users", sessionHash(s.UserID)+".json"))
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +122,11 @@ func TestCoachDiagnosticsPrivacy(t *testing.T) {
 	if err = history.append(translationRecord{ID: "PRIVATE_SENTINEL_source", CreatedAt: time.Now(), translationInput: translationInput{Text: "PRIVATE_SENTINEL original", SourceLanguage: "en", TargetLanguage: "de"}, translationResult: translationResult{Translation: "PRIVATE_SENTINEL quote"}}); err != nil {
 		t.Fatal(err)
 	}
+	call(body("auth"), "provider_auth", 503)
+	if err = cfg.provider.save(s.UserID, providerCredential{AccessToken: "PRIVATE_SENTINEL provider credential", Expires: time.Now().Add(time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	call(body("catalog"), "catalog", 503)
 	mode = "inference"
 	call(body("inference"), "inference", 200)
 	mode = "invalid"

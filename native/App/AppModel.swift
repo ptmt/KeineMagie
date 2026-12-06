@@ -260,7 +260,7 @@ final class AppModel {
         guard coachOwnerScope != scope else { return }
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
-        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil
+        coachSourceNavigation = nil; coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil
         coachAnswerDrafts = [:]; coachSpokenPreviews = [:]
         try? SpokenRecordingStore.sweepAbandonedCaptures(in: .temporaryDirectory)
         try? spokenRecordings.sweep()
@@ -337,6 +337,30 @@ final class AppModel {
         } catch {
             guard !Task.isCancelled, generation == session.generation, epoch == coachEpoch, owner == session.user?.id else { return }
             _ = learningFailure(error) // Revoked sessions must fail closed even on quiet receipts.
+        }
+    }
+    var coachSourceNavigation: CoachSourceReference?
+    private(set) var coachSourceNavigationRevision = 0
+    func openCoachOriginal(_ turn: CoachTurn) async {
+        guard session.canWrite, !coachBusy, let client = try? podcastAPI() else { return }
+        let generation = session.generation
+        let owner = session.user?.id
+        do {
+            let exact = try await client.coachSource(turnID: turn.id)
+            guard generation == session.generation, owner == session.user?.id, session.canWrite else { return }
+            // Route metadata keeps native navigation on the validated original.
+            let route = exact
+            if route.sourceFamily == "translation", let id = route.recordID {
+                let records = try await api(translation: true).history()
+                guard generation == session.generation, owner == session.user?.id,
+                      let record = records.first(where: { $0.id == id }) else { throw APIError.invalidResponse }
+                openTranslationDiscussion(record)
+            }
+            coachSourceNavigation = route
+            coachSourceNavigationRevision += 1
+        } catch {
+            guard generation == session.generation, owner == session.user?.id else { return }
+            if !learningFailure(error) { coachError = AppL10n.text("coach.sourceMissing") }
         }
     }
     func sendCoach(_ action: String, text: String = "", turnID: String = "", preserveDraft: Bool = false) {
@@ -1392,7 +1416,7 @@ final class AppModel {
         dictationChecking.removeAll();dictationDrafts.reset(); dictationHydratedGeneration = nil
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
-        coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil; coachOwnerScope = nil
+        coachSourceNavigation = nil; coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil; coachOwnerScope = nil
         if let lease = cacheLease {
             lease.invalidate()
             Task { try? await contentCache.remove(session: lease) }

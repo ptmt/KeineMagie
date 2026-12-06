@@ -1,0 +1,9 @@
+=== RUN   TestCoachWebParityFixture
+coach_request request_id=0b827ffe555031dc4687f929b9875916 phase=storage status=200 duration_ms=0
+coach_request request_id=5aa5b1784eedcb58f4bffb90fed5db30 phase=inference status=200 duration_ms=47
+coach_request request_id=783a803b518a001caf0643c10f484227 phase=request status=200 duration_ms=7
+coach_request request_id=18c3bf949f47eb36ffd5f882067bf3b0 phase=inference status=200 duration_ms=38
+coach_request request_id=eaacbd08132378f5649e5739e13c00eb phase=request status=200 duration_ms=6
+--- PASS: TestCoachWebParityFixture (1.45s)
+PASS
+ok  	diktat/server	1.683s

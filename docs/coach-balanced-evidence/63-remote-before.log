@@ -1,0 +1,3 @@
+$ git ls-remote --heads origin refs/heads/feat/coach-balanced-sources-20261206
+
+EXIT_CODE=0

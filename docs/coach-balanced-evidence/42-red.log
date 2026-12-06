@@ -1,0 +1,5 @@
+--- FAIL: TestCoachBalancedOverdueChunksCannotStarveUnseenChunkOrRecord (0.00s)
+    coach_balanced_test.go:721: overdue chunks starved unseen source false false
+FAIL
+FAIL	diktat/server	0.238s
+FAIL

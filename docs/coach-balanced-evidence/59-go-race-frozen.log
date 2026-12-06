@@ -1,0 +1,4 @@
+$ go -C server test -race ./...
+ok  	diktat/server	408.288s
+
+EXIT_CODE=0

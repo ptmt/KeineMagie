@@ -1,0 +1,4 @@
+# diktat/server [diktat/server.test]
+./coach_balanced_test.go:493:14: cannot use []podcastJob{} (value of type []podcastJob) as []podcastStoredJob value in assignment
+FAIL	diktat/server [build failed]
+FAIL

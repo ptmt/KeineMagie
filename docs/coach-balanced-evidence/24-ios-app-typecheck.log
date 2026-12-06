@@ -1,0 +1,7 @@
+native/App/AppModel.swift:363:26: error: cannot assign value of type 'Bool' to type 'String'
+ 361 |         } catch {
+ 362 |             guard generation == session.generation, owner == session.user?.id else { return }
+ 363 |             coachError = learningFailure(error)
+     |                          `- error: cannot assign value of type 'Bool' to type 'String'
+ 364 |         }
+ 365 |     }

@@ -1,0 +1,172 @@
+$ uv run --with playwright python web/tests/coach_balanced_browser.py
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/web/tests/coach_balanced_browser.py", line 40, in <module>
+    expect(page.locator('#translator')).to_contain_text('Ich warte auf den Bus.',timeout=15000)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/sync_api/_generated.py", line 14994, in to_contain_text
+    self._sync(
+    ~~~~~~~~~~^
+        self._impl_obj.to_contain_text(
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<4 lines>...
+        )
+        ^
+    )
+    ^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/_sync_base.py", line 124, in _sync
+    return task.result()
+           ~~~~~~~~~~~^^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 306, in to_contain_text
+    await self._expect_impl(
+    ...<9 lines>...
+    )
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/assertions.py", line 122, in _expect_impl
+    _record_soft_or_raise(
+    ~~~~~~~~~~~~~~~~~~~~~^
+        AssertionError(
+        ^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        self._is_soft,
+        ^^^^^^^^^^^^^^
+    )
+    ^
+  File "/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/lib/python3.14/site-packages/playwright/_impl/_assertions.py", line 50, in _record_soft_or_raise
+    raise error
+AssertionError: Locator expected to contain text 'Ich warte auf den Bus.'
+Actual value: 
+      
+        
+          de → ruru → dede → de
+          ⇄
+        
+
+        
+          
+            Your textClear
+            
+            
+              StyleDefaultFriendlyFormal
+              +Edit
+            
+            Styles not synced yet. Retry.Keep bothUse server version
+            0 / 8,000⌘ / Ctrl + Enter
+          
+          
+            
+            Translation✎DoneCopy
+            
+            
+            
+            Clarify selectionWhat would you like to change?SendCancelClarify translation
+          
+        
+        
+          Open saved result
+          CancelTranslate
+        
+      
+      HistoryRefreshCould not load history. Try again.
+     
+Call log:
+  - Expect "to_contain_text" locator("#translator") with timeout 15000ms
+  - waiting for locator("#translator")
+    - locator resolved to <section tabindex="-1" data-routed="" id="translator" aria-label="Translator" data-i18n-aria-label="Übersetzer">…</section>
+    - unexpected value "
+      
+        
+          de → ruru → dede → de
+          ⇄
+        
+
+        
+          
+            Your textClear
+            
+            
+              StyleDefaultFriendlyFormal
+              +Edit
+            
+            Styles not synced yet. Retry.Keep bothUse server version
+            0 / 8,000⌘ / Ctrl + Enter
+          
+          
+            
+            Translation✎DoneCopy
+            
+            
+            
+            Clarify selectionWhat would you like to change?SendCancelClarify translation
+          
+        
+        
+          Open saved result
+          CancelTranslate
+        
+      
+      HistoryRefresh
+    "
+    33 × locator resolved to <section tabindex="-1" data-routed="" id="translator" aria-label="Translator" data-i18n-aria-label="Übersetzer">…</section>
+       - unexpected value "
+      
+        
+          de → ruru → dede → de
+          ⇄
+        
+
+        
+          
+            Your textClear
+            
+            
+              StyleDefaultFriendlyFormal
+              +Edit
+            
+            Styles not synced yet. Retry.Keep bothUse server version
+            0 / 8,000⌘ / Ctrl + Enter
+          
+          
+            
+            Translation✎DoneCopy
+            
+            
+            
+            Clarify selectionWhat would you like to change?SendCancelClarify translation
+          
+        
+        
+          Open saved result
+          CancelTranslate
+        
+      
+      HistoryRefreshCould not load history. Try again.
+    "
+
+Aria snapshot:
+- region "Translator":
+  - combobox "Translation direction":
+    - option "German to Russian": de → ru
+    - option "Russian to German" [selected]: ru → de
+    - option "Improve German": de → de
+  - button "Swap languages": ⇄
+  - text: Your text
+  - button "Clear" [disabled]
+  - textbox "Your text":
+    - /placeholder: Enter text …
+  - text: Style
+  - group "Translation style":
+    - button "Default" [pressed]
+    - button "Friendly"
+    - button "Formal"
+  - button "Add custom style": +
+  - text: 0 / 8,000 Translation
+  - button "Edit translation" [disabled]: ✎
+  - button "Copy" [disabled]
+  - region "Translation"
+  - button "Translate" [disabled]
+  - region "History":
+    - heading "History" [level=2]
+    - button "Refresh"
+    - list
+    - status: Could not load history. Try again.
+
+EXIT_CODE=1

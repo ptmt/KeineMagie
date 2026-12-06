@@ -1,0 +1,54 @@
+{
+  "devices" : {
+    "com.apple.CoreSimulator.SimRuntime.watchOS-27-2" : [
+      {
+        "dataPath" : "\/Users\/tinyserve\/Library\/Developer\/CoreSimulator\/Devices\/E1709A2E-D917-42C4-B196-40A766CB12FA\/data",
+        "dataPathSize" : 4096,
+        "logPath" : "\/Users\/tinyserve\/Library\/Logs\/CoreSimulator\/E1709A2E-D917-42C4-B196-40A766CB12FA",
+        "udid" : "E1709A2E-D917-42C4-B196-40A766CB12FA",
+        "lastUsedAt" : "2026-11-15T15:30:56Z",
+        "isAvailable" : true,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.Apple-Watch-Series-11-46mm",
+        "state" : "Shutdown",
+        "name" : "AnyProgress App Store EN Watch"
+      }
+    ],
+    "com.apple.CoreSimulator.SimRuntime.iOS-27-2" : [
+      {
+        "dataPath" : "\/Users\/tinyserve\/Library\/Developer\/CoreSimulator\/Devices\/955C6AC9-D588-4D20-A994-E8D30DE8707F\/data",
+        "dataPathSize" : 18337792,
+        "logPath" : "\/Users\/tinyserve\/Library\/Logs\/CoreSimulator\/955C6AC9-D588-4D20-A994-E8D30DE8707F",
+        "udid" : "955C6AC9-D588-4D20-A994-E8D30DE8707F",
+        "lastUsedAt" : "2026-11-15T15:30:26Z",
+        "isAvailable" : true,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
+        "state" : "Shutdown",
+        "name" : "AnyProgress App Store EN iPhone"
+      },
+      {
+        "dataPath" : "\/Users\/tinyserve\/Library\/Developer\/CoreSimulator\/Devices\/93E1113F-6736-4CCB-827D-0E2F1C3876EA\/data",
+        "dataPathSize" : 23109439488,
+        "logPath" : "\/Users\/tinyserve\/Library\/Logs\/CoreSimulator\/93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+        "udid" : "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+        "lastUsedAt" : "2026-12-06T10:53:22Z",
+        "isAvailable" : true,
+        "logPathSize" : 1105920,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-17",
+        "state" : "Shutdown",
+        "name" : "KeineMagie Dictation final isolated"
+      },
+      {
+        "dataPath" : "\/Users\/tinyserve\/Library\/Developer\/CoreSimulator\/Devices\/56A70197-59DE-4410-9E76-25272244E9C8\/data",
+        "dataPathSize" : 10157150208,
+        "logPath" : "\/Users\/tinyserve\/Library\/Logs\/CoreSimulator\/56A70197-59DE-4410-9E76-25272244E9C8",
+        "udid" : "56A70197-59DE-4410-9E76-25272244E9C8",
+        "lastUsedAt" : "2026-12-06T10:53:24Z",
+        "isAvailable" : true,
+        "logPathSize" : 983040,
+        "deviceTypeIdentifier" : "com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation",
+        "state" : "Shutdown",
+        "name" : "KeineMagie profiles integrated isolated"
+      }
+    ]
+  }
+}

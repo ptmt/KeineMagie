@@ -1,0 +1,4 @@
+# diktat/server [diktat/server.test]
+./coach_balanced_test.go:769:24: f.cfg.coachWriteSource undefined (type *serverConfig has no field or method coachWriteSource)
+FAIL	diktat/server [build failed]
+FAIL

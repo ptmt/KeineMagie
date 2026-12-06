@@ -45,6 +45,17 @@ struct MainTabsView: View {
         .task(id: "media-\(playback.record?.id ?? "")-\(playback.record?.mode ?? "")-\(playback.record?.ready ?? [])") {
             await playback.loadTiming()
         }
+        .onChange(of: model.coachSourceNavigationRevision) { _, _ in
+            guard let route = model.coachSourceNavigation else { return }
+            switch route.sourceFamily {
+            case "translation": selected = "translator"
+            case "dictation":
+                selected = "dictation"
+                if let id = route.recordID { dictationPath = [id] }
+            case "podcast", "vocabulary": selected = "podcasts"
+            default: break
+            }
+        }
         .onChange(of: playback.record?.id) { old, next in if old != nil && next == nil { playback.reset() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { playback.interrupt() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in playback.interrupt() }

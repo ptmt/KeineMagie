@@ -1,0 +1,8 @@
+coach_repair reason=""
+coach_failure request_id=f688d787c2378f24b440a00a1ad23e28 phase=model_response code=invalid_model_response
+coach_request request_id=f688d787c2378f24b440a00a1ad23e28 phase=model_response status=200 duration_ms=76
+--- FAIL: TestCoachBalancedDeletionBeforeRepairDoesNotSpendAgain (0.14s)
+    coach_balanced_test.go:112: deleted source caused 2 paid calls, want 1
+FAIL
+FAIL	diktat/server	0.411s
+FAIL

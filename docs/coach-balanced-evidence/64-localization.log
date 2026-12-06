@@ -1,0 +1,13 @@
+test_app_catalog_covers_every_ui_literal_and_five_locales (test_localization.LocalizationTests.test_app_catalog_covers_every_ui_literal_and_five_locales) ... ok
+test_bundle_language_negotiation_metadata (test_localization.LocalizationTests.test_bundle_language_negotiation_metadata) ... ok
+test_camera_table_and_permission_have_five_translations (test_localization.LocalizationTests.test_camera_table_and_permission_have_five_translations) ... ok
+test_core_resources_complete_and_placeholder_safe (test_localization.LocalizationTests.test_core_resources_complete_and_placeholder_safe) ... ok
+test_optional_share_extension_has_five_locale_resources (test_localization.LocalizationTests.test_optional_share_extension_has_five_locale_resources) ... ok
+test_podcast_dynamic_labels_and_errors_are_localized (test_localization.LocalizationTests.test_podcast_dynamic_labels_and_errors_are_localized) ... ok
+test_podcast_source_and_manual_feed_labels_have_five_translations (test_localization.LocalizationTests.test_podcast_source_and_manual_feed_labels_have_five_translations) ... ok
+test_four_capability_rows_and_native_bottom_auth (test_localization.LoginSurfaceTests.test_four_capability_rows_and_native_bottom_auth) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.036s
+
+OK

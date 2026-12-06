@@ -114,9 +114,10 @@ func TestCoachOwnerChat(t *testing.T) {
 	if w := call("POST", body, browser, true); w.Code != 503 || calls != 0 {
 		t.Fatalf("exact owner catalog gate: %d calls=%d %s", w.Code, calls, w.Body.String())
 	}
-	if w := call("POST", body, browser, true); !strings.Contains(w.Body.String(), `"code":"coach_model_unavailable"`) {
-		t.Fatal("missing typed localized error", w.Body.String())
+	if w := call("POST", body, browser, true); w.Code != 200 || calls != 0 || !strings.Contains(w.Body.String(), `"state":"failed"`) {
+		t.Fatal("preflight receipt replay changed or retried", w.Body.String())
 	}
+	body = strings.ReplaceAll(body, "turn-1", "turn-2")
 	offered = true
 	w := call("POST", body, browser, true)
 	if w.Code != 200 {
@@ -128,7 +129,7 @@ func TestCoachOwnerChat(t *testing.T) {
 	if w = call("POST", body, browser, true); w.Code != 200 || calls != 1 {
 		t.Fatalf("duplicate inference %d calls=%d", w.Code, calls)
 	}
-	answer := `{"request_id":"answer-1","action":"answer","turn_id":"turn-1","text":"auf","locale":"en"}`
+	answer := `{"request_id":"answer-1","action":"answer","turn_id":"turn-2","text":"auf","locale":"en"}`
 	w = call("POST", answer, browser, true)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"outcome":"correct"`) {
 		t.Fatalf("answer %d %s", w.Code, w.Body.String())

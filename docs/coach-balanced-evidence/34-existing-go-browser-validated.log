@@ -1,0 +1,4 @@
+$ uv run --with playwright python web/tests/coach_go_browser.py
+PASS real Go → browser: new clue, exact typed answer, assessment, real retained activity 1 translator + 1 coach, podcasts retained with zero completions; 2 synthetic calls
+
+EXIT_CODE=0

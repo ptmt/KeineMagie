@@ -455,6 +455,13 @@ private struct CoachTurnView: View {
                         Text(clue).font(.footnote).italic().foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
                             .accessibilityIdentifier("coach-clue-" + turn.id)
                     }
+                    if let source = turn.sourceReference {
+                        Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources").font(.caption).foregroundStyle(CoachPalette.secondary)
+                        if (turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked) {
+                            Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
+                                .disabled(!writable).accessibilityIdentifier("coach-source-" + turn.id)
+                        }
+                    }
                     if masked {
                         Button("coach.showAnswer") { model.sendCoach("reveal", text: "answer", turnID: turn.id) }.disabled(!writable)
                     }

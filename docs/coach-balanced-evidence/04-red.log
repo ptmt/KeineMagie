@@ -1,0 +1,5 @@
+--- FAIL: TestCoachBalancedTranslationChangeFencesPublication (0.05s)
+    coach_balanced_test.go:77: changed translation published stale generation
+FAIL
+FAIL	diktat/server	0.326s
+FAIL

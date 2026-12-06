@@ -1,0 +1,8 @@
+$ uv run --with playwright python web/tests/coach_balanced_browser.py
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/web/tests/coach_balanced_browser.py", line 15, in <module>
+    if process.poll() is not None:raise RuntimeError('fixture exited; inspect fixture.log')
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: fixture exited; inspect fixture.log
+
+EXIT_CODE=1

@@ -1,0 +1,5 @@
+--- FAIL: TestCoachBalancedFuturePassageSchemaFailsClosed (0.09s)
+    coach_balanced_test.go:806: future passage schema interpreted during selection
+FAIL
+FAIL	diktat/server	0.326s
+FAIL

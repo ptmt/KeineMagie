@@ -1,0 +1,6 @@
+{
+  "synthetic_provider": true,
+  "real_go_handlers": true,
+  "provider_calls": 2,
+  "errors": []
+}

@@ -1,0 +1,5 @@
+--- FAIL: TestCoachBalancedChangedVersionDoesNotInheritWeakTarget (0.00s)
+    coach_balanced_test.go:157: changed source inherited unsupported target [grammar.case]
+FAIL
+FAIL	diktat/server	0.280s
+FAIL

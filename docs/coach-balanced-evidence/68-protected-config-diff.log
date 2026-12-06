@@ -1,0 +1,3 @@
+$ git diff -- native/project.yml .github/workflows
+
+EXIT_CODE=0

@@ -1,0 +1,5 @@
+--- FAIL: TestCoachBalancedSentenceDoesNotMistakeAbbreviationForCompletion (0.00s)
+    coach_balanced_test.go:727: unfinished abbreviation fragment treated as complete sentence
+FAIL
+FAIL	diktat/server	0.233s
+FAIL

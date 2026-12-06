@@ -1,0 +1,4 @@
+$ uv run --with playwright python web/tests/coach_actions_browser.py
+PASS duplicate CTA, contextual feedback actions, one rapid-tap progress POST, draft retained, mobile dark reduced motion, 44px controls. Evidence: /tmp/km-balanced-browser-existing/coach-contextual-evidence
+
+EXIT_CODE=0

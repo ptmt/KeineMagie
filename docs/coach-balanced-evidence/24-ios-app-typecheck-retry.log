@@ -1,0 +1,7 @@
+native/App/DictationView.swift:476:70: warning: converting non-Sendable function value to '@MainActor @Sendable () -> Bool' may introduce data races
+474 |                     model.session.rejectUnauthorized(); model.resetSessionContent(); clear()
+475 |                 } else if case APIError.http(409) = error {
+476 |                     await resolveConflict(id: id, api: api, current: current)
+    |                                                                      `- warning: converting non-Sendable function value to '@MainActor @Sendable () -> Bool' may introduce data races
+477 |                 } else {
+478 |                     // Retain the exact row and durable draft until acknowledgement.

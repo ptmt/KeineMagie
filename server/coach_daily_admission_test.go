@@ -66,7 +66,7 @@ func TestDailyEntryOwnerScopeAndNoFallback(t *testing.T) {
 	}
 	f.token = otherToken
 	f.owner = other.UserID
-	if w := dailyCall(f, "owner-b", "Europe/Berlin"); w.Code != 503 {
+	if w := dailyCall(f, "owner-b", "Europe/Berlin"); w.Code != 409 {
 		t.Fatal("owner borrowed provider", w.Code)
 	}
 	if f.calls.Load() != 1 {

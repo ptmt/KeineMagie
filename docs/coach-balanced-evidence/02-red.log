@@ -1,0 +1,5 @@
+--- FAIL: TestCoachBalancedDictationReferenceAndLongTranslation (0.05s)
+    coach_balanced_test.go:17: dictation reference family absent
+FAIL
+FAIL	diktat/server	0.332s
+FAIL

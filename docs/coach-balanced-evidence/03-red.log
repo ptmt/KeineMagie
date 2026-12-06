@@ -1,0 +1,5 @@
+# diktat/server [diktat/server.test]
+./coach_balanced_test.go:47:14: undefined: coachSelectSource
+./coach_balanced_test.go:51:69: unknown field Selected in struct literal of type coachTurn
+FAIL	diktat/server [build failed]
+FAIL

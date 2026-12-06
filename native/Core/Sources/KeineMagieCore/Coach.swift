@@ -2,6 +2,7 @@ import Foundation
 
 public struct CoachAction: Codable, Sendable {
     public let image: String?
+    public var language: String? = nil
     public let requestID: String
     public let action: String
     public let text: String
@@ -12,7 +13,7 @@ public struct CoachAction: Codable, Sendable {
     public init(requestID: String = UUID().uuidString, action: String, text: String = "", turnID: String = "", locale: String, ownerID: String? = nil, timeZone: String? = nil, image: String? = nil) {
         self.image = image; self.requestID = requestID; self.action = action; self.text = text; self.turnID = turnID; self.locale = locale; self.ownerID = ownerID; self.timeZone = timeZone
     }
-    enum CodingKeys: String, CodingKey { case image, requestID = "request_id", action, text, turnID = "turn_id", locale, ownerID = "owner_id", timeZone = "time_zone" }
+    enum CodingKeys: String, CodingKey { case language, image, requestID = "request_id", action, text, turnID = "turn_id", locale, ownerID = "owner_id", timeZone = "time_zone" }
 }
 public struct CoachAssessment: Codable, Sendable {
     public let verdict: String; public let correctedAnswer: String; public let explanation: String; public let uncertaintyReason: String
@@ -33,7 +34,36 @@ public struct CoachAttempt: Codable, Sendable {
     public var canRecheck: Bool { localRequest != nil || (outcome != "skipped" && assessmentState != "pending" && assessmentState != "completed") }
     enum CodingKeys: String, CodingKey { case id, answer, outcome, originalOutcome = "original_outcome", assisted, at, reviewedAt = "reviewed_at", excluded, assessmentState = "assessment_state", assessment, assessmentError = "assessment_error", sent, localRequest, localPriorAttemptID, localRetryAllowed }
 }
+public struct CoachSourceReference: Codable, Sendable, Hashable, Identifiable {
+    public let id: String
+    public var originID: String? = nil
+    public var family: String? = nil
+    public var version: String? = nil
+    public var jobID: String? = nil
+    public var segmentID: Int? = nil
+    public var startByte: Int? = nil
+    public var endByte: Int? = nil
+    public var language: String? = nil
+    public var answerLanguage: String? = nil
+    public var text: String? = nil
+    public var recordID: String? {
+        let parts = (originID ?? id.components(separatedBy: ":chunk:")[0]).split(separator: ":").map(String.init)
+        guard parts.count >= 2, parts[1].range(of: #"^[A-Za-z0-9_-]{1,128}$"#, options: .regularExpression) != nil else { return nil }
+        return parts[1]
+    }
+    public var sourceFamily: String { family ?? (id.hasPrefix("passage") ? "podcast" : String(id.split(separator: ":").first ?? "")) }
+    public var labelKey: String { "coach.source." + sourceFamily }
+    public static func legacy(_ id: String?) -> CoachSourceReference? {
+        guard let id else { return nil }
+        let value = CoachSourceReference(id: id)
+        guard ["podcast", "translation", "dictation", "vocabulary"].contains(value.sourceFamily), value.recordID != nil else { return nil }
+        return value
+    }
+    enum CodingKeys: String, CodingKey { case id, originID = "origin_id", family, version, jobID = "job_id", segmentID = "segment_id", startByte = "start_byte", endByte = "end_byte", language, answerLanguage = "answer_language", text }
+}
 public struct CoachTurn: Codable, Sendable, Identifiable {
+ public var source: CoachSourceReference? = nil
+ public var sourceReference: CoachSourceReference? { source ?? CoachSourceReference.legacy(sourceID) }
     public var image: CoachPhoto? = nil
     public var clue: String? = nil
     public var clueKind: String? = nil
@@ -47,7 +77,7 @@ public struct CoachTurn: Codable, Sendable, Identifiable {
     public let assisted: Bool; public let language: String
     public let message: String?; public let kind: String?; public let prompt: String?; public let target: String?
     public let sourceID: String?; public let quote: String?; public let explanation: String?; public var attempt: CoachAttempt?
-    enum CodingKeys: String, CodingKey { case image, originalKind = "original_kind", clue, clueKind = "clue_kind", clueLanguage = "clue_language", targetText = "target_text", answerLanguage = "answer_language", isOffer = "is_offer", sourceReveals = "source_reveals", answerReveals = "answer_reveals", messageVersion = "message_version", seenVersion = "seen_version", id, text, state, at, assisted, language, message, kind, prompt, target, sourceID = "source_id", quote, explanation, attempt }
+    enum CodingKeys: String, CodingKey { case source, image, originalKind = "original_kind", clue, clueKind = "clue_kind", clueLanguage = "clue_language", targetText = "target_text", answerLanguage = "answer_language", isOffer = "is_offer", sourceReveals = "source_reveals", answerReveals = "answer_reveals", messageVersion = "message_version", seenVersion = "seen_version", id, text, state, at, assisted, language, message, kind, prompt, target, sourceID = "source_id", quote, explanation, attempt }
 }
 extension CoachTurn {
     public var isVisible: Bool { isOffer != true && kind != "nudge" }

@@ -1,0 +1,47 @@
+=== RUN   TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart
+=== RUN   TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart/3
+coach_request request_id=be6d02e368b3079c8aab2476b804cd36 phase=sources status=503 duration_ms=3
+panic: test timed out after 15s
+	running tests:
+		TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart (15s)
+		TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart/3 (15s)
+
+goroutine 22 [running]:
+testing.(*M).startAlarm.func1()
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2961 +0x2c4
+created by time.goFunc
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/time/sleep.go:182 +0x38
+
+goroutine 1 [chan receive]:
+testing.(*T).Run(0x529573374248, {0x104f1d5a7?, 0x5295734bfa88?}, 0x10550b130)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2268 +0x3cc
+testing.runTests.func1(0x529573374248)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2744 +0x38
+testing.tRunner(0x529573374248, 0x5295734bfbb8)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2195 +0xc4
+testing.runTests({0x104eddf69, 0xd}, {0x104eddf69, 0xd}, 0x5295733184c8, {0x105580150, 0x291, 0x291}, {0x5295734bfc58?, 0x52957331ea20?, ...})
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2742 +0x400
+testing.(*M).Run(0x5295733175e0)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2602 +0x578
+main.main()
+	_testmain.go:1358 +0x80
+
+goroutine 19 [chan receive]:
+testing.(*T).Run(0x529573374488, {0x104f3d638?, 0x1?}, 0x52957346f5d0)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2268 +0x3cc
+diktat/server.TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart(0x529573374488)
+	/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/server/coach_balanced_test.go:345 +0xa4
+testing.tRunner(0x529573374488, 0x10550b130)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 1
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2260 +0x3b8
+
+goroutine 20 [chan receive]:
+diktat/server.TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart.func1(0x5295733746c8)
+	/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/server/coach_balanced_test.go:380 +0x5c0
+testing.tRunner(0x5295733746c8, 0x52957346f5d0)
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2195 +0xc4
+created by testing.(*T).Run in goroutine 19
+	/opt/homebrew/Cellar/go/1.27.3/libexec/src/testing/testing.go:2260 +0x3b8
+FAIL	diktat/server	15.183s
+FAIL

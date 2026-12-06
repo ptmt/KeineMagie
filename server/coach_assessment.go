@@ -6,8 +6,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -85,74 +83,12 @@ func (cfg *serverConfig) coachAssessmentSource(owner string, turn coachTurn) (co
 		return coachSource{}, invalid
 	}
 	var s coachSource
-	if strings.HasPrefix(x.SourceID, "translation:") {
-		h, e := openHistory(filepath.Join(filepath.Dir(cfg.historyPath), "users", sessionHash(owner)+".json"))
-		if e != nil {
-			return s, e
-		}
-		items, e := h.list()
-		if e != nil {
-			return s, e
-		}
-		for _, item := range items {
-			if "translation:"+item.ID == x.SourceID {
-				s = coachSource{ID: x.SourceID, Text: item.Translation, Language: item.TargetLanguage, AnswerLanguage: item.SourceLanguage}
-				break
-			}
-		}
-	} else if strings.HasPrefix(x.SourceID, "passage-group:") {
-		parts := strings.Split(x.SourceID, ":")
-		if len(parts) != 4 {
-			return s, invalid
-		}
-		var j podcastJob
-		groups, e := cfg.passageTransaction(owner, parts[1], func(_ *learningData, source podcastJob) error {
-			j = source
-			return nil
-		})
-		if e != nil {
-			return s, e
-		}
-		for _, g := range groups.Groups {
-			if g.ID != parts[3] || strconv.Itoa(g.SegmentIDs[0]) != parts[2] {
-				continue
-			}
-			text := []string{}
-			for _, index := range g.SegmentIDs {
-				if index >= len(j.Segments) {
-					return s, invalid
-				}
-				text = append(text, j.Segments[index].Text)
-			}
-			s = coachSource{ID: x.SourceID, Text: strings.Join(text, " "), Language: j.SourceLanguage, AnswerLanguage: j.TargetLanguage}
-		}
-	} else if strings.HasPrefix(x.SourceID, "passage:") {
-		parts := strings.Split(x.SourceID, ":")
-		if len(parts) != 3 {
-			return s, invalid
-		}
-		index, e := strconv.Atoi(parts[2])
-		if e != nil || index < 0 || strconv.Itoa(index) != parts[2] {
-			return s, invalid
-		}
-		j, e := cfg.learningJob(owner, parts[1])
-		if e != nil {
-			return s, e
-		}
-		saved := false
-		if e = cfg.learningStore(owner).transaction(func(d *learningData) error {
-			for _, m := range d.Passages {
-				if m.JobID == parts[1] && m.SegmentID == index && index < len(j.Segments) && m.Quote == j.Segments[index].Text {
-					saved = true
-				}
-			}
-			return nil
-		}, false); e != nil {
-			return s, e
-		}
-		if saved && index < len(j.Segments) {
-			s = coachSource{ID: x.SourceID, Text: j.Segments[index].Text, Language: j.SourceLanguage, AnswerLanguage: j.TargetLanguage}
-		}
+	var expected *coachSource
+	if turn.Selected != nil && turn.Selected.ID == x.SourceID {
+		expected = turn.Selected
+	}
+	if err := cfg.coachSourceFence(owner, x.SourceID, expected, func(current coachSource) error { s = current; return nil }); err != nil {
+		return s, err
 	}
 	if s.ID == "" || s.Language != turn.Language || runeCount(s.Text) > 1800 || !strings.Contains(s.Text, x.Quote) {
 		return s, invalid
@@ -242,8 +178,8 @@ func (cfg *serverConfig) coachAssess(w http.ResponseWriter, r *http.Request, own
 		cfg.coachRead(w, owner)
 		return
 	}
-	finish := func(state, code string, result *coachAssessment) error {
-		return cfg.coachWrite(r, owner, func(d *coachData) error {
+	finishMutation := func(state, code string, result *coachAssessment) func(*coachData) error {
+		return func(d *coachData) error {
 			v := coachFind(d, in.TurnID)
 			if v == nil || v.Attempt == nil || v.Attempt.ID != in.RequestID || v.Attempt.AssessmentState != "pending" {
 				return nil
@@ -258,7 +194,10 @@ func (cfg *serverConfig) coachAssess(w http.ResponseWriter, r *http.Request, own
 				v.Example = learningDigest([]string{v.Result.SourceID, v.Result.Quote})
 			}
 			return nil
-		})
+		}
+	}
+	finish := func(state, code string, result *coachAssessment) error {
+		return cfg.coachWrite(r, owner, finishMutation(state, code, result))
 	}
 	fail := func(code string) {
 		if e := finish("failed", code, nil); e != nil {
@@ -328,7 +267,7 @@ func (cfg *serverConfig) coachAssess(w http.ResponseWriter, r *http.Request, own
 		coachError(w, e)
 		return
 	}
-	e = cfg.coachWrite(r, owner, func(d *coachData) error {
+	e = cfg.coachWriteSource(r, owner, source.ID, []coachSource{source}, func(d *coachData) error {
 		v := coachFind(d, in.TurnID)
 		if ctx.Err() != nil || v == nil || v.Attempt == nil || v.Attempt.ID != in.RequestID || v.Attempt.AssessmentState != "pending" {
 			return errCoachConflict
@@ -350,7 +289,7 @@ func (cfg *serverConfig) coachAssess(w http.ResponseWriter, r *http.Request, own
 		fail(code)
 		return
 	}
-	if e = cfg.coachPublishPodcast(owner, *turn.Result, []coachSource{source}, func() error { return finish("completed", "", &result) }); e != nil {
+	if e = cfg.coachWriteSource(r, owner, source.ID, []coachSource{source}, finishMutation("completed", "", &result)); e != nil {
 		fail("sources_unavailable")
 		return
 	}

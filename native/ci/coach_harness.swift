@@ -15,6 +15,8 @@ import KeineMagieCore
     var actions: [CoachAction] = []
     var status = 200
     var bodyOverride: String?
+    var sourceBody: String?
+    var lastSourceURL: URL?
     let body = #"{"turns":[{"id":"saved","text":"Practice","state":"completed","at":"2026-11-13T00:00:00Z","assisted":false,"language":"de","message":"Saved coach turn","kind":"cloze","prompt":"Ich warte ___ den Bus."}],"observations":[],"model":"gpt-6.1-terra"}"#
     func send(_ r: URLRequest) async throws -> AuthResponse {
         if r.url!.path == "/v1/auth/session" {
@@ -26,6 +28,11 @@ import KeineMagieCore
         if r.httpMethod == "POST" {
             actions.append(try JSONDecoder().decode(CoachAction.self, from: r.httpBody!))
             if failPost { throw URLError(.timedOut) }
+        }
+        if r.url?.query?.contains("source_turn_id=") == true, let sourceBody {
+            lastSourceURL = r.url
+            if hold { await withCheckedContinuation { replies.append($0) } }
+            return AuthResponse(data: Data(sourceBody.utf8), status: status)
         }
         let capturedBody = bodyOverride ?? body, capturedStatus = status
         if hold { await withCheckedContinuation { replies.append($0) } }
@@ -554,4 +561,44 @@ extension CoachGate {
   #expect(model.coachPhoto?.data == Data([2]))
   #expect(model.coach == nil)
  }
+}
+
+@Test @MainActor func coachOriginalNavigationUsesValidatedReferenceGETOnly() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = CoachGate(), model = try await gate.model(root)
+    await model.loadCoach()
+    let turn = model.coach!.turns[0]
+    for family in ["dictation", "vocabulary"] {
+        gate.sourceBody = "{\"id\":\"\(family):reference\",\"origin_id\":\"\(family):reference\",\"family\":\"\(family)\",\"job_id\":\"episode\",\"segment_id\":0,\"version\":\"synthetic\"}"
+        gate.calls.removeAll()
+        await model.openCoachOriginal(turn)
+        #expect(gate.calls == ["GET"])
+        #expect(gate.lastSourceURL?.query == "source_turn_id=saved")
+        #expect(model.coachSourceNavigation?.sourceFamily == family)
+        #expect(model.coachSourceNavigation?.recordID == "reference")
+        #expect(model.coachSourceNavigation?.segmentID == 0)
+    }
+    let revision = model.coachSourceNavigationRevision
+    gate.status = 409
+    await model.openCoachOriginal(turn)
+    #expect(model.coachSourceNavigationRevision == revision)
+    #expect(model.coachError != nil)
+}
+@Test @MainActor func coachOriginalLateReferenceCannotNavigateAfterLogout() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = CoachGate(), model = try await gate.model(root)
+    await model.loadCoach()
+    let turn = model.coach!.turns[0]
+    gate.sourceBody = #"{"id":"dictation:reference","family":"dictation"}"#
+    gate.hold = true
+    let pending = Task { await model.openCoachOriginal(turn) }
+    while gate.replies.isEmpty { await Task.yield() }
+    model.session.rejectUnauthorized()
+    model.resetSessionContent()
+    gate.replies.removeFirst().resume()
+    await pending.value
+    #expect(model.coachSourceNavigation == nil)
+    #expect(model.coachSourceNavigationRevision == 0)
 }

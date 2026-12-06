@@ -1,0 +1,105 @@
+$ python3 native/ci/test_coach_daily_ux.py
+Building for debugging...
+[Planning deferred tasks]
+[51 / 83]
+[52 / 84] KeineMagieCore
+[59 / 135]
+[64 / 135]
+[70 / 135]
+[72 / 135]
+[77 / 135]
+[82 / 135]
+[86 / 135]
+[88 / 135]
+[89 / 135]
+[95 / 135] KeineMagieCore
+[96 / 135] KeineMagieCore
+[104 / 135] KeineMagieCore
+[105 / 135] KeineMagieCore
+[106 / 135] KeineMagieCore-product
+[107 / 135] KeineMagieCore-product
+[108 / 135] Lifecycle
+[110 / 136]
+[112 / 141] Lifecycle
+[115 / 141] Lifecycle
+[120 / 141] Lifecycle
+[121 / 141] LifecycleTests-product
+[125 / 141] Lifecycle
+[131 / 142] LifecycleTests-product
+[132 / 148]
+[136 / 148] LifecycleTests-product
+[138 / 148] LifecycleTests-product
+[142 / 148] LifecycleTests-product
+[144 / 148] LifecycleTests-product
+Build complete! (12,40 sec)
+Test Suite 'All tests' started at 2026-12-06 18:01:24.909.
+Test Suite 'All tests' passed at 2026-12-06 18:01:24.914.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.005) seconds
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Test coachRestartedViewReadSupersedesCanceledRead() started.
+◇ Test coachWriteDominatesStaleReadAndCancellation() started.
+◇ Test coachOriginalNavigationUsesValidatedReferenceGETOnly() started.
+◇ Test coachAssessmentIsImmediateDurableAndFenced() started.
+◇ Test coachStaleViewportTurnCannotSendAfterOwnerReplacement() started.
+◇ Test coachUnreceivedRecheckKeepsIdentityUntilMatchingAcknowledgement() started.
+◇ Test oldPhotoAcknowledgementCannotClearReplacementPair() started.
+◇ Test coachReadOnlyRefreshRecoversWithGETOnlyAndKeepsDraft() started.
+◇ Test coachMissingTurnsRetainLiteralUntilExplicitRemoval() started.
+◇ Test cameraInvalidatedBeforeDispatchNeverPosts() started.
+◇ Test coachOriginalLateReferenceCannotNavigateAfterLogout() started.
+◇ Test coachAssessmentStorageFailureNeverSends() started.
+◇ Test cameraReloadReplaysFrozenLocaleAndCompleteRequest() started.
+◇ Test coachTransportFailureDoesNotChurnSessionReadiness() started.
+◇ Test cameraQuestionUsesRealBytesAndStableUnknownRetry() started.
+◇ Test coachUnreceivedAnswerSurvivesRefreshAndRelaunchWithoutPosting() started.
+◇ Test coachReadOnlyCacheAndLateReset() started.
+◇ Test photoAcknowledgementCannotCrossOwnerOrSessionEpoch() started.
+◇ Test coachQuickSendKeepsDraftAndCoalesces() started.
+◇ Test cameraDraftReloadRestoresLiteralPairAndUnknownRequestIdentity() started.
+◇ Test cameraDraftBeforeHistoryHydrationSurvivesSend() started.
+◇ Test expiredPhotoHistoryIsPurgedFromModelWithoutMountedView() started.
+◇ Test coachExplicitResetRemovesUnacknowledgedAnswer() started.
+◇ Test coachRecoveryPermissionCannotCrossResetOrOwnerReplacement() started.
+◇ Test coachSeenReceiptFencesLogoutAndDoesNotReplaceConversation() started.
+◇ Test coachUnacknowledgedAnswerDoesNotCrossAccounts() started.
+◇ Test coachSeenRevocationClearsOwnerAndCachedConversation() started.
+◇ Test coachStaleCompletionCannotReleaseReplacementAdmission() started.
+◇ Test dailyEntryRequiresForegroundAndCarriesLocalZone() started.
+◇ Test dailyAssessmentHapticsCountOnlyExplicitForegroundTransitions() started.
+◇ Test coachCancelledViewportCallbackNeverPosts() started.
+✔ Test coachStaleViewportTurnCannotSendAfterOwnerReplacement() passed after 0.030 seconds.
+✔ Test coachTransportFailureDoesNotChurnSessionReadiness() passed after 0.030 seconds.
+✔ Test coachCancelledViewportCallbackNeverPosts() passed after 0.031 seconds.
+✔ Test coachAssessmentStorageFailureNeverSends() passed after 0.033 seconds.
+✔ Test cameraDraftBeforeHistoryHydrationSurvivesSend() passed after 0.034 seconds.
+✔ Test coachReadOnlyRefreshRecoversWithGETOnlyAndKeepsDraft() passed after 0.037 seconds.
+✔ Test coachSeenRevocationClearsOwnerAndCachedConversation() passed after 0.038 seconds.
+✔ Test oldPhotoAcknowledgementCannotClearReplacementPair() passed after 0.039 seconds.
+✔ Test coachOriginalNavigationUsesValidatedReferenceGETOnly() passed after 0.040 seconds.
+✔ Test coachOriginalLateReferenceCannotNavigateAfterLogout() passed after 0.040 seconds.
+✔ Test coachRestartedViewReadSupersedesCanceledRead() passed after 0.041 seconds.
+✔ Test cameraQuestionUsesRealBytesAndStableUnknownRetry() passed after 0.042 seconds.
+✔ Test dailyEntryRequiresForegroundAndCarriesLocalZone() passed after 0.044 seconds.
+✔ Test coachQuickSendKeepsDraftAndCoalesces() passed after 0.045 seconds.
+✔ Test coachStaleCompletionCannotReleaseReplacementAdmission() passed after 0.045 seconds.
+✔ Test cameraReloadReplaysFrozenLocaleAndCompleteRequest() passed after 0.049 seconds.
+✔ Test cameraDraftReloadRestoresLiteralPairAndUnknownRequestIdentity() passed after 0.051 seconds.
+✔ Test coachSeenReceiptFencesLogoutAndDoesNotReplaceConversation() passed after 0.051 seconds.
+✔ Test coachExplicitResetRemovesUnacknowledgedAnswer() passed after 0.201 seconds.
+✔ Test cameraInvalidatedBeforeDispatchNeverPosts() passed after 0.202 seconds.
+✔ Test coachUnreceivedAnswerSurvivesRefreshAndRelaunchWithoutPosting() passed after 0.203 seconds.
+✔ Test coachRecoveryPermissionCannotCrossResetOrOwnerReplacement() passed after 0.204 seconds.
+✔ Test coachUnacknowledgedAnswerDoesNotCrossAccounts() passed after 0.207 seconds.
+✔ Test coachUnreceivedRecheckKeepsIdentityUntilMatchingAcknowledgement() passed after 0.211 seconds.
+✔ Test coachMissingTurnsRetainLiteralUntilExplicitRemoval() passed after 0.211 seconds.
+✔ Test expiredPhotoHistoryIsPurgedFromModelWithoutMountedView() passed after 0.214 seconds.
+✔ Test coachAssessmentIsImmediateDurableAndFenced() passed after 0.218 seconds.
+✔ Test coachReadOnlyCacheAndLateReset() passed after 0.218 seconds.
+✔ Test coachWriteDominatesStaleReadAndCancellation() passed after 0.220 seconds.
+✔ Test dailyAssessmentHapticsCountOnlyExplicitForegroundTransitions() passed after 0.223 seconds.
+✔ Test photoAcknowledgementCannotCrossOwnerOrSessionEpoch() passed after 0.224 seconds.
+✔ Test run with 31 tests in 0 suites passed after 0.224 seconds.
+
+EXIT_CODE=0

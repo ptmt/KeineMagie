@@ -1,0 +1,633 @@
+$ swift test --disable-sandbox --package-path native/Core --scratch-path /tmp/km-balanced-swift
+Building for debugging...
+[1 / 4]
+Build complete! (27,94 sec)
+Test Suite 'All tests' started at 2026-12-06 17:56:04.684.
+Test Suite 'KeineMagieCoreTests.xctest' started at 2026-12-06 17:56:04.689.
+Test Suite 'CanonicalTranscriptTests' started at 2026-12-06 17:56:04.689.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalLegacyMixedAndReload]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/CanonicalTranscriptTests.swift:61: -[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalLegacyMixedAndReload] : Test skipped - Run native/ci/verify_canonical_wire.py
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalLegacyMixedAndReload]' skipped (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalSubscriptionPreparationIsReadOnlySummary]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/CanonicalTranscriptTests.swift:181: -[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalSubscriptionPreparationIsReadOnlySummary] : Test skipped - Run native/ci/verify_canonical_wire.py
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalSubscriptionPreparationIsReadOnlySummary]' skipped (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testAtomicOpaqueUnitRoute]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testAtomicOpaqueUnitRoute]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testCanonicalMetadataWithoutSourceVersionIsRejected]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testCanonicalMetadataWithoutSourceVersionIsRejected]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testExactCanonicalEquivalentSearchKeepsOriginalUTF16]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testExactCanonicalEquivalentSearchKeepsOriginalUTF16]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testImportAdvertisesCanonicalCapabilityWithoutConsent]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testImportAdvertisesCanonicalCapabilityWithoutConsent]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testNativeVocabularyWritesThroughActualGoHTTP]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/CanonicalTranscriptTests.swift:143: -[KeineMagieCoreTests.CanonicalTranscriptTests testNativeVocabularyWritesThroughActualGoHTTP] : Test skipped - Run native/ci/verify_canonical_wire.py
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testNativeVocabularyWritesThroughActualGoHTTP]' skipped (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testNonfirstMemberSecondOccurrenceIsExactAndSurrogateSafe]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testNonfirstMemberSecondOccurrenceIsExactAndSurrogateSafe]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testOldServerSingletonFallback]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testOldServerSingletonFallback]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testOverlappingOccurrencesKeepEmojiAndDecomposedOffsets]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testOverlappingOccurrencesKeepEmojiAndDecomposedOffsets]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testProtectedHistoricalCheckpointUsesExplicitLegacyUnits]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testProtectedHistoricalCheckpointUsesExplicitLegacyUnits]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testRawRecognitionCannotAnnotate]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testRawRecognitionCannotAnnotate]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testReaderSearchUsesFullSourceAndOneNavigationStopPerMatchingRow]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testReaderSearchUsesFullSourceAndOneNavigationStopPerMatchingRow]' passed (0.006 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testRejectInvalidMembershipAndTimestamp]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testRejectInvalidMembershipAndTimestamp]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testServerMembershipAndMixedMarksPreserveConstituents]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testServerMembershipAndMixedMarksPreserveConstituents]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testVocabularySelectionBindsNonfirstMemberAndVersion]' started.
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testVocabularySelectionBindsNonfirstMemberAndVersion]' passed (0.000 seconds).
+Test Suite 'CanonicalTranscriptTests' passed at 2026-12-06 17:56:04.700.
+	 Executed 16 tests, with 3 tests skipped and 0 failures (0 unexpected) in 0.010 (0.012) seconds
+Test Suite 'CoachCameraTests' started at 2026-12-06 17:56:04.700.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testExpiredHistoryPhotoCannotDisplay]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testExpiredHistoryPhotoCannotDisplay]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testMaximumFrozenPhotoDraftIsReclaimedAcrossOwners]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testMaximumFrozenPhotoDraftIsReclaimedAcrossOwners]' passed (0.014 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testOpeningCacheReclaimsExpiredPhotoDraftAcrossOwners]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testOpeningCacheReclaimsExpiredPhotoDraftAcrossOwners]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoCannotCrossOwnerOrExpiry]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoCannotCrossOwnerOrExpiry]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoDraftOwnerLogoutDeletesPrivateBytes]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoDraftOwnerLogoutDeletesPrivateBytes]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoReloadFreezesExactLocaleAndCompleteRequest]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoReloadFreezesExactLocaleAndCompleteRequest]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoSubmissionRetainsLiteralQuestionAndRequestIdentity]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoSubmissionRetainsLiteralQuestionAndRequestIdentity]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPrivateHistoryPhotoPixelsNeverEnterOfflineCache]' started.
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPrivateHistoryPhotoPixelsNeverEnterOfflineCache]' passed (0.000 seconds).
+Test Suite 'CoachCameraTests' passed at 2026-12-06 17:56:04.717.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.016 (0.017) seconds
+Test Suite 'CoachClueTests' started at 2026-12-06 17:56:04.717.
+Test Case '-[KeineMagieCoreTests.CoachClueTests testAdditiveClueDecodesWithoutInventingLegacyClue]' started.
+Test Case '-[KeineMagieCoreTests.CoachClueTests testAdditiveClueDecodesWithoutInventingLegacyClue]' passed (0.000 seconds).
+Test Suite 'CoachClueTests' passed at 2026-12-06 17:56:04.718.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'CoachComposerIntentTests' started at 2026-12-06 17:56:04.718.
+Test Case '-[KeineMagieCoreTests.CoachComposerIntentTests testSelectedPhotoIsMessageEvenWithOwnedExercise]' started.
+Test Case '-[KeineMagieCoreTests.CoachComposerIntentTests testSelectedPhotoIsMessageEvenWithOwnedExercise]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachComposerIntentTests testTextOnlyRetainsExerciseOwnership]' started.
+Test Case '-[KeineMagieCoreTests.CoachComposerIntentTests testTextOnlyRetainsExerciseOwnership]' passed (0.000 seconds).
+Test Suite 'CoachComposerIntentTests' passed at 2026-12-06 17:56:04.718.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'CoachPresentationTests' started at 2026-12-06 17:56:04.718.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testContextTranslationTargetAndLanguageDecodeWithoutChangingLegacy]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testContextTranslationTargetAndLanguageDecodeWithoutChangingLegacy]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testEarlierBoundsRenderingWithoutDroppingSavedGroups]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testEarlierBoundsRenderingWithoutDroppingSavedGroups]' passed (0.011 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testEntryTimeZoneIsOptionalAndLegacyCodingSurvives]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testEntryTimeZoneIsOptionalAndLegacyCodingSurvives]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testExplicitPinnedTurnDoesNotExpandOldHistory]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testExplicitPinnedTurnDoesNotExpandOldHistory]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testFailedAssessmentIsNeutralEvenWithOldCorrectOutcome]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testFailedAssessmentIsNeutralEvenWithOldCorrectOutcome]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testInstructionSurvivesAnswerSubmission]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testInstructionSurvivesAnswerSubmission]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testLegacyGreetingsAreFilteredWithoutMutatingHistory]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testLegacyGreetingsAreFilteredWithoutMutatingHistory]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testPendingOldTurnStaysVisibleWithoutOpeningEarlier]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testPendingOldTurnStaysVisibleWithoutOpeningEarlier]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testRollingDayBoundaryDSTUnknownFutureAndRecentAttempt]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testRollingDayBoundaryDSTUnknownFutureAndRecentAttempt]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testStatusesDoNotConfuseAttemptWithIncorrectOrWaiting]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testStatusesDoNotConfuseAttemptWithIncorrectOrWaiting]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testSyntheticHistoryPresentationBenchmark]' started.
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testSyntheticHistoryPresentationBenchmark]' passed (0.009 seconds).
+Test Suite 'CoachPresentationTests' passed at 2026-12-06 17:56:04.741.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.022 (0.023) seconds
+Test Suite 'CoachSourceTests' started at 2026-12-06 17:56:04.741.
+Test Case '-[KeineMagieCoreTests.CoachSourceTests testSourceReferenceAndLegacyFallback]' started.
+Test Case '-[KeineMagieCoreTests.CoachSourceTests testSourceReferenceAndLegacyFallback]' passed (0.000 seconds).
+Test Suite 'CoachSourceTests' passed at 2026-12-06 17:56:04.741.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'CoachTests' started at 2026-12-06 17:56:04.741.
+Test Case '-[KeineMagieCoreTests.CoachTests testAssessmentPreservesVerbatimAndLegacyCompatibility]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testAssessmentPreservesVerbatimAndLegacyCompatibility]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testChatReceiptContract]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testChatReceiptContract]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testCoachFailureStagesAreNotAllNetwork]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testCoachFailureStagesAreNotAllNetwork]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testCompactInstructionRetainsUsefulContext]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testCompactInstructionRetainsUsefulContext]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testDifferentAuthoritativeAttemptAndMissingTurnDoNotEraseLiteral]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testDifferentAuthoritativeAttemptAndMissingTurnDoNotEraseLiteral]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testErrorsAreTypedAndDoNotExposeUpstreamText]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testErrorsAreTypedAndDoNotExposeUpstreamText]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testExplicitActionPreservesID]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testExplicitActionPreservesID]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testLegacyPendingCacheSurvivesMissingReceipt]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testLegacyPendingCacheSurvivesMissingReceipt]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testMatchingServerAcknowledgementAlwaysWins]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testMatchingServerAcknowledgementAlwaysWins]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testReadDoesNotPostAndDecodesEvidence]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testReadDoesNotPostAndDecodesEvidence]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testRecoveryPreservesPriorRecheckIdentityThroughCodingAndReads]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testRecoveryPreservesPriorRecheckIdentityThroughCodingAndReads]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testServerActionsAndLegacyFallback]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testServerActionsAndLegacyFallback]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testSourceTargetsRejectMalformedIDs]' started.
+Test Case '-[KeineMagieCoreTests.CoachTests testSourceTargetsRejectMalformedIDs]' passed (0.000 seconds).
+Test Suite 'CoachTests' passed at 2026-12-06 17:56:04.746.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'ContentCacheTests' started at 2026-12-06 17:56:04.746.
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testLogoutRemovesCoachAnswerSnapshot]' started.
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testLogoutRemovesCoachAnswerSnapshot]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testLogoutRemovesLearningSnapshot]' started.
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testLogoutRemovesLearningSnapshot]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testNewSessionSupersedesQueuedOldWriteAndCleanup]' started.
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testNewSessionSupersedesQueuedOldWriteAndCleanup]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testOwnerAndServerIsolation]' started.
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testOwnerAndServerIsolation]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testRevisionFenceRejectsOutOfOrderWritesAndInvalidatedSession]' started.
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testRevisionFenceRejectsOutOfOrderWritesAndInvalidatedSession]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testSynchronousDictationJournalIsDurableAndLogoutPurged]' started.
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testSynchronousDictationJournalIsDurableAndLogoutPurged]' passed (0.001 seconds).
+Test Suite 'ContentCacheTests' passed at 2026-12-06 17:56:04.752.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.006 (0.006) seconds
+Test Suite 'DictationAssessmentTests' started at 2026-12-06 17:56:04.752.
+Test Case '-[KeineMagieCoreTests.DictationAssessmentTests testActualGoHandlerReceipts]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/DictationAssessmentTests.swift:6: -[KeineMagieCoreTests.DictationAssessmentTests testActualGoHandlerReceipts] : Test skipped - Set DICTATION_ASSESSMENT_FIXTURE to actual Go handler JSON
+Test Case '-[KeineMagieCoreTests.DictationAssessmentTests testActualGoHandlerReceipts]' skipped (0.000 seconds).
+Test Suite 'DictationAssessmentTests' passed at 2026-12-06 17:56:04.752.
+	 Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'DictationGoBridgeTests' started at 2026-12-06 17:56:04.752.
+Test Case '-[KeineMagieCoreTests.DictationGoBridgeTests testActualGoLostStartAndProgressAcknowledgmentsStopColdRestart]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/DictationGoBridgeTests.swift:50: -[KeineMagieCoreTests.DictationGoBridgeTests testActualGoLostStartAndProgressAcknowledgmentsStopColdRestart] : Test skipped - Real Go bridge executable required
+Test Case '-[KeineMagieCoreTests.DictationGoBridgeTests testActualGoLostStartAndProgressAcknowledgmentsStopColdRestart]' skipped (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationGoBridgeTests testActualGoNativeRoundTripAdmissionRecoveryAndRevocation]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/DictationGoBridgeTests.swift:143: -[KeineMagieCoreTests.DictationGoBridgeTests testActualGoNativeRoundTripAdmissionRecoveryAndRevocation] : Test skipped - Run native/ci/verify_dictation_policy_bridge.py; synthetic Go bridge only
+Test Case '-[KeineMagieCoreTests.DictationGoBridgeTests testActualGoNativeRoundTripAdmissionRecoveryAndRevocation]' skipped (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationGoBridgeTests testActualGoStopRestartZeroAndFourStartCap]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/DictationGoBridgeTests.swift:111: -[KeineMagieCoreTests.DictationGoBridgeTests testActualGoStopRestartZeroAndFourStartCap] : Test skipped - Run native/ci/verify_dictation_policy_bridge.py
+Test Case '-[KeineMagieCoreTests.DictationGoBridgeTests testActualGoStopRestartZeroAndFourStartCap]' skipped (0.000 seconds).
+Test Suite 'DictationGoBridgeTests' passed at 2026-12-06 17:56:04.753.
+	 Executed 3 tests, with 3 tests skipped and 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'DictationJournalTests' started at 2026-12-06 17:56:04.753.
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testDiskFailureNeverSendsAndKeepsDraft]' started.
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testDiskFailureNeverSendsAndKeepsDraft]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testDurablePendingSurvivesAcknowledgementLoss]' started.
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testDurablePendingSurvivesAcknowledgementLoss]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testOwnerResetFencesSuspendedSave]' started.
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testOwnerResetFencesSuspendedSave]' passed (0.000 seconds).
+Test Suite 'DictationJournalTests' passed at 2026-12-06 17:56:04.755.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'DictationManualIntegrationTests' started at 2026-12-06 17:56:04.755.
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testExplicitExtraReplayUsesChosenCachedFragmentWithoutAutoRepeating]' started.
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testExplicitExtraReplayUsesChosenCachedFragmentWithoutAutoRepeating]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testIntroductionAndFragmentRequireExplicitNextButRepeatsUseConfiguredGap]' started.
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testIntroductionAndFragmentRequireExplicitNextButRepeatsUseConfiguredGap]' passed (0.004 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testManualTimingContainsOnlyCurrentFragmentAndConfiguredRepeatGaps]' started.
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testManualTimingContainsOnlyCurrentFragmentAndConfiguredRepeatGaps]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testNewAttemptsOptIntoManualPacingWithoutChangingStoredAttempts]' started.
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testNewAttemptsOptIntoManualPacingWithoutChangingStoredAttempts]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testPacingMutationSurvivesColdRestoreWithExactBody]' started.
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testPacingMutationSurvivesColdRestoreWithExactBody]' passed (0.000 seconds).
+Test Suite 'DictationManualIntegrationTests' passed at 2026-12-06 17:56:04.762.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.006 (0.007) seconds
+Test Suite 'DictationOperationJournalTests' started at 2026-12-06 17:56:04.762.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testAttemptRequestIsStablePerSourceAcrossRestart]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testAttemptRequestIsStablePerSourceAcrossRestart]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCachedAttemptRequiresSuccessfulCommitBeforeReturn]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCachedAttemptRequiresSuccessfulCommitBeforeReturn]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCachedCreateRequiresSuccessfulCommitBeforeReturn]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCachedCreateRequiresSuccessfulCommitBeforeReturn]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCheckedConflictCannotRebaseIntoMutation]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCheckedConflictCannotRebaseIntoMutation]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testConflictKeepsLocalUntilExplicitResolution]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testConflictKeepsLocalUntilExplicitResolution]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testConflictRequiresRebaseBeforeNewMutation]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testConflictRequiresRebaseBeforeNewMutation]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCreateRequestSurvivesLostAcknowledgementAndRestart]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCreateRequestSurvivesLostAcknowledgementAndRestart]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testHistorySummaryCannotEraseFullOfflineDraft]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testHistorySummaryCannotEraseFullOfflineDraft]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testLogoutDuringSave404CannotArchiveNewOwnersDraft]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testLogoutDuringSave404CannotArchiveNewOwnersDraft]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testRejectedCreateUnlocksFormButNetworkFailureKeepsIdentity]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testRejectedCreateUnlocksFormButNetworkFailureKeepsIdentity]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testRemoteDeleteArchivesDraftAndPreventsResurrection]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testRemoteDeleteArchivesDraftAndPreventsResurrection]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSave404ArchivesDraftAndUnblocksHistory]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSave404ArchivesDraftAndUnblocksHistory]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSaveFenceCompletionInvalidatesObservedReadiness]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSaveFenceCompletionInvalidatesObservedReadiness]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSaveFenceSurvivesDownloadAndInterruptionButFencesLogout]' started.
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSaveFenceSurvivesDownloadAndInterruptionButFencesLogout]' passed (0.000 seconds).
+Test Suite 'DictationOperationJournalTests' passed at 2026-12-06 17:56:04.766.
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'DictationPacingCompatibilityTests' started at 2026-12-06 17:56:04.766.
+Test Case '-[KeineMagieCoreTests.DictationPacingCompatibilityTests testNewPolicyRefreshIsNotDowngradedByCachedPolicyOne]' started.
+Test Case '-[KeineMagieCoreTests.DictationPacingCompatibilityTests testNewPolicyRefreshIsNotDowngradedByCachedPolicyOne]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPacingCompatibilityTests testPolicyTwoRoundTripPreservesPacingAndEvidenceWithoutClaimingTransportSupport]' started.
+Test Case '-[KeineMagieCoreTests.DictationPacingCompatibilityTests testPolicyTwoRoundTripPreservesPacingAndEvidenceWithoutClaimingTransportSupport]' passed (0.000 seconds).
+Test Suite 'DictationPacingCompatibilityTests' passed at 2026-12-06 17:56:04.767.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'DictationPlaybackControllerTests' started at 2026-12-06 17:56:04.767.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testCancelledTimingDownloadCannotPublishDurationOrAdmitPlayback]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testCancelledTimingDownloadCannotPublishDurationOrAdmitPlayback]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testCompletedGapRemainsCountedDuringNextAdmission]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testCompletedGapRemainsCountedDuringNextAdmission]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testContinuousSequenceUsesRealThreeSecondPauseAndStopsOnBackground]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testContinuousSequenceUsesRealThreeSecondPauseAndStopsOnBackground]' passed (3.302 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testDecodeFailureNeverCompletesAndRevokedOwnerCannotResume]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testDecodeFailureNeverCompletesAndRevokedOwnerCannotResume]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testExpiredLeaseStopsMediaWithoutEndedOrAnotherStart]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testExpiredLeaseStopsMediaWithoutEndedOrAnotherStart]' passed (0.207 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testExplicitStopImmediatelyResetsTimingAndNeverEnds]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testExplicitStopImmediatelyResetsTimingAndNeverEnds]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testGapClockFreezesOnCancellationAndRejectsLateGapCompletion]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testGapClockFreezesOnCancellationAndRejectsLateGapCompletion]' passed (0.007 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testInterruptedContinueUsesSameReservationAndDoesNotEnd]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testInterruptedContinueUsesSameReservationAndDoesNotEnd]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLate401RevokesSameOwnerAfterAttemptNavigationButNotReplacementOwner]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLate401RevokesSameOwnerAfterAttemptNavigationButNotReplacementOwner]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLateStopAcknowledgmentPreservesNewerPersistedStop]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLateStopAcknowledgmentPreservesNewerPersistedStop]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLateTrackedAcknowledgmentDoesNotOverwriteNewerStopIntent]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLateTrackedAcknowledgmentDoesNotOverwriteNewerStopIntent]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testModeCancellationWaitsForPendingExplicitReset]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testModeCancellationWaitsForPendingExplicitReset]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testOfflineGapStopColdRestartDoesNotResetNewerReleasedForeignReservation]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testOfflineGapStopColdRestartDoesNotResetNewerReleasedForeignReservation]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testOfflineStopColdRelaunchResetsBeforeNextStart]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testOfflineStopColdRelaunchResetsBeforeNextStart]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testRealCachedDurationsEndPersistsAndFinalStartsFresh]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testRealCachedDurationsEndPersistsAndFinalStartsFresh]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testReplacedAttemptReleasesLateAdmissionWithoutStartingOrEndingMedia]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testReplacedAttemptReleasesLateAdmissionWithoutStartingOrEndingMedia]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testSentenceChainWaitsThreeSecondsAndFinalIsExplicit]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testSentenceChainWaitsThreeSecondsAndFinalIsExplicit]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopAdvancesOnlyToHeldEndedAcknowledgment]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopAdvancesOnlyToHeldEndedAcknowledgment]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopIntentSurvivesColdJournalAndOwnerResetPurges]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopIntentSurvivesColdJournalAndOwnerResetPurges]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopWhileAdmissionIsHeldNeverPlaysLate]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopWhileAdmissionIsHeldNeverPlaysLate]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testTimingDownloadSurvivesPlaybackAdmission]' started.
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testTimingDownloadSurvivesPlaybackAdmission]' passed (0.001 seconds).
+Test Suite 'DictationPlaybackControllerTests' passed at 2026-12-06 17:56:08.316.
+	 Executed 21 tests, with 0 failures (0 unexpected) in 3.544 (3.549) seconds
+Test Suite 'DictationPolicyTests' started at 2026-12-06 17:56:08.316.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testCleanRefreshAndStaleUIUpdateCannotRewindLedger]' started.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testCleanRefreshAndStaleUIUpdateCannotRewindLedger]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testLedgerRefreshMergesThroughDirtyDraftAndColdRestore]' started.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testLedgerRefreshMergesThroughDirtyDraftAndColdRestore]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testNewCreateAndAttemptOptInButPersistedLegacyRetryIsUnchanged]' started.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testNewCreateAndAttemptOptInButPersistedLegacyRetryIsUnchanged]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testPlaybackRequestUsesExistingAuthenticatedRouteAndShortLeaseTimeout]' started.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testPlaybackRequestUsesExistingAuthenticatedRouteAndShortLeaseTimeout]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testPolicySurvivesDecodeEncodeInsteadOfOldClientDroppingIt]' started.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testPolicySurvivesDecodeEncodeInsteadOfOldClientDroppingIt]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testRevokedAudioIsNotHiddenByCancellation]' started.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testRevokedAudioIsNotHiddenByCancellation]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testUseServerConflictCannotRewindPlaybackLedger]' started.
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testUseServerConflictCannotRewindPlaybackLedger]' passed (0.001 seconds).
+Test Suite 'DictationPolicyTests' passed at 2026-12-06 17:56:08.321.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+Test Suite 'DictationTests' started at 2026-12-06 17:56:08.321.
+Test Case '-[KeineMagieCoreTests.DictationTests testAuthenticatedPrivateAudioRequest]' started.
+Test Case '-[KeineMagieCoreTests.DictationTests testAuthenticatedPrivateAudioRequest]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTests testCanceledDelayedAudioCannotReturnBytes]' started.
+Test Case '-[KeineMagieCoreTests.DictationTests testCanceledDelayedAudioCannotReturnBytes]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTests testPracticeStopsAtWritingPauses]' started.
+Test Case '-[KeineMagieCoreTests.DictationTests testPracticeStopsAtWritingPauses]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTests testRapidModeSwitchKeepsLastExplicitChoice]' started.
+Test Case '-[KeineMagieCoreTests.DictationTests testRapidModeSwitchKeepsLastExplicitChoice]' passed (0.000 seconds).
+Test Suite 'DictationTests' passed at 2026-12-06 17:56:08.323.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'DictationTimingTests' started at 2026-12-06 17:56:08.323.
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testGapAndFinalBoundariesAreClampedAndNonseekable]' started.
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testGapAndFinalBoundariesAreClampedAndNonseekable]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testInvalidDurationsAndPositionsDoNotProduceNaN]' started.
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testInvalidDurationsAndPositionsDoNotProduceNaN]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testUnknownDurationsNeverEstimateAndRepeatsCountEveryOccurrence]' started.
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testUnknownDurationsNeverEstimateAndRepeatsCountEveryOccurrence]' passed (0.000 seconds).
+Test Suite 'DictationTimingTests' passed at 2026-12-06 17:56:08.324.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'DictationWAVTimingTests' started at 2026-12-06 17:56:08.324.
+Test Case '-[KeineMagieCoreTests.DictationWAVTimingTests testDecodedDurationsIncludeEachDistinctAssetRepeatAndOnlyInternalGaps]' started.
+Test Case '-[KeineMagieCoreTests.DictationWAVTimingTests testDecodedDurationsIncludeEachDistinctAssetRepeatAndOnlyInternalGaps]' passed (0.002 seconds).
+Test Suite 'DictationWAVTimingTests' passed at 2026-12-06 17:56:08.326.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'IntegratedCapabilityTests' started at 2026-12-06 17:56:08.326.
+Test Case '-[KeineMagieCoreTests.IntegratedCapabilityTests testActualGoSameOwnerNewAndInstalledRequestShapes]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/IntegratedCapabilityTests.swift:10: -[KeineMagieCoreTests.IntegratedCapabilityTests testActualGoSameOwnerNewAndInstalledRequestShapes] : Test skipped - Run scripts/verify_integrated_capability.py
+Test Case '-[KeineMagieCoreTests.IntegratedCapabilityTests testActualGoSameOwnerNewAndInstalledRequestShapes]' skipped (0.001 seconds).
+Test Suite 'IntegratedCapabilityTests' passed at 2026-12-06 17:56:08.326.
+	 Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'PassageGroupTests' started at 2026-12-06 17:56:08.326.
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testActualGoStudyReceipt]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/PassageGroupTests.swift:6: -[KeineMagieCoreTests.PassageGroupTests testActualGoStudyReceipt] : Test skipped - Explicit Go handler receipt required
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testActualGoStudyReceipt]' skipped (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testCoachGroupLinkKeepsOriginalAnchor]' started.
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testCoachGroupLinkKeepsOriginalAnchor]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testExplicitStudyRequestIsOwnerScoped]' started.
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testExplicitStudyRequestIsOwnerScoped]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testGroupsRoundTripRetainsOriginalIndicesAndRevision]' started.
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testGroupsRoundTripRetainsOriginalIndicesAndRevision]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testPassageProtocolAndLegacyCache]' started.
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testPassageProtocolAndLegacyCache]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testStudyDateSurvivesOwnerCacheRoundTrip]' started.
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testStudyDateSurvivesOwnerCacheRoundTrip]' passed (0.000 seconds).
+Test Suite 'PassageGroupTests' passed at 2026-12-06 17:56:08.329.
+	 Executed 6 tests, with 1 test skipped and 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'PodcastEpisodeStateTests' started at 2026-12-06 17:56:08.329.
+Test Case '-[KeineMagieCoreTests.PodcastEpisodeStateTests testLegacySourceAndIdentityAssociation]' started.
+Test Case '-[KeineMagieCoreTests.PodcastEpisodeStateTests testLegacySourceAndIdentityAssociation]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastEpisodeStateTests testLinkedImportCarriesActualIdentity]' started.
+Test Case '-[KeineMagieCoreTests.PodcastEpisodeStateTests testLinkedImportCarriesActualIdentity]' passed (0.000 seconds).
+Test Suite 'PodcastEpisodeStateTests' passed at 2026-12-06 17:56:08.330.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'PodcastOverviewTests' started at 2026-12-06 17:56:08.330.
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testCoverageIsServerMetadataAndZeroUnknownDenominatorIsOmitted]' started.
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testCoverageIsServerMetadataAndZeroUnknownDenominatorIsOmitted]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testEpisodeArtworkRequestUsesQueryNotPathAndRejectsURLs]' started.
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testEpisodeArtworkRequestUsesQueryNotPathAndRejectsURLs]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testEpisodeArtworkSurvivesMetadataRoundtrip]' started.
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testEpisodeArtworkSurvivesMetadataRoundtrip]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testLatestThreeArePerFeedAndStableWithInvalidDates]' started.
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testLatestThreeArePerFeedAndStableWithInvalidDates]' passed (0.006 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testStudiedReceiptDecodesFromLibrarySummary]' started.
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testStudiedReceiptDecodesFromLibrarySummary]' passed (0.000 seconds).
+Test Suite 'PodcastOverviewTests' passed at 2026-12-06 17:56:08.338.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.007 (0.008) seconds
+Test Suite 'PodcastRecoveryTests' started at 2026-12-06 17:56:08.338.
+Test Case '-[KeineMagieCoreTests.PodcastRecoveryTests testRecoveryAndUncertaintyAreDistinct]' started.
+Test Case '-[KeineMagieCoreTests.PodcastRecoveryTests testRecoveryAndUncertaintyAreDistinct]' passed (0.001 seconds).
+Test Suite 'PodcastRecoveryTests' passed at 2026-12-06 17:56:08.339.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'PodcastTests' started at 2026-12-06 17:56:08.339.
+Test Case '-[KeineMagieCoreTests.PodcastTests testFeedRequestsAreAuthenticatedAndDiscoveryDoesNotEnqueue]' started.
+Test Case '-[KeineMagieCoreTests.PodcastTests testFeedRequestsAreAuthenticatedAndDiscoveryDoesNotEnqueue]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testPodcastRequestUsesExplicitSessionAndSource]' started.
+Test Case '-[KeineMagieCoreTests.PodcastTests testPodcastRequestUsesExplicitSessionAndSource]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testPublisherQueryAudioCanBeEnqueuedWithoutPrivateCapabilities]' started.
+Test Case '-[KeineMagieCoreTests.PodcastTests testPublisherQueryAudioCanBeEnqueuedWithoutPrivateCapabilities]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testShareAcceptsOnlySinglePublicWebURL]' started.
+Test Case '-[KeineMagieCoreTests.PodcastTests testShareAcceptsOnlySinglePublicWebURL]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testSubscriptionMetadataBackwardCompatibleAndAuthenticatedArtwork]' started.
+Test Case '-[KeineMagieCoreTests.PodcastTests testSubscriptionMetadataBackwardCompatibleAndAuthenticatedArtwork]' passed (0.000 seconds).
+Test Suite 'PodcastTests' passed at 2026-12-06 17:56:08.341.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'PodcastWireShapeTests' started at 2026-12-06 17:56:08.341.
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testActualGoSerializedWire]' started.
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-coach-balanced-20261206/native/Core/Tests/KeineMagieCoreTests/PodcastWireShapeTests.swift:24: -[KeineMagieCoreTests.PodcastWireShapeTests testActualGoSerializedWire] : Test skipped - Executed by native/ci/verify_podcast_wire.py with actual Go output
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testActualGoSerializedWire]' skipped (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testMalformedRequiredDataStillFailsRatherThanPretendingEmpty]' started.
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testMalformedRequiredDataStillFailsRatherThanPretendingEmpty]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testMissingSegmentsAndOldCachedTitleRemainCompatible]' started.
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testMissingSegmentsAndOldCachedTitleRemainCompatible]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testOptionalFieldsAndWrongTypesStayStrict]' started.
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testOptionalFieldsAndWrongTypesStayStrict]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testProductionSummaryNullSegmentsAndServerTitleDecode]' started.
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testProductionSummaryNullSegmentsAndServerTitleDecode]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testSubscriptionNullMissingCollectionsAndWrongTypes]' started.
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testSubscriptionNullMissingCollectionsAndWrongTypes]' passed (0.000 seconds).
+Test Suite 'PodcastWireShapeTests' passed at 2026-12-06 17:56:08.344.
+	 Executed 6 tests, with 1 test skipped and 0 failures (0 unexpected) in 0.002 (0.003) seconds
+Test Suite 'SpokenAnswerTests' started at 2026-12-06 17:56:08.344.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAbandonedAudioIsSweptBeforeAnotherDraftUsesCapacity]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAbandonedAudioIsSweptBeforeAnotherDraftUsesCapacity]' passed (0.061 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAbandonedTemporaryCaptureFilesExpireWithoutTouchingOtherFiles]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAbandonedTemporaryCaptureFilesExpireWithoutTouchingOtherFiles]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAcknowledgmentRetainsUnsavedTypingAgainstItsNewBaseRevision]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAcknowledgmentRetainsUnsavedTypingAgainstItsNewBaseRevision]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testActiveRecordingExpiresAtStoredPreviewDeadline]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testActiveRecordingExpiresAtStoredPreviewDeadline]' passed (0.546 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testCancelAndGlobalSweepDeletePrivatePreviewWithAudio]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testCancelAndGlobalSweepDeletePrivatePreviewWithAudio]' passed (0.008 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testLatePermissionDoesNotRecordForAReplacementOwner]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testLatePermissionDoesNotRecordForAReplacementOwner]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testLegacyUnexpiredPreviewCacheCannotRetainPrivateTranscriptsForever]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testLegacyUnexpiredPreviewCacheCannotRetainPrivateTranscriptsForever]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testMultipartUsesOwnerAndOriginalAudioWithoutSubscriptionFallback]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testMultipartUsesOwnerAndOriginalAudioWithoutSubscriptionFallback]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testOnlyProvenReadyRecoveryAllowsAnExplicitUpload]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testOnlyProvenReadyRecoveryAllowsAnExplicitUpload]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testPreviewCannotOverwriteAnExistingAnswerDraft]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testPreviewCannotOverwriteAnExistingAnswerDraft]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testPreviewExpiryIsFixedWhenAcknowledgingAnEdit]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testPreviewExpiryIsFixedWhenAcknowledgingAnEdit]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testProviderAuthenticationFailureIsDistinctFromLearnerSessionExpiry]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testProviderAuthenticationFailureIsDistinctFromLearnerSessionExpiry]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testRecordingStoreIsPrivateOwnerScopedAndExpires]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testRecordingStoreIsPrivateOwnerScopedAndExpires]' passed (0.004 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testSavedPreviewKeepsOriginalTranscriptAndBaseRevision]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testSavedPreviewKeepsOriginalTranscriptAndBaseRevision]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testStopPreservesRecordingAndExplicitCancelDeletesIt]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testStopPreservesRecordingAndExplicitCancelDeletesIt]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testStopStorageFailureRetainsBoundedAudioAndCanRetryWithoutStoppingTwice]' started.
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testStopStorageFailureRetainsBoundedAudioAndCanRetryWithoutStoppingTwice]' passed (0.004 seconds).
+Test Suite 'SpokenAnswerTests' passed at 2026-12-06 17:56:08.981.
+	 Executed 16 tests, with 0 failures (0 unexpected) in 0.634 (0.638) seconds
+Test Suite 'KeineMagieCoreTests.xctest' passed at 2026-12-06 17:56:08.981.
+	 Executed 164 tests, with 10 tests skipped and 0 failures (0 unexpected) in 4.272 (4.293) seconds
+Test Suite 'All tests' passed at 2026-12-06 17:56:08.981.
+	 Executed 164 tests, with 10 tests skipped and 0 failures (0 unexpected) in 4.272 (4.298) seconds
+COACH_PRESENTATION_BENCH count=200 iterations=3 elapsed=0.001563333 seconds rendered=50
+COACH_PRESENTATION_BENCH count=1000 iterations=3 elapsed=0.00708925 seconds rendered=50
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite ActivityTests started.
+◇ Test loginPersistsOnlyRealSessionAndCancellationReturnsSignedOut() started.
+◇ Suite ImportSummaryTests started.
+◇ Suite EpisodeNavigationTests started.
+◇ Test buildsAuthenticatedRequestsAndExactTTSPayload() started.
+◇ Test bootstrapPayloadUsesExactCallbackAndNoProviderCredentials() started.
+◇ Test germanPolishingDirectionUsesRealTranslationRequestWithInstructions() started.
+◇ Test outboxCoalescesNonAdjacentAndUncertainSnapshots() started.
+◇ Test mismatchedOrMissingStateAndEmptyCredentialNeverReachTransport() started.
+◇ Test outboxPersistsExactImmutableSnapshotAndRecoversSending() started.
+◇ Test shortcutsPersistByStableOwnerAndServerNotSessionToken() started.
+◇ Test profileDuplicateLegacyIDsPreserveDifferentContentsAndTombstoneReplay() started.
+◇ Test historyMutationTransportAccepts204AndDecodesUpdatedRecord() started.
+◇ Test listenerTaskCancellationClosesSocket() started.
+◇ Test photoAppendUsesLatestDraftAndNeverCapturedDraft() started.
+◇ Test suspendedGETCannotUndoAcknowledgedDeletionOrFavorite() started.
+◇ Test insertedHistoryUsesTimestampOrderAndStableIDTiesWithoutDuplicates() started.
+◇ Test authRequestsKeepEightSecondDeadline() started.
+◇ Test foregroundMalformedCredentialFailsClosedEvenIfDeletionFails() started.
+◇ Test translationRequestUsesContractAndSwapsLanguages() started.
+◇ Test profileStoreOwnerOriginColdRelaunchAndPurge() started.
+◇ Test shortcutRejectsInvalidAndCorruptPersistedInstructions() started.
+◇ Test wrongTokenOrOriginAndUnverifiedFirstLaunchNeverUnlockSavedOwner() started.
+◇ Test foregroundTransientFailureRetainsValidatedSessionAndCredential() started.
+◇ Test serverSwitchRejectsLateLoginAndClearsCredential() started.
+◇ Test loginServerRejectionDoesNotSuggestManualTokenSettings() started.
+◇ Test foreground401ClearsIdentityAndCredentialEvenIfKeychainDeletionFails() started.
+◇ Test refreshMergesByIDAndKeepsConcurrentPOSTResultInTimestampOrder() started.
+◇ Test staleRefreshPreservesTranslationCreatedWhileGETWasSuspended() started.
+◇ Test validatesSessionWithBearerAndRevokesWithEmpty204() started.
+◇ Test profileLegacyIDMatchesBrowserUTF8Fixture() started.
+◇ Test profileLostAcknowledgementDoesNotRebaseAcrossRemoteEdit() started.
+◇ Test logoutRevokesBeforeLocalClearAndExplainsFailure() started.
+◇ Test subsequentRefreshRemainsAuthoritativeForRecordsCreatedBeforeItStarted() started.
+◇ Test outboxLeaseRejectsInvalidatedAndOlderSnapshots() started.
+◇ Test profileJournalMigratesAndPreservesOfflineEdit() started.
+◇ Test restoreRequiresServerValidationAnd401ClearsCredentialButOfflineRetainsIt() started.
+◇ Test actualTranslationTransportSendsBoundedStyleAndPreservesHistorySnapshot() started.
+◇ Test legacyHistoryWithoutInstructionsStillDecodes() started.
+◇ Test challengeIsUnauthenticatedAndPreservesNonceAndState() started.
+◇ Test browserPairingRequiresSeparateInspectionAndDecision() started.
+◇ Test followupRequestUsesBearerExactContextAndRuneLimits() started.
+◇ Test selectionAcknowledgementPreservesExactOriginalPair() started.
+◇ Test expiredPreviouslyVerifiedTokenRemainsReadOnlyOfflineButServer401ErasesProof() started.
+◇ Test serverSwitchDuringBackgroundValidationRejectsLateResponse() started.
+◇ Test endpointValidatesTransportAndPreservesRoutePrefix() started.
+◇ Test logoutDoesNotEraseCredentialBeforeServerResponds() started.
+◇ Test resultDecodesServerHistoryAndRFC3339Dates() started.
+◇ Test photoReplaceIsExplicitAndCapacityNeverTruncatesExistingDraft() started.
+◇ Test selectionFollowupPreservesStructuredOccurrenceAndRejectsSplitSurrogate() started.
+◇ Test segmentsGermanAndRussianWithoutLosingText() started.
+◇ Test followupActualGoWire() started.
+◇ Test callbackParserRejectsMalformedAndDuplicate() started.
+◇ Test canceledIssuanceFinishesBeforeReplacementStarts() started.
+◇ Test authorizeTrustAndExactRedirect() started.
+◇ Test logoutInvalidatesPendingExchangeBeforeCredentialCanPersist() started.
+◇ Test historyMutationsWaitForAcknowledgementAndDeduplicatePerRow() started.
+◇ Test profileScalarLimitsPreserveWhitespaceAndLegacyLongClusters() started.
+◇ Test coldStartRestoresOnlySecurelyBoundPreviousOwnerBeforeNetworkCompletes() started.
+◇ Test selectionContextUsesExactUTF16NotCanonicalEquivalence() started.
+◇ Test legacyHistoryDefaultsFavoriteToFalse() started.
+◇ Test appleExchangeSendsOnlyIdentityTokenChallengeAndMatchingState() started.
+◇ Test signedOutStartupNeverRequestsHistoryOrAnyNetwork() started.
+◇ Test simultaneousForegroundEventsCoalesceValidation() started.
+◇ Test translationRealTransportHonorsNinetySecondDeadline() started.
+◇ Test deletedHistoryCannotBeResurrectedByDelayedGETEvenAfterNewerRefresh() started.
+◇ Test photoInsertionRejectsAnotherOwnerOrAttempt() started.
+◇ Test followupWireNullableAndLegacyPair() started.
+◇ Test packageLoadsRealTranslationsAndFormatsStatusCodes() started.
+◇ Test suspendedMutationResponseAfterOwnerResetCannotChangeNewOwnersRow() started.
+◇ Test resetRejectsOldMutationAcknowledgementAndFailureForSameID() started.
+◇ Test historyMutationRequestsEncodeSingleIDAndExactContract() started.
+◇ Test outboxLogoutDeniesRestoreOfResidualFile() started.
+◇ Test oldAppleCancellationCannotCancelNewConfiguration() started.
+◇ Test translationInstructionsAreOptionalAndBoundedWithoutChangingText() started.
+◇ Test providerUsesAccountBearerAndNoProviderSecret() started.
+◇ Test logoutProofDeletionFailureStillAttemptsBearerDeletionAndRevocation() started.
+◇ Test profileCapacityAllowsIndependentDeleteWithoutReorderingDependentEdits() started.
+◇ Test favoriteAcknowledgementWinsAgainstGETStartedDuringMutation() started.
+◇ Test ownerReplacementProofWriteFailureCannotResumePreviousOwnerWrites() started.
+◇ Test listenerCancellationAndTimeoutCloseSocket() started.
+◇ Test listenerAcceptsOneCallbackAndCloses() started.
+◇ Test foregroundAccountChangeInvalidatesPreviousContentGeneration() started.
+◇ Test foregroundValidationPreservesTranslatorIdentityAndGeneration() started.
+◇ Test canceledWaiterNeverIssuesAfterSessionReset() started.
+◇ Test identityResetClearsHistoryAndRejectsPreviousIdentityResponse() started.
+◇ Test localeWeekAndDST() started.
+◇ Test readOnlyWire() started.
+◇ Test dayBreakdownPreservesWireAndLegacy() started.
+◇ Test actualGoWireWhenProvided() started.
+◇ Test unknownIsNotZero() started.
+◇ Test summaryCreationRequiresExplicitRequest() started.
+◇ Test importedSummaryKeepsCitationsAndFailureState() started.
+◇ Test stoppedSummaryEligibilityPreservesTranslationAndSummaryFences() started.
+◇ Test timestampJumpUsesStoredIndexIncludingLongTranscriptsAndGaps() started.
+◇ Test learningRequestsAreReadOnlyExceptExplicitAssessment() started.
+◇ Test citationsRejectNegativeOutOfBoundsAndFabricatedQuotes() started.
+◇ Test searchMatchesSourceAndTranslationWithoutDuplicatingSegment() started.
+✔ Test outboxCoalescesNonAdjacentAndUncertainSnapshots() passed after 0.008 seconds.
+✔ Test mismatchedOrMissingStateAndEmptyCredentialNeverReachTransport() passed after 0.008 seconds.
+✔ Test photoAppendUsesLatestDraftAndNeverCapturedDraft() passed after 0.008 seconds.
+✔ Test insertedHistoryUsesTimestampOrderAndStableIDTiesWithoutDuplicates() passed after 0.008 seconds.
+✔ Test translationRequestUsesContractAndSwapsLanguages() passed after 0.008 seconds.
+✔ Test profileDuplicateLegacyIDsPreserveDifferentContentsAndTombstoneReplay() passed after 0.008 seconds.
+✔ Test refreshMergesByIDAndKeepsConcurrentPOSTResultInTimestampOrder() passed after 0.008 seconds.
+✔ Test shortcutRejectsInvalidAndCorruptPersistedInstructions() passed after 0.008 seconds.
+✔ Test profileLostAcknowledgementDoesNotRebaseAcrossRemoteEdit() passed after 0.008 seconds.
+✔ Test profileLegacyIDMatchesBrowserUTF8Fixture() passed after 0.008 seconds.
+✔ Test subsequentRefreshRemainsAuthoritativeForRecordsCreatedBeforeItStarted() passed after 0.008 seconds.
+✔ Test germanPolishingDirectionUsesRealTranslationRequestWithInstructions() passed after 0.010 seconds.
+✔ Test bootstrapPayloadUsesExactCallbackAndNoProviderCredentials() passed after 0.010 seconds.
+✔ Test buildsAuthenticatedRequestsAndExactTTSPayload() passed after 0.010 seconds.
+✔ Test challengeIsUnauthenticatedAndPreservesNonceAndState() passed after 0.010 seconds.
+✔ Test authRequestsKeepEightSecondDeadline() passed after 0.010 seconds.
+✔ Test profileJournalMigratesAndPreservesOfflineEdit() passed after 0.010 seconds.
+✔ Test browserPairingRequiresSeparateInspectionAndDecision() passed after 0.011 seconds.
+✔ Test followupRequestUsesBearerExactContextAndRuneLimits() passed after 0.011 seconds.
+✔ Test endpointValidatesTransportAndPreservesRoutePrefix() passed after 0.011 seconds.
+✔ Test legacyHistoryWithoutInstructionsStillDecodes() passed after 0.011 seconds.
+✔ Test photoReplaceIsExplicitAndCapacityNeverTruncatesExistingDraft() passed after 0.011 seconds.
+✔ Test validatesSessionWithBearerAndRevokesWithEmpty204() passed after 0.011 seconds.
+✔ Test selectionFollowupPreservesStructuredOccurrenceAndRejectsSplitSurrogate() passed after 0.011 seconds.
+✔ Test historyMutationTransportAccepts204AndDecodesUpdatedRecord() passed after 0.012 seconds.
+✔ Test followupActualGoWire() passed after 0.011 seconds.
+✔ Test authorizeTrustAndExactRedirect() passed after 0.011 seconds.
+✔ Test callbackParserRejectsMalformedAndDuplicate() passed after 0.011 seconds.
+✔ Test historyMutationsWaitForAcknowledgementAndDeduplicatePerRow() passed after 0.012 seconds.
+✔ Test profileScalarLimitsPreserveWhitespaceAndLegacyLongClusters() passed after 0.012 seconds.
+✔ Test selectionContextUsesExactUTF16NotCanonicalEquivalence() passed after 0.012 seconds.
+✔ Test appleExchangeSendsOnlyIdentityTokenChallengeAndMatchingState() passed after 0.012 seconds.
+✔ Test deletedHistoryCannotBeResurrectedByDelayedGETEvenAfterNewerRefresh() passed after 0.012 seconds.
+✔ Test photoInsertionRejectsAnotherOwnerOrAttempt() passed after 0.012 seconds.
+✔ Test shortcutsPersistByStableOwnerAndServerNotSessionToken() passed after 0.012 seconds.
+✔ Test actualTranslationTransportSendsBoundedStyleAndPreservesHistorySnapshot() passed after 0.012 seconds.
+✔ Test resetRejectsOldMutationAcknowledgementAndFailureForSameID() passed after 0.012 seconds.
+✔ Test historyMutationRequestsEncodeSingleIDAndExactContract() passed after 0.012 seconds.
+✔ Test legacyHistoryDefaultsFavoriteToFalse() passed after 0.012 seconds.
+✔ Test translationInstructionsAreOptionalAndBoundedWithoutChangingText() passed after 0.012 seconds.
+✔ Test providerUsesAccountBearerAndNoProviderSecret() passed after 0.012 seconds.
+✔ Test profileCapacityAllowsIndependentDeleteWithoutReorderingDependentEdits() passed after 0.012 seconds.
+✔ Test favoriteAcknowledgementWinsAgainstGETStartedDuringMutation() passed after 0.012 seconds.
+✔ Test outboxPersistsExactImmutableSnapshotAndRecoversSending() passed after 0.014 seconds.
+✔ Test outboxLeaseRejectsInvalidatedAndOlderSnapshots() passed after 0.014 seconds.
+✔ Test segmentsGermanAndRussianWithoutLosingText() passed after 0.014 seconds.
+✔ Test resultDecodesServerHistoryAndRFC3339Dates() passed after 0.014 seconds.
+✔ Test readOnlyWire() passed after 0.011 seconds.
+✔ Test dayBreakdownPreservesWireAndLegacy() passed after 0.011 seconds.
+✔ Test localeWeekAndDST() passed after 0.011 seconds.
+✔ Test actualGoWireWhenProvided() passed after 0.011 seconds.
+✔ Test unknownIsNotZero() passed after 0.011 seconds.
+✔ Test summaryCreationRequiresExplicitRequest() passed after 0.011 seconds.
+✔ Test importedSummaryKeepsCitationsAndFailureState() passed after 0.011 seconds.
+✔ Test stoppedSummaryEligibilityPreservesTranslationAndSummaryFences() passed after 0.011 seconds.
+✔ Test learningRequestsAreReadOnlyExceptExplicitAssessment() passed after 0.009 seconds.
+✔ Test citationsRejectNegativeOutOfBoundsAndFabricatedQuotes() passed after 0.009 seconds.
+✔ Test searchMatchesSourceAndTranslationWithoutDuplicatingSegment() passed after 0.009 seconds.
+✔ Test signedOutStartupNeverRequestsHistoryOrAnyNetwork() passed after 0.014 seconds.
+✔ Test followupWireNullableAndLegacyPair() passed after 0.014 seconds.
+✔ Test profileStoreOwnerOriginColdRelaunchAndPurge() passed after 0.014 seconds.
+✔ Test loginServerRejectionDoesNotSuggestManualTokenSettings() passed after 0.014 seconds.
+✔ Suite ActivityTests passed after 0.015 seconds.
+✔ Suite ImportSummaryTests passed after 0.015 seconds.
+✔ Test logoutRevokesBeforeLocalClearAndExplainsFailure() passed after 0.014 seconds.
+✔ Test expiredPreviouslyVerifiedTokenRemainsReadOnlyOfflineButServer401ErasesProof() passed after 0.014 seconds.
+✔ Test oldAppleCancellationCannotCancelNewConfiguration() passed after 0.014 seconds.
+✔ Test logoutProofDeletionFailureStillAttemptsBearerDeletionAndRevocation() passed after 0.014 seconds.
+✔ Test wrongTokenOrOriginAndUnverifiedFirstLaunchNeverUnlockSavedOwner() passed after 0.015 seconds.
+✔ Test staleRefreshPreservesTranslationCreatedWhileGETWasSuspended() passed after 0.015 seconds.
+✔ Test selectionAcknowledgementPreservesExactOriginalPair() passed after 0.016 seconds.
+✔ Test timestampJumpUsesStoredIndexIncludingLongTranscriptsAndGaps() passed after 0.012 seconds.
+✔ Suite EpisodeNavigationTests passed after 0.017 seconds.
+✔ Test loginPersistsOnlyRealSessionAndCancellationReturnsSignedOut() passed after 0.017 seconds.
+✔ Test identityResetClearsHistoryAndRejectsPreviousIdentityResponse() passed after 0.017 seconds.
+✔ Test restoreRequiresServerValidationAnd401ClearsCredentialButOfflineRetainsIt() passed after 0.017 seconds.
+✔ Test foregroundMalformedCredentialFailsClosedEvenIfDeletionFails() passed after 0.017 seconds.
+✔ Test suspendedGETCannotUndoAcknowledgedDeletionOrFavorite() passed after 0.017 seconds.
+✔ Test foregroundTransientFailureRetainsValidatedSessionAndCredential() passed after 0.017 seconds.
+✔ Test suspendedMutationResponseAfterOwnerResetCannotChangeNewOwnersRow() passed after 0.017 seconds.
+✔ Test logoutDoesNotEraseCredentialBeforeServerResponds() passed after 0.017 seconds.
+✔ Test coldStartRestoresOnlySecurelyBoundPreviousOwnerBeforeNetworkCompletes() passed after 0.017 seconds.
+✔ Test listenerTaskCancellationClosesSocket() passed after 0.018 seconds.
+✔ Test outboxLogoutDeniesRestoreOfResidualFile() passed after 0.018 seconds.
+✔ Test canceledIssuanceFinishesBeforeReplacementStarts() passed after 0.018 seconds.
+✔ Test canceledWaiterNeverIssuesAfterSessionReset() passed after 0.018 seconds.
+✔ Test logoutInvalidatesPendingExchangeBeforeCredentialCanPersist() passed after 0.018 seconds.
+✔ Test serverSwitchRejectsLateLoginAndClearsCredential() passed after 0.019 seconds.
+✔ Test serverSwitchDuringBackgroundValidationRejectsLateResponse() passed after 0.019 seconds.
+✔ Test simultaneousForegroundEventsCoalesceValidation() passed after 0.020 seconds.
+✔ Test foregroundAccountChangeInvalidatesPreviousContentGeneration() passed after 0.019 seconds.
+✔ Test foreground401ClearsIdentityAndCredentialEvenIfKeychainDeletionFails() passed after 0.020 seconds.
+✔ Test ownerReplacementProofWriteFailureCannotResumePreviousOwnerWrites() passed after 0.020 seconds.
+✔ Test foregroundValidationPreservesTranslatorIdentityAndGeneration() passed after 0.020 seconds.
+✔ Test packageLoadsRealTranslationsAndFormatsStatusCodes() passed after 0.021 seconds.
+✔ Test listenerAcceptsOneCallbackAndCloses() passed after 0.033 seconds.
+✔ Test listenerCancellationAndTimeoutCloseSocket() passed after 0.212 seconds.
+✔ Test translationRealTransportHonorsNinetySecondDeadline() passed after 10.621 seconds.
+✔ Test run with 95 tests in 3 suites passed after 10.621 seconds.
+
+EXIT_CODE=0

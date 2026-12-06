@@ -1,0 +1,17 @@
+=== RUN   TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart
+=== RUN   TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart/3
+    coach_balanced_test.go:363: source enumeration invalid learning store
+=== RUN   TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart/4
+coach_request request_id=605444e95212fbea3a863ed8e6f7da90 phase=request status=200 duration_ms=1
+coach_request request_id=74f57c26126e33868e7489c69c9fab61 phase=inference status=200 duration_ms=60
+coach_request request_id=bec42127016ed0fab498050eb7dcfe5c phase=request status=200 duration_ms=1
+coach_request request_id=aecbb350a7409db0c08036c6b9371e66 phase=request status=200 duration_ms=9
+coach_failure request_id=15513f2f2ed2f6146b96b2f7d3c6fd2f phase=model_response code=invalid_model_response
+coach_request request_id=15513f2f2ed2f6146b96b2f7d3c6fd2f phase=model_response status=200 duration_ms=54
+    coach_balanced_test.go:408: generation failed failed
+--- FAIL: TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart (0.66s)
+    --- FAIL: TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart/3 (0.27s)
+    --- FAIL: TestCoachBalancedHandlerDurableFairnessReplayConcurrencyRestart/4 (0.39s)
+FAIL
+FAIL	diktat/server	0.931s
+FAIL

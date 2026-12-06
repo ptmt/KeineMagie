@@ -1,0 +1,8 @@
+$ uv run --with playwright python /tmp/km-balanced-baseline/web/tests/coach_menu_browser.py
+Traceback (most recent call last):
+  File "/tmp/km-balanced-baseline/web/tests/coach_menu_browser.py", line 28, in <module>
+    before=len(CALLS);trigger.click();menu=page.get_by_role('menu');expect(menu).to_be_visible();assert menu.get_by_role('menuitem').count()==5
+                                                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+
+EXIT_CODE=1

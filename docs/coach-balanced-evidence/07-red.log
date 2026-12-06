@@ -1,0 +1,6 @@
+coach_request request_id=6a23a1ce2287a3aed2cf31561f209727 phase=request status=200 duration_ms=10
+--- FAIL: TestCoachBalancedDeletedSourceCannotBeDisclosed (0.10s)
+    coach_balanced_test.go:131: deleted source disclosed: HTTP 200
+FAIL
+FAIL	diktat/server	0.376s
+FAIL

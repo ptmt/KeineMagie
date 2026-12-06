@@ -9004,31 +9004,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nur gespeicherte Übersetzungen und Textstellen. Jede Nachricht und Prüfung sendet einen persönlichen gpt-6.1-terra-Aufruf; gemeinsames Tageslimit 100."
+            "value": "Gespeicherte Übersetzungen, markierte Podcaststellen, Diktatvorlagen und Wortschatz mit echten Quellsätzen. Persönliche Modellaufrufe teilen das Tageslimit von 100."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved translations and passages only. Each message and Check makes one personal gpt-6.1-terra call; shared daily limit 100."
+            "value": "Saved translations, starred podcast passages, dictation reference texts and vocabulary with real source sentences. Personal model calls share the daily limit of 100."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Только сохранённые переводы и фрагменты. Каждое сообщение и «Проверить» — один личный запрос gpt-6.1-terra; общий лимит 100 в день."
+            "value": "Сохранённые переводы, избранные фрагменты подкастов, исходные тексты диктантов и словарь с реальными предложениями. Личные запросы к модели используют общий лимит 100 в день."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo traducciones y pasajes guardados. Cada mensaje y comprobación usa una llamada personal a gpt-6.1-terra; límite diario compartido de 100."
+            "value": "Traducciones guardadas, pasajes favoritos, textos de dictado y vocabulario con frases originales reales. Las llamadas personales comparten el límite diario de 100."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uniquement les traductions et passages enregistrés. Chaque message et vérification utilise un appel personnel gpt-6.1-terra ; limite commune de 100 par jour."
+            "value": "Traductions enregistrées, passages favoris, textes de dictée et vocabulaire avec des phrases sources réelles. Les appels personnels partagent la limite de 100 par jour."
           }
         }
       }
