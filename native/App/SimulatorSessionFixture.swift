@@ -27,6 +27,7 @@ final class SimulatorTranslationJournalProbe: @unchecked Sendable {
 actor SimulatorSessionFixture {
     private let stableCoach = SimulatorCoachStableFixture()
     private var cameraTurns: [[String: Any]] = []
+    private var cameraAnswer: [String: Any]?
     private var cameraRequests: Set<String> = []
     private let episodeReview = SimulatorEpisodeReviewFixture()
     private var coachAnswered = false
@@ -361,6 +362,9 @@ actor SimulatorSessionFixture {
             if mode == "coach-camera" {
                 if request.httpMethod == "POST", let body = request.httpBody {
                     let input = try JSONDecoder().decode(CoachAction.self, from: body)
+                    if input.action == "answer", input.turnID == "camera-exercise", input.image == nil {
+                        cameraAnswer = ["id":input.requestID, "answer":input.text, "outcome":"correct", "original_outcome":"correct", "assisted":false, "excluded":false, "at":Date().ISO8601Format()]
+                    }
                     if input.action == "message", let encoded = input.image, !cameraRequests.contains(input.requestID) {
                         guard let data = Data(base64Encoded: encoded), data.count <= 512 * 1024,
                               let image = UIImage(data: data), image.size.width <= 1024, image.size.height <= 1024 else { return AuthResponse(data: Data(), status: 400) }
@@ -369,7 +373,20 @@ actor SimulatorSessionFixture {
                     }
                     if input.action == "delete_image", let index = cameraTurns.firstIndex(where: { $0["id"] as? String == input.turnID }) { cameraTurns[index]["image"] = nil }
                 }
-                return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["turns": cameraTurns, "observations": [], "actions": [], "model": "synthetic-only"]), status: 200)
+                var turns = cameraTurns
+                if ProcessInfo.processInfo.environment["KM_SIMULATOR_COACH_CAMERA_EXERCISE"] == "1" {
+                    var exercise: [String: Any] = ["id":"camera-exercise", "text":"", "state":"completed", "at":Date().ISO8601Format(), "assisted":false, "language":"de", "kind":"cloze", "prompt":"Ich warte ___ den Bus."]
+                    if let cameraAnswer { exercise["attempt"] = cameraAnswer; exercise["answer_reveals"] = 1; exercise["message"] = "Synthetic text answer accepted." }
+                    turns.insert(exercise, at: 0)
+                }
+                let response = AuthResponse(data: try JSONSerialization.data(withJSONObject: ["turns": turns, "observations": [], "actions": [], "model": "synthetic-only"]), status: 200)
+                if ProcessInfo.processInfo.environment["KM_SIMULATOR_COACH_CAMERA_LATE_OWNER"] == "1",
+                   request.httpMethod == "POST", let body = request.httpBody,
+                   let action = try? JSONDecoder().decode(CoachAction.self, from: body), action.action == "message", action.image != nil {
+                    // Deliver a captured old-owner reply even after task cancellation.
+                    await Task.detached { try? await Task.sleep(for: .seconds(25)) }.value
+                }
+                return response
             }
             if mode == "coach-stable" { return try await stableCoach.send(request) }
             if !mode.hasPrefix("coach") { return AuthResponse(data: Data(#"{"turns":[],"observations":[],"model":"gpt-6.1-terra"}"#.utf8), status: 200) }
@@ -481,6 +498,11 @@ actor SimulatorSessionFixture {
                 try await Task.sleep(for: .seconds(2))
                 if mode == "coach-recovery-lifecycle", validations == 2 { throw URLError(.timedOut) }
                 if mode == "revoked" { return AuthResponse(data: Data(), status: 401) }
+            }
+            if mode == "coach-camera", validations > 1,
+               ProcessInfo.processInfo.environment["KM_SIMULATOR_COACH_CAMERA_LATE_OWNER"] == "1" {
+                cameraTurns = []; cameraAnswer = nil
+                return AuthResponse(data: Data(#"{"user":{"id":"synthetic-camera-replacement"},"expires_at":"2099-12-01T12:00:00Z"}"#.utf8), status: 200)
             }
             let user = mode == "account-change" && validations > 1 ? "synthetic-account-B" : (mode == "translation-controls" ? "synthetic-quiet-controls" : "synthetic-ui-fixture")
             return AuthResponse(data: Data("{\"user\":{\"id\":\"\(user)\"},\"expires_at\":\"2099-12-01T12:00:00Z\"}".utf8), status: 200)

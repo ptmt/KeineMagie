@@ -10,18 +10,21 @@ def contrast(a,b):
 class CoachContrastTests(unittest.TestCase):
     def test_semantic_bubbles_keep_text_and_distinct_user_tint(self):
         source=(Path(__file__).resolve().parents[1]/'App/CoachView.swift').read_text()
-        self.assertIn('CoachAssistantBubble(status: turn.presentationStatus)', source)
+        self.assertIn('CoachAssistantBubble(status: turn.presentationStatus, card: true)', source)
         self.assertIn('case "incorrect": CoachPalette.incorrect', source)
         self.assertIn('case "success": CoachPalette.success', source)
         self.assertIn('default: CoachPalette.surface', source)
         self.assertEqual(source.count('.background(CoachPalette.user,'), 2)
         self.assertIn('Text(LocalizedStringKey(attempt.feedbackKey))', source)
+        self.assertIn('status == "success" ? CoachPalette.onColor : Color.primary', source)
         self.assertNotIn('.foregroundStyle(.white)', source)
 
     def test_native_explicit_secondary_and_placeholder_palette(self):
         source=(Path(__file__).resolve().parents[1]/'App/CoachView.swift').read_text()
-        for token in ['UIColor(white: 0.78, alpha: 1)','UIColor(white: 0.32, alpha: 1)','UIColor(white: 0.15, alpha: 1)','UIColor(white: 0.94, alpha: 1)','prompt: Text("coach.message").foregroundStyle(CoachPalette.secondary)','prompt: Text("coach.answer").foregroundStyle(CoachPalette.secondary)']:
+        for token in ['UIColor(white: 0.78, alpha: 1)','UIColor(white: 0.32, alpha: 1)','UIColor(white: 0.15, alpha: 1)','UIColor(white: 0.94, alpha: 1)','prompt: Text("coach.message").foregroundStyle(CoachPalette.secondary)','prompt: Text("coach.answerPlaceholder").foregroundStyle(CoachPalette.secondary)']:
             self.assertIn(token,source)
+        self.assertIn('.accessibilityLabel("coach.answer")', source)
+        self.assertIn('Binding(get: { model.coachAnswerDraft(for: turn.id) }', source)
         # Secondary text appears only on neutral surfaces; semantic bubbles use
         # opaque white, checked against parsed production RGB in test_coach_bold_glass.
         for theme,fg,surfaces in [('dark',(.78,)*3,[(.15,)*3,(0,)*3]),('light',(.32,)*3,[(.94,)*3,(1,)*3])]:
