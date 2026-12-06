@@ -11,7 +11,11 @@ class SDK27WorkflowTests(unittest.TestCase):
         self.assertEqual(workflow.count('runs-on: xcode-27'), 2)
         self.assertEqual(workflow.count('DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer'), 2)
         self.assertIn('python3 native/ci/sdk27.py toolchain', workflow)
-        self.assertNotIn('platform=iOS Simulator', workflow)
+
+    def test_existing_hosted_simulator_compile_gate_is_preserved(self):
+        workflow = (CI.parents[1] / '.github/workflows/ios-testflight.yml').read_text()
+        self.assertIn("-destination 'generic/platform=iOS Simulator'", workflow)
+        self.assertIn('- name: Unsigned simulator build', workflow)
 
 
 class SDKPolicyTests(unittest.TestCase):

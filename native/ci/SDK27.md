@@ -40,9 +40,11 @@ Both jobs pin `xcode-27` and
 There is no unknown-help fallback to Xcode 26 flags.
 
 Validation keeps the Go prerequisite and all real Go-to-Swift wire tests,
-Swift core tests and the application metadata check. The unsigned build uses
-`generic/platform=iOS` with `CODE_SIGNING_ALLOWED=NO`; no simulator operations
-are required. The actual built app must report `DTSDKName=iphoneos27...` or
+Swift core tests and the application metadata check. The original hosted unsigned
+simulator compilation gate remains (`generic/platform=iOS Simulator` does not boot
+a simulator). An additional unsigned device build uses `generic/platform=iOS`
+with `CODE_SIGNING_ALLOWED=NO`. No local simulator is touched. The actual built
+app must report `DTSDKName=iphoneos27...` or
 later and `DTXcode>=2700`.
 
 The manual signed job and the shell script both require GitHub Actions main
@@ -75,7 +77,7 @@ AssertionError: 0 != 2
 Ran 1 test; FAILED (failures=1)
 ```
 
-This RED log is `/tmp/km-sdk27-red.log`. The implementation then made the SDK
+This RED log is `/Users/tinyserve/.hermes/cache/scratch/km-sdk27-red.log`. The implementation then made the SDK
 policy regression GREEN. Further tests cover old/malformed selected versions,
 actual app metadata and receipt allowlisting, unknown/partial/ambiguous uploader
 help, dispatch guards, and the real shell's synthetic archive/export/cleanup
@@ -88,8 +90,8 @@ python3 -m unittest discover -s native/ci -v
 bash -n native/ci/testflight.sh native/ci/cleanup.sh
 shellcheck native/ci/testflight.sh native/ci/cleanup.sh
 # Installed actionlint's label catalog predates xcode-27:
-printf 'self-hosted-runner:\n  labels:\n    - xcode-27\n' > /tmp/km-sdk27-actionlint.yaml
-actionlint -config-file /tmp/km-sdk27-actionlint.yaml .github/workflows/ios-testflight.yml
+printf 'self-hosted-runner:\n  labels:\n    - xcode-27\n' > /Users/tinyserve/.hermes/cache/scratch/km-sdk27-actionlint.yaml
+actionlint -config-file /Users/tinyserve/.hermes/cache/scratch/km-sdk27-actionlint.yaml .github/workflows/ios-testflight.yml
 git diff --check
 ```
 
@@ -101,7 +103,7 @@ cache/scratch permissions; rerunning with required cache/scratch access passed
 96 tests in 31.978s (one expected built-app check skipped without
 `KM_BUILT_APP_PLIST`). The final suite including the synthetic shell regression
 and remote run evidence are recorded in the separate scratch receipt
-`/tmp/km-sdk27-receipt.md`, avoiding a self-referential commit SHA in this file.
+`/Users/tinyserve/.hermes/cache/scratch/km-sdk27-receipt.md`, avoiding a self-referential commit SHA in this file.
 
 Before committing, inspected `.github/workflows/server-docker.yml`: it only
 triggers on main pushes or PR paths under server/ops/web and its own workflow.
@@ -121,5 +123,18 @@ A new regression using relevant hosted-help excerpts first reproduced the
 failure (RED), then passed after matching each upload/validation command's
 signature rather than treating unrelated option mentions as supported syntax.
 The parser still rejects unknown and genuinely ambiguous command shapes.
-Full downloaded help: `/tmp/km-sdk27-hosted-first/altool-help.txt`;
-regression RED: `/tmp/km-sdk27-hosted-regression-red.log`.
+Full downloaded help: `/Users/tinyserve/.hermes/cache/scratch/km-sdk27-hosted-first/altool-help.txt`;
+regression RED: `/Users/tinyserve/.hermes/cache/scratch/km-sdk27-hosted-regression-red.log`.
+
+Hosted run `47635780008` on `15daea7f01cb8a665c1a3eafbd690c1bd25fb8bf`
+passed full discovery (98 tests), Swift core tests, unsigned device build and
+actual metadata verification: `iphoneos27.2`, `DTXcode=2720`, `DTXcodeBuild=27B52`,
+`MinimumOSVersion=17.0`. Signing was skipped. This is not signed archive proof.
+
+A follow-up preservation test failed because the first candidate replaced the
+existing unsigned simulator compile gate. Restoring that gate alongside the new
+device build made it pass; final local full discovery passed 99 tests (one
+expected built-app skip) and all 145 nested lifecycle tests. Bash syntax,
+ShellCheck and Actionlint with the verified runner-label catalog passed again.
+The local simulator prohibition applies to device operations, not the existing
+hosted generic simulator compilation. No local simulator was booted or modified.

@@ -65,6 +65,11 @@ jobs:
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen --version
           xcodegen generate --spec native/project.yml
+      - name: Unsigned simulator build
+        run: |
+          xcodebuild -project native/KeineMagie.xcodeproj -scheme KeineMagie \
+            -configuration Release -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/KeineMagie-simulator" CODE_SIGNING_ALLOWED=NO build
       - name: Unsigned device build
         run: |
           xcodebuild -project native/KeineMagie.xcodeproj -scheme KeineMagie \
