@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -268,26 +270,68 @@ func TestIntegratedConcurrentAnnotationsRestart(t *testing.T) {
 	}
 }
 
+// Characterization of the parsed HTTP boundary: Go strips framing OWS.
+// This must use TCP rather than injecting unparsed strings into Header.
 func TestIntegratedCapabilityExactAndOwnerBound(t *testing.T) {
-	cfg := &serverConfig{canonicalAdmissions: true, canonicalConsentedOwners: canonicalOwnerConsent(" owner, *, other ")}
 	for _, tc := range []struct {
-		owner   string
-		headers []string
-		want    bool
+		name, owner, headers     string
+		enabled, consented, want bool
 	}{
-		{"owner", []string{"canonical-v1"}, true}, {"intruder", []string{"canonical-v1"}, false},
-		{"*", []string{"canonical-v1"}, false}, {"owner", nil, false},
-		{"owner", []string{"canonical-v1", "canonical-v1"}, false},
-		{"owner", []string{" canonical-v1"}, false}, {"owner", []string{"CANONICAL-V1"}, false},
-		{"owner", []string{"canonical-v1, canonical-v2"}, false},
+		{"exact", "owner", "X-Transcript-Capability: canonical-v1\r\n", true, true, true},
+		{"framing-spaces", "owner", "X-Transcript-Capability:  canonical-v1  \r\n", true, true, true},
+		{"framing-tabs", "owner", "X-Transcript-Capability:\tcanonical-v1\t\r\n", true, true, true},
+		{"framing-mixed", "owner", "X-Transcript-Capability: \tcanonical-v1\t \r\n", true, true, true},
+		{"header-name-case", "owner", "x-transcript-capability: canonical-v1\r\n", true, true, true},
+		{"default-off", "owner", "X-Transcript-Capability: canonical-v1\r\n", false, true, false},
+		{"no-consent", "owner", "X-Transcript-Capability: canonical-v1\r\n", true, false, false},
+		{"foreign-owner", "intruder", "X-Transcript-Capability: canonical-v1\r\n", true, true, false},
+		{"wildcard-not-consent", "*", "X-Transcript-Capability: canonical-v1\r\n", true, true, false},
+		{"missing", "owner", "", true, true, false},
+		{"empty", "owner", "X-Transcript-Capability: \t\r\n", true, true, false},
+		{"duplicate", "owner", "X-Transcript-Capability: canonical-v1\r\nX-Transcript-Capability: canonical-v1\r\n", true, true, false},
+		{"duplicate-name-case", "owner", "X-Transcript-Capability: canonical-v1\r\nx-transcript-capability: canonical-v1\r\n", true, true, false},
+		{"duplicate-empty", "owner", "X-Transcript-Capability: canonical-v1\r\nX-Transcript-Capability:\r\n", true, true, false},
+		{"token-case", "owner", "X-Transcript-Capability: CANONICAL-V1\r\n", true, true, false},
+		{"unknown", "owner", "X-Transcript-Capability: canonical-v2\r\n", true, true, false},
+		{"comma-same", "owner", "X-Transcript-Capability: canonical-v1, canonical-v1\r\n", true, true, false},
+		{"comma-unknown", "owner", "X-Transcript-Capability: canonical-v1, canonical-v2\r\n", true, true, false},
+		{"internal-space", "owner", "X-Transcript-Capability: canonical -v1\r\n", true, true, false},
+		{"internal-tab", "owner", "X-Transcript-Capability: canonical\t-v1\r\n", true, true, false},
 	} {
-		r := httptest.NewRequest("POST", "/v1/podcasts", nil)
-		for _, value := range tc.headers {
-			r.Header.Add("X-Transcript-Capability", value)
-		}
-		if got := cfg.canonicalAdmission(tc.owner, r); got != tc.want {
-			t.Fatalf("owner %s headers %v: %v", tc.owner, tc.headers, got)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			owners := ""
+			if tc.consented {
+				owners = " owner, *, other "
+			}
+			cfg := &serverConfig{canonicalAdmissions: tc.enabled, canonicalConsentedOwners: canonicalOwnerConsent(owners)}
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if cfg.canonicalAdmission(tc.owner, r) {
+					w.WriteHeader(http.StatusNoContent)
+				} else {
+					w.WriteHeader(http.StatusForbidden)
+				}
+			}))
+			defer server.Close()
+			conn, err := net.DialTimeout("tcp", server.Listener.Addr().String(), 5*time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			if err = conn.SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err = fmt.Fprintf(conn, "POST /v1/podcasts HTTP/1.1\r\nHost: localhost\r\nContent-Length: 0\r\nConnection: close\r\n%s\r\n", tc.headers); err != nil {
+				t.Fatal(err)
+			}
+			response, err := http.ReadResponse(bufio.NewReader(conn), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer response.Body.Close()
+			if got := response.StatusCode == http.StatusNoContent; got != tc.want {
+				t.Fatalf("admitted=%v want=%v status=%d", got, tc.want, response.StatusCode)
+			}
+		})
 	}
 }
 

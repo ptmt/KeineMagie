@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--device', action='append', required=True, help='Existing idle simulator UUID; processed sequentially')
     parser.add_argument('--evidence', default='.build/native-canonical/ui')
+    parser.add_argument('--additional-test', action='append', default=[], help='Additional existing focused XCTest selector')
     args = parser.parse_args()
     root = (ROOT / args.evidence).resolve()
     allowed = [ROOT / '.build', Path.home() / '.hermes/cache/scratch']
@@ -32,8 +33,10 @@ def main():
         device = by_id.get(identifier, {})
         if device.get('deviceTypeIdentifier') not in TYPES or device.get('state') != 'Shutdown':
             raise SystemExit('Requested device must already exist, match iPhone 17/SE, and be shut down; refusing to steal it')
-    if subprocess.run(['pgrep', '-x', 'xcodebuild'], capture_output=True).returncode == 0:
-        raise SystemExit('Another xcodebuild is active; refusing concurrent simulator use')
+    for process in ('xcodebuild', 'xctest'):
+        check = subprocess.run(['pgrep', '-x', process], capture_output=True)
+        if check.returncode != 1:
+            raise SystemExit('Process check active or failed for '+process+'; refusing concurrent simulator use')
     root.mkdir(parents=True, exist_ok=True)
     (root / 'devices.json').write_text(json.dumps(devices, indent=2))
     subprocess.run(['xcodegen', 'generate', '--spec', 'native/project.yml'], cwd=ROOT, check=True)
@@ -62,7 +65,9 @@ def main():
                     raise RuntimeError('Fixture readiness timeout')
                 result = folder / 'Release.xcresult'
                 with (folder / 'xcode.log').open('w') as output:
-                    command = ['xcodebuild', '-project', 'native/KeineMagie.xcodeproj', '-scheme', 'KeineMagie', '-configuration', 'Release', '-destination', 'platform=iOS Simulator,id='+identifier, '-derivedDataPath', str(ROOT/'.build/native-canonical/Release'), '-resultBundlePath', str(result), '-parallel-testing-enabled', 'NO', '-only-testing:KeineMagieUITests/CanonicalTranscriptUITests', 'CODE_SIGNING_ALLOWED=NO', 'ONLY_ACTIVE_ARCH=YES', 'test']
+                    command = ['xcodebuild', '-project', 'native/KeineMagie.xcodeproj', '-scheme', 'KeineMagie', '-configuration', 'Release', '-destination', 'platform=iOS Simulator,id='+identifier, '-derivedDataPath', str(root/'DerivedData'), '-resultBundlePath', str(result), '-parallel-testing-enabled', 'NO', '-only-testing:KeineMagieUITests/CanonicalTranscriptUITests', 'CODE_SIGNING_ALLOWED=NO', 'ONLY_ACTIVE_ARCH=YES']
+                    command += ['-only-testing:'+test for test in args.additional_test]
+                    command += ['test']
                     status = subprocess.run(command, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT).returncode
                 if status:
                     failures.append(identifier)

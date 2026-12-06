@@ -17,6 +17,9 @@ func canonicalOwnerConsent(raw string) map[string]bool {
 	return owners
 }
 
+// Go has already removed HTTP framing OWS. Require exactly one parsed,
+// case-exact token: no duplicates, comma lists, unknowns or internal spaces.
+// Flag and independently recorded owner consent remain separate conditions.
 func (cfg *serverConfig) canonicalAdmission(owner string, r *http.Request) bool {
 	values := r.Header.Values("X-Transcript-Capability")
 	return cfg.canonicalAdmissions && cfg.canonicalConsentedOwners[owner] && len(values) == 1 && values[0] == canonicalVersion

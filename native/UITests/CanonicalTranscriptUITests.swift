@@ -1,10 +1,18 @@
 import XCTest
 final class CanonicalTranscriptUITests: XCTestCase {
+    override func tearDown() async throws {
+        await MainActor.run {
+            XCUIApplication().terminate()
+            XCUIDevice.shared.orientation = .portrait
+        }
+        try await super.tearDown()
+    }
     @MainActor func testCanonicalTallTextOneControlAndRange() throws {
         let app = XCUIApplication()
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "episode-review-canonical"
         app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        XCUIDevice.shared.orientation = .portrait
         app.launch()
         let tab = app.tabBars.buttons["Podcasts"]
         XCTAssertTrue(tab.waitForExistence(timeout: 15))
@@ -59,6 +67,7 @@ extension CanonicalTranscriptUITests {
         app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         func open() {
+            XCUIDevice.shared.orientation = .portrait
             app.launch()
             let tab = app.tabBars.buttons["Podcasts"]
             XCTAssertTrue(tab.waitForExistence(timeout: 15))
@@ -70,6 +79,11 @@ extension CanonicalTranscriptUITests {
         let star = app.buttons["episode-star-0"]
         XCTAssertTrue(star.waitForExistence(timeout: 10))
         XCTAssertEqual(star.value as? String, "Partially saved")
+        XCTAssertEqual(star.frame.width, 44, accuracy: 0.000001)
+        XCTAssertEqual(star.frame.height, 44, accuracy: 0.000001)
+        XCTAssertEqual(app.buttons.matching(identifier: "episode-star-0").count, 1)
+        XCTAssertEqual(app.buttons.matching(identifier: "episode-unit-menu-0").count, 1)
+        XCTAssertTrue(app.staticTexts["0:00–0:02"].exists)
         let firstTranslation = app.staticTexts["Один"]
         let secondSource = app.staticTexts.matching(NSPredicate(format: "label == %@", "Echo Echo.")).firstMatch
         XCTAssertLessThan(firstTranslation.frame.maxY, secondSource.frame.minY, "Each legacy constituent must remain paired with its own translation")
@@ -109,5 +123,117 @@ extension CanonicalTranscriptUITests {
         XCTAssertTrue(app.staticTexts["0:00–0:02"].exists)
         capture(app, "actual-go-canonical")
         app.terminate()
+    }
+}
+
+// Fresh Release coverage for the changed native capability transport and
+// whitespace-only cross-speaker provenance decoder, using actual Go HTTP.
+extension CanonicalTranscriptUITests {
+    @MainActor func testActualGoCapabilityWhitespaceProvenanceAndVersionPayload() async throws {
+        _ = try await control("whitespace")
+        let app = XCUIApplication()
+        defer { app.terminate(); XCUIDevice.shared.orientation = .portrait }
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "canonical-http"
+        app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let tab = app.tabBars.buttons["Podcasts"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15))
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
+        for _ in 0..<3 { tab.tap(); if row.waitForExistence(timeout: 3) { break } }
+        XCTAssertTrue(row.exists); row.tap()
+        let source = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Hello.")).firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 10), "Cross-speaker whitespace provenance must decode through the app transport")
+        let star = app.buttons["episode-star-0"]
+        XCTAssertTrue(star.waitForExistence(timeout: 5))
+        XCTAssertEqual(star.frame.width, 44, accuracy: 0.000001)
+        XCTAssertEqual(star.frame.height, 44, accuracy: 0.000001)
+        XCTAssertEqual(app.buttons.matching(identifier: "episode-star-0").count, 1)
+        XCTAssertTrue(app.staticTexts["0:00–0:06"].exists)
+        let translation = app.staticTexts["Whitespace provenance translation"]
+        XCTAssertTrue(translation.exists)
+        XCTAssertGreaterThanOrEqual(translation.frame.minY, source.frame.maxY - 1, "Narrow original and translation stack")
+        capture(app, "actual-go-whitespace-narrow")
+        app.buttons["episode-unit-menu-0"].tap()
+        app.buttons["Save word"].tap()
+        let term = app.textFields.firstMatch
+        XCTAssertTrue(term.waitForExistence(timeout: 5)); term.tap(); term.typeText("Hello")
+        app.buttons["Save"].tap()
+        XCTAssertTrue(star.waitForExistence(timeout: 5))
+        var state = try await control("state")
+        let writes = (state["transport"] as? [[String: Any]] ?? []).filter { $0["path"] as? String == "/v1/learning/vocabulary" }
+        XCTAssertEqual(writes.count, 1)
+        let body = try XCTUnwrap(writes.first?["body"] as? [String: Any])
+        XCTAssertEqual(body["source_version"] as? String, state["source_version"] as? String)
+        XCTAssertEqual(body["quote"] as? String, " \nHello. \n\t")
+        XCTAssertNil(body["from_utf16"])
+        XCTAssertFalse((state["source_version"] as? String ?? "").isEmpty)
+        XCTAssertEqual(writes.first?["owner"] as? String, state["owner"] as? String)
+        XCTAssertFalse((state["owner"] as? String ?? "").isEmpty)
+        capture(app, "actual-go-whitespace-versioned-word")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["podcast-add"].tap()
+        let url = app.textFields["podcast-url"]
+        XCTAssertTrue(url.waitForExistence(timeout: 5)); url.tap(); url.typeText("https://example.invalid/release-ui.mp3")
+        let submit = app.buttons["podcast-submit"]
+        XCTAssertTrue(submit.isEnabled); submit.tap()
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: submit)
+        await fulfillment(of: [closed], timeout: 10)
+        state = try await control("state")
+        let imports = (state["transport"] as? [[String: Any]] ?? []).filter { $0["path"] as? String == "/v1/podcasts" && $0["method"] as? String == "POST" }
+        XCTAssertEqual(imports.count, 1)
+        XCTAssertEqual(imports.first?["capability"] as? String, "canonical-v1")
+        XCTAssertEqual(Set((imports.first?["body"] as? [String: Any] ?? [:]).keys), Set(["url", "source_language"]))
+        XCTAssertEqual(state["queued_canonical"] as? Int, 1)
+        XCTAssertEqual(state["dispatch_attempts"] as? Int, 0)
+        let payload = try JSONSerialization.data(withJSONObject: state, options: [.prettyPrinted, .sortedKeys])
+        let evidence = XCTAttachment(data: payload, uniformTypeIdentifier: "public.json")
+        evidence.name = "actual-go-capability-and-version-payload"; evidence.lifetime = .keepAlways; add(evidence)
+        capture(app, "actual-go-capability-admission")
+    }
+}
+
+// Keep rotation/layout inspection independent of the atomic-write/search flow.
+// A failed layout assertion must not strand the next case in landscape.
+extension CanonicalTranscriptUITests {
+    @MainActor func testActualGoLegacyLayoutWideColumnsAndNarrowStack() async throws {
+        _ = try await control("legacy")
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "canonical-http"
+        app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let tab = app.tabBars.buttons["Podcasts"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15))
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
+        for _ in 0..<3 { tab.tap(); if row.waitForExistence(timeout: 3) { break } }
+        XCTAssertTrue(row.exists); row.tap()
+        let source = app.staticTexts.matching(NSPredicate(format: "label == %@", "Echo")).firstMatch
+        let translation = app.staticTexts["Один"]
+        XCTAssertTrue(source.waitForExistence(timeout: 10))
+        XCTAssertTrue(translation.exists)
+        XCTAssertGreaterThanOrEqual(translation.frame.minY, source.frame.maxY - 1)
+        capture(app, "actual-go-legacy-narrow-stack")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for _ in 0..<40 {
+            if app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertGreaterThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
+        let time = app.textFields["episode-time"]
+        XCTAssertTrue(time.waitForExistence(timeout: 5))
+        time.tap(); time.typeText("0:00"); app.buttons["episode-jump"].tap()
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertTrue(translation.exists)
+        if app.windows.firstMatch.frame.width >= 800 {
+            XCTAssertLessThanOrEqual(source.frame.maxX, translation.frame.minX + 1)
+        } else {
+            XCTAssertGreaterThanOrEqual(translation.frame.minY, source.frame.maxY - 1)
+        }
+        capture(app, "actual-go-legacy-landscape")
+        let state = try await control("state")
+        XCTAssertEqual((state["requests"] as? [String])?.filter { $0.hasPrefix("PUT ") || $0.hasPrefix("POST ") }.count, 0)
     }
 }

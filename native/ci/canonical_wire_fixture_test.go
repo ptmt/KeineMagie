@@ -2,10 +2,13 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,6 +125,20 @@ func TestNativeCanonicalWireFixture(t *testing.T) {
 		var mu sync.Mutex
 		failNext := false
 		requests := []string{}
+		transport := []map[string]any{}
+		// Synthetic readiness only; no worker loop or provider endpoint exists.
+		ready := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(`{"version":1,"ready":true,"capacity":1}`))
+		}))
+		defer ready.Close()
+		cfg.canonicalAdmissions = true
+		cfg.canonicalConsentedOwners = map[string]bool{j.Owner: true}
+		cfg.provider.key = make([]byte, 32)
+		if e := cfg.provider.save(j.Owner, providerCredential{AccessToken: "synthetic", Expires: time.Now().Add(time.Hour)}); e != nil {
+			t.Fatal(e)
+		}
+		service := &podcastService{cfg: cfg, store: store, remote: &podcastRemote{endpoint: ready.URL, token: "synthetic", http: ready.Client()}}
+		service.running.Store(true)
 		done := make(chan struct{})
 		listener, e := net.Listen("tcp", "127.0.0.1:18881")
 		if e != nil {
@@ -142,7 +159,37 @@ func TestNativeCanonicalWireFixture(t *testing.T) {
 				reply(map[string]bool{"ok": true})
 				return
 			case "/_fixture/state":
-				reply(map[string]any{"requests": requests, "marks": readGroups(t, h, token, j.ID)})
+				jobs, err := store.list(j.Owner)
+				if err != nil {
+					t.Error(err)
+				}
+				queued, attempts := 0, 0
+				for _, job := range jobs {
+					if job.State == "queued" && job.SegmentationVersion == canonicalVersion {
+						queued++
+					}
+					if job.ID != canonical.ID {
+						attempts += job.Attempts
+					}
+				}
+				reply(map[string]any{"requests": requests, "marks": readGroups(t, h, token, j.ID), "transport": transport, "owner": j.Owner, "source_version": j.SourceVersion, "queued_canonical": queued, "dispatch_attempts": attempts})
+				return
+			case "/_fixture/whitespace":
+				requests = nil
+				transport = nil
+				j = canonical
+				j.SourceVersion = ""
+				j.TranscriptUnits = nil
+				j.RawSegments = nil
+				j.Segments = []podcastSegment{{Text: ""}, {Start: 0, End: 1, Text: " \n", Speaker: "A"}, {Start: 1, End: 2, Text: "Hello. ", Speaker: "B"}, {Start: 5, End: 6, Text: "\n\t", Speaker: "C"}, {Start: 8, End: 9, Text: "😀 next.\n", Speaker: "D"}, {Text: ""}}
+				if err := canonicalizePodcast(&j); err != nil {
+					t.Error(err)
+					http.Error(w, "fixture", 500)
+					return
+				}
+				j.Segments[0].Translation = "Whitespace provenance translation"
+				save()
+				reply(map[string]bool{"ok": true})
 				return
 			case "/_fixture/canonical":
 				j = canonical
@@ -174,18 +221,36 @@ func TestNativeCanonicalWireFixture(t *testing.T) {
 				reply(map[string]any{"user": map[string]string{"id": j.Owner}, "expires_at": "2099-12-01T00:00:00Z"})
 				return
 			}
-			if r.Method != "GET" && !(r.Method == "PUT" && strings.Contains(r.URL.Path, "/transcript-units/")) && !(r.Method == "POST" && r.URL.Path == "/v1/learning/vocabulary") {
+			if r.Method != "GET" && !(r.Method == "POST" && r.URL.Path == "/v1/podcasts") && !(r.Method == "PUT" && strings.Contains(r.URL.Path, "/transcript-units/")) && !(r.Method == "POST" && r.URL.Path == "/v1/learning/vocabulary") {
 				http.Error(w, "fixture disallows generation", 403)
 				return
 			}
 			requests = append(requests, r.Method+" "+r.URL.Path)
+			if r.Method != "GET" {
+				data, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Error(err)
+					http.Error(w, "fixture", 500)
+					return
+				}
+				r.Body = io.NopCloser(bytes.NewReader(data))
+				var body map[string]any
+				if err := json.Unmarshal(data, &body); err != nil {
+					t.Error(err)
+				}
+				transport = append(transport, map[string]any{"method": r.Method, "path": r.URL.Path, "body": body, "owner": r.Header.Get("X-Passage-Owner"), "capability": r.Header.Get("X-Transcript-Capability")})
+			}
 			if failNext && r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/passage-groups") {
 				failNext = false
 				http.Error(w, "synthetic failed readback", 503)
 				return
 			}
 			r.Header.Set("Authorization", "Bearer "+token)
-			h.ServeHTTP(w, r)
+			if r.URL.Path == "/v1/podcasts" {
+				service.handle(w, r)
+			} else {
+				h.ServeHTTP(w, r)
+			}
 		})
 		go fixture.Serve(listener)
 		fmt.Println("CANONICAL_UI_READY")
