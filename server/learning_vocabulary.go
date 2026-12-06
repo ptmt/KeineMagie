@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf16"
 )
 
 func (cfg *serverConfig) learningJob(owner, id string) (podcastJob, error) {
@@ -50,17 +51,25 @@ func (cfg *serverConfig) learningVocabularyHTTP(w http.ResponseWriter, r *http.R
 	}
 	if len(parts) == 1 && r.Method == "POST" {
 		var in struct {
-			JobID       string `json:"job_id"`
-			SegmentID   *int   `json:"segment_id"`
-			Quote       string `json:"quote"`
-			Term        string `json:"term"`
-			Kind        string `json:"kind"`
-			Translation string `json:"translation"`
-			Notes       string `json:"notes"`
-			Favorite    bool   `json:"favorite"`
-			Status      string `json:"status"`
+			JobID         string `json:"job_id"`
+			FromUTF16     *int   `json:"from_utf16"`
+			ToUTF16       *int   `json:"to_utf16"`
+			SourceVersion string `json:"source_version"`
+			SourceText    string `json:"source_text"`
+			SegmentID     *int   `json:"segment_id"`
+			Quote         string `json:"quote"`
+			Term          string `json:"term"`
+			Kind          string `json:"kind"`
+			Translation   string `json:"translation"`
+			Notes         string `json:"notes"`
+			Favorite      bool   `json:"favorite"`
+			Status        string `json:"status"`
 		}
 		if !learningDecode(w, r, &in) {
+			return
+		}
+		if expected := r.Header.Get("X-Passage-Owner"); expected != "" && expected != owner {
+			writeError(w, 403, "owner changed")
 			return
 		}
 		j, e := cfg.learningJob(owner, in.JobID)
@@ -70,6 +79,10 @@ func (cfg *serverConfig) learningVocabularyHTTP(w http.ResponseWriter, r *http.R
 		}
 		if e != nil {
 			writeError(w, 503, "podcast store unavailable")
+			return
+		}
+		if canonicalSourcePending(j) || j.SourceVersion != in.SourceVersion {
+			writeError(w, 409, "source sentences changed or are not ready")
 			return
 		}
 		if in.Status == "" {
@@ -86,13 +99,60 @@ func (cfg *serverConfig) learningVocabularyHTTP(w http.ResponseWriter, r *http.R
 		}
 		now := time.Now().UTC()
 		v := learningVocabulary{ID: randomAuthToken(), JobID: j.ID, Language: j.SourceLanguage, SegmentID: *in.SegmentID, Quote: in.Quote, Term: in.Term, Kind: in.Kind, Translation: in.Translation, Notes: in.Notes, Favorite: in.Favorite, Status: in.Status, Start: source.Start, End: source.End, CreatedAt: now, UpdatedAt: now, History: []learningAction{{Status: in.Status, At: now}}}
-		e = store.transaction(func(d *learningData) error {
+		save := func(d *learningData) error {
 			if len(d.Vocabulary) >= 10000 {
 				return errors.New("vocabulary limit")
 			}
 			d.Vocabulary = append(d.Vocabulary, v)
 			return nil
-		}, true)
+		}
+		exact := in.FromUTF16 != nil || in.ToUTF16 != nil || in.SourceText != ""
+		bound := exact || j.SourceVersion != "" || in.SourceVersion != ""
+		stale := errors.New("source occurrence changed")
+		unauthorized := errors.New("session revoked")
+		if bound {
+			_, e = cfg.passageTransaction(owner, j.ID, func(d *learningData, current podcastJob) error {
+				session, err := cfg.auth.store.lookup(bearerSession(r), time.Now())
+				if err != nil || session.UserID != owner || r.Context().Err() != nil {
+					return unauthorized
+				}
+				if canonicalSourcePending(current) || *in.SegmentID >= len(current.Segments) || current.SourceVersion != in.SourceVersion || current.SourceLanguage != j.SourceLanguage || current.TargetLanguage != j.TargetLanguage {
+					return stale
+				}
+				text := current.Segments[*in.SegmentID].Text
+				if text != source.Text {
+					return stale
+				}
+				v.SourceVersion = in.SourceVersion
+				v.Start = current.Segments[*in.SegmentID].Start
+				v.End = current.Segments[*in.SegmentID].End
+				if !exact {
+					return save(d)
+				}
+				if in.FromUTF16 == nil || in.ToUTF16 == nil || text != in.SourceText || text != in.Quote {
+					return stale
+				}
+				raw := utf16.Encode([]rune(text))
+				from, to := *in.FromUTF16, *in.ToUTF16
+				if from < 0 || to <= from || to > len(raw) || (from < len(raw) && raw[from] >= 0xDC00 && raw[from] <= 0xDFFF) || (to < len(raw) && raw[to] >= 0xDC00 && raw[to] <= 0xDFFF) || string(utf16.Decode(raw[from:to])) != in.Term {
+					return stale
+				}
+				v.FromUTF16 = in.FromUTF16
+				v.ToUTF16 = in.ToUTF16
+				v.SourceVersion = in.SourceVersion
+				return save(d)
+			})
+		} else {
+			e = store.transaction(save, true)
+		}
+		if errors.Is(e, stale) {
+			writeError(w, 409, "source occurrence changed; reload episode")
+			return
+		}
+		if errors.Is(e, unauthorized) {
+			writeError(w, 401, "authentication failed")
+			return
+		}
 		if e != nil {
 			writeError(w, 503, "could not save vocabulary")
 			return

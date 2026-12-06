@@ -14,8 +14,37 @@ import (
 )
 
 type podcastTranslationItem struct {
-	ID   int    `json:"id"`
-	Text string `json:"text"`
+	ID          int    `json:"-"`
+	CanonicalID string `json:"-"`
+	Text        string `json:"text"`
+}
+
+func (i *podcastTranslationItem) UnmarshalJSON(b []byte) error {
+	var wire struct {
+		ID   json.RawMessage `json:"id"`
+		Text string          `json:"text"`
+	}
+	if err := json.Unmarshal(b, &wire); err != nil {
+		return err
+	}
+	i.Text = wire.Text
+	if len(wire.ID) > 0 && wire.ID[0] == '"' {
+		return json.Unmarshal(wire.ID, &i.CanonicalID)
+	}
+	return json.Unmarshal(wire.ID, &i.ID)
+}
+
+func (i podcastTranslationItem) wireID() any {
+	if i.CanonicalID != "" {
+		return i.CanonicalID
+	}
+	return i.ID
+}
+func (i podcastTranslationItem) MarshalJSON() ([]byte, error) {
+	return json.Marshal(struct {
+		ID   any    `json:"id"`
+		Text string `json:"text"`
+	}{i.wireID(), i.Text})
 }
 
 var errPodcastRecoveryScheduled = errors.New("podcast recovery scheduled")
@@ -39,7 +68,7 @@ func podcastTranslationBatches(segments []podcastSegment) ([][]podcastTranslatio
 			batch = nil
 			chars = 0
 		}
-		batch = append(batch, podcastTranslationItem{ID: i, Text: s.Text})
+		batch = append(batch, podcastTranslationItem{ID: i, CanonicalID: s.CanonicalID, Text: s.Text})
 		chars += n
 	}
 	if len(batch) > 0 {
@@ -162,9 +191,18 @@ func (p *providerService) translatePodcastBatch(ctx context.Context, token, mode
 	if len(items) == 0 || len(items) > 64 {
 		return nil, errors.New("invalid translation batch")
 	}
-	ids := make([]int, len(items))
+	ids := make([]any, len(items))
+	idType := "integer"
+	if items[0].CanonicalID != "" {
+		idType = "string"
+	}
+	seenIDs := map[any]bool{}
 	for i, item := range items {
-		ids[i] = item.ID
+		ids[i] = item.wireID()
+		if seenIDs[ids[i]] || (item.CanonicalID != "") != (idType == "string") {
+			return nil, errors.New("invalid translation batch IDs")
+		}
+		seenIDs[ids[i]] = true
 	}
 	content, _ := json.Marshal(map[string]any{"source_language": source, "target_language": target, "segments": items})
 	body, _ := json.Marshal(map[string]any{
@@ -173,7 +211,7 @@ func (p *providerService) translatePodcastBatch(ctx context.Context, token, mode
 		"input":        []map[string]string{{"role": "user", "content": string(content)}},
 		"text": map[string]any{"format": map[string]any{"type": "json_schema", "name": "podcast_segments", "strict": true, "schema": map[string]any{
 			"type": "object", "additionalProperties": false, "required": []string{"segments"}, "properties": map[string]any{"segments": map[string]any{
-				"type": "array", "minItems": len(items), "maxItems": len(items), "items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"id", "text"}, "properties": map[string]any{"id": map[string]any{"type": "integer", "enum": ids}, "text": map[string]string{"type": "string"}}},
+				"type": "array", "minItems": len(items), "maxItems": len(items), "items": map[string]any{"type": "object", "additionalProperties": false, "required": []string{"id", "text"}, "properties": map[string]any{"id": map[string]any{"type": idType, "enum": ids}, "text": map[string]string{"type": "string"}}},
 			}},
 		}}},
 	})
@@ -337,11 +375,18 @@ func decodePodcastTranslations(text string, items []podcastTranslationItem) (map
 		return nil, invalid
 	}
 	expected := map[int]bool{}
+	canonicalIDs := map[string]int{}
 	for _, item := range items {
 		if expected[item.ID] {
 			return nil, invalid
 		}
 		expected[item.ID] = true
+		if item.CanonicalID != "" {
+			if _, exists := canonicalIDs[item.CanonicalID]; exists {
+				return nil, invalid
+			}
+			canonicalIDs[item.CanonicalID] = item.ID
+		}
 	}
 	result := map[int]string{}
 	for d.More() {
@@ -362,6 +407,17 @@ func decodePodcastTranslations(text string, items []podcastTranslationItem) (map
 			switch key {
 			case "id":
 				value, decodeErr := d.Token()
+				if str, ok := value.(string); ok {
+					resolved, exists := canonicalIDs[str]
+					if decodeErr != nil || !exists {
+						return nil, invalid
+					}
+					id = resolved
+					break
+				}
+				if len(canonicalIDs) > 0 {
+					return nil, invalid
+				}
 				n, numeric := value.(json.Number)
 				if decodeErr != nil || !numeric {
 					return nil, invalid

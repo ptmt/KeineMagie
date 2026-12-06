@@ -1,0 +1,12 @@
+=== RUN   TestCanonicalTranscriptBrowserFixture
+2026/12/06 09:24:56 http: TLS handshake error from 127.0.0.1:55050: remote error: tls: unknown certificate
+2026/12/06 09:24:56 http: TLS handshake error from 127.0.0.1:55052: remote error: tls: unknown certificate
+2026/12/06 09:24:56 http: TLS handshake error from 127.0.0.1:55053: remote error: tls: unknown certificate
+2026/12/06 09:24:56 http: TLS handshake error from 127.0.0.1:55057: remote error: tls: unknown certificate
+2026/12/06 09:24:56 http: TLS handshake error from 127.0.0.1:55054: remote error: tls: unknown certificate
+2026/12/06 09:24:56 http: TLS handshake error from 127.0.0.1:55055: remote error: tls: unknown certificate
+2026/12/06 09:24:56 http: TLS handshake error from 127.0.0.1:55056: remote error: tls: unknown certificate
+    podcast_canonical_browser_test.go:193: production router, static allowlist, cookie/CSRF; synthetic transport received exactly two canonical source IDs before dispatch; one translation call
+--- PASS: TestCanonicalTranscriptBrowserFixture (8.70s)
+PASS
+ok  	diktat/server	8.861s

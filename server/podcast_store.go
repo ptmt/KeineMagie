@@ -11,40 +11,48 @@ import (
 )
 
 type podcastSegment struct {
-	Start       float64 `json:"start"`
-	End         float64 `json:"end"`
-	Text        string  `json:"text"`
-	Translation string  `json:"translation,omitempty"`
+	CanonicalID string              `json:"canonical_id,omitempty"`
+	Speaker     string              `json:"speaker,omitempty"`
+	SpeakerID   string              `json:"speaker_id,omitempty"`
+	Provenance  []podcastProvenance `json:"provenance,omitempty"`
+	Start       float64             `json:"start"`
+	End         float64             `json:"end"`
+	Text        string              `json:"text"`
+	Translation string              `json:"translation,omitempty"`
 }
 type podcastJob struct {
-	RecoveryPolicy     int                 `json:"recovery_policy,omitempty"`
-	RecoveryAttempts   int                 `json:"recovery_attempts,omitempty"`
-	RecoveryAt         time.Time           `json:"recovery_at,omitempty"`
-	TranslationPending bool                `json:"translation_pending,omitempty"`
-	Coverage           *podcastCoverage    `json:"coverage,omitempty"`
-	ID                 string              `json:"id"`
-	Owner              string              `json:"-"`
-	URL                string              `json:"url"`
-	FeedID             string              `json:"feed_id,omitempty"`
-	EpisodeID          string              `json:"episode_id,omitempty"`
-	Title              string              `json:"title,omitempty"`
-	SourceURL          string              `json:"source_url,omitempty"`
-	SourceLanguage     string              `json:"source_language"`
-	TargetLanguage     string              `json:"target_language"`
-	State              string              `json:"state"`
-	Progress           int                 `json:"progress"`
-	Error              string              `json:"error,omitempty"`
-	ErrorCode          string              `json:"error_code,omitempty"`
-	CreatedAt          time.Time           `json:"created_at"`
-	UpdatedAt          time.Time           `json:"updated_at"`
-	Attempts           int                 `json:"attempts"`
-	Segments           []podcastSegment    `json:"segments"`
-	Lease              time.Time           `json:"-"`
-	Claim              string              `json:"-"`
-	Resume             *podcastResume      `json:"-"`
-	ResumePending      bool                `json:"-"`
-	Summary            *podcastSummary     `json:"summary,omitempty"`
-	SummaryWork        *podcastSummaryWork `json:"-"`
+	SegmentationVersion string                  `json:"segmentation_version,omitempty"`
+	SourceVersion       string                  `json:"source_version,omitempty"`
+	RawSegments         []podcastSegment        `json:"raw_segments,omitempty"`
+	TranscriptUnits     []podcastTranscriptUnit `json:"transcript_units,omitempty"`
+	RecoveryPolicy      int                     `json:"recovery_policy,omitempty"`
+	RecoveryAttempts    int                     `json:"recovery_attempts,omitempty"`
+	RecoveryAt          time.Time               `json:"recovery_at,omitempty"`
+	TranslationPending  bool                    `json:"translation_pending,omitempty"`
+	Coverage            *podcastCoverage        `json:"coverage,omitempty"`
+	ID                  string                  `json:"id"`
+	Owner               string                  `json:"-"`
+	URL                 string                  `json:"url"`
+	FeedID              string                  `json:"feed_id,omitempty"`
+	EpisodeID           string                  `json:"episode_id,omitempty"`
+	Title               string                  `json:"title,omitempty"`
+	SourceURL           string                  `json:"source_url,omitempty"`
+	SourceLanguage      string                  `json:"source_language"`
+	TargetLanguage      string                  `json:"target_language"`
+	State               string                  `json:"state"`
+	Progress            int                     `json:"progress"`
+	Error               string                  `json:"error,omitempty"`
+	ErrorCode           string                  `json:"error_code,omitempty"`
+	CreatedAt           time.Time               `json:"created_at"`
+	UpdatedAt           time.Time               `json:"updated_at"`
+	Attempts            int                     `json:"attempts"`
+	Segments            []podcastSegment        `json:"segments"`
+	Lease               time.Time               `json:"-"`
+	Claim               string                  `json:"-"`
+	Resume              *podcastResume          `json:"-"`
+	ResumePending       bool                    `json:"-"`
+	Summary             *podcastSummary         `json:"summary,omitempty"`
+	SummaryWork         *podcastSummaryWork     `json:"-"`
 }
 type podcastStoredJob struct {
 	podcastJob
@@ -106,6 +114,9 @@ func (s *podcastStore) read() (podcastData, error) {
 	if e == nil {
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
+			if err := validateCanonicalSource(storedPodcast(*j)); err != nil {
+				return d, err
+			}
 			if j.RecoveryPolicy < 0 || j.RecoveryPolicy > 1 || j.RecoveryAttempts < 0 || j.RecoveryAttempts > 3 {
 				return d, errors.New("unsupported podcast recovery policy")
 			}
@@ -123,7 +134,7 @@ func (s *podcastStore) read() (podcastData, error) {
 	return d, e
 }
 func (s *podcastStore) write(d podcastData) error {
-	b, e := json.Marshal(d)
+	b, e := marshalPreservingUnknown(s.lock.path, d)
 	if e != nil {
 		return e
 	}
@@ -292,6 +303,7 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 		// Only the explicit HTTP import admission carries this authorization.
 		// Discovery, legacy records and idempotent replays never acquire it.
 		if admit != nil {
+			job.SegmentationVersion = canonicalVersion
 			job.Summary = &podcastSummary{State: "pending"}
 		}
 		d.Jobs = append(d.Jobs, podcastStoredJob{podcastJob: job, Owner: owner})
@@ -546,6 +558,13 @@ func (s *podcastStore) update(job podcastJob) error {
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
 			if j.ID == job.ID && j.Owner == job.Owner && j.Claim == job.Claim && job.Claim != "" && podcastActive(j.State) {
+				if err := validateCanonicalSource(job); err != nil {
+					return err
+				}
+				if j.SourceVersion != "" && canonicalSourceIdentity(storedPodcast(*j)) != canonicalSourceIdentity(job) {
+					return errors.New("canonical source is immutable")
+				}
+				job.TranscriptUnits = nil
 				job.UpdatedAt = time.Now().UTC()
 				d.Jobs[i] = podcastStoredJob{podcastJob: job, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
 				return s.write(d)

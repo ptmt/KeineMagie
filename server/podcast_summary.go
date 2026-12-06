@@ -283,6 +283,14 @@ func summaryChildCitations(result learningResult, children []learningResult) boo
 }
 
 func (p *podcastService) finishImportTranscript(ctx context.Context, j *podcastJob) error {
+	if j.SegmentationVersion == canonicalVersion && j.SourceVersion == "" {
+		if err := canonicalizePodcast(j); err != nil {
+			return err
+		}
+		if err := p.store.update(*j); err != nil {
+			return err
+		}
+	}
 	if err := p.summarizeImport(ctx, j); err != nil {
 		return err
 	}
