@@ -14,7 +14,7 @@ Server/web candidate only. [Requirements, design, storage/release constraints an
 | Production Go + WebKit | PASS | [Go fixture](browser-go-webkit.log), [results](browser-results.json) |
 | Runtime source/test hashes | Final backend bytes unchanged during final full suites | [23 changed code/test files](tested-source-sha256.json) |
 
-Commands ran from `server` with task-owned `GOCACHE=/tmp/canonical-go-cache`:
+Original backend commands ran from `server` (the historical cache location is unchanged in the original logs):
 
 ```sh
 go test -count=1 ./...
@@ -26,7 +26,7 @@ From the repository root:
 
 ```sh
 node --test web/tests/*.test.mjs
-EVIDENCE_DIR=/tmp/canonical-transcript-evidence python web/tests/run_canonical_transcript_browser.py
+EVIDENCE_DIR=/Users/tinyserve/.hermes/cache/scratch/canonical-transcript-evidence python web/tests/run_canonical_transcript_browser.py
 ```
 
 The browser command requires Python Playwright and installed Chromium/WebKit. Local execution used `/Users/tinyserve/.cache/uv/archive-v0/8OW5a5GVfnnsYs9x/bin/python`. The sandbox could not bind loopback listeners, so network-fixture checks ran with authorized local-test permissions. Each engine has a separate disposable HTTPS Go fixture and owner, preserving the production 60-read allowance. Real `newHandler`, public static allowlist, secure cookie/CSRF, learning transactions and podcast persistence are used. Synthetic transport checks two full canonical sentences and string IDs **before** its one translated response; it returns those IDs in reverse order. Two browser fixture lifetimes mean two synthetic translation calls total; the Go unit suite also uses its own fake transports. No real provider is contacted.
@@ -34,7 +34,7 @@ The browser command requires Python Playwright and installed Chromium/WebKit. Lo
 ## Coverage and actual captures
 
 - **New source:** tiny clauses become two immutable sentences before fake provider dispatch and summary evidence planning. Canonical blocks never regroup. [Desktop Chromium](canonical-chromium.png), [320px WebKit](canonical-webkit-320.png).
-- **Completed legacy:** exact old constituents, a single timestamp/star/ellipsis, initial mixed individual marks, one atomic desired-state PUT, persisted star/unstar + reload, original numeric anchors. [Initial mixed star](legacy-initial-chromium.png).
+- **Completed legacy:** exact old constituents, a single full group start–end time range/star/ellipsis, initial mixed individual marks, one atomic desired-state PUT, persisted star/unstar + reload, original numeric anchors. [Initial mixed star](legacy-initial-chromium.png).
 - **Readback failure:** acknowledged all-member mark stays visible; on-screen warning remains inside the viewport at the distant 99/100 group; its retry is GET-only. [Actual failure state](readback-failure-chromium.png).
 - **Selection/search:** second constituent, second `Echo` occurrence saves `[5,9)` on segment 1; translation/cross-constituent saves blocked; NFC/NFD search and a cross-page phrase retain exact 99/100 anchors. Version-bound canonical manual quote saves remain supported without pretending to identify an occurrence.
 - **Late responses:** real Go mark responses are held by the component probe; a newer real server revision is delivered first, with no transient rollback. Source-version changes reset pending controls and discard old results; owner-generation change purges the probe's private DOM. This is a view-generation probe with actual handler responses, not a claim of changing the server's immutable source or logging out the entire browser account.
@@ -45,7 +45,7 @@ Backend regressions additionally cover abbreviation/decimal/closing punctuation,
 
 ## Executed RED → GREEN records
 
-Untouched intermediate logs remain outside Git at `/tmp/canonical-transcript-evidence`. They include explicit observed RED before each corresponding implementation, followed by GREEN:
+Untouched intermediate logs remain outside Git at `/Users/tinyserve/.hermes/cache/scratch/canonical-transcript-evidence`. They include explicit observed RED before each corresponding implementation, followed by GREEN:
 
 | Behavior | RED | GREEN |
 | --- | --- | --- |
@@ -82,3 +82,11 @@ The synthetic reversed result proves a structural positional-zip failure and cor
 This adds durable fields. All old API/worker/admin writers MUST be stopped/fenced before release; rolling mixed writers and rollback to an older binary against canonical data are unsupported. Atomic pre-rename failure keeps complete old bytes; an inherited post-rename sync/ACK failure can leave the entire desired transaction committed, never a partial member set. New canonical old-index/vocabulary writes require a source version; native clients need the published contract before annotating these new sources. Legacy source requests and anchors retain their meaning.
 
 No Docker image, iOS build, native installation, physical device, real speech/translation quality, non-English browser matrix or independent release approval is claimed. One unrelated opt-in Node wire case stays skipped. The candidate's exact final SHA is supplied in the handoff; [acceptance metadata](acceptance.json) records base, observed main drift, coverage and scope. Main's final observed drift touches five native test/harness files and three separate native-publication documents, with no overlap; that work is preserved.
+
+## Narrow range correction after `3de83f5`
+
+The browser regression compares every rendered canonical and legacy block against the first and last members of its server-provided group, checks exactly one `time` element per block inside its header, and covers the legacy 99/100 pagination boundary. Canonical ranges are also checked at 375px and 320px. Observed RED: canonical `0:00` versus `0:00–0:03`, legacy `0:00` versus `0:00–0:02`. The production fix changes only the header label.
+
+Correction logs: [observed RED](28-range-red.log), [complete browser GREEN](28-range-green.log), [complete Node](node-range-final.log), [backend hash verification and reused race evidence](range-verification.json). Updated screenshots and [runtime results](browser-results.json) come from the GREEN run. [Source hashes](tested-source-sha256.json) and [evidence hashes](range-artifact-sha256.json) identify the final artifacts.
+
+All historical task-owned evidence was copied to `/Users/tinyserve/.hermes/cache/scratch/canonical-transcript-evidence`, preserving originals. Correction runs use `range-red` and `range-green` subdirectories there, with `TMPDIR` set to that evidence directory; the runner defaults its Go cache beneath its output directory. Original full Go, full race and vet logs are retained; they are reused because all 14 recorded backend hashes match and the entire server tree is unchanged from `3de83f5`. The complete Node and real Go Chromium/WebKit harnesses were rerun. No native edits, main integration, deployment or paid calls; the parent’s distinct independent review is pending.

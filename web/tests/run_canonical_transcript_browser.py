@@ -7,7 +7,7 @@ out=Path(os.environ['EVIDENCE_DIR']).resolve();out.mkdir(parents=True,exist_ok=T
 results=[]
 for engine in ['chromium','webkit']:
  ready=out/('browser-ready-'+engine+'.json');ready.unlink(missing_ok=True)
- env={**os.environ,'CANONICAL_BROWSER_READY':str(ready),'CANONICAL_BROWSER_ENGINE':engine,'GOCACHE':os.environ.get('GOCACHE','/tmp/canonical-go-cache')}
+ env={**os.environ,'CANONICAL_BROWSER_READY':str(ready),'CANONICAL_BROWSER_ENGINE':engine,'GOCACHE':os.environ.get('GOCACHE',str(out/'go-cache')),'TMPDIR':str(out)}
  result=out/('browser-results-'+engine+'.json');result.unlink(missing_ok=True)
  with (out/('browser-go-'+engine+'.log')).open('w') as log:
   fixture=subprocess.Popen(['go','test','-count=1','-run','^TestCanonicalTranscriptBrowserFixture$','-v','.'],cwd=root/'server',env=env,stdout=log,stderr=subprocess.STDOUT)

@@ -14,6 +14,7 @@
   "browser": [
     {
       "engine": "chromium",
+      "full_group_range_one_time": true,
       "old_one_control": true,
       "canonical_blocks": 2,
       "atomic_puts": 17,
@@ -48,6 +49,7 @@
     },
     {
       "engine": "webkit",
+      "full_group_range_one_time": true,
       "old_one_control": true,
       "canonical_blocks": 2,
       "atomic_puts": 17,
@@ -85,7 +87,18 @@
   "paid_calls": 0,
   "native_changes": false,
   "deployed": false,
-  "raw_evidence": "/tmp/canonical-transcript-evidence",
+  "raw_evidence": "/Users/tinyserve/.hermes/cache/scratch/canonical-transcript-evidence",
   "review": "Distinct post-push independent review required; parent arranges it.",
-  "main_drift": "Five native test/harness files plus three separate native-publication documents; no overlap with candidate files."
+  "main_drift": "Five native test/harness files plus three separate native-publication documents; no overlap with candidate files.",
+  "range_correction": {
+    "previous_candidate": "3de83f5cbd05d72a1985007c5555ecf03601ccb1",
+    "observed_red": true,
+    "node_rerun": "315 pass / 1 existing skip / 0 failures",
+    "real_go_browser_rerun": [
+      "chromium",
+      "webkit"
+    ],
+    "backend_checks": "reused after exact hash and server-tree verification",
+    "one_header_time_element_full_range": true
+  }
 }

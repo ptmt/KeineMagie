@@ -1,6 +1,7 @@
 [
   {
     "engine": "chromium",
+    "full_group_range_one_time": true,
     "old_one_control": true,
     "canonical_blocks": 2,
     "atomic_puts": 17,
@@ -35,6 +36,7 @@
   },
   {
     "engine": "webkit",
+    "full_group_range_one_time": true,
     "old_one_control": true,
     "canonical_blocks": 2,
     "atomic_puts": 17,

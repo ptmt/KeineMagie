@@ -293,7 +293,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    }
     const index=indices[0],segment=job.segments[index];
     const control=node('div',undefined,'episode-segment-controls');control.id=`episode-controls-${index}`;
-    const header=node('div',undefined,'episode-segment-header'),controlTime=node('time',`${timestamp(segment.start)}`);controlTime.id=`episode-control-time-${index}`;header.append(controlTime);control.append(header);
+    const header=node('div',undefined,'episode-segment-header'),controlTime=node('time',`${timestamp(segment.start)}–${timestamp(job.segments[indices.at(-1)].end)}`);controlTime.id=`episode-control-time-${index}`;header.append(controlTime);control.append(header);
    const details=node('details',undefined,'episode-quote');const quoteToggle=node('summary','…');quoteToggle.setAttribute('aria-label',t('save'));quoteToggle.title=t('save');if(rawUnit){details.inert=true;quoteToggle.tabIndex=-1;quoteToggle.setAttribute('aria-disabled','true');}details.append(quoteToggle);details.ontoggle=event=>{
     const details=event.currentTarget;if(rawUnit){details.open=false;return;}if(!details.open)return;captureSelection();
     const existing=details.querySelector('form');if(existing){syncQuoteForm(existing);return;}

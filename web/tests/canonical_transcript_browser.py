@@ -3,6 +3,18 @@ import json, os
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 out=Path(os.environ['EVIDENCE_DIR']); info=json.loads(Path(os.environ.get('CANONICAL_BROWSER_READY',out/'browser-ready.json')).read_text());base=info['url'];results=[]
+def ranges(page, job):
+ failures=[]
+ for block in page.locator('.episode-paragraph').all():
+  first=int(block.get_attribute('id').removeprefix('episode-paragraph-'))
+  unit=next(u for u in job['transcript_units'] if u['segment_ids'][0]==first)
+  start=job['segments'][unit['segment_ids'][0]]['start'];end=job['segments'][unit['segment_ids'][-1]]['end']
+  stamp=lambda value:f'{int(value//60)}:{int(value%60):02d}'
+  expected=f'{stamp(start)}–{stamp(end)}'
+  times=block.locator('time');header=block.locator('.episode-segment-header time')
+  if times.count()!=1 or header.count()!=1 or header.inner_text()!=expected:
+   failures.append({'block':first,'expected':expected,'actual':times.all_text_contents()})
+ return failures
 with sync_playwright() as p:
  for engine in os.environ.get('CANONICAL_BROWSER_ENGINE','chromium,webkit').split(','):
   browser=getattr(p,engine).launch()
@@ -10,6 +22,12 @@ with sync_playwright() as p:
   ctx.add_cookies([{'name':info['cookie_name'],'value':info['cookie'],'url':base,'httpOnly':True,'secure':True,'sameSite':'Strict'}])
   page=ctx.new_page();page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
   errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
+  range_failures={};range_jobs={}
+  for kind in ['canonical','legacy']:
+   page.goto(base+info[kind+'_path']+'?section=transcript');page.locator('#episode-star-0').wait_for()
+   range_jobs[kind]=page.request.get(base+'/v1/podcasts/'+info[kind+'_id']).json()
+   range_failures[kind]=ranges(page,range_jobs[kind])
+  assert not any(range_failures.values()),range_failures
   page.goto(base+info['legacy_path']+'?section=transcript');page.locator('#episode-star-0').wait_for()
   expect(page.locator('#episode-star-0')).to_have_attribute('data-mark-state','mixed' if os.environ.get('CANONICAL_BROWSER_ENGINE') or engine=='chromium' else 'none')
   if page.locator('#episode-star-0').get_attribute('data-mark-state')=='mixed':expect(page.locator('#episode-star-0')).to_have_text('★')
@@ -59,6 +77,7 @@ with sync_playwright() as p:
    left=page.locator('.episode-original').first.bounding_box();right=page.locator('.episode-translated').first.bounding_box()
    assert left['x']+left['width']<=right['x'] and abs(left['y']-right['y'])<2,{'width':width,'left':left,'right':right}
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+   assert not ranges(page,range_jobs['canonical'])
    page.locator('#episode-star-0').click();expect(page.locator('#episode-star-0')).to_have_attribute('data-mark-state','all');page.locator('#episode-star-0').click();expect(page.locator('#episode-star-0')).to_have_attribute('data-mark-state','none')
    page.screenshot(path=str(out/f'canonical-{engine}-{width}.png'),full_page=True)
   fences=page.evaluate("""async id=>{
@@ -102,7 +121,7 @@ with sync_playwright() as p:
   # Static tests/credentials are not publicly served.
   assert page.request.get(base+'/tests/canonical_transcript_browser.py').status==404
   assert not errors,errors
-  results.append({'engine':engine,'old_one_control':True,'canonical_blocks':2,'atomic_puts':len(mutations),'exact_occurrence':[1,5,9],'selection_fences':True,'readback_failure_retained':True,'search_unicode_pagination':True,'geometry':geometry,'page_errors':errors,'raw_annotations_blocked':True,'manual_quote_versioned':True,'reduced_motion':True,'viewports':[1280,375,320],'late_response_fences':fences})
+  results.append({'engine':engine,'full_group_range_one_time':True,'old_one_control':True,'canonical_blocks':2,'atomic_puts':len(mutations),'exact_occurrence':[1,5,9],'selection_fences':True,'readback_failure_retained':True,'search_unicode_pagination':True,'geometry':geometry,'page_errors':errors,'raw_annotations_blocked':True,'manual_quote_versioned':True,'reduced_motion':True,'viewports':[1280,375,320],'late_response_fences':fences})
   browser.close()
  # Stop this disposable fixture after its requested engine(s) finish.
  import urllib.request,ssl
