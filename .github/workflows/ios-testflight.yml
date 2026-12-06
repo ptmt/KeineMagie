@@ -14,9 +14,15 @@ on:
     inputs:
       publish:
         description: 'Type UPLOAD only after backend deployment is verified'
-        required: true
+        required: false
         default: ''
         type: string
+
+      signed_verify:
+        description: 'Main only: sign, archive and export without Apple calls'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -28,11 +34,11 @@ concurrency:
 
 jobs:
   validate:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     env:
-      # Stable version published in actions/runner-images macos-26 inventory.
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      # Stable Xcode from the actions/runner-images xcode-27 inventory.
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -40,7 +46,7 @@ jobs:
       - name: Select and report stable Xcode
         run: |
           test -d "$DEVELOPER_DIR"
-          xcodebuild -version
+          python3 native/ci/sdk27.py toolchain --output "$RUNNER_TEMP/sdk27"
           xcrun swift --version
       - name: Install Go for actual server-to-Swift wire contracts
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
@@ -59,25 +65,36 @@ jobs:
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen --version
           xcodegen generate --spec native/project.yml
-      - name: Unsigned simulator build
+      - name: Unsigned device build
         run: |
           xcodebuild -project native/KeineMagie.xcodeproj -scheme KeineMagie \
-            -configuration Release -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/KeineMagie-simulator" CODE_SIGNING_ALLOWED=NO build
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/KeineMagie-device" CODE_SIGNING_ALLOWED=NO build
+      - name: Verify actual unsigned application SDK metadata
+        run: >-
+          python3 native/ci/sdk27.py application
+          "$RUNNER_TEMP/KeineMagie-device/Build/Products/Release-iphoneos/KeineMagie.app/Info.plist"
+          --output "$RUNNER_TEMP/sdk27/unsigned-application.json"
+      - name: Save public SDK and uploader evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sdk27-validation
+          path: ${{ runner.temp }}/sdk27/
       - name: Verify effective app export-compliance metadata
         env:
-          KM_BUILT_APP_PLIST: ${{ runner.temp }}/KeineMagie-simulator/Build/Products/Release-iphonesimulator/KeineMagie.app/Info.plist
+          KM_BUILT_APP_PLIST: ${{ runner.temp }}/KeineMagie-device/Build/Products/Release-iphoneos/KeineMagie.app/Info.plist
         run: python3 -m unittest discover -s native/ci -p test_app_metadata.py -v
 
   testflight:
     # PRs (including forks) never enter the environment or receive signing secrets.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish == 'UPLOAD'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && ((inputs.publish == 'UPLOAD' && !inputs.signed_verify) || (inputs.publish == '' && inputs.signed_verify))
     needs: validate
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 60
     environment: testflight
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -85,20 +102,27 @@ jobs:
       - name: Select and report stable Xcode; generate project
         run: |
           test -d "$DEVELOPER_DIR"
-          xcodebuild -version
+          python3 native/ci/sdk27.py toolchain --output "$RUNNER_TEMP/sdk27"
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen --version
           xcodegen generate --spec native/project.yml
-      - name: Manually sign, export, validate, and upload
+      - name: Manually sign and export; upload only on explicit UPLOAD
         env:
+          KM_SIGNED_VERIFY: ${{ inputs.signed_verify }}
           KM_PUBLISH_CONFIRMATION: ${{ inputs.publish }}
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
           BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
-          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_BASE64: ${{ inputs.publish == 'UPLOAD' && secrets.ASC_PRIVATE_KEY_BASE64 || '' }}
+          ASC_KEY_ID: ${{ inputs.publish == 'UPLOAD' && secrets.ASC_KEY_ID || '' }}
+          ASC_ISSUER_ID: ${{ inputs.publish == 'UPLOAD' && secrets.ASC_ISSUER_ID || '' }}
         run: bash native/ci/testflight.sh
+      - name: Save allowlisted signed build receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sdk27-signed
+          path: ${{ runner.temp }}/sdk27/
       - name: Remove signing material and restore keychain search list
         if: always()
         run: bash native/ci/cleanup.sh "${TESTFLIGHT_TEMP:-}"

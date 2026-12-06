@@ -1,0 +1,110 @@
+# SDK 27 CI verification
+
+Scope: `.github/workflows/ios-testflight.yml` and `native/ci` only, based on
+`8be4978f7f5df5b6bfc4ae786ac618321ae63240`. Preserve the application's existing
+iOS 17.0 runtime deployment minimum, target-only `KM_CI_*` signing overrides,
+resource bundle exemptions, entitlements, profile validation and both profile
+installation paths, secret masking, and trap/always cleanup.
+
+## Runner and policy evidence (2026-12-06)
+
+The supplied verified actions/runner-images main revision is
+`237b61eac51a84fe74d93db2fa0b93a812d3803d`:
+[runner README](https://github.com/actions/runner-images/blob/237b61eac51a84fe74d93db2fa0b93a812d3803d/README.md).
+Its label is `xcode-27`, not `macos-27`; the supplied inventory identifies arm64,
+macOS 27.0.1, image `20261123.0387.2`, stable `/Applications/Xcode_27.2.app`,
+Xcode build `27B52`, and iPhoneOS SDK 27.2. The README reference was independently
+reachable through the GitHub API (blob `a69cab6b34307d373b1aedeb5a60891dd18f2bdf`).
+Hosted validation must establish the actual selected tools, rather than treating
+this inventory as proof of the build environment.
+
+[Apple's official upcoming requirements](https://developer.apple.com/support/upcoming-requirements/)
+was checked on 2026-12-06 and lists the April 28, 2026 Xcode/SDK 26 requirement.
+An April 2027 SDK 27 deadline is a user-provided warning, not independently
+confirmed by that page. SDK >=27 is the requested CI policy.
+
+Local read-only inspection: `/Applications/Xcode.app/Contents/Developer`,
+`Xcode 27.2`, build `27B52`. Local `xcrun altool --help` exits 1 because
+`Defaults.properties` is missing. This is not hosted uploader evidence.
+The workflow saves the selected hosted tool's complete public help in
+`sdk27-validation/altool-help.txt`. Unknown, incomplete, or ambiguous help fails
+closed before any signing or Apple operations. No profile contents are saved.
+
+## Behavior
+
+Both jobs pin `xcode-27` and
+`DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer`.
+`sdk27.py toolchain` checks actual `xcodebuild -version` and
+`xcrun --sdk iphoneos --show-sdk-version`, requiring both >=27. It captures
+`xcrun altool --help` and recognizes only supported complete uploader shapes.
+There is no unknown-help fallback to Xcode 26 flags.
+
+Validation keeps the Go prerequisite and all real Go-to-Swift wire tests,
+Swift core tests and the application metadata check. The unsigned build uses
+`generic/platform=iOS` with `CODE_SIGNING_ALLOWED=NO`; no simulator operations
+are required. The actual built app must report `DTSDKName=iphoneos27...` or
+later and `DTXcode>=2700`.
+
+The manual signed job and the shell script both require GitHub Actions main
+and `workflow_dispatch`. Exactly one mode is allowed:
+
+- `publish=''`, `signed_verify=true`: archive and export only; no ASC credentials
+  are required or decoded, and no Apple validation/upload calls run.
+- `publish=UPLOAD`, `signed_verify=false`: archive/export then explicit Apple
+  validation/upload using the selected tool's recognized syntax.
+
+All other script combinations fail before checking secrets or changing signing
+resources. Unsigned candidate validation uses `publish=''`, `signed_verify=false`;
+the main-only signing job is skipped. `signed_verify` defaults to false.
+
+After archive, the actual `Products/Applications/KeineMagie.app/Info.plist` is
+checked before export. Only `DTSDKName`, `DTXcode`, `DTXcodeBuild`, bundle ID,
+marketing/build version and runtime minimum are emitted to the public JSON
+receipt. No entire application/profile plist is printed. The workflow retains
+public tool help and JSON receipts, never signing resources or the IPA.
+
+## TDD and local checks
+
+First added only `test_workflow_enforces_sdk27_before_builds` and ran it against
+the unchanged base workflow:
+
+```text
+python3 -m unittest discover -s native/ci -p test_sdk27.py -v
+FAIL: test_workflow_enforces_sdk27_before_builds
+AssertionError: 0 != 2
+Ran 1 test; FAILED (failures=1)
+```
+
+This RED log is `/tmp/km-sdk27-red.log`. The implementation then made the SDK
+policy regression GREEN. Further tests cover old/malformed selected versions,
+actual app metadata and receipt allowlisting, unknown/partial/ambiguous uploader
+help, dispatch guards, and the real shell's synthetic archive/export/cleanup
+without ASC credentials or Apple calls.
+
+Required checks:
+
+```sh
+python3 -m unittest discover -s native/ci -v
+bash -n native/ci/testflight.sh native/ci/cleanup.sh
+shellcheck native/ci/testflight.sh native/ci/cleanup.sh
+# Installed actionlint's label catalog predates xcode-27:
+printf 'self-hosted-runner:\n  labels:\n    - xcode-27\n' > /tmp/km-sdk27-actionlint.yaml
+actionlint -config-file /tmp/km-sdk27-actionlint.yaml .github/workflows/ios-testflight.yml
+git diff --check
+```
+
+Actionlint parses/checks YAML and workflow expressions, with only the supplied
+runner label added to its temporary local catalog. No repository-wide linter
+configuration changes are needed. Shell syntax, ShellCheck and configured
+Actionlint passed. The first sandboxed full suite failed on existing compiler
+cache/scratch permissions; rerunning with required cache/scratch access passed
+96 tests in 31.978s (one expected built-app check skipped without
+`KM_BUILT_APP_PLIST`). The final suite including the synthetic shell regression
+and remote run evidence are recorded in the separate scratch receipt
+`/tmp/km-sdk27-receipt.md`, avoiding a self-referential commit SHA in this file.
+
+Before committing, inspected `.github/workflows/server-docker.yml`: it only
+triggers on main pushes or PR paths under server/ops/web and its own workflow.
+This candidate branch push touches none of those paths, and no PR is created.
+No backend operation, simulator operation, Apple upload, or main push is part
+of this verification. A separate independent post-push reviewer follows.

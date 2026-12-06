@@ -6,16 +6,25 @@ umask 077
 [[ "${GITHUB_ACTIONS:-}" == true && "${GITHUB_REF:-}" == refs/heads/main ]] || {
   printf '%s\n' 'Signing/upload is restricted to GitHub Actions main.' >&2; exit 1;
 }
-[[ "${GITHUB_EVENT_NAME:-}" == workflow_dispatch && "${KM_PUBLISH_CONFIRMATION:-}" == UPLOAD ]] || {
-  printf '%s\n' 'Explicit UPLOAD dispatch after backend verification is required.' >&2; exit 1;
+[[ "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] || {
+  printf '%s\n' 'Explicit manual dispatch is required.' >&2; exit 1;
 }
+# Exactly one mode, before checking secrets or creating signing resources.
+case "${KM_PUBLISH_CONFIRMATION:-}:${KM_SIGNED_VERIFY:-false}" in
+  UPLOAD:false) mode=upload ;;
+  :true) mode=verify ;;
+  *) printf '%s\n' 'Choose UPLOAD or signed_verify, exclusively.' >&2; exit 1 ;;
+esac
 : "${RUNNER_TEMP:?}" "${GITHUB_ENV:?}"
 : "${BUILD_CERTIFICATE_BASE64:?}" "${P12_PASSWORD:?}" "${BUILD_PROVISION_PROFILE_BASE64:?}"
-: "${ASC_PRIVATE_KEY_BASE64:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
-[[ "$ASC_KEY_ID" =~ ^[A-Z0-9]{10}$ && "$ASC_ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || {
-  printf '%s\n' 'Invalid ASC key or issuer identifier format' >&2; exit 1;
-}
+if [[ "$mode" == upload ]]; then
+  : "${ASC_PRIVATE_KEY_BASE64:?}" "${ASC_KEY_ID:?}" "${ASC_ISSUER_ID:?}"
+  [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]{10}$ && "$ASC_ISSUER_ID" =~ ^[0-9a-fA-F-]{36}$ ]] || {
+    printf '%s\n' 'Invalid ASC key or issuer identifier format' >&2; exit 1;
+  }
+fi
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
+python3 "$repo/native/ci/sdk27.py" toolchain --output "$RUNNER_TEMP/sdk27"
 root="$(mktemp -d "$RUNNER_TEMP/km-testflight.XXXXXXXX")"
 touch "$root/owned-by-testflight"
 printf 'TESTFLIGHT_TEMP=%s\n' "$root" >> "$GITHUB_ENV"
@@ -33,10 +42,12 @@ paths = shlex.split((root / 'keychains-quoted').read_text())
 PY
 printf '%s' "$BUILD_CERTIFICATE_BASE64" | base64 --decode > "$root/distribution.p12"
 printf '%s' "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode > "$root/profile.mobileprovision"
-mkdir "$root/private_keys"
-printf '%s' "$ASC_PRIVATE_KEY_BASE64" | base64 --decode > "$root/private_keys/AuthKey_${ASC_KEY_ID}.p8"
-# Validate the API private key locally without printing any key material.
-openssl pkey -in "$root/private_keys/AuthKey_${ASC_KEY_ID}.p8" -check -noout > /dev/null
+if [[ "$mode" == upload ]]; then
+  mkdir "$root/private_keys"
+  printf '%s' "$ASC_PRIVATE_KEY_BASE64" | base64 --decode > "$root/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+  # Validate the API private key locally without printing any key material.
+  openssl pkey -in "$root/private_keys/AuthKey_${ASC_KEY_ID}.p8" -check -noout > /dev/null
+fi
 security cms -D -i "$root/profile.mobileprovision" > "$root/profile.plist"
 # Extract certificate only, never a private key. -legacy supports Keychain-exported PKCS#12.
 openssl pkcs12 -legacy -in "$root/distribution.p12" -passin env:P12_PASSWORD -clcerts -nokeys -out "$root/cert.pem"
@@ -101,23 +112,31 @@ else
 fi
 printf 'Archiving build %s with manually validated signing\n' "$build"
 xcodebuild "${archive_args[@]}" archive
+python3 "$repo/native/ci/sdk27.py" application \
+  "$root/KeineMagie.xcarchive/Products/Applications/KeineMagie.app/Info.plist" \
+  --output "$RUNNER_TEMP/sdk27/archive-application.json"
 xcodebuild -exportArchive -archivePath "$root/KeineMagie.xcarchive" \
   -exportOptionsPlist "$root/ExportOptions.plist" -exportPath "$root/export"
 ipas=("$root/export/"*.ipa)
 [[ ${#ipas[@]} == 1 && -f "${ipas[0]}" ]] || { printf '%s\n' 'Expected exactly one IPA' >&2; exit 1; }
-export API_PRIVATE_KEYS_DIR="$root/private_keys"
-# Xcode 26 uses legacy camelCase authentication flags; current altool uses kebab-case.
-# Inspect the selected tool's help rather than assume the local Xcode is on CI.
-xcrun altool --help > "$root/altool-help" 2>&1
-if grep -q -- '--api-key' "$root/altool-help"; then
-  auth=(--api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID")
-  xcrun altool --validate-app "${ipas[0]}" "${auth[@]}"
-  xcrun altool --upload-package "${ipas[0]}" "${auth[@]}"
-else
-  auth=(--apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID")
-  xcrun altool --validate-app -f "${ipas[0]}" -t ios "${auth[@]}"
-  # Xcode 26's upload-package additionally requires numeric ASC app/provider IDs.
-  # Its supported upload-app path needs only the requested API credentials.
-  xcrun altool --upload-app -f "${ipas[0]}" -t ios "${auth[@]}"
+if [[ "$mode" == verify ]]; then
+  printf '%s\n' 'Signed archive and export verified; no Apple calls requested.'
+  exit 0
 fi
+export API_PRIVATE_KEYS_DIR="$root/private_keys"
+# Parse the actual selected tool's captured help; unknown syntax fails closed.
+uploader="$(python3 "$repo/native/ci/sdk27.py" uploader "$RUNNER_TEMP/sdk27/altool-help.txt")"
+case "$uploader" in
+  modern)
+    auth=(--api-key "$ASC_KEY_ID" --api-issuer "$ASC_ISSUER_ID")
+    xcrun altool --validate-app "${ipas[0]}" "${auth[@]}"
+    xcrun altool --upload-package "${ipas[0]}" "${auth[@]}"
+    ;;
+  legacy)
+    auth=(--apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID")
+    xcrun altool --validate-app -f "${ipas[0]}" -t ios "${auth[@]}"
+    xcrun altool --upload-app -f "${ipas[0]}" -t ios "${auth[@]}"
+    ;;
+  *) printf '%s\n' 'Unsupported uploader' >&2; exit 1 ;;
+esac
 printf '%s\n' 'Apple upload command succeeded. Check App Store Connect processing and TestFlight availability.'
