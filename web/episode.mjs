@@ -94,7 +94,8 @@ export function createEpisodeClient({api, unauthorized=()=>{}}) {
 
 // Presentation only: original indices and strings remain the source of truth.
 // A recognizer segment is indivisible, even when it exceeds a reading bound.
-export function transcriptParagraphs(segments = []) {
+export function transcriptParagraphs(segments = [], units) {
+  if(Array.isArray(units))return units.map(u=>({id:u.id,kind:u.kind,indices:[...u.segment_ids],start:segments[u.segment_ids[0]]?.start,end:segments[u.segment_ids.at(-1)]?.end}));
   const groups=[];
   const complete=s=>typeof s.text==='string'&&!!s.text.trim()&&typeof s.translation==='string'&&!!s.translation.trim();
   const timed=s=>Number.isFinite(s.start)&&Number.isFinite(s.end)&&s.start>=0&&s.end>=s.start;
@@ -107,7 +108,7 @@ export function transcriptParagraphs(segments = []) {
   for(const [index,s] of segments.entries()){
     const g=groups.at(-1),previous=segments[index-1];
     const size=(s.text?.length||0)+(s.translation?.length||0);
-    const join=g&&complete(s)&&complete(previous)&&timed(s)&&timed(previous)&&
+    const join=g&&!s.canonical_id&&!previous?.canonical_id&&complete(s)&&complete(previous)&&timed(s)&&timed(previous)&&
       !sentenceEnd(previous.text)&&s.start>=previous.start&&s.start-previous.end<=1.5&&s.start>=previous.end-0.25&&
       ['speaker','speaker_id','source_language','target_language','language'].every(key=>s[key]===previous[key])&&
       g.indices.length<6&&s.end-g.start<=24&&g.size+size+2<=680;
@@ -156,4 +157,12 @@ export function transcriptSearch(segments=[],query='') {
     }
   }
   return matches.sort((a,b)=>a.index-b.index||(a.field===b.field?a.at-b.at:a.field==='text'?-1:1));
+}
+
+// Passage revisions are owner-wide and monotonic; stale readbacks must not undo
+// a newer acknowledged snapshot already supplied by a library refresh.
+export function newerPassageCoverage(current,incoming) {
+  if(!incoming)return current;
+  if(Number.isSafeInteger(current?.passage_revision)&&(!Number.isSafeInteger(incoming.passage_revision)||incoming.passage_revision<current.passage_revision))return current;
+  return incoming;
 }

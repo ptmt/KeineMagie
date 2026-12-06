@@ -129,3 +129,7 @@ docker run --rm --env-file server/.env -e HOST=0.0.0.0 \
 ```
 
 For multiarch publishing use Buildx with `--platform linux/arm64,linux/amd64` and an appropriate registry tag. Docker build/run was not exercised for this change; no daemon is assumed. `.env*`, `data/` and `cache/` are excluded from the image build context. Do not put secrets or private data elsewhere in that context.
+
+## Canonical transcript candidate
+
+The additive source/ID/provenance, summary evidence, derived legacy view and atomic block-mark contracts are in [Canonical transcript](../docs/CANONICAL-TRANSCRIPT.md). This candidate changes server/web only. It requires fencing every older writer before deployment; rolling mixed-version writes and rollback to an older binary against canonical data are unsupported. No deployment is performed by this change.

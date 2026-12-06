@@ -50,6 +50,7 @@ func (cfg *serverConfig) podcastCoverage(owner string, jobs []podcastJob) error 
 			byJob[m.JobID] = append(byJob[m.JobID], m)
 		}
 		for i := range jobs {
+			jobs[i].TranscriptUnits = transcriptUnits(jobs[i])
 			c := coverageFor(jobs[i], byJob[jobs[i].ID])
 			c.PassageRevision = d.PassageRevision
 			if at, ok := d.StudiedEpisodes[jobs[i].ID]; ok {
@@ -66,7 +67,8 @@ func (cfg *serverConfig) learningPassageHTTP(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var in struct {
-		Favorite *bool `json:"favorite"`
+		Favorite      *bool  `json:"favorite"`
+		SourceVersion string `json:"source_version"`
 	}
 	if !learningDecode(w, r, &in) {
 		return
@@ -82,6 +84,12 @@ func (cfg *serverConfig) learningPassageHTTP(w http.ResponseWriter, r *http.Requ
 		session, err := cfg.auth.store.lookup(bearerSession(r), time.Now())
 		if err != nil || session.UserID != owner || r.Context().Err() != nil {
 			return unauthorized
+		}
+		if canonicalSourcePending(j) {
+			return errCanonicalSourcePending
+		}
+		if j.SourceVersion != in.SourceVersion {
+			return errCanonicalSourceChanged
 		}
 		if index >= len(j.Segments) {
 			return invalid
@@ -109,6 +117,10 @@ func (cfg *serverConfig) learningPassageHTTP(w http.ResponseWriter, r *http.Requ
 	})
 	if errors.Is(e, errPodcastNotFound) {
 		writeError(w, 404, "podcast not found")
+		return
+	}
+	if errors.Is(e, errCanonicalSourcePending) || errors.Is(e, errCanonicalSourceChanged) {
+		writeError(w, 409, "source sentences changed or are not ready")
 		return
 	}
 	if errors.Is(e, invalid) {

@@ -107,7 +107,11 @@ func summarySegmentEvidence(j podcastJob, id int) []summaryEvidence {
 		}
 		text := string(r[from:to])
 		if strings.TrimSpace(text) != "" {
-			out = append(out, summaryEvidence{ID: fmt.Sprintf("e%d.%d", id, from), SegmentID: id, From: from, To: to, Text: text})
+			evidenceID := fmt.Sprintf("e%d.%d", id, from)
+			if j.Segments[id].CanonicalID != "" {
+				evidenceID = fmt.Sprintf("%s.e%d", j.Segments[id].CanonicalID, from)
+			}
+			out = append(out, summaryEvidence{ID: evidenceID, SegmentID: id, From: from, To: to, Text: text})
 		}
 		from = to
 	}

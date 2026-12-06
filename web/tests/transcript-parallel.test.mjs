@@ -54,3 +54,10 @@ test('canonical search retains accents and exact original bounds for uncomposed 
  assert.deepEqual(transcriptSearch(s,'\u0301')[0].spans,[{index:0,start:2,end:3}]);
  assert.deepEqual(transcriptSearch(s,'ạ')[0].spans,[{index:0,start:0,end:2}]);
 });
+
+test('canonical units never regroup; authoritative legacy membership is retained whole across pagination',()=>{
+ const s=segments(['unfinished','but immutable']);s.forEach((v,i)=>v.canonical_id='cs1_fixture.u'+i);
+ assert.deepEqual(ids(s),[[0],[1]]);
+ const old=segments(['tiny','sentence.']);const units=[{id:'lv1_fixture',kind:'legacy-view-v1',segment_ids:[0,1]}];
+ const g=transcriptParagraphs(old,units);assert.deepEqual(g.map(v=>v.indices),[[0,1]]);assert.equal(g[0].id,'lv1_fixture');
+});

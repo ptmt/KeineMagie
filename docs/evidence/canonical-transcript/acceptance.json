@@ -1,0 +1,91 @@
+{
+  "base": "88452deb813f5cb75f72f4af27ea6023c2738c22",
+  "observed_main": "8be4978f7f5df5b6bfc4ae786ac618321ae63240",
+  "candidate_branch": "candidate/canonical-transcript-20261206",
+  "go_all": "PASS",
+  "go_race_all": "PASS",
+  "go_vet": "PASS",
+  "node": {
+    "passed": 315,
+    "skipped": 1,
+    "failed": 0,
+    "total": 316
+  },
+  "browser": [
+    {
+      "engine": "chromium",
+      "old_one_control": true,
+      "canonical_blocks": 2,
+      "atomic_puts": 17,
+      "exact_occurrence": [
+        1,
+        5,
+        9
+      ],
+      "selection_fences": true,
+      "readback_failure_retained": true,
+      "search_unicode_pagination": true,
+      "geometry": {
+        "width": 44,
+        "height": 44,
+        "hit": true
+      },
+      "page_errors": [],
+      "raw_annotations_blocked": true,
+      "manual_quote_versioned": true,
+      "reduced_motion": true,
+      "viewports": [
+        1280,
+        375,
+        320
+      ],
+      "late_response_fences": {
+        "sourceReset": true,
+        "sourceFenced": true,
+        "ownerPurged": true,
+        "receiptRevisionFenced": true
+      }
+    },
+    {
+      "engine": "webkit",
+      "old_one_control": true,
+      "canonical_blocks": 2,
+      "atomic_puts": 17,
+      "exact_occurrence": [
+        1,
+        5,
+        9
+      ],
+      "selection_fences": true,
+      "readback_failure_retained": true,
+      "search_unicode_pagination": true,
+      "geometry": {
+        "width": 44,
+        "height": 44,
+        "hit": true
+      },
+      "page_errors": [],
+      "raw_annotations_blocked": true,
+      "manual_quote_versioned": true,
+      "reduced_motion": true,
+      "viewports": [
+        1280,
+        375,
+        320
+      ],
+      "late_response_fences": {
+        "sourceReset": true,
+        "sourceFenced": true,
+        "ownerPurged": true,
+        "receiptRevisionFenced": true
+      }
+    }
+  ],
+  "synthetic_browser_provider_calls": 2,
+  "paid_calls": 0,
+  "native_changes": false,
+  "deployed": false,
+  "raw_evidence": "/tmp/canonical-transcript-evidence",
+  "review": "Distinct post-push independent review required; parent arranges it.",
+  "main_drift": "Five native test/harness files plus three separate native-publication documents; no overlap with candidate files."
+}

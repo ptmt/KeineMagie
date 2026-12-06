@@ -1,0 +1,5 @@
+=== RUN   TestCanonicalTranscriptBrowserFixture
+    podcast_canonical_browser_test.go:193: production router, static allowlist, cookie/CSRF; synthetic transport received exactly two canonical source IDs before dispatch; one translation call
+--- PASS: TestCanonicalTranscriptBrowserFixture (3.69s)
+PASS
+ok  	diktat/server	3.847s

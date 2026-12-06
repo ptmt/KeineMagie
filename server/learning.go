@@ -33,22 +33,25 @@ type learningAction struct {
 	At     time.Time `json:"at"`
 }
 type learningVocabulary struct {
-	ID          string           `json:"id"`
-	JobID       string           `json:"job_id"`
-	Language    string           `json:"language"`
-	SegmentID   int              `json:"segment_id"`
-	Quote       string           `json:"quote"`
-	Term        string           `json:"term"`
-	Kind        string           `json:"kind"`
-	Translation string           `json:"translation"`
-	Notes       string           `json:"notes"`
-	Favorite    bool             `json:"favorite"`
-	Status      string           `json:"status"`
-	Start       float64          `json:"start"`
-	End         float64          `json:"end"`
-	CreatedAt   time.Time        `json:"created_at"`
-	UpdatedAt   time.Time        `json:"updated_at"`
-	History     []learningAction `json:"history"`
+	FromUTF16     *int             `json:"from_utf16,omitempty"`
+	ToUTF16       *int             `json:"to_utf16,omitempty"`
+	SourceVersion string           `json:"source_version,omitempty"`
+	ID            string           `json:"id"`
+	JobID         string           `json:"job_id"`
+	Language      string           `json:"language"`
+	SegmentID     int              `json:"segment_id"`
+	Quote         string           `json:"quote"`
+	Term          string           `json:"term"`
+	Kind          string           `json:"kind"`
+	Translation   string           `json:"translation"`
+	Notes         string           `json:"notes"`
+	Favorite      bool             `json:"favorite"`
+	Status        string           `json:"status"`
+	Start         float64          `json:"start"`
+	End           float64          `json:"end"`
+	CreatedAt     time.Time        `json:"created_at"`
+	UpdatedAt     time.Time        `json:"updated_at"`
+	History       []learningAction `json:"history"`
 }
 type learningData struct {
 	StudiedEpisodes     map[string]time.Time       `json:"studied_episodes,omitempty"`
@@ -96,7 +99,7 @@ func (s *learningStore) transaction(fn func(*learningData) error, write bool) er
 	})
 }
 func learningAtomicJSON(path string, value any) error {
-	b, e := json.Marshal(value)
+	b, e := marshalPreservingUnknown(path, value)
 	if e != nil {
 		return e
 	}
@@ -260,12 +263,16 @@ func (cfg *serverConfig) handleLearning(w http.ResponseWriter, r *http.Request) 
 		cfg.learningPassageGroupsHTTP(w, r, owner, parts[1])
 		return
 	}
-	if len(parts) == 4 && parts[0] == "episodes" && parts[2] == "passages" {
+	if len(parts) == 4 && parts[0] == "episodes" && (parts[2] == "passages" || parts[2] == "transcript-units") {
 		if expected := r.Header.Get("X-Passage-Owner"); expected != "" && expected != owner {
 			writeError(w, 403, "owner changed")
 			return
 		}
-		cfg.learningPassageHTTP(w, r, owner, parts[1], parts[3])
+		if parts[2] == "transcript-units" {
+			cfg.learningTranscriptUnitHTTP(w, r, owner, parts[1], parts[3])
+		} else {
+			cfg.learningPassageHTTP(w, r, owner, parts[1], parts[3])
+		}
 		return
 	}
 	if len(parts) == 3 && parts[0] == "episodes" && parts[2] == "summary" {
