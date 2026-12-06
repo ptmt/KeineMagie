@@ -16,6 +16,7 @@ struct TranslationSelectableText: UIViewRepresentable {
     let text: String
     let actionTitle: String
     var clarify: ((NSRange) -> Void)?
+    var highlights: [NSRange] = []
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -29,7 +30,14 @@ struct TranslationSelectableText: UIViewRepresentable {
         return view
     }
     func updateUIView(_ view: UITextView, context: Context) {
-        if Array(view.text.utf16) != Array(text.utf16) { view.text = text }
+        if Array(view.text.utf16) != Array(text.utf16) || context.coordinator.highlights != highlights {
+            let attributed = NSMutableAttributedString(string: text)
+            for range in highlights where range.location >= 0 && NSMaxRange(range) <= attributed.length {
+                attributed.addAttribute(.backgroundColor, value: UIColor.systemYellow.withAlphaComponent(0.35), range: range)
+            }
+            view.attributedText = attributed
+            context.coordinator.highlights = highlights
+        }
         view.font = .preferredFont(forTextStyle: .title3)
         view.textColor = .label
         view.accessibilityLabel = text
@@ -42,6 +50,7 @@ struct TranslationSelectableText: UIViewRepresentable {
         return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
     }
     @MainActor final class Coordinator: NSObject, UITextViewDelegate {
+        var highlights: [NSRange] = []
         var text = ""
         var title = ""
         var clarify: ((NSRange) -> Void)?

@@ -29,6 +29,23 @@ public struct PodcastSegment: Codable, Sendable, Identifiable {
     public let end: Double
     public let text: String
     public let translation: String?
+    public let speaker: String?
+    public let speakerID: String?
+    public let canonicalID: String?
+    public let provenance: [TranscriptProvenance]?
+    enum CodingKeys: String, CodingKey { case start, end, text, translation, speaker, speakerID = "speaker_id", canonicalID = "canonical_id", provenance }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        start = try c.decode(Double.self, forKey: .start)
+        end = try c.decode(Double.self, forKey: .end)
+        text = try c.decode(String.self, forKey: .text)
+        translation = try c.decodeIfPresent(String.self, forKey: .translation)
+        speaker = try c.decodeIfPresent(String.self, forKey: .speaker)
+        speakerID = try c.decodeIfPresent(String.self, forKey: .speakerID)
+        canonicalID = try c.decodeIfPresent(String.self, forKey: .canonicalID)
+        provenance = try c.decodeIfPresent([TranscriptProvenance].self, forKey: .provenance)
+        guard start.isFinite, end.isFinite, start >= 0, end >= start else { throw APIError.invalidResponse }
+    }
 }
 /// Durable passage counts from the owner-scoped batch library, never playback or vocabulary.
 public struct PodcastCoverage: Codable, Sendable {
@@ -91,6 +108,21 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     public let sourceURL: String?
     public let episodeTitle: String?
     public let coverage: PodcastCoverage?
+    public let sourceVersion: String?
+    public let segmentationVersion: String?
+    public let rawSegments: [PodcastSegment]?
+    public let transcriptUnits: [TranscriptUnit]?
+    public var readingUnits: [TranscriptUnit] {
+        transcriptUnits ?? segments.indices.map { TranscriptUnit(id: "old-\($0)", kind: "old-server", segmentIDs: [$0]) }
+    }
+    public var annotationReady: Bool {
+        if !(sourceVersion ?? "").isEmpty { return segmentationVersion == "canonical-v1" && transcriptUnits != nil }
+        // Admission policy does not reinterpret protected historical paid checkpoints.
+        if let units = transcriptUnits, !units.isEmpty { return units.allSatisfy { $0.kind == "legacy-view-v1" } }
+        return segmentationVersion != "canonical-v1"
+    }
+    public func unitAnchor(_ index: Int) -> Int { readingUnits.first { $0.segmentIDs.contains(index) }?.segmentIDs.first ?? index }
+
     public var displayProgress: Double? { active && progress > 0 && progress < 100 ? Double(progress) / 100 : nil }
     public func belongs(to episode: PodcastEpisode, feedID: String) -> Bool {
         if let linked = self.feedID, let episodeID { return linked == feedID && episodeID == episode.id }
@@ -105,6 +137,7 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     public var active: Bool { ["queued", "fetching", "downloading", "transcribing", "translating"].contains(state) }
     enum CodingKeys: String, CodingKey {
         case id, url, state, progress, error, segments, coverage, summary
+        case sourceVersion = "source_version", segmentationVersion = "segmentation_version", rawSegments = "raw_segments", transcriptUnits = "transcript_units"
         case recoveryAt = "recovery_at", translationPending = "translation_pending", attempts, errorCode = "error_code"
         case feedID = "feed_id", episodeID = "episode_id", sourceURL = "source_url", episodeTitle = "title"
         case sourceLanguage = "source_language", targetLanguage = "target_language"
@@ -127,12 +160,17 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         coverage = try c.decodeIfPresent(PodcastCoverage.self, forKey: .coverage)
         // Subscription preparation summaries deliberately omit transcript bytes.
         segments = try c.decodeIfPresent([PodcastSegment].self, forKey: .segments) ?? []
+        sourceVersion = try c.decodeIfPresent(String.self, forKey: .sourceVersion)
+        segmentationVersion = try c.decodeIfPresent(String.self, forKey: .segmentationVersion)
+        rawSegments = try c.decodeIfPresent([PodcastSegment].self, forKey: .rawSegments)
+        transcriptUnits = try c.decodeIfPresent([TranscriptUnit].self, forKey: .transcriptUnits)
         feedID = try c.decodeIfPresent(String.self, forKey: .feedID)
         episodeID = try c.decodeIfPresent(String.self, forKey: .episodeID)
         sourceURL = try c.decodeIfPresent(String.self, forKey: .sourceURL)
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         episodeTitle = try c.decodeIfPresent(String.self, forKey: .episodeTitle)
             ?? legacy.decodeIfPresent(String.self, forKey: .episodeTitle)
+        try validateTranscript()
     }
 }
 public struct PodcastEpisode: Codable, Sendable, Identifiable {
@@ -391,6 +429,26 @@ public struct PodcastAPI: Sendable {
         guard value.jobID == id, value.starredIDs.contains(segment) == favorite else { throw APIError.invalidResponse }
         return value
     }
+    public func transcriptUnitRequest(id: String, unitID: String, favorite: Bool, owner: String) throws -> URLRequest {
+        guard unitID.range(of: "^[A-Za-z0-9_.-]{1,180}$", options: .regularExpression) != nil,
+              unitID != ".", unitID != ".." else { throw APIError.invalidResponse }
+        var r = try passageRequest(id: id, owner: owner)
+        r.url = endpoint.url(path: "v1/learning/episodes/" + id + "/transcript-units/" + unitID)
+        r.httpMethod = "PUT"
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = try JSONEncoder().encode(["favorite": favorite])
+        return r
+    }
+    public func setTranscriptUnit(id: String, unit: TranscriptUnit, favorite: Bool, owner: String) async throws -> PassageGroups {
+        let data = try await send(transcriptUnitRequest(id: id, unitID: unit.id, favorite: favorite, owner: owner))
+        try Task.checkCancellation()
+        struct Reply: Decodable { let job_id: String; let unit_id: String; let favorite: Bool; let passage_groups: PassageGroups }
+        let value = try JSONDecoder().decode(Reply.self, from: data)
+        guard value.job_id == id, value.unit_id == unit.id, value.favorite == favorite,
+              value.passage_groups.jobID == id,
+              unit.segmentIDs.allSatisfy({ value.passage_groups.starredIDs.contains($0) == favorite }) else { throw APIError.invalidResponse }
+        return value.passage_groups
+    }
     public func learningRequest(resource: LearningResource, assessment: String? = nil) throws -> URLRequest {
         var path: String
         var query: [URLQueryItem] = []
@@ -436,6 +494,14 @@ public struct PodcastAPI: Sendable {
     }
     public func createSummary(id: String) async throws -> PodcastSummary {
         try JSONDecoder().decode(PodcastSummary.self, from: await send(summaryRequest(id: id, create: true)))
+    }
+    func vocabularyURL() -> URL { endpoint.url(path: "v1/learning/vocabulary") }
+    public func saveVocabulary(_ request: URLRequest, owner: String) async throws -> LearningVocabulary {
+        var request = request
+        request.setValue(owner, forHTTPHeaderField: "X-Passage-Owner")
+        let data = try await send(request)
+        try Task.checkCancellation()
+        return try JSONDecoder().decode(LearningVocabulary.self, from: data)
     }
     public func vocabulary(id: String, language: String) async throws -> [LearningVocabulary] {
         struct Response: Decodable { let items: [LearningVocabulary] }

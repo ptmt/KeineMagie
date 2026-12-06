@@ -134,8 +134,19 @@ actor SimulatorSessionFixture {
             }
             return AuthResponse(data: data, status: status)
         }
+        if mode == "canonical-http", let path = request.url?.path,
+           path == "/v1/auth/session" || path.hasPrefix("/v1/podcasts") || path.hasPrefix("/v1/learning") {
+            var local = request
+            local.url = URL(string: "http://127.0.0.1:18881" + path + (request.url?.query.map { "?" + $0 } ?? ""))
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            let session = URLSession(configuration: configuration)
+            defer { session.invalidateAndCancel() }
+            let (data, response) = try await session.data(for: local)
+            return AuthResponse(data: data, status: (response as? HTTPURLResponse)?.statusCode ?? 500)
+        }
         if mode == "passage-http", let path = request.url?.path,
-           path == "/v1/auth/session" || path.hasPrefix("/v1/podcasts") || path.contains("/passage") || path.hasSuffix("/studied") || path == "/v1/learning/activity" {
+           path == "/v1/auth/session" || path.hasPrefix("/v1/podcasts") || path.contains("/passage") || path.contains("/transcript-units/") || path.hasSuffix("/studied") || path == "/v1/learning/activity" {
             var local = request
             local.url = URL(string: "http://127.0.0.1:18879" + path + (request.url?.query.map { "?" + $0 } ?? ""))
             let configuration = URLSessionConfiguration.ephemeral

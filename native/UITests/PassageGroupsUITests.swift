@@ -38,11 +38,11 @@ final class PassageGroupsUITests: XCTestCase {
         jump(app, index)
         let row = app.cells.containing(.staticText, identifier: "Synthetic segment \(index)" + ([2012,2014].contains(index) ? " needle" : "")).firstMatch
         XCTAssertTrue(row.exists)
-        row.swipeLeft()
         let button = app.buttons["episode-star-\(index)"]
-        XCTAssertTrue(button.waitForExistence(timeout: 4)); XCTAssertEqual(button.label, label)
-        XCTAssertGreaterThanOrEqual(button.frame.height, 44)
-        capture(app, "passage-swipe-\(index)-\(label)")
+        XCTAssertTrue(button.waitForExistence(timeout: 4)); let states = ["Save":"Not saved", "Unsave":"Saved", "Speichern":"Nicht gespeichert", "Entfernen":"Gespeichert", "Сохранить":"Не сохранено", "Убрать":"Сохранено", "Guardar":"Sin guardar", "Quitar":"Guardado", "Enregistrer":"Non enregistré", "Retirer":"Enregistré"]
+        XCTAssertEqual(button.value as? String, states[label])
+        XCTAssertEqual(button.frame.height, 44, accuracy: 0.000001)
+        capture(app, "passage-unit-\(index)-\(label)")
         button.tap()
     }
     @MainActor private func assertGroups(_ expected: [[Int]], puts: Int) async throws {
@@ -158,19 +158,17 @@ final class PassageGroupsUITests: XCTestCase {
                 app.buttons["Transcript"].tap()
             }
             jump(app, 2012)
-            XCTAssertTrue(app.images["Favorite"].firstMatch.exists)
+            XCTAssertEqual(app.buttons["episode-star-2012"].value as? String, "Saved")
         }
         app.terminate(); app.launch(); openEpisode(app); jump(app, 2012)
-        XCTAssertTrue(app.images["Favorite"].firstMatch.exists)
+        XCTAssertEqual(app.buttons["episode-star-2012"].value as? String, "Saved")
         capture(app, "passage-cold-online")
         try await assertGroups([[2012],[2014],[2112]], puts: 7)
         app.terminate(); app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "cache-offline"
         app.launch(); openEpisode(app); jump(app, 2012)
-        XCTAssertTrue(app.images["Favorite"].firstMatch.exists)
-        let row = app.cells.containing(.staticText, identifier: "Synthetic segment 2012 needle").firstMatch
-        row.swipeLeft()
-        XCTAssertFalse(app.buttons["episode-star-2012"].exists)
-        XCTAssertTrue(app.images["Favorite"].firstMatch.exists)
+        XCTAssertEqual(app.buttons["episode-star-2012"].value as? String, "Saved")
+        XCTAssertFalse(app.buttons["episode-star-2012"].isEnabled)
+        XCTAssertEqual(app.buttons["episode-star-2012"].value as? String, "Saved")
         capture(app, "passage-cold-offline-owner-cache")
         app.terminate(); _ = try await control("owner-b")
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "passage-http"; app.launch()
@@ -181,7 +179,7 @@ final class PassageGroupsUITests: XCTestCase {
         try await assertGroups([[2012],[2014],[2112]], puts: 7)
         let finalState = try await control("state")
         let reads = (finalState["requests"] as! [[String: Any]]).filter { ($0["path"] as? String)?.hasSuffix("/passage-groups") == true }
-        XCTAssertEqual(reads.count, 4) // initial entry, two returns, online cold relaunch
+        XCTAssertEqual(reads.count, 11) // four entries plus seven GET-only atomic write readbacks
         XCTAssertTrue(reads.allSatisfy { $0["status"] as? Int == 200 })
     }
     @MainActor func testFailedWriteRetainsStateAndRevocationPurges() async throws {
@@ -211,24 +209,23 @@ final class PassageGroupsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Synthetic passage acceptance"].exists)
         capture(app, "passage-revoked-offline-no-private-data")
     }
-    @MainActor func testFiveLocaleXXXLContextMenu() async throws {
-        for (locale, save, unsave) in [("de","Speichern","Entfernen"),("en","Save","Unsave"),("ru","Сохранить","Убрать"),("es","Guardar","Quitar"),("fr","Enregistrer","Retirer")] {
+    @MainActor func testFiveLocaleXXXLUnitControl() async throws {
+        for (locale, save, _) in [("de","Speichern","Entfernen"),("en","Save","Unsave"),("ru","Сохранить","Убрать"),("es","Guardar","Quitar"),("fr","Enregistrer","Retirer")] {
             _ = try await control("reset")
             let app = launch(locale, xxxl: true)
             openEpisode(app, locale: locale)
             star(app, 2012, label: save); try await assertGroups([[2012]], puts: 1)
-            let row = app.cells.containing(.staticText, identifier: "Synthetic segment 2012 needle").firstMatch
-            row.press(forDuration: 1.1)
-            let action = app.buttons["episode-star-2012"]
-            XCTAssertTrue(action.waitForExistence(timeout: 5)); XCTAssertEqual(action.label, unsave)
-            XCTAssertGreaterThanOrEqual(action.frame.height, 44)
-            capture(app, "passage-context-XXXL-\(locale)")
+                let action = app.buttons["episode-star-2012"]
+            XCTAssertTrue(action.waitForExistence(timeout: 5)); let savedStates = ["de":"Gespeichert", "en":"Saved", "ru":"Сохранено", "es":"Guardado", "fr":"Enregistré"]
+            XCTAssertEqual(action.value as? String, savedStates[locale])
+            XCTAssertEqual(action.frame.height, 44, accuracy: 0.000001)
+            capture(app, "passage-unit-XXXL-\(locale)")
             action.tap(); try await assertGroups([], puts: 2)
             capture(app, "passage-XXXL-\(locale)")
             app.terminate()
         }
     }
-    @MainActor func testNativeSwipeUsesProductionHTTP() async throws {
+    @MainActor func testNativeUnitStarUsesProductionHTTP() async throws {
         _ = try await control("reset")
         let app = launch(); defer { app.terminate() }
         openEpisode(app)
@@ -236,6 +233,7 @@ final class PassageGroupsUITests: XCTestCase {
         let state = try await control("state")
         let puts = (state["requests"] as! [[String: Any]]).filter { $0["method"] as? String == "PUT" }
         XCTAssertEqual(puts.count, 1)
+        XCTAssertTrue((puts.first?["path"] as? String)?.contains("/transcript-units/") == true)
         XCTAssertEqual(puts.first?["body"] as? String, "{\"favorite\":true}")
         XCTAssertEqual((state["groups"] as? [String: Any])?["favorite_segment_ids"] as? [Int], [2012])
     }

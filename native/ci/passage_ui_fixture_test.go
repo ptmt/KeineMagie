@@ -116,7 +116,7 @@ func TestNativePassageUIFixture(t *testing.T) {
 			respond(map[string]any{"requests": records, "groups": groups, "source_unchanged": bytes.Equal(original, data), "source_sha256": fmt.Sprintf("%x", sha256.Sum256(data)), "segment_count": len(current.Segments)})
 			return
 		}
-		if r.Method != "GET" && !(r.Method == "PUT" && (strings.Contains(r.URL.Path, "/passages/") || r.URL.Path == "/v1/learning/episodes/"+job.ID+"/studied")) {
+		if r.Method != "GET" && !(r.Method == "PUT" && (strings.Contains(r.URL.Path, "/passages/") || strings.Contains(r.URL.Path, "/transcript-units/") || r.URL.Path == "/v1/learning/episodes/"+job.ID+"/studied")) {
 			http.Error(w, "fixture forbids provider or unrelated mutations", 403)
 			return
 		}
@@ -138,7 +138,7 @@ func TestNativePassageUIFixture(t *testing.T) {
 			production.ServeHTTP(result, r)
 		}
 		record := map[string]any{"method": r.Method, "path": r.URL.Path, "body": string(body), "owner": capturedOwner, "status": result.Code}
-		if strings.Contains(r.URL.Path, "/passage") {
+		if strings.Contains(r.URL.Path, "/passage") || strings.Contains(r.URL.Path, "/transcript-units/") {
 			record["response"] = result.Body.String()
 		}
 		records = append(records, record)

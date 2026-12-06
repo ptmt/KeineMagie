@@ -420,7 +420,7 @@ final class AppModel {
         let version = session.generation, request = UUID()
         passageReads[job.id] = request
         defer { if passageReads[job.id] == request { passageReads[job.id] = nil } }
-        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageReads[job.id] == request }
+        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageReads[job.id] == request && sameEpisodeSource(job) }
         await hydrateLearning()
         guard current(), session.canWrite, let owner = session.user?.id else { return }
         do {
@@ -438,12 +438,38 @@ final class AppModel {
             if !learningFailure(error) { passageErrors[job.id] = AppL10n.text("episode.load.error") }
         }
     }
+    private func sameEpisodeSource(_ job: PodcastJob) -> Bool {
+        guard let current = podcasts.jobs.first(where: { $0.id == job.id }) else { return true }
+        return current.sourceVersion == job.sourceVersion && current.segmentationVersion == job.segmentationVersion &&
+            current.sourceLanguage == job.sourceLanguage && current.targetLanguage == job.targetLanguage &&
+            current.segments.count == job.segments.count && zip(current.segments, job.segments).allSatisfy {
+                Array($0.text.utf16) == Array($1.text.utf16) && $0.start == $1.start && $0.end == $1.end && $0.canonicalID == $1.canonicalID
+            } && current.readingUnits.map(\.id) == job.readingUnits.map(\.id)
+    }
+    func saveEpisodeVocabulary(_ job: PodcastJob, unit: TranscriptUnit, segment: Int, term: String, range: NSRange?, translated: Bool) async -> Bool {
+        guard !Task.isCancelled, session.canWrite, sameEpisodeSource(job), let owner = session.user?.id else { return false }
+        let generation = session.generation
+        do {
+            let api = try podcastAPI()
+            let request = try api.vocabularySaveRequest(job: job, unit: unit, segment: segment, term: term, range: range, translated: translated)
+            let saved = try await api.saveVocabulary(request, owner: owner)
+            guard !Task.isCancelled, generation == session.generation, session.phase == .signedIn, sameEpisodeSource(job) else { return false }
+            var value = episodeLearning[job.id] ?? EpisodeLearning()
+            value.vocabulary = (value.vocabulary ?? []).filter { $0.id != saved.id } + [saved]
+            episodeLearning[job.id] = value
+            await persistLearning()
+            return true
+        } catch {
+            if generation == session.generation, session.phase == .signedIn { _ = learningFailure(error) }
+            return false
+        }
+    }
     func setPassage(_ job: PodcastJob, index: Int, favorite: Bool) async {
-        guard job.segments.indices.contains(index) else { return }
+        guard job.annotationReady, job.segments.indices.contains(index) else { return }
         await writeEpisodeLearning(job, index: index, favorite: favorite)
     }
     func markEpisodeStudied(_ job: PodcastJob) async {
-        guard job.state == "completed", !job.segments.isEmpty,
+        guard job.annotationReady, job.state == "completed", !job.segments.isEmpty,
               episodeLearning[job.id]?.passageGroups?.studiedAt == nil else { return }
         await writeEpisodeLearning(job, index: nil, favorite: false)
     }
@@ -455,16 +481,24 @@ final class AppModel {
         passageReads[job.id] = nil // An older read cannot undo an acknowledged mutation.
         passageErrors[job.id] = nil
         defer { if passageWrites[job.id] == request { passageWrites[job.id] = nil } }
-        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageWrites[job.id] == request }
+        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageWrites[job.id] == request && sameEpisodeSource(job) }
+        var acknowledged = false
         do {
             let value: PassageGroups
             if let index {
-                value = try await podcastAPI().setPassage(id: job.id, segment: index, favorite: favorite, owner: owner)
+                guard job.annotationReady, let unit = job.readingUnits.first(where: { $0.segmentIDs.contains(index) }) else { return }
+                if job.transcriptUnits != nil {
+                    value = try await podcastAPI().setTranscriptUnit(id: job.id, unit: unit, favorite: favorite, owner: owner)
+                } else {
+                    guard job.sourceVersion == nil || job.sourceVersion == "", unit.segmentIDs.count == 1 else { return }
+                    value = try await podcastAPI().setPassage(id: job.id, segment: index, favorite: favorite, owner: owner)
+                }
             } else {
                 value = try await podcastAPI().markStudied(id: job.id, owner: owner)
             }
             guard current() else { return }
             applyPassageGroups(value, job: job)
+            acknowledged = true
             // Persist the acknowledged snapshot through the existing revocable owner lease.
             // Busy lasts through disk durability; unlike routine refresh, surface cache failure.
             if let lease = cacheSession() {
@@ -472,12 +506,19 @@ final class AppModel {
                 cacheRevision += 1
                 try await contentCache.save(data, dataset: "learning", session: lease, revision: cacheRevision)
             }
+            if index != nil, job.transcriptUnits != nil {
+                // The receipt is already durable. A GET failure must retain it.
+                let refreshed = try await podcastAPI().passageGroups(id: job.id, owner: owner)
+                guard current() else { return }
+                applyPassageGroups(refreshed, job: job)
+                await persistLearning()
+            }
         } catch {
             if session.generation == version, session.phase == .signedIn, case APIError.http(401) = error {
                 _ = learningFailure(error); return
             }
             guard current() else { return }
-            if !learningFailure(error) { passageErrors[job.id] = AppL10n.text("episode.passage.save.error") }
+            if !learningFailure(error) { passageErrors[job.id] = AppL10n.text(acknowledged ? "episode.passage.refresh.error" : "episode.passage.save.error") }
         }
     }
     private func applyPassageGroups(_ groups: PassageGroups, job: PodcastJob) {

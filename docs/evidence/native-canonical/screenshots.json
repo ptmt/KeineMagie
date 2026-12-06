@@ -1,0 +1,194 @@
+[
+  {
+    "file": "iphone17-actual-go-canonical-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "4397EE31-C326-4561-8690-47667357DAE1.txt",
+    "failure": false,
+    "sha256": "77afd94b3e001c8a7746b0a9510e086bb092a0c036ca18056d21c13624e1532f"
+  },
+  {
+    "file": "iphone17-actual-go-canonical.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "5BFDD45B-75E5-46D6-8F8E-398A92F2DB57.png",
+    "failure": false,
+    "sha256": "34fe407f62638efe8a24bf812af91b4ee6e875789e4a6793a45305a1fe2e6a19"
+  },
+  {
+    "file": "iphone17-actual-go-legacy-reload-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "4F311FBB-6ED7-4C7B-87C4-96D30ABDFCED.txt",
+    "failure": false,
+    "sha256": "99d5293e008a4095f38018c14e7def022720422cd4bf5042c9144ae020f6724e"
+  },
+  {
+    "file": "iphone17-actual-go-legacy-reload.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "730FD89E-4206-434A-9960-BCE30AE281F6.png",
+    "failure": false,
+    "sha256": "d6e9dac6006c4af008a75ce6d243daeb357a32c3968f2393e737e9b23785acdc"
+  },
+  {
+    "file": "iphone17-actual-go-ack-retained-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "5F22D4FD-71D5-43B8-8DC8-3EA421E4BA4E.txt",
+    "failure": false,
+    "sha256": "8a709e909d98301655a030f43c0e4d10a26f7c6861092eae498801b66ea4edc3"
+  },
+  {
+    "file": "iphone17-actual-go-ack-retained.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "5F27A4B0-01BB-46FB-92C2-22AFCFDD1F1E.png",
+    "failure": false,
+    "sha256": "44a957bdb2fa24a08602746a729a7d32e8f5130e581a8cefe4513ca995f585c6"
+  },
+  {
+    "file": "iphone17-actual-go-legacy-mixed-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "07E850E8-E42F-4060-92CC-2D1F4589AEDB.txt",
+    "failure": false,
+    "sha256": "09774a783e719ba8d10cdd7bd4a417cb832787d1fabc1238cd6bd50f0092c79c"
+  },
+  {
+    "file": "iphone17-actual-go-legacy-mixed.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "8DC0D2FB-61F0-441A-B4F9-E00495F9457C.png",
+    "failure": false,
+    "sha256": "18d4357d4ae68badddbf0a2abeb902b826c63b0da96a3f978a348b45803dc0a5"
+  },
+  {
+    "file": "iphone17-canonical-landscape-AX.txt",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "D224A504-FD7F-4BA1-A94F-7A817DE108E7.txt",
+    "failure": false,
+    "sha256": "5e62616a451ac629cf046d1faa228b72ee1aa3f7a83b9b30c30aff46e0d475ee"
+  },
+  {
+    "file": "iphone17-canonical-landscape.png",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "19F23573-5500-4DC2-B5F3-9B052CE6534B.png",
+    "failure": false,
+    "sha256": "e691be8e24daf8a91eb23972944b1def5277c457ea3434dee5a39ddeda3c204a"
+  },
+  {
+    "file": "iphone17-canonical-portrait-AX.txt",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "9B831C91-1E01-4B6C-B72E-D50E1A185E5B.txt",
+    "failure": false,
+    "sha256": "0bde788a91504d94ed6350259d54e9e1987b7920af138be9a658d6674c550658"
+  },
+  {
+    "file": "iphone17-canonical-portrait.png",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "original_attachment": "B50B90C1-3BF9-4B90-A2D7-9ED956B5BFC9.png",
+    "failure": false,
+    "sha256": "4fd9320685ed7eb6442ccb42a46c6ee06e64ef8f078b3eb1f13c900106992b3e"
+  },
+  {
+    "file": "se-actual-go-canonical-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "E84F058E-24F6-46DA-8D84-9B053417C85F.txt",
+    "failure": false,
+    "sha256": "d32749285debc2ece1d9daa2498eba97d54aab314e91f91878022f6ae683c1ca"
+  },
+  {
+    "file": "se-actual-go-canonical.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "A018F4F1-385F-468D-9850-2C051D324763.png",
+    "failure": false,
+    "sha256": "42e60b1257b04e5476380d951e2ef81834821159de53fde3e4c826fe15efbfbe"
+  },
+  {
+    "file": "se-actual-go-legacy-reload-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "14C3B561-C761-4646-8C72-C393DD937046.txt",
+    "failure": false,
+    "sha256": "4a17fc832231e817f3ee23ec046a8754eb3c6c169b6df30093975c730f7951b5"
+  },
+  {
+    "file": "se-actual-go-legacy-reload.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "681B22D3-8892-4BEA-9D57-D224F55E19FB.png",
+    "failure": false,
+    "sha256": "b4537145120f4b7ee7f8e81e53d277ad6db8f1024651c40d9c5195212afcd8fa"
+  },
+  {
+    "file": "se-actual-go-ack-retained-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "6303ED6A-12F5-4D4A-B472-BB2DF87C3658.txt",
+    "failure": false,
+    "sha256": "11f0afd8e7b1aa55e863dae6cd55e73f048a864d9d47ca8cc0a417b276892bbe"
+  },
+  {
+    "file": "se-actual-go-ack-retained.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "3379242D-752E-42AE-BC11-17EA19AD9CDA.png",
+    "failure": false,
+    "sha256": "4f089d6514bf4a92caa3627f4eafefd20144102eee07696651d5d3f00bba4576"
+  },
+  {
+    "file": "se-actual-go-legacy-mixed-AX.txt",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "8DA3BC48-7418-4FC1-91BC-66C095CC4ADB.txt",
+    "failure": false,
+    "sha256": "c354a1aced90afbddfdfb4631b97456b368baf40a57d2a7d7a079579a781d1a7"
+  },
+  {
+    "file": "se-actual-go-legacy-mixed.png",
+    "test": "CanonicalTranscriptUITests/testActualGoLegacyMixedAtomicFailureAndReload()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "52132BBE-C512-449E-A6B2-8A84D5BAD74C.png",
+    "failure": false,
+    "sha256": "2cc5173242da6d5379e7383b7ea94a98d3ed3bbb93ccc331692e5607c7b62839"
+  },
+  {
+    "file": "se-canonical-landscape-AX.txt",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "15CD2729-B5BD-44E2-9C2F-385B205C878C.txt",
+    "failure": false,
+    "sha256": "132decb6814d7591a650783424d5b78adf4fd25bd00cd77eea781673e35c7285"
+  },
+  {
+    "file": "se-canonical-landscape.png",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "2BC75466-D447-4E03-810B-DA53DEAD73FD.png",
+    "failure": false,
+    "sha256": "a552a7d8dd849384de97a0a3f8af3dd3bb552b7336359fa6eaa9df52f90689c9"
+  },
+  {
+    "file": "se-canonical-portrait-AX.txt",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "F82E7A74-ED3A-49A7-A7E9-93C2982B39DA.txt",
+    "failure": false,
+    "sha256": "197e89af580104b736930f3dfd30e13cac4c3a29b1e57424593afb6acec652c0"
+  },
+  {
+    "file": "se-canonical-portrait.png",
+    "test": "CanonicalTranscriptUITests/testCanonicalTallTextOneControlAndRange()",
+    "device_id": "56A70197-59DE-4410-9E76-25272244E9C8",
+    "original_attachment": "3BEFEE10-77D0-4D86-BBB3-A970E9F7E8F2.png",
+    "failure": false,
+    "sha256": "aeff6868485f9e5ab71a74033e303d7f76ed07eb6c777a8538dc46a737aa664e"
+  }
+]

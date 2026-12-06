@@ -18,7 +18,7 @@ public enum EpisodeNavigation {
     }
     public static func matches(_ query: String, segments: [PodcastSegment]) -> [Int] {
         guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return [] }
-        return segments.indices.filter { segments[$0].text.localizedCaseInsensitiveContains(query) || (segments[$0].translation?.localizedCaseInsensitiveContains(query) ?? false) }
+        return segments.indices.filter { !TranscriptSelection.matches(query, in: segments[$0].text).isEmpty || !TranscriptSelection.matches(query, in: segments[$0].translation ?? "").isEmpty }
     }
 }
 
@@ -62,7 +62,10 @@ public struct LearningProfile: Codable, Sendable {
 public struct LearningVocabulary: Codable, Sendable, Identifiable {
     public let id: String; public let term: String; public let translation: String; public let favorite: Bool; public let status: String
     public let segmentID: Int; public let quote: String
-    enum CodingKeys: String, CodingKey { case id, term, translation, favorite, status, segmentID = "segment_id", quote }
+    public let sourceVersion: String?
+    public let fromUTF16: Int?
+    public let toUTF16: Int?
+    enum CodingKeys: String, CodingKey { case id, term, translation, favorite, status, segmentID = "segment_id", quote, sourceVersion = "source_version", fromUTF16 = "from_utf16", toUTF16 = "to_utf16" }
     public var citation: LearningCitation { LearningCitation(segmentID: segmentID, quote: quote) }
 }
 public struct EpisodeLearning: Codable, Sendable {

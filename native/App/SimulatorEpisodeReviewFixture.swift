@@ -31,10 +31,21 @@ actor SimulatorEpisodeReviewFixture {
                 return try response(["items": [], "worker_available": true])
             }
             let summaryMode = mode.hasPrefix("episode-review-summary-")
-            let ready = mode == "episode-review-ready" || summaryMode
+            let ready = mode == "episode-review-ready" || mode == "episode-review-canonical" || summaryMode
             let state = mode == "episode-review-summary-stopped" ? "failed" : mode == "episode-review-summary-running" ? "transcribing" : canceled ? "canceled" : (ready || mode == "episode-review-empty") ? "completed" : mode == "episode-review-error" ? "failed" : "downloading"
             let segments: [[String: Any]] = ready ? (0..<120).map { ["start": $0 * 10, "end": $0 * 10 + 8, "text": "Synthetic passage \($0)", "translation": "Синтетический перевод \($0)"] } : []
             var job: [String: Any] = ["id": "synthetic-episode-review", "title": "Montag ist frei", "url": "https://audio.example/synthetic.mp3", "source_language": "de", "target_language": "ru", "state": state, "progress": ready ? 100 : 5, "segments": segments]
+            if mode == "episode-review-canonical" {
+                let version = "cs1_" + String(repeating: "a", count: 64)
+                let source = "Dr. Ada erklärt die genaue Bedeutung des vollständigen Satzes mit Emoji 😀 und Cafe\u{301}."
+                let second = "Weiter geht es mit einem neuen Satz."
+                let texts = [source, second]
+                job["source_version"] = version
+                job["segmentation_version"] = "canonical-v1"
+                job["raw_segments"] = texts.enumerated().map { i, text in ["start": i * 2, "end": i * 2 + 2, "text": text] as [String: Any] }
+                job["segments"] = texts.enumerated().map { i, text in ["canonical_id": "\(version).u\(i)", "start": i * 2, "end": i * 2 + 2, "text": text, "translation": i == 0 ? "Доктор Ада объясняет точное значение полного предложения с эмодзи 😀 и словом Café. Каждый исходный фрагмент сохраняет собственный перевод без перестановки значений." : "Далее следует новое предложение.", "provenance": [["raw_index": i, "from_utf16": 0, "to_utf16": text.utf16.count, "unit_from_utf16": 0, "unit_to_utf16": text.utf16.count]]] as [String: Any] }
+                job["transcript_units"] = texts.indices.map { ["id": "\(version).u\($0)", "kind": "canonical-v1", "segment_ids": [$0]] as [String: Any] }
+            }
             if summaryMode && mode != "episode-review-summary-empty" {
                 var summary: [String: Any] = ["state": mode == "episode-review-summary-running" ? "pending" : "attention"]
                 if mode == "episode-review-summary-attention" { summary["error_code"] = "summary_outcome_unknown" }
