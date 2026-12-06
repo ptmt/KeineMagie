@@ -108,3 +108,18 @@ triggers on main pushes or PR paths under server/ops/web and its own workflow.
 This candidate branch push touches none of those paths, and no PR is created.
 No backend operation, simulator operation, Apple upload, or main push is part
 of this verification. A separate independent post-push reviewer follows.
+
+First hosted unsigned run:
+[47635477116](https://github.com/ptmt/KeineMagie/actions/runs/47635477116),
+commit `23972c44ccd53d69060bcbfb9cd6b53a071fb70e`, confirmed image
+`xcode-27-arm64` / `20261123.0387.2` on macOS 27.0.1. The toolchain gate
+failed closed on mixed modern/legacy flag mentions; signing was skipped.
+Its public `sdk27-validation` artifact contains altool 27.10.4 (2.2) help.
+The supported upload and validate commands use positional files with
+`--api-key`/`--api-issuer`; camelCase options also occur under `--generate-jwt`.
+A new regression using relevant hosted-help excerpts first reproduced the
+failure (RED), then passed after matching each upload/validation command's
+signature rather than treating unrelated option mentions as supported syntax.
+The parser still rejects unknown and genuinely ambiguous command shapes.
+Full downloaded help: `/tmp/km-sdk27-hosted-first/altool-help.txt`;
+regression RED: `/tmp/km-sdk27-hosted-regression-red.log`.

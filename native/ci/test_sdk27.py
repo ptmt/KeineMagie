@@ -39,13 +39,14 @@ class SDKPolicyTests(unittest.TestCase):
 
     def test_unknown_partial_and_ambiguous_altool_help_fail_closed(self):
         import sdk27
-        legacy = '--validate-app --upload-app -f -t --apiKey --apiIssuer'
-        modern = '--validate-app <file> --upload-package <file> --api-key --api-issuer'
+        legacy = ('altool --validate-app -f <file> -t <platform> --apiKey <key> --apiIssuer <id>\n'
+                  'altool --upload-app -f <file> -t <platform> --apiKey <key> --apiIssuer <id>')
+        modern = '--validate-app <file>\n--upload-package <file>\n--api-key --api-issuer'
         self.assertEqual(sdk27.uploader(legacy), 'legacy')
         self.assertEqual(sdk27.uploader(modern), 'modern')
         for help_text in ('', 'Error: missing Defaults.properties', '--api-key',
                           modern.replace('<file>', ''), legacy.replace('--apiIssuer', ''),
-                          modern + ' ' + legacy):
+                          modern + '\n' + legacy):
             with self.subTest(help_text=help_text), self.assertRaises(ValueError):
                 sdk27.uploader(help_text)
 
@@ -118,7 +119,7 @@ elif name == 'xcrun':
     if args == ['--sdk', 'iphoneos', '--show-sdk-version']:
         print('27.2')
     elif args == ['altool', '--help']:
-        print('--validate-app <file> --upload-package <file> --api-key --api-issuer')
+        print('--validate-app <file>\n--upload-package <file>\n--api-key --api-issuer')
     else:
         sys.exit('Unexpected xcrun / Apple call')
 elif name == 'xcodebuild':
@@ -173,3 +174,8 @@ elif name == 'openssl':
             self.assertEqual(receipt['DTSDKName'], 'iphoneos27.2')
             self.assertEqual(receipt['MinimumOSVersion'], '18.0')
             self.assertFalse(list(root.glob('km-testflight.*')), 'EXIT trap cleans synthetic signing resources')
+
+    def test_hosted_help_legacy_aliases_do_not_imply_legacy_upload_syntax(self):
+        import sdk27
+        help_text = (CI / 'fixtures/altool-27-help.txt').read_text()
+        self.assertEqual(sdk27.uploader(help_text), 'modern')

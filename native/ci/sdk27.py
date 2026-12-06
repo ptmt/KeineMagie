@@ -30,11 +30,19 @@ def uploader(help_text):
     options = set(re.findall(r'(?<![\w-])--?[A-Za-z][A-Za-z-]*\b', help_text))
     legacy = {'--validate-app', '--upload-app', '-f', '-t', '--apiKey', '--apiIssuer'}
     modern = {'--validate-app', '--upload-package', '--api-key', '--api-issuer'}
-    # Modern commands take a positional package; require the help to say so.
-    positional = all(re.search(re.escape(command) + r'\s+<(?:file|path|ipa|package)>', help_text, re.I)
+    # Match each command's documented arguments, not flags mentioned by unrelated
+    # commands (27's generate-jwt still documents camelCase authentication).
+    package = r'<(?:file|filepath|path|ipa|package)>'
+    prefix = r'^\s*(?:altool\s+)?'
+    positional = all(re.search(prefix + re.escape(command) + r'\s+' + package,
+                               help_text, re.I | re.M)
                      for command in ('--validate-app', '--upload-package'))
+    legacy_commands = all(re.search(prefix + re.escape(command) + r'\s+-f\s+' + package
+                                    + r'\s+(?:-t|--type)\s+<(?:platform|type)>',
+                                    help_text, re.I | re.M)
+                          for command in ('--validate-app', '--upload-app'))
     is_modern = modern <= options and positional
-    is_legacy = legacy <= options
+    is_legacy = legacy <= options and legacy_commands
     if is_modern == is_legacy:
         raise ValueError('Unknown or ambiguous altool help; refusing Apple calls')
     return 'modern' if is_modern else 'legacy'
