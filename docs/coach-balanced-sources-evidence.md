@@ -81,3 +81,14 @@ Staged source/documentation whitespace validation (`69-staged-source-diff-check.
 ## Publication record / review gates
 
 The pre-push check `git ls-remote --heads origin refs/heads/feat/coach-balanced-sources-20261206` returned no branch and exit 0 (`63-remote-before.log`). The origin was inspected without logging credentials and is `github.com/ptmt/KeineMagie`. Final commit/push and local-to-remote verification are recorded below after the scoped commit exists. A report cannot contain its own enclosing commit SHA; implementation-SHA receipts and the final candidate tip are distinguished explicitly. Publication stops at the candidate branch. Main requires a distinct independent post-push exact-SHA review; neither a self-review nor these tests satisfies that gate. No main push, merge, PR-triggered build publication, workflow dispatch, deployment, migration or canonical activation is authorized by this report.
+
+
+### Verified implementation publication
+
+Tested implementation commit: `f1969ca4aa4bce0054fd49e21da92dc7e69adb61`.
+
+Executed `git push --set-upstream origin HEAD:refs/heads/feat/coach-balanced-sources-20261206`: new candidate branch created, actual exit 0; raw output in [70-candidate-push.log](coach-balanced-evidence/70-candidate-push.log). Executed `git ls-remote --heads origin refs/heads/feat/coach-balanced-sources-20261206`: remote SHA exactly equaled local `f1969ca4aa4bce0054fd49e21da92dc7e69adb61`, actual exit 0; structured receipt in [71-implementation-remote.json](coach-balanced-evidence/71-implementation-remote.json).
+
+The follow-up publication commit adds only this report and the two publication receipts. Production code, tests, configuration and validation artifacts are identical to the tested implementation commit. The final candidate tip is the enclosing Git commit containing this receipt; its non-force push and a second independent `ls-remote` comparison are reported in the final response, avoiding a self-referential commit hash. The required independent post-push review must target that **final candidate tip**, not merely the implementation ancestor.
+
+Main was not pushed or merged. No pull request, workflow dispatch, deployment, migration, canonical activation, signed build or upload was performed. Candidate workflow triggers were inspected before either push.

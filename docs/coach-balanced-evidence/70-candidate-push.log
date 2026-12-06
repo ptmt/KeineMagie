@@ -1,0 +1,10 @@
+$ git push --set-upstream origin HEAD:refs/heads/feat/coach-balanced-sources-20261206
+remote: 
+remote: Create a pull request for 'feat/coach-balanced-sources-20261206' on GitHub by visiting:        
+remote:      https://github.com/ptmt/KeineMagie/pull/new/feat/coach-balanced-sources-20261206        
+remote: 
+To https://github.com/ptmt/KeineMagie
+ * [new branch]      HEAD -> feat/coach-balanced-sources-20261206
+branch 'feat/coach-balanced-sources-20261206' set up to track 'origin/feat/coach-balanced-sources-20261206'.
+
+EXIT_CODE=0

@@ -1,0 +1,15 @@
+{
+  "command": [
+    "git",
+    "ls-remote",
+    "--heads",
+    "origin",
+    "refs/heads/feat/coach-balanced-sources-20261206"
+  ],
+  "exit_code": 0,
+  "local_sha": "f1969ca4aa4bce0054fd49e21da92dc7e69adb61",
+  "remote_sha": "f1969ca4aa4bce0054fd49e21da92dc7e69adb61",
+  "ref": "refs/heads/feat/coach-balanced-sources-20261206",
+  "verified": true,
+  "scope": "tested implementation commit; final evidence-only commit follows"
+}
