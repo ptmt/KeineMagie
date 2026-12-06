@@ -28,6 +28,29 @@ with sync_playwright() as p:
    range_jobs[kind]=page.request.get(base+'/v1/podcasts/'+info[kind+'_id']).json()
    range_failures[kind]=ranges(page,range_jobs[kind])
   assert not any(range_failures.values()),range_failures
+  matrix=[]
+  if os.environ.get("CANONICAL_BROWSER_MATRIX") == "1":
+   for kind in ['legacy','canonical']:
+    for width in [320,375,1280]:
+     page.set_viewport_size({'width':width,'height':900})
+     page.goto(base+info[kind+'_path']+'?section=transcript');page.locator('#episode-star-0').wait_for()
+     assert not ranges(page,range_jobs[kind]),{'kind':kind,'width':width}
+     for block in page.locator('.episode-paragraph').all():
+      assert block.locator('.episode-segment-star').count()==1
+      assert block.locator('.episode-quote summary').count()==1
+      size=block.locator('.episode-segment-star').bounding_box()
+      assert size['width']>=44 and size['height']>=44,{'kind':kind,'width':width,'size':size}
+     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),{'kind':kind,'width':width}
+     page.screenshot(path=str(out/f'{kind}-matrix-{engine}-{width}.png'))
+     matrix.append({'kind':kind,'width':width,'full_ranges':True,'one_44_point_star_per_block':True})
+   results.append({'engine':engine,'matrix':matrix,'page_errors':errors})
+   assert not errors,errors
+   (out/('browser-results-'+engine+'-matrix.json')).write_text(json.dumps(results,indent=2))
+   import urllib.request,ssl
+   urllib.request.urlopen(base+'/__fixture/stop',context=ssl._create_unverified_context()).read()
+   browser.close()
+   print(json.dumps(results,indent=2))
+   raise SystemExit(0)
   page.goto(base+info['legacy_path']+'?section=transcript');page.locator('#episode-star-0').wait_for()
   expect(page.locator('#episode-star-0')).to_have_attribute('data-mark-state','mixed' if os.environ.get('CANONICAL_BROWSER_ENGINE') or engine=='chromium' else 'none')
   if page.locator('#episode-star-0').get_attribute('data-mark-state')=='mixed':expect(page.locator('#episode-star-0')).to_have_text('★')
@@ -121,7 +144,7 @@ with sync_playwright() as p:
   # Static tests/credentials are not publicly served.
   assert page.request.get(base+'/tests/canonical_transcript_browser.py').status==404
   assert not errors,errors
-  results.append({'engine':engine,'full_group_range_one_time':True,'old_one_control':True,'canonical_blocks':2,'atomic_puts':len(mutations),'exact_occurrence':[1,5,9],'selection_fences':True,'readback_failure_retained':True,'search_unicode_pagination':True,'geometry':geometry,'page_errors':errors,'raw_annotations_blocked':True,'manual_quote_versioned':True,'reduced_motion':True,'viewports':[1280,375,320],'late_response_fences':fences})
+  results.append({'engine':engine,'full_group_range_one_time':True,'old_one_control':True,'canonical_blocks':2,'atomic_puts':len(mutations),'exact_occurrence':[1,5,9],'selection_fences':True,'readback_failure_retained':True,'search_unicode_pagination':True,'geometry':geometry,'page_errors':errors,'raw_annotations_blocked':True,'manual_quote_versioned':True,'reduced_motion':True,'viewports':[1280,375,320],'matrix':matrix,'late_response_fences':fences})
   browser.close()
  # Stop this disposable fixture after its requested engine(s) finish.
  import urllib.request,ssl

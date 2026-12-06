@@ -231,3 +231,13 @@ extension CanonicalTranscriptTests {
         XCTAssertEqual(EpisodeNavigation.matches("  ", segments: segments), [])
     }
 }
+
+extension CanonicalTranscriptTests {
+    func testImportAdvertisesCanonicalCapabilityWithoutConsent() throws {
+        let api = PodcastAPI(endpoint: try ServerEndpoint("https://example.org"), token: "token")
+        let request = try api.importRequest(url: "https://example.org/a.mp3", source: "de")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "X-Transcript-Capability"), "canonical-v1")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.httpBody!) as? [String: String])
+        XCTAssertEqual(body, ["url": "https://example.org/a.mp3", "source_language": "de"])
+    }
+}

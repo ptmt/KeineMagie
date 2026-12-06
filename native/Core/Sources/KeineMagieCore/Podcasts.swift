@@ -343,6 +343,7 @@ public struct PodcastAPI: Sendable {
         guard ["de", "ru"].contains(source) else { throw APIError.invalidResponse }
         var request = try request(method: "POST")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.setValue("canonical-v1", forHTTPHeaderField: "X-Transcript-Capability")
         var body = ["url": value.url.absoluteString, "source_language": source]
         body["feed_id"] = feedID; body["episode_id"] = episodeID
         request.httpBody = try JSONEncoder().encode(body)

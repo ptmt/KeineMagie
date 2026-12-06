@@ -279,7 +279,7 @@ func TestCanonicalRejectUnboundedRawDurationBeforePlan(t *testing.T) {
 func TestCanonicalSourceCannotChangeUnderClaim(t *testing.T) {
 	cfg, _, _, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	_, e := s.episode(legacy.Owner, "https://example.invalid/canonical.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	_, e := s.episode(legacy.Owner, "https://example.invalid/canonical.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -368,7 +368,7 @@ func TestTranscriptUnitAtomicFailureAndExistingAnchors(t *testing.T) {
 func TestCanonicalMixedStoreResumeCancelBytes(t *testing.T) {
 	cfg, _, _, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	_, e := s.episode(legacy.Owner, "https://example.invalid/new-bytes.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	_, e := s.episode(legacy.Owner, "https://example.invalid/new-bytes.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -447,7 +447,7 @@ func TestCanonicalRecognitionRetainsExactRawWhitespace(t *testing.T) {
 func TestCanonicalRawCheckpointResumeBeforePlanning(t *testing.T) {
 	cfg, _, _, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	_, e := s.episode(legacy.Owner, "https://example.invalid/asr.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	_, e := s.episode(legacy.Owner, "https://example.invalid/asr.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -516,7 +516,7 @@ func TestCanonicalRawCheckpointResumeBeforePlanning(t *testing.T) {
 func TestCanonicalLanguageChangeCannotReuseSourceID(t *testing.T) {
 	cfg, _, _, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	s.episode(legacy.Owner, "https://example.invalid/language.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	s.episode(legacy.Owner, "https://example.invalid/language.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	j, e := s.claim(time.Now())
 	if e != nil {
 		t.Fatal(e)
@@ -537,7 +537,7 @@ func TestCanonicalLanguageChangeCannotReuseSourceID(t *testing.T) {
 func TestCanonicalUnknownRawExtensionsStayWithProvenance(t *testing.T) {
 	cfg, _, _, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	_, e := s.episode(legacy.Owner, "https://example.invalid/raw-extension.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	_, e := s.episode(legacy.Owner, "https://example.invalid/raw-extension.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -617,7 +617,7 @@ func TestCanonicalInsertedSeparatorsRespectEpisodeCharacterCap(t *testing.T) {
 func TestCanonicalRepeatedUnitsKeepDistinctExtensions(t *testing.T) {
 	cfg, _, _, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	s.episode(legacy.Owner, "https://example.invalid/repeated.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	s.episode(legacy.Owner, "https://example.invalid/repeated.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	j, e := s.claim(time.Now())
 	if e != nil {
 		t.Fatal(e)
@@ -720,7 +720,7 @@ func TestCanonicalLegacyExtensionsSurviveEquivalentTimestampEncoding(t *testing.
 func TestCanonicalRawAnnotationsBlockedBeforePublication(t *testing.T) {
 	cfg, h, token, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	s.episode(legacy.Owner, "https://example.invalid/raw-annotations.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	s.episode(legacy.Owner, "https://example.invalid/raw-annotations.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	j, e := s.claim(time.Now())
 	if e != nil {
 		t.Fatal(e)
@@ -728,6 +728,11 @@ func TestCanonicalRawAnnotationsBlockedBeforePublication(t *testing.T) {
 	j.Segments = []podcastSegment{{Start: 0, End: 1, Text: "Tiny"}, {Start: 1, End: 2, Text: "sentence."}}
 	if e = s.update(j); e != nil {
 		t.Fatal(e)
+	}
+	// An installed client may cache raw index zero before source publication.
+	rawRead := authCall(h, "GET", "/v1/podcasts/"+j.ID, "", token)
+	if rawRead.Code != 200 || !strings.Contains(rawRead.Body.String(), "raw-recognition-v1") {
+		t.Fatal("raw HTTP read failed")
 	}
 	units := transcriptUnits(j)
 	unitID := units[0].ID
@@ -752,6 +757,14 @@ func TestCanonicalRawAnnotationsBlockedBeforePublication(t *testing.T) {
 	if e = s.update(j); e != nil {
 		t.Fatal(e)
 	}
+	stale := authCall(h, "PUT", "/v1/learning/episodes/"+j.ID+"/passages/0", `{"favorite":true}`, token)
+	if stale.Code != 409 || !strings.Contains(stale.Body.String(), "update_required") {
+		t.Fatal("cached raw index retargeted", stale.Code)
+	}
+	refreshed := authCall(h, "GET", "/v1/podcasts/"+j.ID, "", token)
+	if refreshed.Code != 200 || !strings.Contains(refreshed.Body.String(), j.SourceVersion) {
+		t.Fatal("canonical refresh missing version")
+	}
 	route := "/v1/learning/episodes/" + j.ID + "/transcript-units/" + transcriptUnits(j)[0].ID
 	if w := authCall(h, "PUT", route, `{"favorite":true}`, token); w.Code != 200 {
 		t.Fatalf("published canonical annotation blocked %d", w.Code)
@@ -761,7 +774,7 @@ func TestCanonicalRawAnnotationsBlockedBeforePublication(t *testing.T) {
 func TestCanonicalLegacyWriteRoutesRequireSourceVersion(t *testing.T) {
 	cfg, h, token, _, legacy := learningFixture(t)
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
-	s.episode(legacy.Owner, "https://example.invalid/versioned-writes.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	s.episode(legacy.Owner, "https://example.invalid/versioned-writes.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	j, e := s.claim(time.Now())
 	if e != nil {
 		t.Fatal(e)
@@ -774,7 +787,7 @@ func TestCanonicalLegacyWriteRoutesRequireSourceVersion(t *testing.T) {
 		t.Fatal(e)
 	}
 	passage := "/v1/learning/episodes/" + j.ID + "/passages/0"
-	if w := authCall(h, "PUT", passage, `{"favorite":true}`, token); w.Code != 409 {
+	if w := authCall(h, "PUT", passage, `{"favorite":true}`, token); w.Code != 409 || !strings.Contains(w.Body.String(), "update_required") {
 		t.Fatalf("unversioned canonical passage accepted %d", w.Code)
 	}
 	if w := authCall(h, "PUT", passage, `{"favorite":true,"source_version":"`+j.SourceVersion+`"}`, token); w.Code != 200 {
@@ -782,7 +795,7 @@ func TestCanonicalLegacyWriteRoutesRequireSourceVersion(t *testing.T) {
 	}
 	payload := map[string]any{"job_id": j.ID, "segment_id": 0, "quote": "Tiny sentence.", "term": "Tiny", "kind": "word"}
 	b, _ := json.Marshal(payload)
-	if w := authCall(h, "POST", "/v1/learning/vocabulary", string(b), token); w.Code != 409 {
+	if w := authCall(h, "POST", "/v1/learning/vocabulary", string(b), token); w.Code != 409 || !strings.Contains(w.Body.String(), "update_required") {
 		t.Fatalf("unversioned canonical quote accepted %d", w.Code)
 	}
 	payload["source_version"] = j.SourceVersion

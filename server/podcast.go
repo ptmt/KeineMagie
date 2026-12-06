@@ -155,7 +155,7 @@ func (p *podcastService) handle(w http.ResponseWriter, r *http.Request) {
 				err := admit()
 				admissionRejected = err != nil
 				return err
-			})
+			}, p.cfg.canonicalAdmission(owner, r))
 			if e != nil {
 				if !admissionRejected {
 					podcastHTTPError(w, e)

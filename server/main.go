@@ -35,28 +35,30 @@ type errorResponse struct {
 }
 
 type serverConfig struct {
-	lifecycle       *admissionLifecycle
-	coachImageSweep *coachImageSweep
-	spokenDecoder   string // Absolute bounded local media validator, never a provider.
-	spokenPaid      *spokenPaidConfig
-	spokenFixture   *spokenFixtureConfig                                                 // In-process synthetic protocol only.
-	dictationSpeech func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
-	provider        *providerService
-	authPath        string
-	appleClientID   string
-	appleHTTPClient *http.Client
-	auth            *appleAuth
-	textModel       string
-	historyPath     string
-	apiKey          string
-	baseURL         string
-	model           string
-	voice           string
-	format          string
-	cacheDir        string
-	authToken       string
-	maxChars        int
-	httpClient      *http.Client
+	canonicalAdmissions      bool
+	canonicalConsentedOwners map[string]bool
+	lifecycle                *admissionLifecycle
+	coachImageSweep          *coachImageSweep
+	spokenDecoder            string // Absolute bounded local media validator, never a provider.
+	spokenPaid               *spokenPaidConfig
+	spokenFixture            *spokenFixtureConfig                                                 // In-process synthetic protocol only.
+	dictationSpeech          func(context.Context, dictationOpenAIConfig, string) ([]byte, error) // In-process test transport only; never environment-configurable.
+	provider                 *providerService
+	authPath                 string
+	appleClientID            string
+	appleHTTPClient          *http.Client
+	auth                     *appleAuth
+	textModel                string
+	historyPath              string
+	apiKey                   string
+	baseURL                  string
+	model                    string
+	voice                    string
+	format                   string
+	cacheDir                 string
+	authToken                string
+	maxChars                 int
+	httpClient               *http.Client
 }
 
 func main() {
@@ -152,21 +154,23 @@ func loadConfig() (*serverConfig, error) {
 	client := &http.Client{Timeout: 60 * time.Second}
 
 	return &serverConfig{
-		spokenDecoder: os.Getenv("COACH_TRANSCRIPTION_DECODER"),
-		spokenPaid:    spokenLoadConfig(os.Getenv),
-		authPath:      getenv("AUTH_PATH", "data/auth.json"),
-		appleClientID: getenv("APPLE_CLIENT_ID", "de.keinemagie.app"),
-		apiKey:        apiKey,
-		textModel:     getenv("OPENAI_TEXT_MODEL", "gpt-4o-mini"),
-		historyPath:   getenv("HISTORY_PATH", "data/history.json"),
-		baseURL:       strings.TrimRight(baseURL, "/"),
-		model:         model,
-		voice:         voice,
-		format:        format,
-		cacheDir:      cacheDir,
-		authToken:     authToken,
-		maxChars:      maxChars,
-		httpClient:    client,
+		canonicalAdmissions:      os.Getenv("PODCAST_CANONICAL_ADMISSIONS") == "1",
+		canonicalConsentedOwners: canonicalOwnerConsent(os.Getenv("PODCAST_CANONICAL_CONSENTED_OWNERS")),
+		spokenDecoder:            os.Getenv("COACH_TRANSCRIPTION_DECODER"),
+		spokenPaid:               spokenLoadConfig(os.Getenv),
+		authPath:                 getenv("AUTH_PATH", "data/auth.json"),
+		appleClientID:            getenv("APPLE_CLIENT_ID", "de.keinemagie.app"),
+		apiKey:                   apiKey,
+		textModel:                getenv("OPENAI_TEXT_MODEL", "gpt-4o-mini"),
+		historyPath:              getenv("HISTORY_PATH", "data/history.json"),
+		baseURL:                  strings.TrimRight(baseURL, "/"),
+		model:                    model,
+		voice:                    voice,
+		format:                   format,
+		cacheDir:                 cacheDir,
+		authToken:                authToken,
+		maxChars:                 maxChars,
+		httpClient:               client,
 	}, nil
 }
 

@@ -5,11 +5,11 @@ root=Path(__file__).resolve().parents[2]
 out=Path(os.environ['EVIDENCE_DIR']).resolve();out.mkdir(parents=True,exist_ok=True)
 (out/'browser-results.json').unlink(missing_ok=True)
 results=[]
-for engine in ['chromium','webkit']:
+for engine,phase in [(engine,phase) for engine in ['chromium','webkit'] for phase in ['functional','matrix']]:
  ready=out/('browser-ready-'+engine+'.json');ready.unlink(missing_ok=True)
- env={**os.environ,'CANONICAL_BROWSER_READY':str(ready),'CANONICAL_BROWSER_ENGINE':engine,'GOCACHE':os.environ.get('GOCACHE',str(out/'go-cache')),'TMPDIR':str(out)}
- result=out/('browser-results-'+engine+'.json');result.unlink(missing_ok=True)
- with (out/('browser-go-'+engine+'.log')).open('w') as log:
+ env={**os.environ,'CANONICAL_BROWSER_READY':str(ready),'CANONICAL_BROWSER_ENGINE':engine,'CANONICAL_BROWSER_MATRIX':'1' if phase=='matrix' else '0','GOCACHE':os.environ.get('GOCACHE',str(out/'go-cache')),'TMPDIR':str(out)}
+ result=out/('browser-results-'+engine+('-matrix' if phase=='matrix' else '')+'.json');result.unlink(missing_ok=True)
+ with (out/('browser-go-'+engine+'-'+phase+'.log')).open('w') as log:
   fixture=subprocess.Popen(['go','test','-count=1','-run','^TestCanonicalTranscriptBrowserFixture$','-v','.'],cwd=root/'server',env=env,stdout=log,stderr=subprocess.STDOUT)
   try:
    deadline=time.monotonic()+90

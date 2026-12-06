@@ -60,7 +60,7 @@ func podcastTranslationBatches(segments []podcastSegment) ([][]podcastTranslatio
 			continue
 		}
 		n := runeCount(s.Text)
-		if n == 0 || n > podcastMaxSegmentCharacters {
+		if strings.TrimSpace(s.Text) == "" || n > podcastMaxSegmentCharacters {
 			return nil, errors.New("invalid transcript segment size")
 		}
 		if len(batch) > 0 && (len(batch) >= 64 || chars+n > 3000) {

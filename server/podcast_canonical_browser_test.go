@@ -136,7 +136,7 @@ func TestCanonicalTranscriptBrowserFixture(t *testing.T) {
 	if e = s.update(fresh); e != nil {
 		t.Fatal(e)
 	}
-	rawJob, e := s.episode(session.UserID, "https://example.invalid/raw.mp3", "de", "", "", "", time.Now(), false, func() error { return nil })
+	rawJob, e := s.episode(session.UserID, "https://example.invalid/raw.mp3", "de", "", "", "", time.Now(), false, func() error { return nil }, true)
 	if e != nil {
 		t.Fatal(e)
 	}

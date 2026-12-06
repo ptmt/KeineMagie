@@ -81,6 +81,10 @@ func (cfg *serverConfig) learningVocabularyHTTP(w http.ResponseWriter, r *http.R
 			writeError(w, 503, "podcast store unavailable")
 			return
 		}
+		if j.SourceVersion != "" && in.SourceVersion == "" {
+			canonicalUpdateRequired(w)
+			return
+		}
 		if canonicalSourcePending(j) || j.SourceVersion != in.SourceVersion {
 			writeError(w, 409, "source sentences changed or are not ready")
 			return

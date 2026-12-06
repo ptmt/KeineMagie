@@ -12,7 +12,7 @@ Mark receipts are authoritative full snapshots with monotonic revisions. Native 
 
 ## Release BLOCK
 
-**Do not activate canonical admissions for installed clients yet.** Older installed native clients cannot safely annotate canonical sources. Parent/backend review must require an explicit supported native capability before server activation, pending rollout of the updated native client. This task does not implement, change, or approve backend capability gating. Shipping this candidate alone does not clear the block.
+**Do not activate canonical admissions for installed clients yet.** Older installed native clients cannot safely annotate canonical sources. Parent/backend review must require an explicit supported native capability before server activation, pending rollout of the updated native client. The integrated candidate implements a default-off backend flag, explicit owner-consent configuration and supported web/native admission capability; see [integrated contract](evidence/canonical-integrated/README.md). Shipping this candidate alone does not clear the block. Activated owners with old installed clients retain the documented canonical-annotation limitation; activation is not finished.
 
 All older writers must also be fenced as documented in the server contract. Independent post-push review, final integration, upload, activation, and deployment belong to the parent. This candidate does not merge an autodeploy branch, upload, or call production generation.
 

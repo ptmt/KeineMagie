@@ -88,6 +88,9 @@ func (cfg *serverConfig) learningPassageHTTP(w http.ResponseWriter, r *http.Requ
 		if canonicalSourcePending(j) {
 			return errCanonicalSourcePending
 		}
+		if j.SourceVersion != "" && in.SourceVersion == "" {
+			return errCanonicalUpdateRequired
+		}
 		if j.SourceVersion != in.SourceVersion {
 			return errCanonicalSourceChanged
 		}
@@ -117,6 +120,10 @@ func (cfg *serverConfig) learningPassageHTTP(w http.ResponseWriter, r *http.Requ
 	})
 	if errors.Is(e, errPodcastNotFound) {
 		writeError(w, 404, "podcast not found")
+		return
+	}
+	if errors.Is(e, errCanonicalUpdateRequired) {
+		canonicalUpdateRequired(w)
 		return
 	}
 	if errors.Is(e, errCanonicalSourcePending) || errors.Is(e, errCanonicalSourceChanged) {

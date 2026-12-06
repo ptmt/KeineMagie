@@ -204,7 +204,7 @@ func (s *podcastStore) createEpisode(owner, raw, source, feedID, episodeID, sour
 
 // Lookup and admission share one identity path. Admission runs only for a genuinely
 // new job, under the durable store lock, before reserving any budget.
-func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL string, now time.Time, lookupOnly bool, admit func() error) (podcastJob, error) {
+func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL string, now time.Time, lookupOnly bool, admit func() error, canonical ...bool) (podcastJob, error) {
 	var job podcastJob
 	e := s.lock.locked(func() error {
 		d, e := s.read()
@@ -300,11 +300,12 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 			target = "de"
 		}
 		job = podcastJob{RecoveryPolicy: 1, ID: randomAuthToken(), Owner: owner, URL: raw, FeedID: feedID, EpisodeID: episodeID, Title: title, SourceURL: sourceURL, SourceLanguage: source, TargetLanguage: target, State: "queued", CreatedAt: now.UTC(), UpdatedAt: now.UTC(), Segments: []podcastSegment{}}
-		// Only the explicit HTTP import admission carries this authorization.
-		// Discovery, legacy records and idempotent replays never acquire it.
+		// Summary intent is independent of segmentation policy. Replays retain both.
 		if admit != nil {
-			job.SegmentationVersion = canonicalVersion
 			job.Summary = &podcastSummary{State: "pending"}
+		}
+		if len(canonical) == 1 && canonical[0] {
+			job.SegmentationVersion = canonicalVersion
 		}
 		d.Jobs = append(d.Jobs, podcastStoredJob{podcastJob: job, Owner: owner})
 		return s.write(d)

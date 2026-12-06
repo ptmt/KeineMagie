@@ -18,3 +18,11 @@ test('newer acknowledged passage coverage survives older receipt/readback snapsh
  const fresh={passage_revision:9,favorite_segment_ids:[]};assert.equal(newerPassageCoverage(current,fresh),fresh);
  assert.equal(newerPassageCoverage({},fresh),fresh);
 });
+
+test('podcast transport advertises exact canonical capability without changing admission body', async () => {
+ const {createAPI}=await import('../core.mjs');let captured;
+ const api=createAPI(async (path,options)=>{captured=options;return new Response('{}');});
+ await api.request('/v1/podcasts',{method:'POST',body:{url:'https://example.invalid/a.mp3',source_language:'de'}});
+ assert.equal(captured.headers['X-Transcript-Capability'],'canonical-v1');
+ assert.deepEqual(JSON.parse(captured.body),{url:'https://example.invalid/a.mp3',source_language:'de'});
+});

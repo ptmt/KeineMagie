@@ -137,6 +137,7 @@ export function createAPI(fetcher = globalThis.fetch.bind(globalThis)) {
       const activityQuery = /^\/v1\/learning\/activity\?start=\d{4}-\d{2}-\d{2}&time_zone=[A-Za-z0-9_+-]+(?:(?:%2F)[A-Za-z0-9_+-]+)*(?:&days=(?:[1-9]|[12]\d|3[01]))?$/.test(path);
       if ((!/^\/v1\/[A-Za-z0-9/_-]+$/.test(path) && !vocabularyQuery && !activityQuery && !spokenQuery && !canonicalUnit) || path.split('/').some(part => part === '.' || part === '..')) throw new Error('Only same-origin API paths are allowed');
       const headers = { Accept: 'application/json' };
+      if (path === '/v1/podcasts' && method === 'POST') headers['X-Transcript-Capability'] = 'canonical-v1';
       if (owner) headers['X-Translation-Owner'] = owner;
       if (activityOwner) headers['X-Activity-Owner'] = activityOwner;
       if (passageOwner) headers['X-Passage-Owner'] = passageOwner;
