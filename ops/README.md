@@ -1,5 +1,8 @@
 # KeineMagie lifecycle owner
 
+Candidate signed automatic delivery: [AUTODEPLOY.md](AUTODEPLOY.md). Parent review,
+real artifact acceptance and installation remain required before activation.
+
 `keinemagie_lifecycle.py` is the host CLI for the `keinemagie` managedCompose
 exception. It uses the existing `tinyserve` project, original `BASE`, complete
 `OVERRIDE`, and a durable `compose.lifecycle.yml` layer in the deployment directory.

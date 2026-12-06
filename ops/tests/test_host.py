@@ -164,6 +164,55 @@ class HostTests(unittest.TestCase):
         term=next(i for i,x in enumerate(self.log) if '--signal=TERM' in x)
         self.assertLess(usr,term)
 
+    def test_signed_adapter_queue_invokes_actual_deploy_runner_once(self):
+        # Real WSGI handler -> SQLite -> worker -> subprocess lifecycle runner.
+        # Only external GitHub authority and host commands are fixture transports.
+        import hashlib, hmac, io, uuid
+        from unittest.mock import patch
+        sys.path.insert(0, str(SCRIPT.parent))
+        import keinemagie_autodeploy as adapter
+        self.state['containers'][0]['Config']['Labels']['org.opencontainers.image.revision'] = 'c'*40
+        self.write_state()
+        (self.root/'data/lifecycle/process.json').write_text('{"version":1,"pid":1,"generation":"current","state":"running"}')
+        (self.root/'guard-live.json').write_text(json.dumps(self.guard))
+        harness = "import io,os,runpy,unittest.mock;from pathlib import Path;" + \
+            "unittest.mock.patch('urllib.request.urlopen',side_effect=lambda *a,**k: io.BytesIO((Path(os.environ['KM_FAKE'])/'guard-live.json').read_bytes())).start();ns=runpy.run_path(__import__('sys').argv.pop(1));__import__('sys').exit(ns['main']())"
+        receipts = self.root/'adapter-receipts'
+        argv = [sys.executable,'-c',harness,str(SCRIPT),'deploy','--sha',SHA,'--image',DIGEST,
+                '--ci-run','1','--allowed-ancestor','e'*40,'--source',str(self.source),
+                '--base',str(self.base),'--override',str(self.override),'--deployment',str(self.deployment),
+                '--receipts',str(receipts),'--guard-url',self.url,'--guard-installation',str(self.install),
+                '--artifact-evidence',str(self.artifact),'--wait-seconds','3']
+        publication = self.state['publication']
+        class Authority:
+            def ancestor(self, old, new): return True
+            def verify(self, job): return publication
+        class FixtureRunner(adapter.Runner):
+            def prepare(self, receipt):
+                return {'argv':argv,'receipts':receipts,'receipt':receipt}
+        queue = adapter.Queue(self.root/'queue.sqlite','c'*40)
+        self.addCleanup(queue.db.close)
+        app = adapter.Receiver(queue,b'fixture-secret',123)
+        payload = {'action':'completed','repository':{'full_name':adapter.REPO},'workflow_run':{
+            'id':1,'run_attempt':1,'head_sha':SHA,'workflow_id':123,'name':adapter.WORKFLOW,
+            'path':adapter.WORKFLOW_PATH,'event':'push','head_branch':'main','status':'completed',
+            'conclusion':'success','head_repository':{'full_name':adapter.REPO}}}
+        body = json.dumps(payload).encode()
+        env = {'REQUEST_METHOD':'POST','PATH_INFO':adapter.HOOK_PATH,'CONTENT_LENGTH':str(len(body)),
+               'HTTP_X_GITHUB_EVENT':'workflow_run','HTTP_X_GITHUB_DELIVERY':str(uuid.uuid4()),
+               'HTTP_X_HUB_SIGNATURE_256':'sha256='+hmac.new(b'fixture-secret',body,hashlib.sha256).hexdigest(),
+               'wsgi.input':io.BytesIO(body)}
+        statuses=[]; list(app(env,lambda status,headers:statuses.append(status)))
+        self.assertEqual(statuses,['202 Accepted'])
+        with patch.dict(os.environ,self.env):
+            worker=adapter.Worker(queue,Authority(),FixtureRunner({}))
+            worker.tick(); worker.tick()
+        self.assertEqual(queue.jobs()[0]['state'],'succeeded',self.failure())
+        commands=[json.loads(line) for line in (self.root/'commands.jsonl').read_text().splitlines()]
+        self.assertEqual(sum('--signal=TERM' in command for command in commands),1)
+        self.assertEqual(len(list(receipts.glob('*/verified.json'))),1)
+        self.assertFalse((self.deployment/'bootstrap-used.json').exists())
+
     def test_stale_ack_no_term(self):
         self.state['stale_ack']=True;self.write_state()
         (self.root/'data/lifecycle/process.json').write_text('{"version":1,"pid":1,"generation":"current","state":"running"}')
