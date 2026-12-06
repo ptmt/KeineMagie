@@ -19,9 +19,12 @@ Hosted validation must establish the actual selected tools, rather than treating
 this inventory as proof of the build environment.
 
 [Apple's official upcoming requirements](https://developer.apple.com/support/upcoming-requirements/)
-was checked on 2026-12-06 and lists the April 28, 2026 Xcode/SDK 26 requirement.
-An April 2027 SDK 27 deadline is a user-provided warning, not independently
-confirmed by that page. SDK >=27 is the requested CI policy.
+was checked on 2026-12-06 and still lists the April 28, 2026 Xcode/SDK 26 requirement.
+The separate official [App Store submission page](https://developer.apple.com/app-store/submitting/)
+and [release announcement](https://developer.apple.com/news/?id=k1mtkt1k) were then
+checked directly: both confirm iOS/iPadOS SDK 27 or later starting April 2027.
+The submission page also requires targeting iOS 15 or later; our unchanged iOS
+17.0 runtime minimum already satisfies it. No exact April day is stated there.
 
 Local read-only inspection: `/Applications/Xcode.app/Contents/Developer`,
 `Xcode 27.2`, build `27B52`. Local `xcrun altool --help` exits 1 because
@@ -138,3 +141,38 @@ expected built-app skip) and all 145 nested lifecycle tests. Bash syntax,
 ShellCheck and Actionlint with the verified runner-label catalog passed again.
 The local simulator prohibition applies to device operations, not the existing
 hosted generic simulator compilation. No local simulator was booted or modified.
+
+## Final reviewed main verification (2026-12-06)
+
+Independent post-push read-only Codex review explicitly APPROVED
+`1968dd56aabe2bcac25cbd53d428587943ada5f6` against the stated main base.
+[Candidate validation 47636462710](https://github.com/ptmt/KeineMagie/actions/runs/47636462710)
+then passed all gates, including the preserved simulator compilation. The exact
+reviewed SHA was fast-forwarded to main after a fresh remote-base check.
+
+[Main signed verification 47637253667](https://github.com/ptmt/KeineMagie/actions/runs/47637253667)
+completed successfully on that same SHA, dispatched with `publish=''` and
+`signed_verify=true`:
+
+- Validation job `146043353020`: full native discovery, real Go/Swift wire tests,
+  Swift core tests, unsigned simulator/device builds and effective app checks passed.
+- Signing job `146045982351`: actual app CodeSign, `ARCHIVE SUCCEEDED`,
+  `EXPORT SUCCEEDED`, and both cleanup mechanisms succeeded.
+- The `sdk27-signed` artifact's actual archive receipt reports bundle
+  `de.keinemagie.app`, marketing `1.0`, build `2933.70.32`,
+  `DTSDKName=iphoneos27.2`, `DTXcode=2720`, `DTXcodeBuild=27B52`, and
+  `MinimumOSVersion=17.0`. Toolchain receipt identifies Xcode 27.2 / build 27B52
+  with iPhoneOS SDK 27.2 and recognized modern uploader syntax.
+- The final script marker states `Signed archive and export verified; no Apple calls requested.`
+  No Apple validation/upload was performed. This build was not published.
+- Redundant automatic push validation `47637252698` was deliberately cancelled
+  before signing (push cannot sign); the signed-verification run repeated its
+  entire validation stage successfully. No other worker's run was cancelled.
+
+The initial parser failure is retained above rather than presented as a pass.
+The remaining Node 20 action-runtime deprecation annotation is nonblocking and
+unrelated to the SDK warning; action revisions were intentionally left unchanged.
+Previously uploaded build `2932.86.23` retains its existing Apple warning: changing
+CI cannot retroactively replace it. A future explicitly authorized upload is
+still needed to publish a new SDK 27 build. This receipt is documentation-only;
+its follow-up commit does not change the verified native/workflow source.
