@@ -58,7 +58,10 @@ struct CoachView: View {
               turn.attempt == nil, turn.prompt != nil, !["pending", "failed", "canceled"].contains(turn.state) else { return nil }
         return turn
     }
-    private var answering: CoachTurn? { answerTurn.flatMap { $0.id == askTurnID ? nil : $0 } }
+    private var answering: CoachTurn? { answerTurn.flatMap { turn in
+        let ownedID = turn.id == askTurnID ? nil : turn.id
+        return CoachComposerIntent.answerTurnID(ownedID, hasPhoto: model.coachPhoto != nil) == nil ? nil : turn
+    } }
     private var quietEntry: Bool { model.coachBusy && model.coachAction == "entry" && !entrySlow }
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion

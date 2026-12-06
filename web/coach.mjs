@@ -61,9 +61,9 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  const composer=el('div',undefined,'coach-composer-shell');composer.append(menuTrigger,input,send,quick);form.append(composer);
  const photoPreview=el('div',undefined,'coach-photo-preview');photoPreview.hidden=true;form.prepend(photoPreview);
  const photoStorage=globalThis.indexedDB?spokenDraftStore():null;
- const photo=createPhotoDraft(preparePhoto,()=>{renderPhoto();updateSend();},()=>Date.now(),photoStorage,text=>{if(!input.value){input.value=text;grow();}});
+ const photo=createPhotoDraft(preparePhoto,()=>{render();},()=>Date.now(),photoStorage,text=>{messageDraft=text;if(!composerMode){input.value=text;grow();}});
  let pickerEpoch=0,cameraPicker,libraryPicker;
- const picker=(camera,ticket)=>{const captured=owner,generation=composerGeneration;const e=el('input');e.type='file';e.hidden=true;e.setAttribute('accept','image/jpeg,image/png');if(camera){e.setAttribute('capture','environment');e.setAttribute('data-camera','');}form.append(e);e.onchange=async()=>{const file=e.files?.[0];e.value='';if(!file||owner!==captured||generation!==composerGeneration||ticket!==pickerEpoch||state.busy)return;try{await photo.select(file,()=>input.value);}catch(error){if(owner===captured&&ticket===pickerEpoch)status.textContent=error.message;}};return e;};
+ const picker=(camera,ticket)=>{const captured=owner,generation=composerGeneration;const e=el('input');e.type='file';e.hidden=true;e.setAttribute('accept','image/jpeg,image/png');if(camera){e.setAttribute('capture','environment');e.setAttribute('data-camera','');}form.append(e);e.onchange=async()=>{const file=e.files?.[0];e.value='';if(!file||owner!==captured||generation!==composerGeneration||ticket!==pickerEpoch||state.busy)return;try{await photo.select(file,()=>composerMode?messageDraft:input.value);}catch(error){if(owner===captured&&ticket===pickerEpoch)status.textContent=error.message;}};return e;};
  function replacePickers(){const ticket=++pickerEpoch;cameraPicker?.remove();libraryPicker?.remove();cameraPicker=picker(true,ticket);libraryPicker=picker(false,ticket);}
  function openPicker(camera){replacePickers();(camera?cameraPicker:libraryPicker).click();}
  replacePickers();
@@ -155,7 +155,7 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  const chips=el('div',undefined,'coach-composer-chips');chips.hidden=true;form.insertBefore(chips,composer);
  function answerTurn(){if(!state.signedIn)return null;const t=[...coachVisibleTurns(state.value?.turns||[])].reverse().find(t=>t.kind&&!['clarification','nudge'].includes(t.kind));return t&&!t.attempt&&t.prompt&&!['pending','failed','canceled'].includes(t.state)?t:null;}
  function syncComposer(){
-  const t=answerTurn(),mode=t&&askTurn!==t.id?t.id:'';
+  const t=answerTurn(),mode=t&&askTurn!==t.id&&!photo.value?t.id:'';
   if(mode!==composerMode){if(!composerMode)messageDraft=input.value;composerMode=mode;input.value=mode?(answerDrafts.get(mode)||''):messageDraft;grow();}
   else if(mode&&doc.activeElement!==input){const v=answerDrafts.get(mode)||'';if(input.value!==v){input.value=v;grow();}}
   input.maxLength=mode?300:2000;input.className=mode?'coach-target':'';
