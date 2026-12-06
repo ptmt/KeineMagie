@@ -1,7 +1,8 @@
 # KeineMagie lifecycle owner
 
 Candidate signed automatic delivery: [AUTODEPLOY.md](AUTODEPLOY.md). Parent review,
-real artifact acceptance and installation remain required before activation.
+installation remain required before activation. Automatic synthetic acceptance is
+implemented under the restricted policy documented there.
 
 `keinemagie_lifecycle.py` is the host CLI for the `keinemagie` managedCompose
 exception. It uses the existing `tinyserve` project, original `BASE`, complete
@@ -75,8 +76,9 @@ Only after acceptance, supply `--artifact-evidence` with these fields:
 ```
 
 These are attestations to actual operator evidence. Source tests and fake Docker
-fixtures do not establish artifact acceptance. No production lifecycle command or
-real-artifact acceptance test has been run in this implementation task.
+fixtures do not establish artifact acceptance. No production lifecycle command has been run in this implementation task. The
+automatic adapter now generates this evidence from real synthetic registry fixtures;
+see AUTODEPLOY.md and its signed integration report.
 
 ## Operator command
 
@@ -202,10 +204,11 @@ Host-runner fixtures cover the Coach serialization exception and rejection cases
 both preservation boundaries, actual edge-probe code under optimized Python with synthetic HTTP/time,
 public health/auth failures and failure-fence readback. The test harness replaces
 only the Coach path hash with a synthetic path; a separate test pins the production
-constant. No fixture contacts Docker, public networks or paid providers.
+constant. These unittest fixtures do not contact Docker, public networks or paid providers.
+The separate opt-in registry harness does execute the real image on synthetic stores.
 Guard HTTP is stubbed because this sandbox denies listener sockets. Go tests cover
 actual protocol/subprocess signals, one-use intent, worker join, readiness failure
 and persistent restart fencing. Full `go test ./...` fails on TCP fixture listeners
-in this sandbox. Actual Linux helper/image behavior, nonroot ownership, installed
-daemon exclusion, registry-artifact acceptance, and full-suite socket tests remain
-parent execution gates.
+in this sandbox. Real isolated Linux helper/image behavior and nonroot handoff have now passed
+through the automatic acceptance generator. Installed daemon exclusion, ingress
+forwarding and production activation remain parent integration gates.

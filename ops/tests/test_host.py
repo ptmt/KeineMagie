@@ -55,12 +55,12 @@ class HostTests(unittest.TestCase):
     def write_state(self):
         (self.root/'docker.json').write_text(json.dumps(self.state))
 
-    def run_cli(self,mode='bootstrap',deployment=None):
+    def run_cli(self,mode='bootstrap',deployment=None,extra=()):
         (self.root/'commands.jsonl').unlink(missing_ok=True)
         (self.root/'guard-live.json').write_text(json.dumps(self.guard))
         harness = "import io,os,runpy,unittest.mock;from pathlib import Path;from contextlib import ExitStack;" + \
             "p=unittest.mock.patch('urllib.request.urlopen',side_effect=lambda *a,**k: io.BytesIO((Path(os.environ['KM_FAKE'])/'guard-live.json').read_bytes()));p.start();ns=runpy.run_path(__import__('sys').argv.pop(1));ns['host_runner'].__globals__['COACH_PATH_SHA256']=__import__('hashlib').sha256(b'coach.json').hexdigest();__import__('sys').exit(ns['main']())"
-        result=subprocess.run([sys.executable,'-c',harness,str(SCRIPT),mode,'--sha',SHA,'--image',DIGEST,'--ci-run','1','--allowed-ancestor','e'*40,'--source',str(self.source),'--base',str(self.base),'--override',str(self.override),'--deployment',str(deployment or self.deployment),'--receipts',str(self.root/'receipts'),'--guard-url',self.url,'--guard-installation',str(self.install),'--artifact-evidence',str(self.artifact),'--wait-seconds','3'],env=self.env,capture_output=True,text=True,timeout=45)
+        result=subprocess.run([sys.executable,'-c',harness,str(SCRIPT),mode,'--sha',SHA,'--image',DIGEST,'--ci-run','1','--allowed-ancestor','e'*40,'--source',str(self.source),'--base',str(self.base),'--override',str(self.override),'--deployment',str(deployment or self.deployment),'--receipts',str(self.root/'receipts'),'--guard-url',self.url,'--guard-installation',str(self.install),'--artifact-evidence',str(self.artifact),'--wait-seconds','3',*extra],env=self.env,capture_output=True,text=True,timeout=45)
         self.assertNotIn('DO-NOT-PRINT-KEY',result.stdout+result.stderr)
         self.log=[json.loads(x) for x in (self.root/'commands.jsonl').read_text().splitlines()] if (self.root/'commands.jsonl').exists() else []
         return result
@@ -185,6 +185,7 @@ class HostTests(unittest.TestCase):
                 '--artifact-evidence',str(self.artifact),'--wait-seconds','3']
         publication = self.state['publication']
         class Authority:
+            source=str(self.source)
             def ancestor(self, old, new): return True
             def verify(self, job): return publication
         class FixtureRunner(adapter.Runner):
@@ -204,7 +205,8 @@ class HostTests(unittest.TestCase):
                'wsgi.input':io.BytesIO(body)}
         statuses=[]; list(app(env,lambda status,headers:statuses.append(status)))
         self.assertEqual(statuses,['202 Accepted'])
-        with patch.dict(os.environ,self.env):
+        with patch.dict(os.environ,self.env), patch.object(adapter.SourceMirror,'refresh'), \
+             patch.object(FixtureRunner,'live',return_value={'sha':'c'*40,'generation':'current'}):
             worker=adapter.Worker(queue,Authority(),FixtureRunner({}))
             worker.tick(); worker.tick()
         self.assertEqual(queue.jobs()[0]['state'],'succeeded',self.failure())
@@ -212,6 +214,16 @@ class HostTests(unittest.TestCase):
         self.assertEqual(sum('--signal=TERM' in command for command in commands),1)
         self.assertEqual(len(list(receipts.glob('*/verified.json'))),1)
         self.assertFalse((self.deployment/'bootstrap-used.json').exists())
+
+    def test_expected_live_revision_and_generation_checked_under_host_lock(self):
+        for revision,generation in [('c'*40,'current'),(OLD,'unexpected')]:
+            with self.subTest(revision=revision,generation=generation):
+                self.setUp()
+                (self.root/'data/lifecycle/process.json').write_text('{"version":1,"pid":1,"generation":"current","state":"running"}')
+                result=self.run_cli('deploy',extra=('--expected-revision',revision,'--expected-generation',generation))
+                self.assertNotEqual(result.returncode,0)
+                self.assert_no_term()
+                self.assertFalse(any(x[1] == 'update' or x[1:3] in (['network','disconnect'],['network','connect']) or 'up' in x for x in self.log))
 
     def test_stale_ack_no_term(self):
         self.state['stale_ack']=True;self.write_state()

@@ -1,0 +1,18 @@
+{
+  "signed_ingress": true,
+  "github_verified": true,
+  "real_registry_artifact_fixtures": true,
+  "host_lifecycle_invoked": false,
+  "production_actions": 0,
+  "run": 47619164533,
+  "sha": "7e51acf43518faa77fa7ba2a22bceafdab098ea3",
+  "evidence": "evidence.json",
+  "private_full_fixture_archive": "/private/tmp/km-autodeploy-real-e2e-retained",
+  "fixture_code_sha256": {
+    "ops/keinemagie_acceptance.py": "fb2a04d65260522feb37bca0fdc6f65edc6595f5fc8ed1b531744a714c5230e9",
+    "ops/fixtures/registry_drain.py": "bf20ca7fd861626e95424a54f0a0979c4bf2686e6b96753cdf94c2b51a6fb9f5",
+    "ops/fixtures/registry_handoff.py": "27bf62f6b922c7660fc5776904a84a05e16be95e4f0b810d675638aea7806136",
+    "ops/fixtures/drain_peer.py": "af3fae2c60e8e6a69d0ecf0577b45a35204489ddc928137399594e39fe6519e3",
+    "ops/keinemagie_lifecycle.py": "5f3e246cfa53e5c5e804723c0bb00424fdc6f4f6331ff0755f4e83d855f81f35"
+  }
+}

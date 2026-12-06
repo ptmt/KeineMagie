@@ -1,0 +1,21 @@
+{
+  "image": "ghcr.io/ptmt/diktat-server@sha256:284e1f63152a4c6af565df3738fa1ab79c3b3da44e0385d83d27409c54b880f4",
+  "image_id": "sha256:284e1f63152a4c6af565df3738fa1ab79c3b3da44e0385d83d27409c54b880f4",
+  "source": "7e51acf43518faa77fa7ba2a22bceafdab098ea3",
+  "utc": "2026-12-06T07:48:24.261175Z",
+  "production_mutations": 0,
+  "network": "none; peer shares backend loopback namespace",
+  "synthetic_only": true,
+  "runtime_user": "image default nonroot:nonroot",
+  "binary_override": false,
+  "ack_absent_while_http_and_worker_active": true,
+  "ack_absent_after_http_while_worker_active": true,
+  "ack_generation_matched": true,
+  "remains_running_and_fenced": true,
+  "terminal_synthetic_job_preserved": true,
+  "synthetic_remote_result": "HTTP503; durable failed job, no paid calls",
+  "tts_status": 200,
+  "graceful_exit": 0,
+  "restart_refused": true,
+  "isolated_containers_removed": true
+}

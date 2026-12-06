@@ -1,0 +1,18 @@
+{
+  "receipt": "/Users/tinyserve/.hermes/cache/scratch/keinemagie-autodeploy-20261206/.synthetic-evidence-2/acceptance/3d94d787bd0d4da592e00ebe1adc2d8c/handoff/result.json",
+  "source_sha": "7e51acf43518faa77fa7ba2a22bceafdab098ea3",
+  "image": "ghcr.io/ptmt/diktat-server@sha256:284e1f63152a4c6af565df3738fa1ab79c3b3da44e0385d83d27409c54b880f4",
+  "utc": "20261206T074827Z",
+  "no_paid_calls": true,
+  "production_mutations": 0,
+  "parent_death_before_clearance_retains_barrier": true,
+  "ambiguous_receipts_held_byte_identical": true,
+  "startup_intent_handoff": true,
+  "parent_death_after_clearance_retains_intent": true,
+  "root_to_nonroot_handoff": true,
+  "concurrent_owned_unowned_refused": true,
+  "stale_running_replay_refused": true,
+  "private_network_health_200_private_401": true,
+  "preservation_fixtures": true,
+  "synthetic_volumes_archived_and_removed": true
+}

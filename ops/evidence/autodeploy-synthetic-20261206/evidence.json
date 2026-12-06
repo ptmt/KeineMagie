@@ -1,0 +1,15 @@
+{
+  "source_sha": "7e51acf43518faa77fa7ba2a22bceafdab098ea3",
+  "image": "ghcr.io/ptmt/diktat-server@sha256:284e1f63152a4c6af565df3738fa1ab79c3b3da44e0385d83d27409c54b880f4",
+  "startup_maintenance_refused": true,
+  "lifecycle_ack": true,
+  "startup_intent_handoff": true,
+  "preservation_fixtures": true,
+  "no_paid_calls": true,
+  "reports": {
+    "drain/result.json": "14ff037f05b4d78cb4e0b4c092902c0dd4bbe492e25009aa6620659c4fcfa7c7",
+    "handoff/result.json": "046f535109c3cbc834ad494fb9421869476b9add340ae52214ec8ca82980d0c5",
+    "drain.log": "f8f53ad528e71bcf1126f8b16c8db03ff82ff4aecb82ad80d5c5abbe4a526cb1",
+    "handoff.log": "493ab1f422ffe1ffc234e22f7c5df8095884aa0582ed1135b7d341b5dc2ee881"
+  }
+}

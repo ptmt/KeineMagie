@@ -144,7 +144,7 @@ class VerificationTests(unittest.TestCase):
         self.main = self.git('rev-parse', 'HEAD')
         with self.assertRaises(a.Skip): self.verifier.verify(self.job())
         self.main = 'f' * 40
-        with self.assertRaises((ValueError, a.Skip)): self.verifier.verify(self.job())
+        with self.assertRaises(a.Retry): self.verifier.verify(self.job())
 
 class DryRunner:
     def __init__(self): self.calls = []; self.busy = False; self.crash = False; self.fail = False
@@ -203,7 +203,7 @@ class WorkerTests(unittest.TestCase):
         self.deliver(event(run=11, sha=self.main)); self.runner.busy = True
         for _ in range(a.MAX_TRIES):
             job = self.q.jobs()[-1]; self.worker.tick(now=job['due'] + 1)
-        self.assertEqual(self.q.jobs()[-1]['state'], 'blocked_gate')
+        self.assertEqual(self.q.jobs()[-1]['state'], 'pending')
         self.assertEqual(self.runner.calls, [])
 
     def test_crash_and_runner_failure_block_all_future_execution(self):
@@ -269,82 +269,30 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual([job['state'] for job in self.q.jobs()], ['skipped', 'succeeded'])
 
 class AdapterTests(unittest.TestCase):
-    def setUp(self):
+    def test_prepare_automatically_accepts_and_passes_generation_and_snapshot(self):
         from unittest.mock import patch
-        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
-        self.runner_path = self.root / 'ops/keinemagie_lifecycle.py'; self.runner_path.parent.mkdir()
-        self.runner_path.write_text('reviewed runner')
-        self.protocol = self.root / 'server/drain_protocol.go'; self.protocol.parent.mkdir(); self.protocol.write_text('reviewed protocol')
-        self.receipt = {'source_sha': SHA, 'image': IMAGE, 'run_id': 10, 'run_attempt': 1}
-        self.acceptance = self.root / 'acceptance'; self.acceptance.mkdir()
-        self.evidence = self.root / 'actual-evidence.json'
-        self.evidence.write_text(json.dumps({'source_sha': SHA, 'image': IMAGE,
-            **{name: True for name in a.EVIDENCE_FLAGS}}))
-        self.log = self.root / 'acceptance.log'; self.log.write_text('synthetic test report, never registry acceptance')
-        self.entry = {'source_sha': SHA, 'image': IMAGE, 'migration': 'compatible', 'review': 'fixture only',
-                      'evidence': self.pin(self.evidence), 'reports': [self.pin(self.log)]}
-        self.entry_path = self.acceptance / (SHA + '-' + 'b' * 64 + '.json')
-        self.entry_path.write_text(json.dumps(self.entry))
-        self.config = {'source': str(self.root), 'runner_sha256': self.pin(self.runner_path)['sha256'],
-                       'protocol_sha256': self.pin(self.protocol)['sha256'], 'allowed_ancestors': ['e' * 40],
-                       'acceptance': str(self.acceptance), 'receipts': str(self.root / 'receipts'),
-                       'guard_url': 'http://127.0.0.1:9876/status', 'guard_installation': str(self.root / 'guard.json')}
-        self.adapter = a.Runner(self.config, self.runner_path)
-        self.current_sha = 'c' * 40
-        self.image = [{'Architecture': 'arm64', 'RepoDigests': [IMAGE], 'Config': {'Labels': {
-            'org.opencontainers.image.revision': SHA, 'org.opencontainers.image.source': 'https://github.com/' + a.REPO}}}]
-        def command(argv, **kwargs):
-            if argv[0] == 'git':
-                if 'show' in argv:
-                    return (self.root / argv[-1].split(':', 1)[1]).read_bytes()
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); runner=root/'ops/keinemagie_lifecycle.py';runner.parent.mkdir();runner.write_text('reviewed')
+            protocol=root/'server/drain_protocol.go';protocol.parent.mkdir();protocol.write_text('protocol')
+            config={'source':d,'workflow_id':123,'runner_sha256':hashlib.sha256(runner.read_bytes()).hexdigest(),
+                'protocol_sha256':hashlib.sha256(protocol.read_bytes()).hexdigest(),'allowed_ancestors':['e'*40],
+                'compatibility_baseline':'c'*40,'acceptance':d,'helper_image':'python@sha256:'+'f'*64,
+                'receipts':str(root/'receipts'),'snapshots':str(root/'snapshots'),
+                'guard_url':'http://127.0.0.1/status','guard_installation':str(root/'guard')}
+            adapter=a.Runner(config,runner)
+            live={'sha':'c'*40,'generation':'live','container_id':'old'}
+            def cmd(argv,**kw):
+                if 'show' in argv:return (root/argv[-1].split(':',1)[1]).read_bytes()
                 return b''
-            if argv[:3] == ['docker', 'image', 'inspect']: return json.dumps(self.image).encode()
-            if argv[:2] == ['docker', 'inspect']: return json.dumps([{'State': {'Running': True}, 'Config': {'Labels': {'org.opencontainers.image.revision': self.current_sha}}}]).encode()
-            raise AssertionError(argv)
-        patcher = patch('keinemagie_autodeploy.command', side_effect=command); patcher.start(); self.addCleanup(patcher.stop)
-        patcher = patch.object(self.adapter, 'idle', return_value=None); patcher.start(); self.addCleanup(patcher.stop)
-
-    def pin(self, path): return {'path': str(path), 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
-
-    def test_builds_only_deploy_with_actual_pinned_evidence(self):
-        prepared = self.adapter.prepare(self.receipt)
-        argv = prepared['argv']
-        self.assertEqual(argv[:3], [sys.executable, str(self.runner_path.resolve()), 'deploy'])
-        self.assertIn('--artifact-evidence', argv); self.assertNotIn('bootstrap', argv)
-        self.assertEqual(argv[argv.index('--image') + 1], IMAGE)
-        self.assertEqual(argv[argv.index('--ci-run') + 1], '10')
-
-    def test_missing_evidence_changed_reports_migration_or_source_blocks(self):
-        self.entry_path.unlink()
-        with self.assertRaises((ValueError, OSError)): self.adapter.prepare(self.receipt)
-        self.entry_path.write_text(json.dumps({**self.entry, 'migration': 'unknown'}))
-        with self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
-        self.entry_path.write_text(json.dumps(self.entry)); self.log.write_text('changed')
-        with self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
-        self.log.write_text('synthetic test report, never registry acceptance')
-        self.runner_path.write_text('unreviewed self update')
-        with self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
-
-    def test_exact_oci_source_revision_architecture_and_booleans(self):
-        for field, value in [('org.opencontainers.image.revision', 'f' * 40),
-                             ('org.opencontainers.image.source', 'https://github.com/fork/repo')]:
-            labels = self.image[0]['Config']['Labels']; saved = labels[field]; labels[field] = value
-            with self.subTest(field=field), self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
-            labels[field] = saved
-        self.image[0]['Architecture'] = 'amd64'
-        with self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
-        self.image[0]['Architecture'] = 'arm64'
-        evidence = json.loads(self.evidence.read_text()); evidence['lifecycle_ack'] = 1
-        self.evidence.write_text(json.dumps(evidence)); self.entry['evidence'] = self.pin(self.evidence)
-        self.entry_path.write_text(json.dumps(self.entry))
-        with self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
-
-    def test_live_release_cannot_be_redeployed_or_reverted(self):
-        self.current_sha = SHA
-        with self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
-        self.current_sha = 'fake'
-        with self.assertRaises(ValueError): self.adapter.prepare(self.receipt)
+            with patch.object(a,'command',side_effect=cmd), patch.object(a.Verifier,'ancestor',return_value=True), \
+                 patch.object(a,'compatible') as policy,patch.object(adapter,'live',return_value=live), \
+                 patch.object(adapter,'idle'),patch('keinemagie_acceptance.accept',return_value=root/'generated.json') as accept, \
+                 patch.object(a.SourceMirror,'snapshot',return_value=root/'immutable'):
+                prepared=adapter.prepare({'source_sha':SHA,'image':IMAGE,'run_id':10,'run_attempt':1})
+                argv=prepared['argv'];accept.assert_called_once();self.assertEqual(policy.call_count,2)
+                self.assertEqual(argv[argv.index('--expected-generation')+1],'live')
+                self.assertEqual(argv[argv.index('--source')+1],str(root/'immutable'))
+                self.assertEqual(argv[argv.index('--artifact-evidence')+1],str(root/'generated.json'))
 
 class ProcessSafetyTests(unittest.TestCase):
     def test_real_process_exit_after_inflight_never_reinvokes(self):

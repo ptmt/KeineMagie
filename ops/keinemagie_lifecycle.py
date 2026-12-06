@@ -696,6 +696,12 @@ def host_runner(args):
             else:
                 process = records(args, mounts).get('process.json')
                 require(isinstance(process, dict) and process.get('state') == 'running' and process.get('generation'), 'current process generation unavailable')
+            if args.expected_revision is not None or args.expected_generation is not None:
+                require(args.action == 'deploy' and args.expected_revision and args.expected_generation,
+                        'expected live identity pair required')
+                require(old['Config']['Labels'].get('org.opencontainers.image.revision') == args.expected_revision
+                        and process['generation'] == args.expected_generation,
+                        'authoritative live revision/generation changed before execution')
             layer = deployment / 'compose.lifecycle.yml'
             inputs = [Path(args.base), Path(args.override)] + ([layer] if layer.exists() else [])
             config_hashes = {str(p): file_hash(p) for p in inputs}
@@ -888,6 +894,8 @@ def parser():
         for option in ('sha', 'image', 'ci-run', 'source', 'receipts', 'guard-installation', 'artifact-evidence'):
             h.add_argument('--' + option, required=True)
         h.add_argument('--allowed-ancestor', action='append', required=True)
+        h.add_argument('--expected-revision')
+        h.add_argument('--expected-generation')
         h.add_argument('--compose-executable', default='docker-compose')
         h.add_argument('--base', default=str(BASE))
         h.add_argument('--override', default=str(OVERRIDE))
