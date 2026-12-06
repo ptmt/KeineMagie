@@ -1,0 +1,1210 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project native/KeineMagie.xcodeproj -scheme KeineMagie -configuration Debug -destination "platform=iOS Simulator,id=93E1113F-6736-4CCB-827D-0E2F1C3876EA" -derivedDataPath native/DerivedData -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 "-only-testing:KeineMagieUITests/CoachPhotoIntentUITests" "-only-testing:KeineMagieUITests/TranscriptPresentationUITests" "-only-testing:KeineMagieUITests/NativeEpisodeReviewUITests/testFreeScrollSurvivesNativeSwipeBack" "-only-testing:KeineMagieUITests/NativeEpisodeReviewUITests/testRepeatedCitationOverridesFreeScroll" "-only-testing:KeineMagieUITests/NativeEpisodeReviewUITests/testReadyKeepsSearchSelectionAcrossSectionsBackAndTabs" CODE_SIGNING_ALLOWED=NO test
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Resolve Package Graph
+
+
+Resolved source packages:
+  KeineMagieCore: /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (5 targets)
+    Target 'KeineMagieUITests' in project 'KeineMagie'
+        ➜ Explicit dependency on target 'KeineMagie' in project 'KeineMagie'
+    Target 'KeineMagie' in project 'KeineMagie'
+        ➜ Explicit dependency on target 'KeineMagieCore-product' in project 'KeineMagieCore'
+    Target 'KeineMagieCore-product' in project 'KeineMagieCore'
+        ➜ Explicit dependency on target 'KeineMagieCore' in project 'KeineMagieCore'
+        ➜ Explicit dependency on target 'KeineMagieCore_KeineMagieCore' in project 'KeineMagieCore'
+    Target 'KeineMagieCore' in project 'KeineMagieCore'
+        ➜ Explicit dependency on target 'KeineMagieCore_KeineMagieCore' in project 'KeineMagieCore'
+    Target 'KeineMagieCore_KeineMagieCore' in project 'KeineMagieCore' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/App/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/xcstringstool compile --dry-run --output-directory /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagie.build /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/App/Activity.xcstrings
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/xcstringstool compile --dry-run --output-directory /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagie.build /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/App/DictationCamera.xcstrings
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/xcstringstool compile --dry-run --output-directory /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagie.build /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/App/Localizable.xcstrings
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/xcstringstool compile --dry-run --output-directory /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagie.build /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/App/PodcastStudy.xcstrings
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 1c7e3298e339dcdab48ceb0e058c7f95
+Build description path: /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/XCBuildData/1c7e3298e339dcdab48ceb0e058c7f95.xcbuilddata
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache
+    cd /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/KeineMagie.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.2.sdk -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/SDKStatCaches.noindex/iphonesimulator27.2-24B8118-cc78df9d8a9de6526dea716b1c70fd8e.sdkstatcache
+
+ProcessInfoPlistFile /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieCore_KeineMagieCore.bundle/Info.plist /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagieCore.build/Debug-iphonesimulator/KeineMagieCore_KeineMagieCore-b.build/empty-KeineMagieCore_KeineMagieCore.plist (in target 'KeineMagieCore_KeineMagieCore' from project 'KeineMagieCore')
+    cd /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core
+    builtin-infoPlistUtility /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagieCore.build/Debug-iphonesimulator/KeineMagieCore_KeineMagieCore-b.build/empty-KeineMagieCore_KeineMagieCore.plist -producttype com.apple.product-type.bundle -expandbuildsettings -format binary -platform iphonesimulator -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieCore_KeineMagieCore.bundle/Info.plist
+
+ProcessInfoPlistFile /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/Info.plist /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Config/Info-Debug.plist (in target 'KeineMagie' from project 'KeineMagie')
+    cd /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native
+    builtin-infoPlistUtility /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Config/Info-Debug.plist -producttype com.apple.product-type.application -genpkginfo /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagie.build/assetcatalog_generated_info.plist -scanforprivacyfile /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/KeineMagieCore_KeineMagieCore.bundle -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/Info.plist
+
+CopySwiftLibs /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app (in target 'KeineMagie' from project 'KeineMagie')
+    cd /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/KeineMagie.debug.dylib --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/Frameworks --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/PlugIns --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/SystemExtensions --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagie.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagie.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ProcessInfoPlistFile /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/Info.plist /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagieUITests.build/empty-KeineMagieUITests.plist (in target 'KeineMagieUITests' from project 'KeineMagie')
+    cd /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native
+    builtin-infoPlistUtility /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagieUITests.build/empty-KeineMagieUITests.plist -producttype com.apple.product-type.bundle.ui-testing -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagieUITests.build/ProductTypeInfoPlistAdditions.plist -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/Info.plist
+
+CopySwiftLibs /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest (in target 'KeineMagieUITests' from project 'KeineMagie')
+    cd /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/KeineMagieUITests --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/Frameworks --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/PlugIns --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/SystemExtensions --scan-folder /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Products/Debug-iphonesimulator/KeineMagieUITests-Runner.app/PlugIns/KeineMagieUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/KeineMagie.build/Debug-iphonesimulator/KeineMagieUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+PruneExplicitPrecompiledModules /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+2026-12-06 08:20:28.264249+0100 KeineMagieUITests-Runner[80680:13143432] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'Selected tests' started at 2026-12-06 08:20:31.486.
+Test Suite 'KeineMagieUITests.xctest' started at 2026-12-06 08:20:31.487.
+Test Suite 'CoachPhotoIntentUITests' started at 2026-12-06 08:20:31.488.
+Test Case '-[KeineMagieUITests.CoachPhotoIntentUITests testLatePhotoAcknowledgementCannotCrossOwnerSession]' started.
+    t =     0.01s Start Test at 2026-12-06 08:20:31.493
+    t =     0.11s Set Up
+    t =     0.11s Open de.keinemagie.app
+    t =     0.11s     Launch de.keinemagie.app
+2026-12-06 08:20:31.737 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:20:31.737 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+objc[80680]: Class UIAccessibilityLoaderWebShared is implemented in both /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.9thX6q/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x101ffc310) and /private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.2.8117.0.9thX6q/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.2.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x102050398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     1.35s         Setting up automation session
+    t =     3.51s         Wait for de.keinemagie.app to idle
+    t =     5.40s Waiting 10.0s for "Coach" Button to exist
+    t =     6.45s     Checking `Expect predicate `existsNoRetry == 1` for object "Coach" Button`
+    t =     6.45s         Checking existence of `"Coach" Button`
+    t =     6.59s Tap "Coach" Button
+    t =     6.59s     Wait for de.keinemagie.app to idle
+    t =     6.59s     Find the "Coach" Button
+    t =     6.61s     Check for interrupting elements affecting "Coach" Button
+    t =     6.64s     Synthesize event
+    t =     7.04s     Wait for de.keinemagie.app to idle
+    t =     8.97s Waiting 3.0s for "coach-answer-camera-exercise" TextField to exist
+    t =    10.01s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    10.01s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    10.06s Tap "coach-actions" Button
+    t =    10.06s     Wait for de.keinemagie.app to idle
+    t =    10.06s     Find the "coach-actions" Button
+    t =    10.09s     Check for interrupting elements affecting "coach-actions" Button
+    t =    10.13s     Synthesize event
+    t =    10.42s     Wait for de.keinemagie.app to idle
+    t =    11.41s Tap "coach-camera" Button
+    t =    11.41s     Wait for de.keinemagie.app to idle
+    t =    11.41s     Find the "coach-camera" Button
+    t =    11.46s     Check for interrupting elements affecting "coach-camera" Button
+    t =    11.49s     Synthesize event
+    t =    11.78s     Wait for de.keinemagie.app to idle
+    t =    12.97s Waiting 5.0s for "coach-photo-synthetic" Button to exist
+    t =    14.03s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-synthetic" Button`
+    t =    14.03s         Checking existence of `"coach-photo-synthetic" Button`
+    t =    14.06s Tap "coach-photo-synthetic" Button
+    t =    14.06s     Wait for de.keinemagie.app to idle
+    t =    14.07s     Find the "coach-photo-synthetic" Button
+    t =    14.10s     Check for interrupting elements affecting "coach-photo-synthetic" Button
+    t =    14.13s     Synthesize event
+    t =    14.42s     Wait for de.keinemagie.app to idle
+    t =    14.98s Waiting 5.0s for "coach-photo-preview-image" Image to exist
+    t =    16.04s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-preview-image" Image`
+    t =    16.04s         Checking existence of `"coach-photo-preview-image" Image`
+    t =    16.08s Tap "coach-composer" TextField
+    t =    16.08s     Wait for de.keinemagie.app to idle
+    t =    16.08s     Find the "coach-composer" TextField
+    t =    16.10s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    16.13s     Synthesize event
+    t =    16.41s     Wait for de.keinemagie.app to idle
+    t =    17.40s Type 'departed owner pho...' into "coach-composer" TextField
+    t =    17.40s     Wait for de.keinemagie.app to idle
+    t =    17.76s     Find the "coach-composer" TextField
+    t =    17.82s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    17.85s     Synthesize event
+    t =    18.38s     Wait for de.keinemagie.app to idle
+    t =    18.39s Tap "coach-send" Button
+    t =    18.39s     Wait for de.keinemagie.app to idle
+    t =    18.39s     Find the "coach-send" Button
+    t =    18.42s     Check for interrupting elements affecting "coach-send" Button
+    t =    18.46s     Synthesize event
+    t =    18.75s     Wait for de.keinemagie.app to idle
+    t =    19.01s Waiting 3.0s for "coach-stop" Button to exist
+    t =    20.06s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-stop" Button`
+    t =    20.06s         Checking existence of `"coach-stop" Button`
+    t =    20.09s Pressing Home button
+<unknown>:0: warning: -[KeineMagieUITests.CoachPhotoIntentUITests testLatePhotoAcknowledgementCannotCrossOwnerSession] : This method can lead to UI unresponsiveness if called on the main thread. Consider using the asynchronous activate/deactivate API instead for calls from the main thread.
+    t =    20.55s Open de.keinemagie.app
+    t =    20.55s     Activate de.keinemagie.app
+    t =    21.12s         Wait for de.keinemagie.app to idle
+    t =    21.12s Waiting 8.0s for "Translator" Button to exist
+    t =    22.18s     Checking `Expect predicate `existsNoRetry == 1` for object "Translator" Button`
+    t =    22.18s         Checking existence of `"Translator" Button`
+    t =    22.21s Waiting 8.0s for "translator-input" TextView to exist
+    t =    23.26s     Checking `Expect predicate `existsNoRetry == 1` for object "translator-input" TextView`
+    t =    23.26s         Checking existence of `"translator-input" TextView`
+    t =    23.29s         Capturing element debug description
+    t =    24.23s     Checking `Expect predicate `existsNoRetry == 1` for object "translator-input" TextView`
+    t =    24.23s         Checking existence of `"translator-input" TextView`
+    t =    24.27s Waiting 10.0s for "Coach" Button to exist
+    t =    25.31s     Checking `Expect predicate `existsNoRetry == 1` for object "Coach" Button`
+    t =    25.31s         Checking existence of `"Coach" Button`
+    t =    25.34s Tap "Coach" Button
+    t =    25.34s     Wait for de.keinemagie.app to idle
+    t =    25.34s     Find the "Coach" Button
+    t =    25.37s     Check for interrupting elements affecting "bubble.left.and.bubble.right" Button
+    t =    25.41s     Synthesize event
+    t =    25.70s     Wait for de.keinemagie.app to idle
+    t =    27.44s Waiting 3.0s for "coach-answer-camera-exercise" TextField to exist
+    t =    28.45s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    28.45s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    28.48s Waiting 5.0s for "coach-answer-camera-exercise" TextField to exist
+    t =    29.51s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    29.51s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    29.54s Checking existence of `"coach-photo-preview-image" Image`
+    t =    29.56s Tap "coach-actions" Button
+    t =    29.56s     Wait for de.keinemagie.app to idle
+    t =    29.57s     Find the "coach-actions" Button
+    t =    29.59s     Check for interrupting elements affecting "coach-actions" Button
+    t =    29.62s     Synthesize event
+    t =    29.90s     Wait for de.keinemagie.app to idle
+    t =    30.75s Tap "coach-camera" Button
+    t =    30.75s     Wait for de.keinemagie.app to idle
+    t =    30.75s     Find the "coach-camera" Button
+    t =    30.78s     Check for interrupting elements affecting "coach-camera" Button
+    t =    30.81s     Synthesize event
+    t =    31.10s     Wait for de.keinemagie.app to idle
+    t =    32.24s Waiting 5.0s for "coach-photo-synthetic" Button to exist
+    t =    33.30s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-synthetic" Button`
+    t =    33.30s         Checking existence of `"coach-photo-synthetic" Button`
+    t =    33.33s Tap "coach-photo-synthetic" Button
+    t =    33.33s     Wait for de.keinemagie.app to idle
+    t =    33.33s     Find the "coach-photo-synthetic" Button
+    t =    33.36s     Check for interrupting elements affecting "coach-photo-synthetic" Button
+    t =    33.39s     Synthesize event
+    t =    33.67s     Wait for de.keinemagie.app to idle
+    t =    34.05s Waiting 5.0s for "coach-photo-preview-image" Image to exist
+    t =    35.08s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-preview-image" Image`
+    t =    35.08s         Checking existence of `"coach-photo-preview-image" Image`
+    t =    35.14s Tap "coach-composer" TextField
+    t =    35.14s     Wait for de.keinemagie.app to idle
+    t =    35.14s     Find the "coach-composer" TextField
+    t =    35.17s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    35.19s     Synthesize event
+    t =    35.48s     Wait for de.keinemagie.app to idle
+    t =    35.83s Type 'replacement owner ...' into "coach-composer" TextField
+    t =    35.83s     Wait for de.keinemagie.app to idle
+    t =    35.84s     Find the "coach-composer" TextField
+    t =    35.89s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    35.93s     Synthesize event
+    t =    36.51s     Wait for de.keinemagie.app to idle
+    t =    37.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    37.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    37.62s     Capturing element debug description
+    t =    38.58s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    38.58s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    38.62s     Capturing element debug description
+    t =    39.58s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    39.58s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    39.62s     Capturing element debug description
+    t =    40.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    40.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    40.58s     Capturing element debug description
+    t =    41.53s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    41.53s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    41.57s     Capturing element debug description
+    t =    42.58s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    42.58s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    42.62s     Capturing element debug description
+    t =    43.56s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    43.56s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    43.60s     Capturing element debug description
+    t =    44.54s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    44.54s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    44.57s     Capturing element debug description
+    t =    45.53s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    45.53s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    45.57s     Capturing element debug description
+    t =    46.52s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    46.52s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    46.56s     Capturing element debug description
+    t =    47.58s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    47.58s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    47.64s     Capturing element debug description
+    t =    48.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    48.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    48.61s     Capturing element debug description
+    t =    49.56s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    49.56s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    49.60s     Capturing element debug description
+    t =    50.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    50.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    50.58s     Capturing element debug description
+    t =    51.54s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    51.54s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    51.57s     Capturing element debug description
+    t =    52.52s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    52.52s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    52.56s     Capturing element debug description
+    t =    53.58s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    53.58s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    53.62s     Capturing element debug description
+    t =    54.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    54.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    54.59s     Capturing element debug description
+    t =    55.53s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    55.53s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    55.57s     Capturing element debug description
+    t =    56.52s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    56.52s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    56.56s     Capturing element debug description
+    t =    57.58s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    57.58s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    57.64s     Capturing element debug description
+    t =    58.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    58.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    58.61s     Capturing element debug description
+    t =    59.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    59.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    59.61s     Capturing element debug description
+    t =    60.53s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    60.53s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    60.57s     Capturing element debug description
+    t =    61.61s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    61.61s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    61.65s     Capturing element debug description
+    t =    62.58s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    62.58s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    62.62s     Capturing element debug description
+    t =    63.55s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    63.55s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    63.58s     Capturing element debug description
+    t =    64.53s Checking `Expect predicate `exists == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    64.53s     Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    64.57s     Capturing element debug description
+    t =    64.57s Checking existence of `"coach-photo-preview-image" Image`
+    t =    64.61s Find the "coach-composer" TextField
+    t =    64.65s Checking existence of `"departed owner photo" StaticText`
+    t =    64.68s Tear Down
+Test Case '-[KeineMagieUITests.CoachPhotoIntentUITests testLatePhotoAcknowledgementCannotCrossOwnerSession]' passed (64.963 seconds).
+Test Case '-[KeineMagieUITests.CoachPhotoIntentUITests testReloadPhotoAndRemoveReturnsToUnchangedAnswer]' started.
+    t =     0.00s Start Test at 2026-12-06 08:21:36.458
+    t =     0.03s Set Up
+    t =     0.03s Open de.keinemagie.app
+    t =     0.03s     Launch de.keinemagie.app
+    t =     0.03s         Terminate de.keinemagie.app:80728
+2026-12-06 08:21:37.558 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:21:37.558 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.32s         Setting up automation session
+    t =     3.24s         Wait for de.keinemagie.app to idle
+    t =     4.98s Waiting 10.0s for "Coach" Button to exist
+    t =     6.01s     Checking `Expect predicate `existsNoRetry == 1` for object "Coach" Button`
+    t =     6.01s         Checking existence of `"Coach" Button`
+    t =     6.14s Tap "Coach" Button
+    t =     6.14s     Wait for de.keinemagie.app to idle
+    t =     6.15s     Find the "Coach" Button
+    t =     6.17s     Check for interrupting elements affecting "Coach" Button
+    t =     6.19s     Synthesize event
+    t =     6.48s     Wait for de.keinemagie.app to idle
+    t =     8.30s Waiting 3.0s for "coach-answer-camera-exercise" TextField to exist
+    t =     9.37s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =     9.37s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =     9.41s Tap "coach-answer-camera-exercise" TextField
+    t =     9.41s     Wait for de.keinemagie.app to idle
+    t =     9.41s     Find the "coach-answer-camera-exercise" TextField
+    t =     9.44s     Check for interrupting elements affecting "coach-answer-camera-exercise" TextField
+    t =     9.46s     Synthesize event
+    t =     9.75s     Wait for de.keinemagie.app to idle
+    t =     9.86s Type 'answer survives' into "coach-answer-camera-exercise" TextField
+    t =     9.86s     Wait for de.keinemagie.app to idle
+    t =    10.24s     Find the "coach-answer-camera-exercise" TextField
+    t =    10.30s     Check for interrupting elements affecting "coach-answer-camera-exercise" TextField
+    t =    10.34s     Synthesize event
+    t =    10.79s     Wait for de.keinemagie.app to idle
+    t =    10.80s Tap "coach-ask" Button
+    t =    10.80s     Wait for de.keinemagie.app to idle
+    t =    10.80s     Find the "coach-ask" Button
+    t =    10.83s     Check for interrupting elements affecting "coach-ask" Button
+    t =    10.87s     Synthesize event
+    t =    11.16s     Wait for de.keinemagie.app to idle
+    t =    11.16s Tap "coach-composer" TextField
+    t =    11.16s     Wait for de.keinemagie.app to idle
+    t =    11.16s     Find the "coach-composer" TextField
+    t =    11.20s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    11.22s     Synthesize event
+    t =    11.51s     Wait for de.keinemagie.app to idle
+    t =    11.81s Type 'message survives' into "coach-composer" TextField
+    t =    11.81s     Wait for de.keinemagie.app to idle
+    t =    11.82s     Find the "coach-composer" TextField
+    t =    11.87s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    11.90s     Synthesize event
+    t =    12.37s     Wait for de.keinemagie.app to idle
+    t =    12.37s Tap "coach-back-to-answer" Button
+    t =    12.37s     Wait for de.keinemagie.app to idle
+    t =    12.37s     Find the "coach-back-to-answer" Button
+    t =    12.41s     Check for interrupting elements affecting "coach-back-to-answer" Button
+    t =    12.44s     Synthesize event
+    t =    12.73s     Wait for de.keinemagie.app to idle
+    t =    12.73s Tap "coach-actions" Button
+    t =    12.73s     Wait for de.keinemagie.app to idle
+    t =    12.73s     Find the "coach-actions" Button
+    t =    12.76s     Check for interrupting elements affecting "coach-actions" Button
+    t =    12.78s     Synthesize event
+    t =    13.07s     Wait for de.keinemagie.app to idle
+    t =    13.92s Tap "coach-camera" Button
+    t =    13.92s     Wait for de.keinemagie.app to idle
+    t =    13.93s     Find the "coach-camera" Button
+    t =    13.97s     Check for interrupting elements affecting "coach-camera" Button
+    t =    14.00s     Synthesize event
+    t =    14.29s     Wait for de.keinemagie.app to idle
+    t =    15.46s Waiting 5.0s for "coach-photo-synthetic" Button to exist
+    t =    16.51s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-synthetic" Button`
+    t =    16.51s         Checking existence of `"coach-photo-synthetic" Button`
+    t =    16.54s Tap "coach-photo-synthetic" Button
+    t =    16.54s     Wait for de.keinemagie.app to idle
+    t =    16.54s     Find the "coach-photo-synthetic" Button
+    t =    16.57s     Check for interrupting elements affecting "coach-photo-synthetic" Button
+    t =    16.60s     Synthesize event
+    t =    16.89s     Wait for de.keinemagie.app to idle
+    t =    17.31s Waiting 5.0s for "coach-photo-preview-image" Image to exist
+    t =    18.37s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-preview-image" Image`
+    t =    18.37s         Checking existence of `"coach-photo-preview-image" Image`
+    t =    18.40s Terminate de.keinemagie.app:80955
+    t =    19.41s Open de.keinemagie.app
+    t =    19.41s     Launch de.keinemagie.app
+2026-12-06 08:21:55.869 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:21:55.869 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =    19.62s         Setting up automation session
+    t =    21.54s         Wait for de.keinemagie.app to idle
+    t =    23.19s Waiting 10.0s for "Coach" Button to exist
+    t =    24.23s     Checking `Expect predicate `existsNoRetry == 1` for object "Coach" Button`
+    t =    24.23s         Checking existence of `"Coach" Button`
+    t =    24.37s Tap "Coach" Button
+    t =    24.37s     Wait for de.keinemagie.app to idle
+    t =    24.37s     Find the "Coach" Button
+    t =    24.39s     Check for interrupting elements affecting "Coach" Button
+    t =    24.41s     Synthesize event
+    t =    24.70s     Wait for de.keinemagie.app to idle
+    t =    26.62s Waiting 3.0s for "coach-answer-camera-exercise" TextField to exist
+    t =    27.67s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    27.67s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    27.72s         Capturing element debug description
+    t =    28.68s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    28.68s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    28.70s         Capturing element debug description
+    t =    29.63s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    29.63s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    29.65s         Capturing element debug description
+    t =    29.65s     Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    29.68s Collecting debug information to assist test failure triage
+    t =    29.68s     Requesting snapshot of accessibility hierarchy for app with pid 81020
+    t =    29.73s Checking existence of `"coach-composer" TextField`
+    t =    29.77s Waiting 5.0s for "coach-photo-preview-image" Image to exist
+    t =    30.81s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-preview-image" Image`
+    t =    30.81s         Checking existence of `"coach-photo-preview-image" Image`
+    t =    30.85s Find the "coach-composer" TextField
+    t =    30.88s Tap "coach-photo-remove" Button
+    t =    30.88s     Wait for de.keinemagie.app to idle
+    t =    30.88s     Find the "coach-photo-remove" Button
+    t =    30.91s     Check for interrupting elements affecting "coach-photo-remove" Button
+    t =    30.93s     Synthesize event
+    t =    31.22s     Wait for de.keinemagie.app to idle
+    t =    31.22s Waiting 5.0s for "coach-answer-camera-exercise" TextField to exist
+    t =    32.27s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    32.27s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    32.32s Find the "coach-answer-camera-exercise" TextField
+    t =    32.35s Tap "coach-ask" Button
+    t =    32.35s     Wait for de.keinemagie.app to idle
+    t =    32.35s     Find the "coach-ask" Button
+    t =    32.38s     Check for interrupting elements affecting "coach-ask" Button
+    t =    32.40s     Synthesize event
+    t =    32.70s     Wait for de.keinemagie.app to idle
+    t =    32.83s Find the "coach-composer" TextField
+    t =    32.86s Tear Down
+Test Case '-[KeineMagieUITests.CoachPhotoIntentUITests testReloadPhotoAndRemoveReturnsToUnchangedAnswer]' passed (33.113 seconds).
+Test Case '-[KeineMagieUITests.CoachPhotoIntentUITests testUnansweredExercisePhotoIsMessageAndDraftsRemainIndependent]' started.
+    t =     0.00s Start Test at 2026-12-06 08:22:09.571
+    t =     0.03s Set Up
+    t =     0.03s Open de.keinemagie.app
+    t =     0.03s     Launch de.keinemagie.app
+    t =     0.03s         Terminate de.keinemagie.app:81020
+2026-12-06 08:22:10.639 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:22:10.639 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.28s         Setting up automation session
+    t =     3.16s         Wait for de.keinemagie.app to idle
+    t =     5.01s Waiting 10.0s for "Coach" Button to exist
+    t =     6.06s     Checking `Expect predicate `existsNoRetry == 1` for object "Coach" Button`
+    t =     6.06s         Checking existence of `"Coach" Button`
+    t =     6.17s Tap "Coach" Button
+    t =     6.17s     Wait for de.keinemagie.app to idle
+    t =     6.17s     Find the "Coach" Button
+    t =     6.20s     Check for interrupting elements affecting "Coach" Button
+    t =     6.22s     Synthesize event
+    t =     6.50s     Wait for de.keinemagie.app to idle
+    t =     8.34s Waiting 3.0s for "coach-answer-camera-exercise" TextField to exist
+    t =     9.36s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =     9.36s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =     9.43s Tap "coach-answer-camera-exercise" TextField
+    t =     9.43s     Wait for de.keinemagie.app to idle
+    t =     9.43s     Find the "coach-answer-camera-exercise" TextField
+    t =     9.46s     Check for interrupting elements affecting "coach-answer-camera-exercise" TextField
+    t =     9.48s     Synthesize event
+    t =     9.77s     Wait for de.keinemagie.app to idle
+    t =     9.83s Type '  auf  ' into "coach-answer-camera-exercise" TextField
+    t =     9.83s     Wait for de.keinemagie.app to idle
+    t =    10.20s     Find the "coach-answer-camera-exercise" TextField
+    t =    10.26s     Check for interrupting elements affecting "coach-answer-camera-exercise" TextField
+    t =    10.29s     Synthesize event
+    t =    10.62s     Wait for de.keinemagie.app to idle
+    t =    10.62s Tap "coach-ask" Button
+    t =    10.62s     Wait for de.keinemagie.app to idle
+    t =    10.62s     Find the "coach-ask" Button
+    t =    10.68s     Check for interrupting elements affecting "coach-ask" Button
+    t =    10.72s     Synthesize event
+    t =    11.00s     Wait for de.keinemagie.app to idle
+    t =    11.00s Tap "coach-composer" TextField
+    t =    11.00s     Wait for de.keinemagie.app to idle
+    t =    11.01s     Find the "coach-composer" TextField
+    t =    11.04s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    11.06s     Synthesize event
+    t =    11.35s     Wait for de.keinemagie.app to idle
+    t =    11.64s Type '  Photo discussion...' into "coach-composer" TextField
+    t =    11.64s     Wait for de.keinemagie.app to idle
+    t =    11.64s     Find the "coach-composer" TextField
+    t =    11.69s     Check for interrupting elements affecting "coach-composer" TextField
+    t =    11.72s     Synthesize event
+    t =    12.26s     Wait for de.keinemagie.app to idle
+    t =    12.27s Tap "coach-back-to-answer" Button
+    t =    12.27s     Wait for de.keinemagie.app to idle
+    t =    12.27s     Find the "coach-back-to-answer" Button
+    t =    12.31s     Check for interrupting elements affecting "coach-back-to-answer" Button
+    t =    12.34s     Synthesize event
+    t =    12.63s     Wait for de.keinemagie.app to idle
+    t =    12.64s Find the "coach-answer-camera-exercise" TextField
+    t =    12.67s Tap "coach-actions" Button
+    t =    12.67s     Wait for de.keinemagie.app to idle
+    t =    12.68s     Find the "coach-actions" Button
+    t =    12.70s     Check for interrupting elements affecting "coach-actions" Button
+    t =    12.73s     Synthesize event
+    t =    13.01s     Wait for de.keinemagie.app to idle
+    t =    13.85s Tap "coach-camera" Button
+    t =    13.85s     Wait for de.keinemagie.app to idle
+    t =    13.85s     Find the "coach-camera" Button
+    t =    13.88s     Check for interrupting elements affecting "coach-camera" Button
+    t =    13.91s     Synthesize event
+    t =    14.20s     Wait for de.keinemagie.app to idle
+    t =    15.36s Waiting 5.0s for "coach-photo-synthetic" Button to exist
+    t =    16.40s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-synthetic" Button`
+    t =    16.40s         Checking existence of `"coach-photo-synthetic" Button`
+    t =    16.43s Tap "coach-photo-synthetic" Button
+    t =    16.43s     Wait for de.keinemagie.app to idle
+    t =    16.43s     Find the "coach-photo-synthetic" Button
+    t =    16.46s     Check for interrupting elements affecting "coach-photo-synthetic" Button
+    t =    16.49s     Synthesize event
+    t =    16.77s     Wait for de.keinemagie.app to idle
+    t =    17.20s Waiting 5.0s for "coach-photo-preview-image" Image to exist
+    t =    18.25s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-photo-preview-image" Image`
+    t =    18.25s         Checking existence of `"coach-photo-preview-image" Image`
+    t =    18.28s Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    18.31s Find the "coach-composer" TextField
+    t =    18.33s Checking existence of `"coach-send" Button`
+    t =    18.36s Checking existence of `"coach-check-camera-exercise" Button`
+    t =    18.38s Tap "coach-send" Button
+    t =    18.38s     Wait for de.keinemagie.app to idle
+    t =    18.38s     Find the "coach-send" Button
+    t =    18.41s     Check for interrupting elements affecting "coach-send" Button
+    t =    18.43s     Synthesize event
+    t =    18.72s     Wait for de.keinemagie.app to idle
+    t =    18.72s Waiting 8.0s for "Synthetic photo transport accepted. No real vision inference ran." StaticText to exist
+    t =    19.76s     Checking `Expect predicate `existsNoRetry == 1` for object "Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    19.76s         Checking existence of `"Synthetic photo transport accepted. No real vision inference ran." StaticText`
+    t =    19.82s Checking existence of `Image (First Match)`
+    t =    19.86s Waiting 5.0s for "coach-answer-camera-exercise" TextField to exist
+    t =    20.90s     Checking `Expect predicate `existsNoRetry == 1` for object "coach-answer-camera-exercise" TextField`
+    t =    20.90s         Checking existence of `"coach-answer-camera-exercise" TextField`
+    t =    20.95s Find the "coach-answer-camera-exercise" TextField
+    t =    20.97s Checking existence of `"coach-submitted-camera-exercise" StaticText`
+    t =    21.00s Tap Button (First Match)
+    t =    21.00s     Wait for de.keinemagie.app to idle
+    t =    21.00s     Find the Button (First Match)
+    t =    21.04s     Check for interrupting elements affecting "coach-photo-delete-3271AB25-BF69-4C42-BDC1-5E8D201E29C4" Button
+    t =    21.06s     Synthesize event
+    t =    21.35s     Wait for de.keinemagie.app to idle
+    t =    21.36s Checking existence of `Image (First Match)`
+    t =    21.41s Find the "coach-answer-camera-exercise" TextField
+    t =    21.43s Tap "coach-check-camera-exercise" Button
+    t =    21.44s     Wait for de.keinemagie.app to idle
+    t =    21.44s     Find the "coach-check-camera-exercise" Button
+    t =    21.46s     Check for interrupting elements affecting "coach-check-camera-exercise" Button
+    t =    21.49s     Synthesize event
+    t =    21.78s     Wait for de.keinemagie.app to idle
+    t =    21.78s Waiting 8.0s for "Synthetic text answer accepted." StaticText to exist
+    t =    22.81s     Checking `Expect predicate `existsNoRetry == 1` for object "Synthetic text answer accepted." StaticText`
+    t =    22.81s         Checking existence of `"Synthetic text answer accepted." StaticText`
+    t =    22.87s Find the "coach-submitted-camera-exercise" StaticText
+    t =    22.90s Tear Down
+Test Case '-[KeineMagieUITests.CoachPhotoIntentUITests testUnansweredExercisePhotoIsMessageAndDraftsRemainIndependent]' passed (23.151 seconds).
+Test Suite 'CoachPhotoIntentUITests' passed at 2026-12-06 08:22:32.723.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 121.227 (121.235) seconds
+Test Suite 'NativeEpisodeReviewUITests' started at 2026-12-06 08:22:32.724.
+Test Case '-[KeineMagieUITests.NativeEpisodeReviewUITests testFreeScrollSurvivesNativeSwipeBack]' started.
+    t =     0.00s Start Test at 2026-12-06 08:22:32.725
+    t =     0.03s Set Up
+    t =     0.03s Open de.keinemagie.app
+    t =     0.03s     Launch de.keinemagie.app
+    t =     0.03s         Terminate de.keinemagie.app:81067
+2026-12-06 08:22:33.835 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:22:33.835 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.32s         Setting up automation session
+    t =     3.30s         Wait for de.keinemagie.app to idle
+    t =     5.09s Waiting 10.0s for "Podcasts" Button to exist
+    t =     6.14s     Checking `Expect predicate `existsNoRetry == 1` for object "Podcasts" Button`
+    t =     6.14s         Checking existence of `"Podcasts" Button`
+    t =     6.30s Tap "Podcasts" Button
+    t =     6.30s     Wait for de.keinemagie.app to idle
+    t =     6.31s     Find the "Podcasts" Button
+    t =     6.33s     Check for interrupting elements affecting "headphones" Button
+    t =     6.35s     Synthesize event
+    t =     6.64s     Wait for de.keinemagie.app to idle
+    t =     8.42s Waiting 3.0s for Button (First Match) to exist
+    t =     9.44s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     9.44s         Checking existence of `Button (First Match)`
+    t =     9.51s Checking existence of `Button (First Match)`
+    t =     9.54s Tap Button (First Match)
+    t =     9.54s     Wait for de.keinemagie.app to idle
+    t =     9.54s     Find the Button (First Match)
+    t =     9.57s     Check for interrupting elements affecting "Montag ist frei, Ready" Button
+    t =     9.59s     Synthesize event
+    t =     9.88s     Wait for de.keinemagie.app to idle
+    t =    10.31s Waiting 5.0s for "podcast-detail-title" StaticText to exist
+    t =    11.35s     Checking `Expect predicate `existsNoRetry == 1` for object "podcast-detail-title" StaticText`
+    t =    11.35s         Checking existence of `"podcast-detail-title" StaticText`
+    t =    11.42s Swipe up CollectionView (First Match)
+    t =    11.42s     Wait for de.keinemagie.app to idle
+    t =    11.42s     Find the CollectionView (First Match)
+    t =    11.45s     Check for interrupting elements affecting CollectionView
+    t =    11.47s     Synthesize event
+    t =    11.98s     Wait for de.keinemagie.app to idle
+    t =    13.91s Find the "episode-time" TextField
+    t =    13.94s Get all elements bound by index for: Elements matching predicate 'label BEGINSWITH "Synthetic passage "'
+    t =    13.97s Find the StaticText (Element at index 0)
+    t =    14.00s Find the StaticText (Element at index 1)
+    t =    14.03s Find the "episode-original-4" StaticText
+    t =    14.05s Find the TabBar (First Match)
+    t =    14.06s Find the "episode-original-4" StaticText
+    t =    14.09s Find the "episode-original-4" StaticText
+    t =    14.12s Find the Target Application 'de.keinemagie.app'
+    t =    14.22s Added attachment named 'episode-free-scroll-before'
+    t =    14.22s Requesting snapshot of accessibility hierarchy for app with pid 81137
+    t =    14.35s Requesting snapshot of accessibility hierarchy for app with pid 81137
+    t =    14.38s Added attachment named 'episode-free-scroll-before-AX'
+    t =    14.38s Tap "episode-section-picker" Button
+    t =    14.38s     Wait for de.keinemagie.app to idle
+    t =    14.39s     Find the "episode-section-picker" Button
+    t =    14.41s     Check for interrupting elements affecting "episode-section-picker" Button
+    t =    14.43s     Synthesize event
+    t =    14.73s     Wait for de.keinemagie.app to idle
+    t =    15.07s Waiting 3.0s for "Summary" Button to exist
+    t =    16.11s     Checking `Expect predicate `existsNoRetry == 1` for object "Summary" Button`
+    t =    16.11s         Checking existence of `"Summary" Button`
+    t =    16.16s Tap "Summary" Button
+    t =    16.16s     Wait for de.keinemagie.app to idle
+    t =    16.16s     Find the "Summary" Button
+    t =    16.19s     Check for interrupting elements affecting "episode-section-summary" Button
+    t =    16.21s     Synthesize event
+    t =    16.50s     Wait for de.keinemagie.app to idle
+    t =    16.82s Checking existence of `"episode-search" TextField`
+    t =    16.87s Tap "episode-section-picker" Button
+    t =    16.87s     Wait for de.keinemagie.app to idle
+    t =    16.88s     Find the "episode-section-picker" Button
+    t =    16.90s     Check for interrupting elements affecting "episode-section-picker" Button
+    t =    16.92s     Synthesize event
+    t =    17.21s     Wait for de.keinemagie.app to idle
+    t =    17.52s Waiting 3.0s for "Transcript" Button to exist
+    t =    18.53s     Checking `Expect predicate `existsNoRetry == 1` for object "Transcript" Button`
+    t =    18.53s         Checking existence of `"Transcript" Button`
+    t =    18.58s Tap "Transcript" Button
+    t =    18.58s     Wait for de.keinemagie.app to idle
+    t =    18.58s     Find the "Transcript" Button
+    t =    18.60s     Check for interrupting elements affecting "episode-section-transcript" Button
+    t =    18.62s     Synthesize event
+    t =    18.92s     Wait for de.keinemagie.app to idle
+    t =    19.22s Find the "Synthetic passage 4" StaticText
+    t =    19.25s Press Target Application 'de.keinemagie.app'[0.01, 0.45] for 0.1 seconds, then drag to Target Application 'de.keinemagie.app'[0.90, 0.45] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds
+    t =    19.25s     Wait for de.keinemagie.app to idle
+    t =    19.26s     Find the Target Application 'de.keinemagie.app'
+    t =    19.27s     Check for interrupting elements affecting "Keine Magie" Application
+    t =    19.30s     Synthesize event
+    t =    19.30s         Find the Target Application 'de.keinemagie.app'
+    t =    19.31s         Find the Target Application 'de.keinemagie.app'
+    t =    19.33s         Find the Target Application 'de.keinemagie.app'
+    t =    19.35s         Find the Target Application 'de.keinemagie.app'
+    t =    19.37s         Find the Target Application 'de.keinemagie.app'
+    t =    20.43s     Wait for de.keinemagie.app to idle
+    t =    20.62s Waiting 5.0s for Button (First Match) to exist
+    t =    21.64s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =    21.64s         Checking existence of `Button (First Match)`
+    t =    21.70s Tap Button (First Match)
+    t =    21.70s     Wait for de.keinemagie.app to idle
+    t =    21.70s     Find the Button (First Match)
+    t =    21.74s     Check for interrupting elements affecting "Montag ist frei, Ready" Button
+    t =    21.76s     Synthesize event
+    t =    22.05s     Wait for de.keinemagie.app to idle
+    t =    22.37s Waiting 5.0s for "Synthetic passage 4" StaticText to exist
+    t =    23.39s     Checking `Expect predicate `existsNoRetry == 1` for object "Synthetic passage 4" StaticText`
+    t =    23.39s         Checking existence of `"Synthetic passage 4" StaticText`
+    t =    23.45s Find the "Synthetic passage 4" StaticText
+    t =    23.48s Find the Target Application 'de.keinemagie.app'
+    t =    23.58s Added attachment named 'episode-free-scroll-after'
+    t =    23.58s Requesting snapshot of accessibility hierarchy for app with pid 81137
+    t =    23.71s Requesting snapshot of accessibility hierarchy for app with pid 81137
+    t =    23.75s Added attachment named 'episode-free-scroll-after-AX'
+    t =    23.75s Tear Down
+Test Case '-[KeineMagieUITests.NativeEpisodeReviewUITests testFreeScrollSurvivesNativeSwipeBack]' passed (24.103 seconds).
+Test Case '-[KeineMagieUITests.NativeEpisodeReviewUITests testReadyKeepsSearchSelectionAcrossSectionsBackAndTabs]' started.
+    t =     0.00s Start Test at 2026-12-06 08:22:56.828
+    t =     0.02s Set Up
+    t =     0.02s Open de.keinemagie.app
+    t =     0.02s     Launch de.keinemagie.app
+    t =     0.02s         Terminate de.keinemagie.app:81137
+2026-12-06 08:22:57.869 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:22:57.869 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.25s         Setting up automation session
+    t =     3.17s         Wait for de.keinemagie.app to idle
+    t =     4.99s Waiting 10.0s for "Podcasts" Button to exist
+    t =     6.01s     Checking `Expect predicate `existsNoRetry == 1` for object "Podcasts" Button`
+    t =     6.01s         Checking existence of `"Podcasts" Button`
+    t =     6.16s Tap "Podcasts" Button
+    t =     6.16s     Wait for de.keinemagie.app to idle
+    t =     6.16s     Find the "Podcasts" Button
+    t =     6.18s     Check for interrupting elements affecting "Podcasts" Button
+    t =     6.20s     Synthesize event
+    t =     6.49s     Wait for de.keinemagie.app to idle
+    t =     8.27s Waiting 3.0s for Button (First Match) to exist
+    t =     9.31s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     9.31s         Checking existence of `Button (First Match)`
+    t =     9.35s Checking existence of `Button (First Match)`
+    t =     9.38s Tap Button (First Match)
+    t =     9.38s     Wait for de.keinemagie.app to idle
+    t =     9.38s     Find the Button (First Match)
+    t =     9.42s     Check for interrupting elements affecting "Montag ist frei, Ready" Button
+    t =     9.44s     Synthesize event
+    t =     9.73s     Wait for de.keinemagie.app to idle
+    t =    10.15s Waiting 5.0s for "podcast-detail-title" StaticText to exist
+    t =    11.20s     Checking `Expect predicate `existsNoRetry == 1` for object "podcast-detail-title" StaticText`
+    t =    11.20s         Checking existence of `"podcast-detail-title" StaticText`
+    t =    11.24s Tap "episode-search" TextField
+    t =    11.24s     Wait for de.keinemagie.app to idle
+    t =    11.24s     Find the "episode-search" TextField
+    t =    11.27s     Check for interrupting elements affecting "episode-search" TextField
+    t =    11.29s     Synthesize event
+    t =    11.58s     Wait for de.keinemagie.app to idle
+    t =    11.73s Type 'passage 75' into "episode-search" TextField
+    t =    11.73s     Wait for de.keinemagie.app to idle
+    t =    12.10s     Find the "episode-search" TextField
+    t =    12.15s     Check for interrupting elements affecting "episode-search" TextField
+    t =    12.18s     Synthesize event
+    t =    12.54s     Wait for de.keinemagie.app to idle
+    t =    12.54s Tap "episode-next-match" Button
+    t =    12.54s     Wait for de.keinemagie.app to idle
+    t =    12.54s     Find the "episode-next-match" Button
+    t =    12.58s     Check for interrupting elements affecting "episode-next-match" Button
+    t =    12.60s     Synthesize event
+    t =    12.89s     Wait for de.keinemagie.app to idle
+    t =    13.15s Waiting 5.0s for "Synthetic passage 75" StaticText to exist
+    t =    14.21s     Checking `Expect predicate `existsNoRetry == 1` for object "Synthetic passage 75" StaticText`
+    t =    14.21s         Checking existence of `"Synthetic passage 75" StaticText`
+    t =    14.24s Find the Target Application 'de.keinemagie.app'
+    t =    14.34s Added attachment named 'episode-ready-search'
+    t =    14.34s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    14.48s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    14.51s Added attachment named 'episode-ready-search-AX'
+    t =    14.51s Tap "episode-section-picker" Button
+    t =    14.51s     Wait for de.keinemagie.app to idle
+    t =    14.51s     Find the "episode-section-picker" Button
+    t =    14.54s     Check for interrupting elements affecting "episode-section-picker" Button
+    t =    14.56s     Synthesize event
+    t =    14.85s     Wait for de.keinemagie.app to idle
+    t =    15.19s Waiting 3.0s for "Summary" Button to exist
+    t =    16.21s     Checking `Expect predicate `existsNoRetry == 1` for object "Summary" Button`
+    t =    16.21s         Checking existence of `"Summary" Button`
+    t =    16.26s Tap "Summary" Button
+    t =    16.26s     Wait for de.keinemagie.app to idle
+    t =    16.26s     Find the "Summary" Button
+    t =    16.28s     Check for interrupting elements affecting "episode-section-summary" Button
+    t =    16.30s     Synthesize event
+    t =    16.60s     Wait for de.keinemagie.app to idle
+    t =    16.92s Checking existence of `"episode-search" TextField`
+    t =    16.97s Find the Target Application 'de.keinemagie.app'
+    t =    17.07s Added attachment named 'episode-summary'
+    t =    17.07s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    17.16s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    17.19s Added attachment named 'episode-summary-AX'
+    t =    17.19s Tap "episode-section-picker" Button
+    t =    17.19s     Wait for de.keinemagie.app to idle
+    t =    17.19s     Find the "episode-section-picker" Button
+    t =    17.21s     Check for interrupting elements affecting "episode-section-picker" Button
+    t =    17.22s     Synthesize event
+    t =    17.51s     Wait for de.keinemagie.app to idle
+    t =    17.84s Waiting 3.0s for "Vocabulary" Button to exist
+    t =    18.89s     Checking `Expect predicate `existsNoRetry == 1` for object "Vocabulary" Button`
+    t =    18.89s         Checking existence of `"Vocabulary" Button`
+    t =    18.91s Tap "Vocabulary" Button
+    t =    18.91s     Wait for de.keinemagie.app to idle
+    t =    18.91s     Find the "Vocabulary" Button
+    t =    18.93s     Check for interrupting elements affecting "episode-section-vocabulary" Button
+    t =    18.95s     Synthesize event
+    t =    19.24s     Wait for de.keinemagie.app to idle
+    t =    19.57s Checking existence of `"episode-search" TextField`
+    t =    19.59s Find the Target Application 'de.keinemagie.app'
+    t =    19.68s Added attachment named 'episode-vocabulary'
+    t =    19.68s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    19.78s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    19.81s Added attachment named 'episode-vocabulary-AX'
+    t =    19.81s Tap "episode-section-picker" Button
+    t =    19.81s     Wait for de.keinemagie.app to idle
+    t =    19.81s     Find the "episode-section-picker" Button
+    t =    19.83s     Check for interrupting elements affecting "episode-section-picker" Button
+    t =    19.85s     Synthesize event
+    t =    20.14s     Wait for de.keinemagie.app to idle
+    t =    20.45s Waiting 3.0s for "Recommendations" Button to exist
+    t =    21.50s     Checking `Expect predicate `existsNoRetry == 1` for object "Recommendations" Button`
+    t =    21.50s         Checking existence of `"Recommendations" Button`
+    t =    21.52s Tap "Recommendations" Button
+    t =    21.52s     Wait for de.keinemagie.app to idle
+    t =    21.52s     Find the "Recommendations" Button
+    t =    21.54s     Check for interrupting elements affecting "episode-section-recommendations" Button
+    t =    21.56s     Synthesize event
+    t =    21.86s     Wait for de.keinemagie.app to idle
+    t =    22.18s Checking existence of `"episode-search" TextField`
+    t =    22.23s Find the Target Application 'de.keinemagie.app'
+    t =    22.32s Added attachment named 'episode-recommendations'
+    t =    22.32s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    22.43s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    22.46s Added attachment named 'episode-recommendations-AX'
+    t =    22.46s Tap "episode-section-picker" Button
+    t =    22.46s     Wait for de.keinemagie.app to idle
+    t =    22.46s     Find the "episode-section-picker" Button
+    t =    22.48s     Check for interrupting elements affecting "episode-section-picker" Button
+    t =    22.50s     Synthesize event
+    t =    22.79s     Wait for de.keinemagie.app to idle
+    t =    23.10s Waiting 3.0s for "Transcript" Button to exist
+    t =    24.11s     Checking `Expect predicate `existsNoRetry == 1` for object "Transcript" Button`
+    t =    24.11s         Checking existence of `"Transcript" Button`
+    t =    24.16s Tap "Transcript" Button
+    t =    24.16s     Wait for de.keinemagie.app to idle
+    t =    24.16s     Find the "Transcript" Button
+    t =    24.19s     Check for interrupting elements affecting "episode-section-transcript" Button
+    t =    24.21s     Synthesize event
+    t =    24.50s     Wait for de.keinemagie.app to idle
+    t =    24.82s Find the "episode-search" TextField
+    t =    24.88s Find the "Synthetic passage 75" StaticText
+    t =    24.92s Tap "Translator" Button
+    t =    24.92s     Wait for de.keinemagie.app to idle
+    t =    24.92s     Find the "Translator" Button
+    t =    24.95s     Check for interrupting elements affecting "character.bubble" Button
+    t =    24.97s     Synthesize event
+    t =    25.26s     Wait for de.keinemagie.app to idle
+    t =    26.97s Tap "Podcasts" Button
+    t =    26.97s     Wait for de.keinemagie.app to idle
+    t =    26.97s     Find the "Podcasts" Button
+    t =    27.03s     Check for interrupting elements affecting "headphones" Button
+    t =    27.05s     Synthesize event
+    t =    27.34s     Wait for de.keinemagie.app to idle
+    t =    29.05s Find the "episode-search" TextField
+    t =    29.08s Tap Button (Element at index 0)
+    t =    29.08s     Wait for de.keinemagie.app to idle
+    t =    29.08s     Find the Button (Element at index 0)
+    t =    29.10s     Check for interrupting elements affecting "BackButton" Button
+    t =    29.13s     Synthesize event
+    t =    29.42s     Wait for de.keinemagie.app to idle
+    t =    29.73s Tap Button (First Match)
+    t =    29.73s     Wait for de.keinemagie.app to idle
+    t =    29.75s     Find the Button (First Match)
+    t =    29.79s     Check for interrupting elements affecting "Montag ist frei, Ready" Button
+    t =    29.81s     Synthesize event
+    t =    30.10s     Wait for de.keinemagie.app to idle
+    t =    30.45s Find the "episode-search" TextField
+    t =    30.49s Waiting 5.0s for "Synthetic passage 75" StaticText to exist
+    t =    31.51s     Checking `Expect predicate `existsNoRetry == 1` for object "Synthetic passage 75" StaticText`
+    t =    31.51s         Checking existence of `"Synthetic passage 75" StaticText`
+    t =    31.53s Find the Target Application 'de.keinemagie.app'
+    t =    31.63s Added attachment named 'episode-ready-reentry'
+    t =    31.63s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    31.76s Requesting snapshot of accessibility hierarchy for app with pid 81209
+    t =    31.80s Added attachment named 'episode-ready-reentry-AX'
+    t =    31.80s Tear Down
+Test Case '-[KeineMagieUITests.NativeEpisodeReviewUITests testReadyKeepsSearchSelectionAcrossSectionsBackAndTabs]' passed (32.024 seconds).
+Test Case '-[KeineMagieUITests.NativeEpisodeReviewUITests testRepeatedCitationOverridesFreeScroll]' started.
+    t =     0.00s Start Test at 2026-12-06 08:23:28.852
+    t =     0.02s Set Up
+    t =     0.02s Open de.keinemagie.app
+    t =     0.02s     Launch de.keinemagie.app
+    t =     0.02s         Terminate de.keinemagie.app:81209
+2026-12-06 08:23:29.936 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:23:29.936 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.29s         Setting up automation session
+    t =     3.19s         Wait for de.keinemagie.app to idle
+    t =     4.99s Waiting 10.0s for "Podcasts" Button to exist
+    t =     6.02s     Checking `Expect predicate `existsNoRetry == 1` for object "Podcasts" Button`
+    t =     6.02s         Checking existence of `"Podcasts" Button`
+    t =     6.17s Tap "Podcasts" Button
+    t =     6.17s     Wait for de.keinemagie.app to idle
+    t =     6.17s     Find the "Podcasts" Button
+    t =     6.19s     Check for interrupting elements affecting "Podcasts" Button
+    t =     6.22s     Synthesize event
+    t =     6.50s     Wait for de.keinemagie.app to idle
+    t =     8.27s Waiting 3.0s for Button (First Match) to exist
+    t =     9.31s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     9.32s         Checking existence of `Button (First Match)`
+    t =     9.36s Checking existence of `Button (First Match)`
+    t =     9.39s Tap Button (First Match)
+    t =     9.39s     Wait for de.keinemagie.app to idle
+    t =     9.39s     Find the Button (First Match)
+    t =     9.43s     Check for interrupting elements affecting "Montag ist frei, Ready" Button
+    t =     9.45s     Synthesize event
+    t =     9.73s     Wait for de.keinemagie.app to idle
+    t =    10.14s Waiting 5.0s for "podcast-detail-title" StaticText to exist
+    t =    11.17s     Checking `Expect predicate `existsNoRetry == 1` for object "podcast-detail-title" StaticText`
+    t =    11.17s         Checking existence of `"podcast-detail-title" StaticText`
+    t =    11.21s Tap "episode-search" TextField
+    t =    11.21s     Wait for de.keinemagie.app to idle
+    t =    11.21s     Find the "episode-search" TextField
+    t =    11.23s     Check for interrupting elements affecting "episode-search" TextField
+    t =    11.26s     Synthesize event
+    t =    11.55s     Wait for de.keinemagie.app to idle
+    t =    11.64s Type 'passage 75' into "episode-search" TextField
+    t =    11.64s     Wait for de.keinemagie.app to idle
+    t =    12.01s     Find the "episode-search" TextField
+    t =    12.06s     Check for interrupting elements affecting "episode-search" TextField
+    t =    12.09s     Synthesize event
+    t =    12.47s     Wait for de.keinemagie.app to idle
+    t =    12.47s Tap "episode-next-match" Button
+    t =    12.47s     Wait for de.keinemagie.app to idle
+    t =    12.47s     Find the "episode-next-match" Button
+    t =    12.52s     Check for interrupting elements affecting "episode-next-match" Button
+    t =    12.55s     Synthesize event
+    t =    12.84s     Wait for de.keinemagie.app to idle
+    t =    13.08s Waiting 5.0s for "Synthetic passage 75" StaticText to exist
+    t =    14.13s     Checking `Expect predicate `existsNoRetry == 1` for object "Synthetic passage 75" StaticText`
+    t =    14.13s         Checking existence of `"Synthetic passage 75" StaticText`
+    t =    14.16s Swipe up CollectionView (First Match)
+    t =    14.16s     Wait for de.keinemagie.app to idle
+    t =    14.16s     Find the CollectionView (First Match)
+    t =    14.19s     Check for interrupting elements affecting CollectionView
+    t =    14.22s     Synthesize event
+    t =    14.73s     Wait for de.keinemagie.app to idle
+    t =    16.66s Swipe up CollectionView (First Match)
+    t =    16.66s     Wait for de.keinemagie.app to idle
+    t =    16.66s     Find the CollectionView (First Match)
+    t =    16.71s     Check for interrupting elements affecting CollectionView
+    t =    16.74s     Synthesize event
+    t =    17.25s     Wait for de.keinemagie.app to idle
+    t =    19.17s Find the "Synthetic passage 75" StaticText
+    t =    20.20s     Find the "Synthetic passage 75" StaticText (retry 1)
+    t =    21.24s     Find the "Synthetic passage 75" StaticText (retry 2)
+    t =    21.27s Tap "episode-section-picker" Button
+    t =    21.27s     Wait for de.keinemagie.app to idle
+    t =    21.27s     Find the "episode-section-picker" Button
+    t =    21.30s     Check for interrupting elements affecting "episode-section-picker" Button
+    t =    21.33s     Synthesize event
+    t =    21.62s     Wait for de.keinemagie.app to idle
+    t =    21.94s Waiting 3.0s for "Summary" Button to exist
+    t =    22.98s     Checking `Expect predicate `existsNoRetry == 1` for object "Summary" Button`
+    t =    22.98s         Checking existence of `"Summary" Button`
+    t =    23.04s Tap "Summary" Button
+    t =    23.04s     Wait for de.keinemagie.app to idle
+    t =    23.04s     Find the "Summary" Button
+    t =    23.07s     Check for interrupting elements affecting "episode-section-summary" Button
+    t =    23.09s     Synthesize event
+    t =    23.37s     Wait for de.keinemagie.app to idle
+    t =    23.70s Tap "episode-citation-75" Button
+    t =    23.70s     Wait for de.keinemagie.app to idle
+    t =    23.72s     Find the "episode-citation-75" Button
+    t =    23.75s     Check for interrupting elements affecting "episode-citation-75" Button
+    t =    23.77s     Synthesize event
+    t =    24.06s     Wait for de.keinemagie.app to idle
+    t =    24.07s Waiting 5.0s for "Synthetic passage 75" StaticText to exist
+    t =    25.08s     Checking `Expect predicate `existsNoRetry == 1` for object "Synthetic passage 75" StaticText`
+    t =    25.08s         Checking existence of `"Synthetic passage 75" StaticText`
+    t =    25.13s Find the "Synthetic passage 75" StaticText
+    t =    25.17s Find the Target Application 'de.keinemagie.app'
+    t =    25.26s Added attachment named 'episode-repeated-citation'
+    t =    25.26s Requesting snapshot of accessibility hierarchy for app with pid 81299
+    t =    25.40s Requesting snapshot of accessibility hierarchy for app with pid 81299
+    t =    25.43s Added attachment named 'episode-repeated-citation-AX'
+    t =    25.43s Tear Down
+Test Case '-[KeineMagieUITests.NativeEpisodeReviewUITests testRepeatedCitationOverridesFreeScroll]' passed (25.670 seconds).
+Test Suite 'NativeEpisodeReviewUITests' passed at 2026-12-06 08:23:54.523.
+	 Executed 3 tests, with 0 failures (0 unexpected) in 81.798 (81.799) seconds
+Test Suite 'TranscriptPresentationUITests' started at 2026-12-06 08:23:54.524.
+Test Case '-[KeineMagieUITests.TranscriptPresentationUITests testAccessibilityAlwaysStacks]' started.
+    t =     0.00s Start Test at 2026-12-06 08:23:54.525
+    t =     0.03s Set Up
+    t =     0.03s Setting device orientation to Portrait
+    t =     0.03s     Device orientation changed to Portrait
+    t =     0.04s     Wait for de.keinemagie.app to idle
+    t =     0.05s Open de.keinemagie.app
+    t =     0.05s     Launch de.keinemagie.app
+    t =     0.05s         Terminate de.keinemagie.app:81299
+2026-12-06 08:23:55.605 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:23:55.605 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.30s         Setting up automation session
+    t =     3.19s         Wait for de.keinemagie.app to idle
+    t =     4.94s Waiting 10.0s for "Podcasts" Button to exist
+    t =     5.98s     Checking `Expect predicate `existsNoRetry == 1` for object "Podcasts" Button`
+    t =     5.98s         Checking existence of `"Podcasts" Button`
+    t =     6.10s Tap "Podcasts" Button
+    t =     6.10s     Wait for de.keinemagie.app to idle
+    t =     6.10s     Find the "Podcasts" Button
+    t =     6.13s     Check for interrupting elements affecting "Podcasts" Button
+    t =     6.15s     Synthesize event
+    t =     6.44s     Wait for de.keinemagie.app to idle
+    t =     8.22s Waiting 3.0s for Button (First Match) to exist
+    t =     9.26s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     9.26s         Checking existence of `Button (First Match)`
+    t =     9.33s Tap Button (First Match)
+    t =     9.33s     Wait for de.keinemagie.app to idle
+    t =     9.33s     Find the Button (First Match)
+    t =     9.36s     Check for interrupting elements affecting "Montag ist frei, Ready" Button
+    t =     9.38s     Synthesize event
+    t =     9.67s     Wait for de.keinemagie.app to idle
+    t =    10.07s Requesting snapshot of accessibility hierarchy for app with pid 81376
+    t =    10.22s Requesting snapshot of accessibility hierarchy for app with pid 81376
+    t =    10.26s Added attachment named 'transcript-open-AX'
+    t =    10.26s Find the "episode-original-0" StaticText
+    t =    11.30s     Find the "episode-original-0" StaticText (retry 1)
+    t =    12.35s     Find the "episode-original-0" StaticText (retry 2)
+    t =    12.40s Swipe up CollectionView (First Match)
+    t =    12.40s     Wait for de.keinemagie.app to idle
+    t =    12.40s     Find the CollectionView (First Match)
+    t =    12.43s     Check for interrupting elements affecting CollectionView
+    t =    12.45s     Synthesize event
+    t =    12.91s     Wait for de.keinemagie.app to idle
+    t =    15.01s Find the "episode-original-0" StaticText
+    t =    15.04s Checking existence of `"episode-original-0" StaticText`
+    t =    15.07s Setting device orientation to Landscape Left
+    t =    15.07s     Device orientation changed to Landscape Left
+    t =    15.10s     Interface orientation changed to Landscape Right
+    t =    15.10s     Wait for de.keinemagie.app to idle
+    t =    16.21s Checking `Expect predicate `BLOCKPREDICATE(0x11026b3f0)` for object "episode-original-0" StaticText`
+    t =    16.21s     Find the Target Application 'de.keinemagie.app'
+    t =    16.23s     Find the Target Application 'de.keinemagie.app'
+    t =    16.25s     Find the "episode-translation-0" StaticText
+    t =    16.28s     Find the "episode-original-0" StaticText
+    t =    16.31s     Find the "episode-translation-0" StaticText
+    t =    16.34s     Find the "episode-original-0" StaticText
+    t =    16.36s Checking existence of `"episode-original-0" StaticText`
+    t =    16.39s Find the CollectionView (First Match)
+    t =    16.41s Find the "episode-original-0" StaticText
+    t =    16.44s Press Target Application 'de.keinemagie.app'[0.00, 0.00] -> (804.0, 208.0) for 0.1 seconds, then drag to Target Application 'de.keinemagie.app'[0.00, 0.00] -> (804.0, 208.0) -> (0.0, -40.0) with velocity of 250.00 pixels per second, and then hold for 0.2 seconds
+    t =    16.44s     Wait for de.keinemagie.app to idle
+    t =    16.44s     Find the Target Application 'de.keinemagie.app'
+    t =    16.46s     Check for interrupting elements affecting "Keine Magie" Application
+    t =    16.48s     Synthesize event
+    t =    16.49s         Find the Target Application 'de.keinemagie.app'
+    t =    16.50s         Find the Target Application 'de.keinemagie.app'
+    t =    16.52s         Find the Target Application 'de.keinemagie.app'
+    t =    16.54s         Find the Target Application 'de.keinemagie.app'
+    t =    16.56s         Find the Target Application 'de.keinemagie.app'
+    t =    17.28s     Wait for de.keinemagie.app to idle
+    t =    17.28s Checking existence of `"episode-original-0" StaticText`
+    t =    17.31s Find the CollectionView at {{62.0, 78.0}, {750.0, 260.0}}
+    t =    17.33s Find the "episode-original-0" StaticText
+    t =    17.36s Find the CollectionView (First Match)
+    t =    17.39s Find the "episode-original-0" StaticText
+    t =    17.48s Added attachment named 'transcript-accessibility-wide-stacked'
+    t =    17.48s Requesting snapshot of accessibility hierarchy for app with pid 81376
+    t =    17.58s Requesting snapshot of accessibility hierarchy for app with pid 81376
+    t =    17.62s Added attachment named 'transcript-accessibility-wide-stacked-AX'
+    t =    17.62s Checking existence of `"episode-translation-0" StaticText`
+    t =    17.64s Find the CollectionView (First Match)
+    t =    17.66s Find the "episode-translation-0" StaticText
+    t =    17.69s Press Target Application 'de.keinemagie.app'[0.00, 0.00] -> (804.0, 208.0) for 0.1 seconds, then drag to Target Application 'de.keinemagie.app'[0.00, 0.00] -> (804.0, 208.0) -> (0.0, -80.0) with velocity of 250.00 pixels per second, and then hold for 0.2 seconds
+    t =    17.69s     Wait for de.keinemagie.app to idle
+    t =    17.69s     Find the Target Application 'de.keinemagie.app'
+    t =    17.70s     Check for interrupting elements affecting "Keine Magie" Application
+    t =    17.72s     Synthesize event
+    t =    17.72s         Find the Target Application 'de.keinemagie.app'
+    t =    17.74s         Find the Target Application 'de.keinemagie.app'
+    t =    17.75s         Find the Target Application 'de.keinemagie.app'
+    t =    17.77s         Find the Target Application 'de.keinemagie.app'
+    t =    17.79s         Find the Target Application 'de.keinemagie.app'
+    t =    18.68s     Wait for de.keinemagie.app to idle
+    t =    18.81s Checking existence of `"episode-translation-0" StaticText`
+    t =    18.84s Swipe up CollectionView at {{62.0, 78.0}, {750.0, 260.0}}
+    t =    18.84s     Wait for de.keinemagie.app to idle
+    t =    18.84s     Find the CollectionView at {{62.0, 78.0}, {750.0, 260.0}}
+    t =    18.87s     Check for interrupting elements affecting CollectionView
+    t =    18.89s     Synthesize event
+    t =    19.33s     Wait for de.keinemagie.app to idle
+    t =    21.43s Checking existence of `"episode-translation-0" StaticText`
+    t =    21.47s Find the CollectionView at {{62.0, 78.0}, {750.0, 260.0}}
+    t =    21.50s Find the "episode-translation-0" StaticText
+    t =    21.52s Press Target Application 'de.keinemagie.app'[0.00, 0.00] -> (804.0, 208.0) for 0.1 seconds, then drag to Target Application 'de.keinemagie.app'[0.00, 0.00] -> (804.0, 208.0) -> (0.0, 40.0) with velocity of 250.00 pixels per second, and then hold for 0.2 seconds
+    t =    21.52s     Wait for de.keinemagie.app to idle
+    t =    21.52s     Find the Target Application 'de.keinemagie.app'
+    t =    21.53s     Check for interrupting elements affecting "Keine Magie" Application
+    t =    21.55s     Synthesize event
+    t =    21.55s         Find the Target Application 'de.keinemagie.app'
+    t =    21.56s         Find the Target Application 'de.keinemagie.app'
+    t =    21.58s         Find the Target Application 'de.keinemagie.app'
+    t =    21.59s         Find the Target Application 'de.keinemagie.app'
+    t =    21.60s         Find the Target Application 'de.keinemagie.app'
+    t =    22.32s     Wait for de.keinemagie.app to idle
+    t =    22.32s Checking existence of `"episode-translation-0" StaticText`
+    t =    22.36s Find the CollectionView at {{62.0, 78.0}, {750.0, 260.0}}
+    t =    22.39s Find the "episode-translation-0" StaticText
+    t =    22.41s Find the CollectionView (First Match)
+    t =    22.43s Find the "episode-translation-0" StaticText
+    t =    22.52s Added attachment named 'transcript-accessibility-translation'
+    t =    22.52s Requesting snapshot of accessibility hierarchy for app with pid 81376
+    t =    22.60s Requesting snapshot of accessibility hierarchy for app with pid 81376
+    t =    22.63s Added attachment named 'transcript-accessibility-translation-AX'
+    t =    22.63s Setting device orientation to Portrait
+    t =    22.63s     Device orientation changed to Portrait
+    t =    22.65s     Interface orientation changed to Portrait
+    t =    22.65s     Wait for de.keinemagie.app to idle
+    t =    22.69s Tear Down
+Test Case '-[KeineMagieUITests.TranscriptPresentationUITests testAccessibilityAlwaysStacks]' passed (22.917 seconds).
+Test Case '-[KeineMagieUITests.TranscriptPresentationUITests testSentenceColumnsRotateAndKeepConstituentTargets]' started.
+    t =     0.00s Start Test at 2026-12-06 08:24:17.442
+    t =     0.02s Set Up
+    t =     0.03s Setting device orientation to Portrait
+    t =     0.03s     Wait for de.keinemagie.app to idle
+    t =     0.46s Open de.keinemagie.app
+    t =     0.46s     Launch de.keinemagie.app
+    t =     0.46s         Terminate de.keinemagie.app:81376
+2026-12-06 08:24:18.954 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-12-06 08:24:18.954 xcodebuild[80456:13141434] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.72s         Setting up automation session
+    t =     3.82s         Wait for de.keinemagie.app to idle
+    t =     5.67s Waiting 10.0s for "Podcasts" Button to exist
+    t =     6.69s     Checking `Expect predicate `existsNoRetry == 1` for object "Podcasts" Button`
+    t =     6.69s         Checking existence of `"Podcasts" Button`
+    t =     6.84s Tap "Podcasts" Button
+    t =     6.84s     Wait for de.keinemagie.app to idle
+    t =     6.84s     Find the "Podcasts" Button
+    t =     6.86s     Check for interrupting elements affecting "Podcasts" Button
+    t =     6.88s     Synthesize event
+    t =     7.17s     Wait for de.keinemagie.app to idle
+    t =     8.95s Waiting 3.0s for Button (First Match) to exist
+    t =     9.99s     Checking `Expect predicate `existsNoRetry == 1` for object Button (First Match)`
+    t =     9.99s         Checking existence of `Button (First Match)`
+    t =    10.07s Tap Button (First Match)
+    t =    10.07s     Wait for de.keinemagie.app to idle
+    t =    10.07s     Find the Button (First Match)
+    t =    10.10s     Check for interrupting elements affecting "Montag ist frei, Ready" Button
+    t =    10.12s     Synthesize event
+    t =    10.40s     Wait for de.keinemagie.app to idle
+    t =    10.82s Requesting snapshot of accessibility hierarchy for app with pid 81449
+    t =    10.99s Requesting snapshot of accessibility hierarchy for app with pid 81449
+    t =    11.03s Added attachment named 'transcript-open-AX'
+    t =    11.04s Waiting 5.0s for "episode-original-0" StaticText to exist
+    t =    12.08s     Checking `Expect predicate `existsNoRetry == 1` for object "episode-original-0" StaticText`
+    t =    12.08s         Checking existence of `"episode-original-0" StaticText`
+    t =    12.10s Find the "episode-original-0" StaticText
+    t =    12.13s Find the "episode-translation-0" StaticText
+    t =    12.15s Find the "episode-translation-0" StaticText
+    t =    12.18s Find the "episode-original-0" StaticText
+    t =    12.21s Checking existence of `"episode-star-0" Button`
+    t =    12.24s Checking existence of `"episode-star-1" Button`
+    t =    12.34s Added attachment named 'transcript-narrow'
+    t =    12.34s Requesting snapshot of accessibility hierarchy for app with pid 81449
+    t =    12.47s Requesting snapshot of accessibility hierarchy for app with pid 81449
+    t =    12.51s Added attachment named 'transcript-narrow-AX'
+    t =    12.51s Setting device orientation to Landscape Left
+    t =    12.51s     Device orientation changed to Landscape Left
+    t =    12.54s     Interface orientation changed to Landscape Right
+    t =    12.54s     Wait for de.keinemagie.app to idle
+    t =    12.63s Find the CollectionView (First Match)
+    t =    12.67s Checking existence of `"episode-original-2" StaticText`
+    t =    12.70s Swipe up CollectionView (First Match)
+    t =    12.70s     Wait for de.keinemagie.app to idle
+    t =    13.25s     Find the CollectionView (First Match)
+    t =    13.28s     Check for interrupting elements affecting CollectionView
+    t =    13.30s     Synthesize event
+    t =    13.76s     Wait for de.keinemagie.app to idle
+    t =    14.58s Checking existence of `"episode-original-2" StaticText`
+    t =    14.61s Find the CollectionView at {{62.0, 78.0}, {750.0, 260.0}}
+    t =    14.64s Find the "episode-original-2" StaticText
+    t =    14.67s Checking existence of `"episode-translation-2" StaticText`
+    t =    14.69s Find the CollectionView (First Match)
+    t =    14.71s Find the "episode-translation-2" StaticText
+    t =    15.79s Checking `Expect predicate `BLOCKPREDICATE(0x1078382a0)` for object "episode-original-2" StaticText`
+    t =    15.79s     Find the "episode-translation-2" StaticText
+    t =    15.82s     Find the "episode-original-2" StaticText
+    t =    15.85s     Find the "episode-translation-2" StaticText
+    t =    15.87s     Find the "episode-original-2" StaticText
+    t =    15.90s Find the CollectionView (First Match)
+    t =    15.93s Find the "episode-original-2" StaticText
+    t =    15.95s Find the CollectionView (First Match)
+    t =    15.97s Find the "episode-translation-2" StaticText
+    t =    16.07s Added attachment named 'transcript-wide'
+    t =    16.07s Requesting snapshot of accessibility hierarchy for app with pid 81449
+    t =    16.17s Requesting snapshot of accessibility hierarchy for app with pid 81449
+    t =    16.20s Added attachment named 'transcript-wide-AX'
+    t =    16.20s Checking existence of `"episode-star-1" Button`
+    t =    16.22s Find the CollectionView (First Match)
+    t =    16.25s Find the "episode-star-1" Button
+    t =    16.27s Find the "episode-star-1" Button
+    t =    16.30s Tap "episode-star-1" Button
+    t =    16.30s     Wait for de.keinemagie.app to idle
+    t =    16.30s     Find the "episode-star-1" Button
+    t =    16.32s     Check for interrupting elements affecting "episode-star-1" Button
+    t =    16.34s     Synthesize event
+    t =    16.63s     Wait for de.keinemagie.app to idle
+    t =    16.63s Find the "episode-star-1" Button
+    t =    16.66s Find the "episode-star-0" Button
+    t =    16.69s Setting device orientation to Portrait
+    t =    16.69s     Device orientation changed to Portrait
+    t =    16.70s     Interface orientation changed to Portrait
+    t =    16.71s     Wait for de.keinemagie.app to idle
+    t =    16.76s Tear Down
+Test Case '-[KeineMagieUITests.TranscriptPresentationUITests testSentenceColumnsRotateAndKeepConstituentTargets]' passed (16.999 seconds).
+Test Suite 'TranscriptPresentationUITests' passed at 2026-12-06 08:24:34.441.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 39.916 (39.918) seconds
+Test Suite 'KeineMagieUITests.xctest' passed at 2026-12-06 08:24:34.442.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 242.941 (242.955) seconds
+Test Suite 'Selected tests' passed at 2026-12-06 08:24:34.442.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 242.941 (242.956) seconds
+2026-12-06 08:24:50.600 xcodebuild[80456:13141434] [MT] IDETestOperationsObserverDebug: 279.259 elapsed -- Testing started completed.
+2026-12-06 08:24:50.600 xcodebuild[80456:13141434] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-06 08:24:50.600 xcodebuild[80456:13141434] [MT] IDETestOperationsObserverDebug: 279.259 sec, +279.259 sec -- end
+
+Test session results, code coverage, and logs:
+	/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/DerivedData/Logs/Test/Test-KeineMagie-2026.12.06_08-20-10-+0100.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started

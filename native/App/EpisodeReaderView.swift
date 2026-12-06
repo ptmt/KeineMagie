@@ -5,6 +5,8 @@ struct EpisodeReaderView<Header: View>: View {
     @ViewBuilder let header: () -> Header
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    private var scrollsChrome: Bool { dynamicTypeSize.isAccessibilitySize || verticalSizeClass == .compact }
     let job: PodcastJob
     @Bindable var state: EpisodeReaderState
     private let sections = ["summary", "vocabulary", "recommendations", "transcript"]
@@ -25,9 +27,15 @@ struct EpisodeReaderView<Header: View>: View {
     private var matches: [Int] { EpisodeNavigation.matches(query, segments: job.segments) }
     // Windowed rows keep 2113+ segments responsive; stable server array indices are the identity.
     private var visible: Range<Int> { state.visibleRange(segmentCount: job.segments.count) }
+    private var groups: [TranscriptPresentation.Group] {
+        TranscriptPresentation.visible(TranscriptPresentation.groups(job.segments), in: visible)
+    }
+    private func rowAnchor(_ index: Int) -> String {
+        "episode-block-\(TranscriptPresentation.anchor(for: index, in: groups))"
+    }
     var body: some View {
         VStack(spacing: 0) {
-            if !dynamicTypeSize.isAccessibilitySize {
+            if !scrollsChrome {
                 header()
                 sectionPicker.padding(.horizontal).padding(.vertical, 12)
             }
@@ -78,7 +86,7 @@ struct EpisodeReaderView<Header: View>: View {
                 .accessibilityIdentifier("episode-section-picker")
     }
     @ViewBuilder private var scrollingHeader: some View {
-        if dynamicTypeSize.isAccessibilitySize {
+        if scrollsChrome {
             header().listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
             sectionPicker.listRowSeparator(.hidden)
         }
@@ -89,7 +97,7 @@ struct EpisodeReaderView<Header: View>: View {
                 VStack(spacing: 0) {
                     if key == "transcript" {
                         if job.segments.isEmpty {
-                            if dynamicTypeSize.isAccessibilitySize {
+                            if scrollsChrome {
                                 List {
                                     scrollingHeader
                                     ContentUnavailableView { Label("episode.no.transcript", systemImage: "text.alignleft") }
@@ -228,49 +236,79 @@ struct EpisodeReaderView<Header: View>: View {
     }
     private var transcript: some View {
         VStack(spacing: 0) {
-            if !dynamicTypeSize.isAccessibilitySize { transcriptTools }
+            if !scrollsChrome { transcriptTools }
             ScrollViewReader { proxy in
                 List {
                     scrollingHeader
-                    if dynamicTypeSize.isAccessibilitySize { transcriptTools }
+                    if scrollsChrome { transcriptTools }
                     if let returnSection { Button("episode.return") { section = returnSection; self.returnSection = nil }.frame(minHeight: 44) }
                     if visible.lowerBound > 0 { Button("episode.previous.segments") { selected = max(0, visible.lowerBound - 70) }.frame(minHeight: 44) }
-                    ForEach(Array(visible), id: \.self) { index in
-                        let segment = job.segments[index]
-                        let starred = learning?.passageGroups?.starredIDs.contains(index) == true
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(EpisodeNavigation.timestamp(segment.start) + "–" + EpisodeNavigation.timestamp(segment.end)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
-                                if starred { Image(systemName: "star.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel(Text("episode.favorite")) }
-                            }
-                            highlighted(segment.text).textSelection(.enabled)
-                            if let translation = segment.translation { highlighted(translation).foregroundStyle(.secondary).textSelection(.enabled) }
-                        }.padding(.vertical, 4).listRowBackground(selected == index ? Color.accentColor.opacity(0.1) : nil)
-                            .background(EpisodeRowMarker(index: index))
-                            .id(index).accessibilityIdentifier("episode-segment-\(index)")
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                // Native swipe buttons can ignore SwiftUI disabled styling.
-                                // Do not offer a tappable no-op while offline or a write is pending.
-                                if canSavePassage { passageButton(index, starred: starred) }
-                            }
-                            .contextMenu { passageButton(index, starred: starred) }
-                            .accessibilityAction(named: Text(starred ? "episode.passage.unsave" : "episode.passage.save")) { savePassage(index, starred: starred) }
+                    ForEach(groups) { group in
+                        transcriptGroup(group).id("episode-block-\(group.id)")
                     }
                     if visible.upperBound < job.segments.count { Button("episode.next.segments") { selected = visible.upperBound }.frame(minHeight: 44) }
                     if job.segments.isEmpty { Text("episode.no.transcript").foregroundStyle(.secondary) }
                 }.listStyle(.plain)
                     .background(EpisodeListPositionObserver(state: state, active: section == "transcript", revision: state.navigationRevision) { index in
-                        proxy.scrollTo(min(max(0, index), max(0, job.segments.count - 1)), anchor: .top)
+                        proxy.scrollTo(rowAnchor(min(max(0, index), max(0, job.segments.count - 1))), anchor: .top)
                     })
                     .onChange(of: state.navigationRevision) { _, _ in
-                        if let value = selected, job.segments.indices.contains(value) { timeline = job.segments[value].start; proxy.scrollTo(value, anchor: .top) }
+                        if let value = selected, job.segments.indices.contains(value) { timeline = job.segments[value].start; proxy.scrollTo(rowAnchor(value), anchor: .top) }
                     }
                     .onChange(of: section) { _, value in
-                        if value == "transcript", state.transcriptPosition == nil, let selected { proxy.scrollTo(selected, anchor: .top) }
+                        if value == "transcript", state.transcriptPosition == nil, let selected { proxy.scrollTo(rowAnchor(selected), anchor: .top) }
                     }
-                    .onAppear { if state.transcriptPosition == nil, let selected, job.segments.indices.contains(selected) { timeline = job.segments[selected].start; proxy.scrollTo(selected, anchor: .top) } }
+                    .onAppear { if state.transcriptPosition == nil, let selected, job.segments.indices.contains(selected) { timeline = job.segments[selected].start; proxy.scrollTo(rowAnchor(selected), anchor: .top) } }
             }
         }.onChange(of: query) { _, _ in match = -1 }
+    }
+    private func transcriptGroup(_ group: TranscriptPresentation.Group) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            EpisodeTranscriptColumns(accessibility: dynamicTypeSize.isAccessibilitySize) {
+                paragraph(group, translated: false).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .accessibilityIdentifier("episode-original-\(group.id)")
+                paragraph(group, translated: true).foregroundStyle(.secondary).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .accessibilityIdentifier("episode-translation-\(group.id)")
+            }
+            // Every save action and navigation marker still belongs to exactly one
+            // original segment. No block-level favorite or synthetic segment exists.
+            ForEach(group.indices, id: \.self) { index in
+                let segment = job.segments[index]
+                let starred = learning?.passageGroups?.starredIDs.contains(index) == true
+                HStack {
+                    Text(EpisodeNavigation.timestamp(segment.start) + "–" + EpisodeNavigation.timestamp(segment.end))
+                        .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    passageButton(index, starred: starred).buttonStyle(.borderless)
+                        .labelStyle(.iconOnly).frame(minWidth: 44)
+                }
+                .background(selected == index ? Color.accentColor.opacity(0.1) : Color.clear)
+                .background(EpisodeRowMarker(index: index))
+                .id(index).accessibilityElement(children: .contain)
+                .accessibilityIdentifier("episode-segment-\(index)")
+                .contextMenu { passageButton(index, starred: starred) }
+                .accessibilityAction(named: Text(starred ? "episode.passage.unsave" : "episode.passage.save")) { savePassage(index, starred: starred) }
+            }
+        }.padding(.vertical, 8)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("episode-group-\(group.id)")
+    }
+    private func paragraph(_ group: TranscriptPresentation.Group, translated: Bool) -> Text {
+        group.indices.enumerated().reduce(Text(verbatim: "")) { result, member in
+            let (position, index) = member
+            let segment = job.segments[index]
+            let text: Text
+            if translated {
+                if let translation = segment.translation { text = highlighted(translation) }
+                else { text = Text(verbatim: "") }
+            } else { text = highlighted(segment.text) }
+            // Text concatenation preserves exact constituent strings and search
+            // ranges; only the separating space is presentation-owned.
+            return result + Text(position == 0 ? "" : " ") +
+                (selected == index ? text.bold() : text)
+        }
     }
     private func highlighted(_ value: String) -> Text {
         // Search only highlights original rows; it never changes group adjacency.
@@ -299,9 +337,24 @@ struct EpisodeReaderView<Header: View>: View {
     }
     private func passageButton(_ index: Int, starred: Bool) -> some View {
         Button { savePassage(index, starred: starred) } label: {
-            Label(starred ? "episode.passage.unsave" : "episode.passage.save", systemImage: starred ? "star.slash" : "star")
+            Label(starred ? "episode.passage.unsave" : "episode.passage.save", systemImage: starred ? "star.fill" : "star")
                 .frame(minHeight: 44)
         }.tint(.gray).disabled(!canSavePassage).accessibilityIdentifier("episode-star-\(index)")
+    }
+}
+
+/// Measure the bounded row, so split view and rotation use their actual width.
+private struct EpisodeTranscriptColumns<Content: View>: View {
+    let accessibility: Bool
+    @ViewBuilder let content: () -> Content
+    @State private var width = 0.0
+    var body: some View {
+        let layout = TranscriptPresentation.parallel(width: width, accessibility: accessibility)
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+        layout { content() }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: Double.self, of: { $0.size.width }) { width = $0 }
     }
 }
 

@@ -1,0 +1,22 @@
+Building for debugging...
+[2 / 4] KeineMagieCoreTests-product
+[4 / 6] KeineMagieCoreTests-product
+[5 / 7] KeineMagieCoreTests-product
+[10 / 11] KeineMagieCoreTests-product
+Build complete! (2,43 sec)
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite TranscriptPresentationTests started.
+◇ Test timingCompletenessAndMetadataAreFences() started.
+◇ Test sizeDurationAndLayoutBoundaries() started.
+◇ Test sentenceBoundariesAndAbbreviations() started.
+◇ Test boundsClippingAndImmutableUnicode() started.
+◇ Test timingAndUTF16LimitsAreInclusive() started.
+✔ Test sentenceBoundariesAndAbbreviations() passed after 0.003 seconds.
+✔ Test timingCompletenessAndMetadataAreFences() passed after 0.003 seconds.
+✔ Test timingAndUTF16LimitsAreInclusive() passed after 0.003 seconds.
+✔ Test sizeDurationAndLayoutBoundaries() passed after 0.004 seconds.
+✔ Test boundsClippingAndImmutableUnicode() passed after 0.026 seconds.
+✔ Suite TranscriptPresentationTests passed after 0.026 seconds.
+✔ Test run with 5 tests in 1 suite passed after 0.026 seconds.

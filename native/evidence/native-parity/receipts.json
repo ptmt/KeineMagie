@@ -1,0 +1,117 @@
+{
+  "base_sha": "7e51acf43518faa77fa7ba2a22bceafdab098ea3",
+  "candidate_branch": "fix/native-coach-parallel-transcript-20261206",
+  "review_target": "The commit containing this receipt; exact pushed SHA is in the final response and native/DerivedData/push-readback.log.",
+  "independent_parent_review_required_before_upload": true,
+  "self_approved": false,
+  "uploaded_or_deployed": false,
+  "scope": "Native presentation, native tests and simulator-only fixtures. Web and backend inspected read-only. No migration, translation or paid/provider call.",
+  "product_sha256": {
+    "native/App/EpisodeReaderView.swift": "d2d83e081bc140ce0d0ac0023771266cc006061ee7b1ca0891186e74af5b8bc4",
+    "native/Core/Sources/KeineMagieCore/Podcasts.swift": "3aa2dc97aa3e9ab2d5e14be87cb2f88c1d41ceb03e9c3f428d345786a385474e",
+    "native/Core/Sources/KeineMagieCore/TranscriptPresentation.swift": "d9ade0f05a24771a01b4563839ba444c545aca80efb5d05794649f598cf7100f"
+  },
+  "baseline": {
+    "command": "python3 -m unittest discover -s native/ci -p 'test_*.py'",
+    "tests": 90,
+    "failures": 3,
+    "metadata_skipped": 1,
+    "appmodel_passed": 144,
+    "go_coach_wire_executed": true,
+    "log": "baseline-discovery-unrestricted.log"
+  },
+  "baseline_assertion_replacements": [
+    "Incorrect border guard now also covers neutral exercise cards; assert the complete guard and ternary border selection, retain adaptive alpha and primary-text checks.",
+    "Verdict modifier includes card: true; retain all semantic fill mappings, independent user tint, feedback and text-contrast contracts.",
+    "Answer placeholder uses coach.answerPlaceholder; assert its muted palette, separate coach.answer accessibility label and per-turn answer binding; retain all five-locale/palette checks."
+  ],
+  "tdd": {
+    "red": [
+      "grouping-red.log",
+      "ui-source-red.log"
+    ],
+    "green_grouping_tests": 5,
+    "green_source_integration_tests": 2,
+    "green_logs": [
+      "grouping-green.log",
+      "ui-source-green.log"
+    ]
+  },
+  "swift_core": {
+    "command": "swift test --package-path native/Core --jobs 2",
+    "xctest": 146,
+    "swift_testing": 100,
+    "failures": 0,
+    "skipped": 0,
+    "log": "core-with-go.log",
+    "fixture_directory": "native/DerivedData/wire",
+    "fixture_environment": [
+      "KM_PODCAST_WIRE_DIR",
+      "DICTATION_ASSESSMENT_FIXTURE",
+      "PODCAST_STUDY_WIRE_PATH",
+      "DICTATION_NATIVE_BRIDGE_EXECUTABLE"
+    ],
+    "fixture_commands": [
+      "go test -overlay native/DerivedData/wire/overlay.json -run ^(TestNativePodcastWireFixture|TestDictationAssessmentWireFixtures|TestPodcastStudyHTTPDurableExplicitDedupDelete)$ -count=1 -v . (cwd server; absolute overlay path)",
+      "go test -c -o <worktree>/native/DerivedData/wire/server.test (cwd server)"
+    ],
+    "note": "All six optional Go-backed core checks executed. The supplied test-core.sh selects a mismatched standalone CLT on this host; matching Xcode swift was used."
+  },
+  "native_ci": {
+    "command": "KM_BUILT_APP_PLIST=<worktree>/native/DerivedData/Build/Products/Release-iphoneos/KeineMagie.app/Info.plist python3 -m unittest discover -s native/ci -p test_*.py",
+    "tests": 92,
+    "failures": 0,
+    "skipped": 0,
+    "appmodel_harness_tests": 145,
+    "go_coach_wire_snapshots_decoded": 12,
+    "log": "discovery-final.log"
+  },
+  "camera": {
+    "command": "swiftc -swift-version 6 -parse-as-library native/App/DictationCameraOCR.swift native/ci/dictation_camera_harness.swift -o <worktree-owned executable>; <executable> --fixture native/App/DictationCameraFixture.png",
+    "actual_local_vision_checks": 6,
+    "log": "camera.log"
+  },
+  "reader_state": {
+    "command": "swiftc -swift-version 6 -parse-as-library native/App/EpisodeReaderState.swift native/ci/episode_reader_state_harness.swift -o native/DerivedData/episode-state-harness; native/DerivedData/episode-state-harness",
+    "log": "episode-state.log"
+  },
+  "ui": {
+    "device": "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+    "existing_device_only": true,
+    "serial": true,
+    "created_or_cloned_devices": false,
+    "tests": [
+      "CoachPhotoIntentUITests/testLatePhotoAcknowledgementCannotCrossOwnerSession",
+      "CoachPhotoIntentUITests/testReloadPhotoAndRemoveReturnsToUnchangedAnswer",
+      "CoachPhotoIntentUITests/testUnansweredExercisePhotoIsMessageAndDraftsRemainIndependent",
+      "NativeEpisodeReviewUITests/testFreeScrollSurvivesNativeSwipeBack",
+      "NativeEpisodeReviewUITests/testReadyKeepsSearchSelectionAcrossSectionsBackAndTabs",
+      "NativeEpisodeReviewUITests/testRepeatedCitationOverridesFreeScroll",
+      "TranscriptPresentationUITests/testAccessibilityAlwaysStacks",
+      "TranscriptPresentationUITests/testSentenceColumnsRotateAndKeepConstituentTargets"
+    ],
+    "passed": 8,
+    "log": "simulator-acceptance.log",
+    "command_prefix": "xcodebuild -project native/KeineMagie.xcodeproj -scheme KeineMagie -configuration Debug -destination platform=iOS Simulator,id=93E1113F-6736-4CCB-827D-0E2F1C3876EA -derivedDataPath native/DerivedData -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 CODE_SIGNING_ALLOWED=NO test (only-testing the listed classes/scenarios)",
+    "evidence": [
+      "transcript-narrow.png",
+      "transcript-wide.png",
+      "transcript-accessibility-wide-stacked.png",
+      "transcript-accessibility-translation.png"
+    ],
+    "note": "Selectable Text AX includes a 16pt selection halo per edge; visibility assertions exclude it, verified against full-screen pixels. Test gestures cross the native pan threshold and load virtualized rows before querying frames."
+  },
+  "release": {
+    "command": "xcodebuild -project native/KeineMagie.xcodeproj -scheme KeineMagie -configuration Release -destination generic/platform=iOS -derivedDataPath native/DerivedData CODE_SIGNING_ALLOWED=NO build",
+    "unsigned": true,
+    "passed": true,
+    "log": "release-final.log",
+    "disk_log": "disk-final.log"
+  },
+  "limitations": [
+    "No physical iPad acceptance; deterministic width-boundary tests cover the same device-independent layout decision."
+  ],
+  "blockers": [],
+  "long_lived_fixture_servers": false,
+  "remote_readback_command": "git ls-remote --heads origin refs/heads/fix/native-coach-parallel-transcript-20261206"
+}

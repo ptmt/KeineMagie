@@ -1,0 +1,174 @@
+Building for debugging...
+[Planning deferred tasks]
+[46 / 71]
+[47 / 72] KeineMagieCore
+[54 / 123]
+[57 / 123]
+[64 / 123]
+[67 / 123]
+[72 / 123]
+[77 / 123]
+[80 / 123]
+[81 / 123]
+[83 / 123]
+[84 / 123]
+[87 / 123]
+[90 / 123] KeineMagieCore
+[92 / 123] KeineMagieCore
+[98 / 123] KeineMagieCore
+[99 / 123] KeineMagieCoreTests-product
+[100 / 123] KeineMagieCoreTests-product
+[103 / 123] KeineMagieCore
+[104 / 123] KeineMagieCore
+[106 / 123] KeineMagieCore
+[113 / 124] KeineMagieCoreTests-product
+[118 / 177]
+[123 / 177]
+[127 / 177]
+[130 / 177]
+[133 / 177]
+[137 / 177]
+[140 / 177]
+[143 / 177]
+[147 / 177]
+[150 / 177]
+[151 / 177]
+[153 / 177]
+[155 / 177]
+[158 / 177] KeineMagieCoreTests-product
+[160 / 177] KeineMagieCoreTests-product
+[166 / 177] KeineMagieCoreTests-product
+[168 / 177] KeineMagieCoreTests-product
+error: SwiftCompile normal arm64 /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift failed with a nonzero exit code. Command line:     cd /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native
+    builtin-SwiftPerFileCompile TranscriptPresentationTests.swift
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:17:21: error: cannot find 'TranscriptPresentation' in scope
+15 |             (["Es kostet 3,", "z.B.", "mehr usw.", "als gestern."], [[0,1,2,3]])
+16 |         ] {
+17 |             #expect(TranscriptPresentation.groups(try segments(texts)).map(\.indices) == expected)
+   |                     `- error: cannot find 'TranscriptPresentation' in scope
+18 |         }
+19 |     }
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:17:76: error: cannot infer key path type from context; consider explicitly specifying a root type
+15 |             (["Es kostet 3,", "z.B.", "mehr usw.", "als gestern."], [[0,1,2,3]])
+16 |         ] {
+17 |             #expect(TranscriptPresentation.groups(try segments(texts)).map(\.indices) == expected)
+   |                                                                            `- error: cannot infer key path type from context; consider explicitly specifying a root type
+18 |         }
+19 |     }
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:23:17: error: cannot find 'TranscriptPresentation' in scope
+21 |         let values = try segments([" 😀 Grüße e\u{301},  ", "«до свидания.»"])
+22 |         let before = try JSONEncoder().encode(values)
+23 |         #expect(TranscriptPresentation.groups(values).map(\.indices) == [[0,1]])
+   |                 `- error: cannot find 'TranscriptPresentation' in scope
+24 |         #expect(try JSONEncoder().encode(values) == before)
+25 |         #expect(LearningCitation(segmentID: 0, quote: "e\u{301}").valid(in: values))
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:23:59: error: cannot infer key path type from context; consider explicitly specifying a root type
+21 |         let values = try segments([" 😀 Grüße e\u{301},  ", "«до свидания.»"])
+22 |         let before = try JSONEncoder().encode(values)
+23 |         #expect(TranscriptPresentation.groups(values).map(\.indices) == [[0,1]])
+   |                                                           `- error: cannot infer key path type from context; consider explicitly specifying a root type
+24 |         #expect(try JSONEncoder().encode(values) == before)
+25 |         #expect(LearningCitation(segmentID: 0, quote: "e\u{301}").valid(in: values))
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:28:22: error: cannot find 'TranscriptPresentation' in scope
+26 |         #expect(EpisodeNavigation.matches("свидания", segments: values) == [1])
+27 |         let many = try segments(Array(repeating: "Ein Gedanke", count: 2113))
+28 |         let groups = TranscriptPresentation.groups(many)
+   |                      `- error: cannot find 'TranscriptPresentation' in scope
+29 |         #expect(groups.flatMap(\.indices) == Array(many.indices))
+30 |         #expect(groups.allSatisfy { $0.indices.count <= 6 })
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:29:32: error: cannot infer key path type from context; consider explicitly specifying a root type
+27 |         let many = try segments(Array(repeating: "Ein Gedanke", count: 2113))
+28 |         let groups = TranscriptPresentation.groups(many)
+29 |         #expect(groups.flatMap(\.indices) == Array(many.indices))
+   |                                `- error: cannot infer key path type from context; consider explicitly specifying a root type
+30 |         #expect(groups.allSatisfy { $0.indices.count <= 6 })
+31 |         let clipped = TranscriptPresentation.visible(groups, in: 1997..<2010)
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:31:23: error: cannot find 'TranscriptPresentation' in scope
+29 |         #expect(groups.flatMap(\.indices) == Array(many.indices))
+30 |         #expect(groups.allSatisfy { $0.indices.count <= 6 })
+31 |         let clipped = TranscriptPresentation.visible(groups, in: 1997..<2010)
+   |                       `- error: cannot find 'TranscriptPresentation' in scope
+32 |         #expect(clipped.flatMap(\.indices) == Array(1997..<2010))
+33 |         #expect(clipped.first?.id == 1992)
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:32:33: error: cannot infer key path type from context; consider explicitly specifying a root type
+30 |         #expect(groups.allSatisfy { $0.indices.count <= 6 })
+31 |         let clipped = TranscriptPresentation.visible(groups, in: 1997..<2010)
+32 |         #expect(clipped.flatMap(\.indices) == Array(1997..<2010))
+   |                                 `- error: cannot infer key path type from context; consider explicitly specifying a root type
+33 |         #expect(clipped.first?.id == 1992)
+34 |         #expect(TranscriptPresentation.anchor(for: 1997, in: clipped) == 1992)
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:34:17: error: cannot find 'TranscriptPresentation' in scope
+32 |         #expect(clipped.flatMap(\.indices) == Array(1997..<2010))
+33 |         #expect(clipped.first?.id == 1992)
+34 |         #expect(TranscriptPresentation.anchor(for: 1997, in: clipped) == 1992)
+   |                 `- error: cannot find 'TranscriptPresentation' in scope
+35 |         #expect(TranscriptPresentation.groups(try segments([String(repeating: "a", count: 700), "weiter", "Ende."])).map(\.indices) == [[0],[1,2]])
+36 |     }
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:35:17: error: cannot find 'TranscriptPresentation' in scope
+33 |         #expect(clipped.first?.id == 1992)
+34 |         #expect(TranscriptPresentation.anchor(for: 1997, in: clipped) == 1992)
+35 |         #expect(TranscriptPresentation.groups(try segments([String(repeating: "a", count: 700), "weiter", "Ende."])).map(\.indices) == [[0],[1,2]])
+   |                 `- error: cannot find 'TranscriptPresentation' in scope
+36 |     }
+37 |     @Test func timingCompletenessAndMetadataAreFences() throws {
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:35:122: error: cannot infer key path type from context; consider explicitly specifying a root type
+33 |         #expect(clipped.first?.id == 1992)
+34 |         #expect(TranscriptPresentation.anchor(for: 1997, in: clipped) == 1992)
+35 |         #expect(TranscriptPresentation.groups(try segments([String(repeating: "a", count: 700), "weiter", "Ende."])).map(\.indices) == [[0],[1,2]])
+   |                                                                                                                          `- error: cannot infer key path type from context; consider explicitly specifying a root type
+36 |     }
+37 |     @Test func timingCompletenessAndMetadataAreFences() throws {
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:42:22: error: cannot find 'TranscriptPresentation' in scope
+40 |             rows[1].merge(patch) { _, new in new }
+41 |             let values = try JSONDecoder().decode([PodcastSegment].self, from: JSONSerialization.data(withJSONObject: rows))
+42 |             #expect(!TranscriptPresentation.groups(values).contains { $0.indices.contains(0) && $0.indices.contains(1) })
+   |                      `- error: cannot find 'TranscriptPresentation' in scope
+43 |         }
+44 |     }
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:47:17: error: cannot find 'TranscriptPresentation' in scope
+45 |     @Test func sizeDurationAndLayoutBoundaries() throws {
+46 |         let long = try segments(Array(repeating: String(repeating: "x", count: 220), count: 30))
+47 |         #expect(TranscriptPresentation.groups(long).allSatisfy { $0.indices.count <= 2 })
+   |                 `- error: cannot find 'TranscriptPresentation' in scope
+48 |         #expect(!TranscriptPresentation.parallel(width: 699, accessibility: false))
+49 |         #expect(TranscriptPresentation.parallel(width: 700, accessibility: false))
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:48:18: error: cannot find 'TranscriptPresentation' in scope
+46 |         let long = try segments(Array(repeating: String(repeating: "x", count: 220), count: 30))
+47 |         #expect(TranscriptPresentation.groups(long).allSatisfy { $0.indices.count <= 2 })
+48 |         #expect(!TranscriptPresentation.parallel(width: 699, accessibility: false))
+   |                  `- error: cannot find 'TranscriptPresentation' in scope
+49 |         #expect(TranscriptPresentation.parallel(width: 700, accessibility: false))
+50 |         #expect(!TranscriptPresentation.parallel(width: 1200, accessibility: true))
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:49:17: error: cannot find 'TranscriptPresentation' in scope
+47 |         #expect(TranscriptPresentation.groups(long).allSatisfy { $0.indices.count <= 2 })
+48 |         #expect(!TranscriptPresentation.parallel(width: 699, accessibility: false))
+49 |         #expect(TranscriptPresentation.parallel(width: 700, accessibility: false))
+   |                 `- error: cannot find 'TranscriptPresentation' in scope
+50 |         #expect(!TranscriptPresentation.parallel(width: 1200, accessibility: true))
+51 |     }
+
+/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift:50:18: error: cannot find 'TranscriptPresentation' in scope
+48 |         #expect(!TranscriptPresentation.parallel(width: 699, accessibility: false))
+49 |         #expect(TranscriptPresentation.parallel(width: 700, accessibility: false))
+50 |         #expect(!TranscriptPresentation.parallel(width: 1200, accessibility: true))
+   |                  `- error: cannot find 'TranscriptPresentation' in scope
+51 |     }
+52 | }
+Failed frontend command:
+/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/DerivedSources/test_entry_point.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/APITests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ActivityTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/AuthTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/BrowserPairingTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/CoachCameraTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/CoachClueTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/CoachComposerIntentTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/CoachPresentationTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/CoachTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ConnectionTaskTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ContentCacheTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/CoreTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationAssessmentTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationGoBridgeTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationJournalTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationManualIntegrationTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationPacingCompatibilityTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationPhotoInsertionTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationPlaybackControllerTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationPolicyTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationTimingTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/DictationWAVTimingTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/EndpointTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/EpisodeNavigationTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ForegroundSessionTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/HistoryMutationTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/HistoryTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ImportSummaryTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/InstructionTransportTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/LocalizationTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/LoopbackTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/OfflineSessionTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/PassageGroupTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/PodcastEpisodeStateTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/PodcastOverviewTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/PodcastRecoveryTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/PodcastTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/PodcastWireShapeTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ProviderTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/SegmentTests.swift -primary-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/SessionTests.swift -primary-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ShortcutTests.swift -primary-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/ShortcutValidationTests.swift -primary-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/SpokenAnswerTests.swift -primary-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranscriptPresentationTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranslationFollowupTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranslationInstructionTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranslationOutboxTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TranslationProfileTests.swift /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/Tests/KeineMagieCoreTests/TransportDeadlineTests.swift -supplementary-output-file-map /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/supplementaryOutputs-19 -emit-localized-strings -emit-localized-strings-path /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64 -target arm64-apple-macos14.0 -module-can-import-version Testing 2403 0 -module-can-import-version XCTest 25435 0 -disable-cross-import-overlay-search -swift-module-cross-import Testing /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/Testing.framework/Modules/Testing.swiftcrossimport/AppKit.swiftoverlay -swift-module-cross-import Testing /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/Testing.framework/Modules/Testing.swiftcrossimport/CoreGraphics.swiftoverlay -swift-module-cross-import Testing /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/Testing.framework/Modules/Testing.swiftcrossimport/CoreImage.swiftoverlay -swift-module-cross-import Testing /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/Testing.framework/Modules/Testing.swiftcrossimport/CoreTransferable.swiftoverlay -swift-module-cross-import Testing /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks/Testing.framework/Modules/Testing.swiftcrossimport/Foundation.swiftoverlay -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libFoundationMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#FoundationMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libObservationMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#ObservationMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libPreviewsMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#PreviewsMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#SwiftMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/swift/host/plugins/libSwiftUIMacros.dylib\#/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/bin/swift-plugin-server\#SwiftUIMacros -load-resolved-plugin /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing/libTestingMacros.dylib\#\#TestingMacros -disable-implicit-swift-modules -Xcc -fno-implicit-modules -Xcc -fno-implicit-module-maps -explicit-swift-module-map-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/KeineMagieCoreTests-dependencies-1.json -Xllvm -aarch64-use-tbi -enable-objc-interop -stack-check -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.2.sdk -I /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Products/Debug -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Products/Debug/PackageFrameworks -F /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -module-cache-path /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/SwiftExplicitPrecompiledModules -no-color-diagnostics -Xcc -fno-color-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -swift-version 6 -Onone -D SWIFT_PACKAGE -D DEBUG -D Xcode -serialize-debugging-options -enable-experimental-feature DebugDescriptionMacro -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native -enable-anonymous-context-mangled-names -file-compilation-dir /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -Xcc -ivfsstatcache -Xcc /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/SDKStatCaches.noindex/macosx27.2-26B118-a0facfad118c1a7a18f0aad9463f6549a7ff82d74745d5ef33555b35c4238456.sdkstatcache -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -Xcc -I/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Products/Debug/include -Xcc -I/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/DerivedSources-normal/arm64 -Xcc -I/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/DerivedSources/arm64 -Xcc -I/Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/DerivedSources -Xcc -DSWIFT_PACKAGE -Xcc -DDEBUG\=1 -no-auto-bridging-header-chaining -module-name KeineMagieCoreTests -package-name core -const-gather-protocols-file /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/KeineMagieCoreTests_const_extract_protocols.json -disable-clang-spi -clang-target arm64-apple-macos27.2 -target-sdk-version 27.2 -target-sdk-name macosx27.2 -in-process-plugin-server-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -parse-as-library -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/SessionTests.o -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/ShortcutTests.o -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/ShortcutValidationTests.o -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/SpokenAnswerTests.o -o /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/TranscriptPresentationTests.o -debug-module-path /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out/Intermediates.noindex/KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/KeineMagieCoreTests.swiftmodule -index-unit-output-path /KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/SessionTests.o -index-unit-output-path /KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/ShortcutTests.o -index-unit-output-path /KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/ShortcutValidationTests.o -index-unit-output-path /KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/SpokenAnswerTests.o -index-unit-output-path /KeineMagieCore.build/Debug/KeineMagieCoreTests-p.build/Objects-normal/arm64/TranscriptPresentationTests.o -index-store-path /Users/tinyserve/.hermes/cache/scratch/keinemagie-native-coach-parallel-20261206/native/Core/.build/out -index-system-modules
+error: Build failed
+error: fatalError

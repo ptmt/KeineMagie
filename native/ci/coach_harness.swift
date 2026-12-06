@@ -534,3 +534,24 @@ extension CoachGate {
  #expect(gate.actions.count == 1)
  #expect(try encoder.encode(gate.actions[0]) == encoder.encode(original))
 }
+
+@Test @MainActor func photoAcknowledgementCannotCrossOwnerOrSessionEpoch() async throws {
+ for changedOwner in [false, true] {
+  let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  defer { try? FileManager.default.removeItem(at: root) }
+  let gate = CoachGate(); let model = try await gate.model(root); await model.loadCoach()
+  model.coachDraft = "departed question"
+  model.attachCoachPhoto(Data([1]), ownerID: model.session.user!.id, generation: model.session.generation)
+  gate.hold = true; model.sendCoach("message", text: model.coachDraft)
+  while gate.replies.isEmpty { await Task.yield() }
+  if changedOwner { gate.owner = "replacement-owner"; await model.session.restore() }
+  model.resetSessionContent()
+  model.attachCoachPhoto(Data([2]), ownerID: model.session.user!.id, generation: model.session.generation)
+  model.coachDraft = "replacement question"
+  gate.replies.removeFirst().resume()
+  for _ in 0..<100 { await Task.yield() }
+  #expect(model.coachDraft == "replacement question")
+  #expect(model.coachPhoto?.data == Data([2]))
+  #expect(model.coach == nil)
+ }
+}

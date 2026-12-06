@@ -1,0 +1,6 @@
+PASS actual Vision recognizes bundled generated German answer
+PASS camera photograph encoding through the shared Vision pipeline
+PASS supported language selection and real Vision German fallback
+PASS bounded image and EXIF orientation through actual Vision
+PASS invalid/blank images, pre-cancel, concurrent cancellation, task cancellation
+PASS generation fences retake, cancel, owner, attempt, sheet lifetime

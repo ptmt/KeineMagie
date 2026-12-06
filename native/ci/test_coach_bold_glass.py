@@ -40,8 +40,8 @@ class BoldCoachTests(unittest.TestCase):
         self.assertEqual(len(alphas), 2)
         self.assertTrue(all(0 < alpha <= .15 for alpha in alphas), alphas)
         self.assertIn('status == "success" ? CoachPalette.onColor : Color.primary', source)
-        self.assertIn('if status == "incorrect" {', source)
-        self.assertIn('.strokeBorder(CoachPalette.incorrectBorder, lineWidth: 1)', source)
+        self.assertIn('if status == "incorrect" || (card && status != "success") {', source)
+        self.assertIn('.strokeBorder(status == "incorrect" ? CoachPalette.incorrectBorder : Color.primary.opacity(0.12), lineWidth: 1)', source)
 
 if __name__ == '__main__':
     unittest.main()

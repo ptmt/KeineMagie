@@ -29,6 +29,16 @@ public struct PodcastSegment: Codable, Sendable, Identifiable {
     public let end: Double
     public let text: String
     public let translation: String?
+    // Optional source metadata is used only to fence presentation adjacency.
+    public let speaker: String?
+    public let speakerID: String?
+    public let sourceLanguage: String?
+    public let targetLanguage: String?
+    public let language: String?
+    enum CodingKeys: String, CodingKey {
+        case start, end, text, translation, speaker, language
+        case speakerID = "speaker_id", sourceLanguage = "source_language", targetLanguage = "target_language"
+    }
 }
 /// Durable passage counts from the owner-scoped batch library, never playback or vocabulary.
 public struct PodcastCoverage: Codable, Sendable {
