@@ -1,0 +1,131 @@
+Attributes: Application, 0x105cb2940, pid: 79293, label: 'Keine Magie'
+Element subtree:
+ →Application, 0x105cb2940, pid: 79293, label: 'Keine Magie'
+    Window (Main), 0x105cb0f00, {{0.0, 0.0}, {375.0, 667.0}}
+      Other, 0x105cb1e00, {{0.0, 0.0}, {375.0, 667.0}}
+      Other, 0x105cb1a40, {{0.0, 0.0}, {375.0, 667.0}}
+        Other, 0x105cb0c80, {{0.0, 0.0}, {375.0, 667.0}}
+          Other, 0x105cb26c0, {{0.0, 0.0}, {375.0, 667.0}}
+            Other, 0x105cb1540, {{0.0, 0.0}, {375.0, 667.0}}
+              Other, 0x105cb2580, {{0.0, 0.0}, {375.0, 667.0}}
+                Other, 0x105cb2440, {{0.0, 0.0}, {375.0, 667.0}}
+                  Other, 0x105cb21c0, {{0.0, 0.0}, {375.0, 667.0}}
+                    Other, 0x105cb2300, {{0.0, 0.0}, {375.0, 667.0}}
+                      Other, 0x105cb2080, {{0.0, 0.0}, {375.0, 667.0}}
+                        Other, 0x105cb1f40, {{0.0, 0.0}, {375.0, 667.0}}
+                          Other, 0x105cb1b80, {{0.0, 0.0}, {375.0, 667.0}}
+                            NavigationBar, 0x105cb1cc0, {{0.0, 20.0}, {375.0, 54.0}}, identifier: 'Episode'
+                              Button, 0x105cb1680, {{16.0, 20.0}, {44.0, 44.0}}, identifier: 'BackButton', label: 'Podcasts'
+                              StaticText, 0x105cb3980, {{155.5, 31.5}, {63.5, 21.0}}, label: 'Episode'
+                            Other, 0x105cb3700, {{0.0, 0.0}, {375.0, 667.0}}
+                              Other, 0x105cb3ac0, {{0.0, 0.0}, {375.0, 667.0}}
+                                Other, 0x105cb3d40, {{0.0, 0.0}, {375.0, 667.0}}
+                                  Other, 0x105cb3e80, {{0.0, 0.0}, {375.0, 667.0}}
+                                    StaticText, 0x105cb3c00, {{16.0, 82.0}, {147.5, 26.5}}, identifier: 'podcast-detail-title', label: 'Montag ist frei'
+                                    Button, 0x105cb0780, {{16.0, 120.5}, {343.0, 52.0}}, identifier: 'episode-section-picker', label: 'Transcript'
+                                      StaticText, 0x105cb0640, {{28.0, 136.2}, {81.5, 20.5}}, label: 'Transcript'
+                                      Image, 0x107780a00, {{340.0, 141.0}, {6.5, 11.0}}, identifier: 'chevron.forward', label: 'Forward'
+                                    Other, 0x107234a00, {{0.0, 184.5}, {375.0, 399.5}}
+                                      Other, 0x107234500, {{0.0, 184.5}, {375.0, 399.5}}
+                                        Other, 0x107234640, {{0.0, 184.5}, {375.0, 399.5}}
+                                          StaticText, 0x107234280, {{16.0, 184.5}, {115.5, 14.5}}, label: 'Legacy reading view'
+                                          StaticText, 0x1072343c0, {{16.0, 203.0}, {26.5, 14.5}}, label: '0:00'
+                                          StaticText, 0x107234140, {{332.5, 203.0}, {26.5, 14.5}}, label: '0:02'
+                                          Slider, 0x107234780, {{16.0, 224.0}, {343.0, 31.0}}, identifier: 'episode-timeline', label: 'Transcript time (mm:ss)', value: 0
+                                          StaticText, 0x107234000, {{16.0, 265.5}, {232.5, 14.5}}, label: 'Transcript navigation, not audio playback'
+                                          Button, 0x107235040, {{85.0, 284.0}, {205.0, 44.0}}, identifier: 'episode-mark-studied', label: 'Mark transcript studied'
+                                            StaticText, 0x1072348c0, {{85.0, 284.0}, {205.0, 44.0}}, label: 'Mark transcript studied'
+                                            Image, 0x1071fc780, {{86.5, 297.5}, {17.0, 17.0}}, identifier: 'circle', label: 'Circle'
+                                          Button, 0x1071fc000, {{263.0, 332.0}, {44.0, 44.0}}, identifier: 'chevron.up', label: 'Previous match'
+                                          Button, 0x1071fc140, {{315.0, 332.0}, {44.0, 44.0}}, identifier: 'episode-next-match', label: 'Next match'
+                                          TextField, 0x1071fc280, {{16.0, 343.0}, {239.0, 22.0}}, identifier: 'episode-search', placeholderValue: 'Search transcript', value: Echo
+                                          TextField, 0x1071fc3c0, {{16.0, 391.0}, {313.0, 22.0}}, identifier: 'episode-time', label: 'Transcript time (mm:ss)', placeholderValue: '00:00'
+                                          Button, 0x1071fc500, {{337.0, 392.0}, {22.0, 20.5}}, identifier: 'episode-jump', label: 'Go', Disabled
+                                          StaticText, 0x1071fc640, {{175.8, 428.0}, {23.5, 14.5}}, label: '1 / 2'
+                                          StaticText, 0x107860a00, {{16.0, 449.2}, {239.5, 30.5}}, label: 'Saved. Refresh failed; retry to confirm the latest marks.'
+                                          Button, 0x107860b40, {{318.5, 454.5}, {40.5, 20.5}}, label: 'Retry'
+                                          Other, 0x107860dc0, {{0.0, 486.5}, {375.0, 97.5}}
+                                          CollectionView, 0x107860f00, {{0.0, 486.5}, {375.0, 97.5}}
+                                            Other, 0x107861040, {{0.0, 203.5}, {375.0, 783.0}}
+                                            Other, 0x107861180, {{0.0, 486.5}, {375.0, 97.5}}
+                                              Other, 0x1078612c0, {{0.0, 534.0}, {375.0, 50.0}}
+                                            Other, 0x107861400, {{0.0, 486.5}, {375.0, 97.5}}
+                                              Other, 0x107861540, {{0.0, 534.0}, {375.0, 50.0}}
+                                            Cell, 0x107861680, {{0.0, 486.5}, {375.0, 217.0}}
+                                              Other, 0x1078617c0, {{0.0, 486.5}, {375.0, 217.0}}
+                                                Other, 0x107861900, {{0.0, 486.5}, {375.0, 217.0}}
+                                                  Other, 0x107861a40, {{0.0, 486.5}, {375.0, 217.0}}
+                                                    Other, 0x107861f40, {{0.0, 486.5}, {375.0, 217.0}}
+                                              Other, 0x107862080, {{0.0, 486.5}, {375.0, 217.0}}
+                                                Other, 0x1078621c0, {{0.0, 486.5}, {375.0, 217.0}}
+                                                  Other, 0x107862300, {{0.0, 486.5}, {375.0, 217.0}}
+                                                    Other, 0x107862940, {{0.0, 501.5}, {359.0, 199.0}}, identifier: 'episode-segment-0'
+                                                      Other, 0x107862a80, {{16.0, 501.5}, {343.0, 187.0}}
+                                                      Button, 0x107862bc0, {{263.0, 505.5}, {44.0, 44.0}}, identifier: 'episode-star-0', label: 'Favorite', value: Saved
+                                                      Button, 0x107863e80, {{315.0, 505.5}, {44.0, 44.0}}, identifier: 'episode-unit-menu-0', label: 'More'
+                                                        Button, 0x107863d40, {{315.0, 505.5}, {44.0, 44.0}}
+                                                          Image, 0x107863c00, {{329.5, 526.0}, {15.5, 3.5}}, identifier: 'ellipsis', label: 'More'
+                                                      StaticText, 0x107863ac0, {{16.0, 520.2}, {59.5, 14.5}}, label: '0:00–0:02'
+                                                      StaticText, 0x107863980, {{16.0, 557.5}, {44.0, 25.0}}, identifier: 'translation-result-text', label: 'Echo', value: Echo
+                                                        TextView, 0x107863840, {{16.0, 557.5}, {43.9, 25.0}}, label: 'Echo'
+                                                        Other, 0x107863700, {{35.0, 557.5}, {22.0, 25.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                          Other, 0x107863340, {{54.0, 543.5}, {3.0, 36.0}}
+                                                        Other, 0x1078635c0, {{16.0, 567.0}, {44.0, 12.5}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                                          Other, 0x107863480, {{19.0, 576.5}, {38.0, 3.0}}
+                                                      StaticText, 0x107863200, {{16.0, 594.5}, {42.5, 20.5}}, label: 'Один'
+                                                      StaticText, 0x1078630c0, {{16.0, 627.0}, {97.5, 25.0}}, identifier: 'translation-result-text', label: 'Echo Echo.', value: Echo Echo.
+                                                        TextView, 0x107862f80, {{16.0, 627.0}, {97.4, 25.0}}, label: 'Echo Echo.'
+                                                        Other, 0x107862e40, {{80.5, 627.0}, {30.0, 25.0}}, label: 'Vertical scroll bar, 1 page', value: 0%
+                                                          Other, 0x107862d00, {{107.5, 613.0}, {3.0, 36.0}}
+                                                        Other, 0x107862580, {{16.0, 636.5}, {97.5, 12.5}}, label: 'Horizontal scroll bar, 1 page', value: 0%
+                                                          Other, 0x107862800, {{19.0, 646.0}, {91.5, 3.0}}
+                                                      StaticText, 0x1078626c0, {{16.0, 664.0}, {30.5, 20.5}}, label: 'Два'
+                                            Other, 0x107862440, {{342.0, 486.5}, {30.0, 97.5}}, label: 'Vertical scroll bar, 3 pages', value: 0%
+                                              Other, 0x107861b80, {{369.0, 489.5}, {3.0, 88.5}}
+                                            Other, 0x107861e00, {{342.0, 486.5}, {30.0, 97.5}}, label: 'Vertical scroll bar, 3 pages', value: 0%
+                                              Other, 0x107861cc0, {{369.0, 489.5}, {3.0, 88.5}}
+                            Toolbar, 0x107860c80, {{0.0, 0.0}, {375.0, 667.0}}, identifier: 'Toolbar', label: 'Toolbar'
+                              Other, 0x10722c000, {{0.0, 0.0}, {375.0, 667.0}}
+                Other, 0x10722c140, {{0.0, 0.0}, {375.0, 667.0}}
+                  Other, 0x10722c280, {{0.0, 584.0}, {375.0, 83.0}}
+                    Other, 0x10722c3c0, {{0.0, 0.0}, {375.0, 667.0}}
+                      TabBar, 0x10722c500, {{0.0, 584.0}, {375.0, 83.0}}, label: 'Tab Bar'
+                        Other, 0x10722c640, {{21.0, 584.0}, {333.0, 62.0}}
+                          Other, 0x10722c780, {{21.0, 584.0}, {90.5, 54.0}}
+                          Other, 0x10722c8c0, {{21.0, 584.0}, {333.0, 62.0}}
+                            Button, 0x10722ca00, {{25.0, 588.0}, {90.5, 54.0}}, identifier: 'character.bubble', label: 'Translator'
+                              Image, 0x10722cb40, {{54.5, 594.5}, {31.5, 28.0}}, identifier: 'character.bubble.fill', label: 'Character in a filled speech bubble'
+                            Button, 0x10722cc80, {{103.2, 588.0}, {90.5, 54.0}}, identifier: 'waveform', label: 'Dictation'
+                              Image, 0x10722cdc0, {{135.2, 594.0}, {27.0, 28.0}}, identifier: 'waveform', label: 'Audio waveform'
+                            Button, 0x10722cf00, {{181.3, 588.0}, {90.5, 54.0}}, identifier: 'headphones', label: 'Podcasts', Selected
+                              Image, 0x10722d040, {{211.8, 593.5}, {29.5, 28.5}}, identifier: 'headphones', label: 'audiobook'
+                            Button, 0x10722d180, {{259.5, 588.0}, {90.5, 54.0}}, identifier: 'bubble.left.and.bubble.right', label: 'Coach'
+                              Image, 0x10722d2c0, {{285.5, 593.0}, {38.5, 31.5}}, identifier: 'bubble.left.and.bubble.right.fill', label: 'conversation'
+                          Other, 0x10722d400, {{21.0, 584.0}, {333.0, 62.0}}
+                          Other, 0x10722d540, {{181.3, 588.0}, {90.5, 54.0}}
+                            Other, 0x10722d680, {{181.3, 588.0}, {90.5, 54.0}}
+                              Other, 0x10722d7c0, {{181.3, 588.0}, {90.5, 54.0}}
+                              Other, 0x10722d900, {{181.3, 588.0}, {90.5, 54.0}}
+                                Other, 0x10722da40, {{181.3, 588.0}, {90.5, 54.0}}
+                                  Other, 0x10722db80, {{181.3, 588.0}, {90.5, 54.0}}
+                                    Other, 0x10722dcc0, {{181.3, 588.0}, {90.5, 54.0}}
+                                  Other, 0x10722de00, {{181.3, 588.0}, {90.5, 54.0}}
+                                Other, 0x10722df40, {{181.3, 588.0}, {90.5, 54.0}}
+                    Other, 0x10722e080, {{0.0, 584.0}, {375.0, 83.0}}
+                      Other, 0x10722e1c0, {{0.0, 584.0}, {375.0, 83.0}}
+                        Other, 0x10722e300, {{0.0, 584.0}, {375.0, 83.0}}
+                          Other, 0x10722e440, {{0.0, 584.0}, {375.0, 83.0}}
+                            Other, 0x10722e580, {{0.0, 584.0}, {375.0, 83.0}}
+                              Other, 0x10722e6c0, {{0.0, 584.0}, {375.0, 83.0}}
+                          Other, 0x10722e800, {{0.0, 584.0}, {375.0, 83.0}}
+                            Other, 0x10722e940, {{0.0, 584.0}, {375.0, 83.0}}
+    Window, 0x10722ea80, {{0.0, 0.0}, {375.0, 667.0}}
+      Other, 0x10722ebc0, {{0.0, 0.0}, {375.0, 667.0}}
+        Other, 0x10722ed00, {{0.0, 0.0}, {375.0, 667.0}}
+Path to element:
+ →Application, 0x105cb2940, pid: 79293, label: 'Keine Magie'
+Query chain:
+ →Find: Target Application 'de.keinemagie.app'
+  Output: {
+    Application, 0x10722ee40, pid: 79293, label: 'Keine Magie'
+  }

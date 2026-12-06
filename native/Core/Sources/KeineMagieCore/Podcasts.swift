@@ -112,10 +112,13 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     public let segmentationVersion: String?
     public let rawSegments: [PodcastSegment]?
     public let transcriptUnits: [TranscriptUnit]?
+    public let isPreparationSummary: Bool
     public var readingUnits: [TranscriptUnit] {
-        transcriptUnits ?? segments.indices.map { TranscriptUnit(id: "old-\($0)", kind: "old-server", segmentIDs: [$0]) }
+        if isPreparationSummary { return [] }
+        return transcriptUnits ?? segments.indices.map { TranscriptUnit(id: "old-\($0)", kind: "old-server", segmentIDs: [$0]) }
     }
     public var annotationReady: Bool {
+        guard !isPreparationSummary else { return false }
         if !(sourceVersion ?? "").isEmpty { return segmentationVersion == "canonical-v1" && transcriptUnits != nil }
         // Admission policy does not reinterpret protected historical paid checkpoints.
         if let units = transcriptUnits, !units.isEmpty { return units.allSatisfy { $0.kind == "legacy-view-v1" } }
@@ -144,6 +147,10 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     }
     private enum LegacyKeys: String, CodingKey { case episodeTitle = "episode_title" }
     public init(from decoder: Decoder) throws {
+        try self.init(from: decoder, preparationSummary: false)
+    }
+    fileprivate init(from decoder: Decoder, preparationSummary: Bool) throws {
+        isPreparationSummary = preparationSummary
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)
         url = try c.decode(String.self, forKey: .url)
@@ -170,7 +177,9 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         episodeTitle = try c.decodeIfPresent(String.self, forKey: .episodeTitle)
             ?? legacy.decodeIfPresent(String.self, forKey: .episodeTitle)
-        try validateTranscript()
+        // Only the explicit nested preparation context may omit the transcript.
+        // Metadata remains preserved, but never becomes reading/annotation context.
+        if !preparationSummary || !segments.isEmpty { try validateTranscript() }
     }
 }
 public struct PodcastEpisode: Codable, Sendable, Identifiable {
@@ -184,6 +193,16 @@ public struct PodcastEpisode: Codable, Sendable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, title, url, published, duration, preparation
         case artworkURL = "artwork_url"
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        url = try c.decode(String.self, forKey: .url)
+        published = try c.decodeIfPresent(String.self, forKey: .published)
+        duration = try c.decodeIfPresent(String.self, forKey: .duration)
+        artworkURL = try c.decodeIfPresent(String.self, forKey: .artworkURL)
+        preparation = try !c.contains(.preparation) || c.decodeNil(forKey: .preparation) ? nil : PodcastJob(from: c.superDecoder(forKey: .preparation), preparationSummary: true)
     }
     public var publicationDate: Date? {
         guard let published else { return nil }

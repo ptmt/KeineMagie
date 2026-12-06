@@ -11,7 +11,10 @@ public enum TranscriptSelection {
             let range = text.range(of: query, options: [.caseInsensitive], range: NSRange(location: cursor, length: text.length - cursor))
             guard range.location != NSNotFound, range.length > 0 else { break }
             result.append(range)
-            cursor = NSMaxRange(range)
+            // Resume one original Unicode scalar after the start, preserving
+            // overlaps even inside joined emoji without splitting a surrogate pair.
+            let first = text.character(at: range.location)
+            cursor = range.location + ((0xD800...0xDBFF).contains(first) ? 2 : 1)
         }
         return result
     }

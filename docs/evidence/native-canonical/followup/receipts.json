@@ -1,0 +1,188 @@
+{
+  "baseCandidate": "7110fad73df9474b637e882242435e6ef5c66210",
+  "rawLogs": {
+    ".build/native-canonical/followup/search-joined-emoji-red.log": {
+      "sha256": "0bcc6ac0fcdbf74e8f5de362f72dc6d669c4126db8a0a43e6d33444e7e0c483a",
+      "bytes": 1523
+    },
+    ".build/native-canonical/followup/discovery-complete-final.log": {
+      "sha256": "d26e8c2d9414ccebf952b61158f446de45b0a51f9a74126fd8bcc9954496f2b4",
+      "bytes": 43700
+    },
+    ".build/native-canonical/followup/draft-green.log": {
+      "sha256": "5cf5655fa65002878a1815bd9c1b751e3f3a48497bfc3dcc8f42d28c4687c997",
+      "bytes": 3010
+    },
+    ".build/native-canonical/followup/deletion-green.log": {
+      "sha256": "3e23a03f8e69f4ffb0504b09ed0ceab5890a93e826d6622e0fd8612ed7635c06",
+      "bytes": 2641
+    },
+    ".build/native-canonical/followup/deletion-red.log": {
+      "sha256": "1ec4598360c1176a5da7a0074e484c3fdc2d822f0cca3aabb0a7d6431b4c357b",
+      "bytes": 4245
+    },
+    ".build/native-canonical/followup/draft-ui-green.log": {
+      "sha256": "3385043a68a5d54d37445f07a59e708ce2483b87b4ddd31abe4e953139b382f7",
+      "bytes": 762
+    },
+    ".build/native-canonical/followup/podcast-wire-final.log": {
+      "sha256": "c9e205e471b5461126ae78bfc60b617cd0d8c0eda3bf4f1d144e7023d4792ed6",
+      "bytes": 2334
+    },
+    ".build/native-canonical/followup/vocabulary-pending-red.log": {
+      "sha256": "94e73d5956033bbdf68222af680b086df301dcf0eafd4eb413801ddd8e7afee5",
+      "bytes": 5672
+    },
+    ".build/native-canonical/followup/draft-red.log": {
+      "sha256": "88e291e53368345c678f9fafe45262f9cf6537c539b3de45218dec7da531ea42",
+      "bytes": 18425
+    },
+    ".build/native-canonical/followup/core-full.log": {
+      "sha256": "52014f30d279830ad880db122c6b2ede6fc593ba2fdf62118b2519ce81e4a63a",
+      "bytes": 65261
+    },
+    ".build/native-canonical/followup/wire-complete-final.log": {
+      "sha256": "3c96c89ff96dbc29ffe31a3699ac42b7280e0d511913598e08698f25b408d8c6",
+      "bytes": 4660
+    },
+    ".build/native-canonical/followup/discovery-full.log": {
+      "sha256": "90e6bbb756846596fdb558ec380b8087cf6f80082cf788a199b1b98dbdff95f9",
+      "bytes": 43538
+    },
+    ".build/native-canonical/followup/wire-final.log": {
+      "sha256": "37b5296150fc280800715370df9d7a0e76b87091b9c700e3d0dd307e91ee3b13",
+      "bytes": 4734
+    },
+    ".build/native-canonical/followup/core-final.log": {
+      "sha256": "1d0733a27c2e283e59d34b83ae796974bdb1e8ef9555710c7820789d5a4eb5ac",
+      "bytes": 65200
+    },
+    ".build/native-canonical/followup/draft-ui-red.log": {
+      "sha256": "f26842087665fdba1dbd55dbbfeb510317e28883f01ce86b56ddb1ac0402e87f",
+      "bytes": 1482
+    },
+    ".build/native-canonical/followup/summary-green.log": {
+      "sha256": "a6c8eb4176050755acab1c104948c4c53cc4594b2b65b4c2c3d249cf4dbc2d67",
+      "bytes": 4304
+    },
+    ".build/native-canonical/followup/search-red.log": {
+      "sha256": "787eab9342905480533b7a63e323e684060c2abb89b4a626c37de32340d4a65c",
+      "bytes": 2808
+    },
+    ".build/native-canonical/followup/ui-run.log": {
+      "sha256": "14b079c3a84bea10dcbd585e03f3773bc64fbc5d56463ffb2f4435c36d83f614",
+      "bytes": 7879
+    },
+    ".build/native-canonical/followup/ui-reviewed-run.log": {
+      "sha256": "c0d1cd81967afe5a86f0ff02926b0bd00132735707a232e507f4a77c059ef46f",
+      "bytes": 4807
+    },
+    ".build/native-canonical/followup/vocabulary-pending-green.log": {
+      "sha256": "c0723d2e578f95b4ab3c8f5de9fef8946e6ef52d3ba04376e02b5b64c9731cba",
+      "bytes": 2464
+    },
+    ".build/native-canonical/followup/search-green.log": {
+      "sha256": "ad82e87c460a6ad1457b70966dd6bb9a4a3433351a2d1c2092a9cd9a016e76c4",
+      "bytes": 1378
+    },
+    ".build/native-canonical/followup/summary-red-runtime.log": {
+      "sha256": "878639d052d318f9e87206f167e7f99e2792d2f187951649ea88717dffb28966",
+      "bytes": 5684
+    },
+    ".build/native-canonical/followup/ui-final-run.log": {
+      "sha256": "93dc863c2b9db787fee57e8fa14e36bbf70715baafc2dda741de00e35fc39fdc",
+      "bytes": 4801
+    },
+    ".build/native-canonical/followup/search-joined-emoji-green.log": {
+      "sha256": "31b078ddbde6a909a4ae1702d3d93809f3b492ff0e1ac885a351141447aadc8a",
+      "bytes": 1378
+    },
+    ".build/native-canonical/followup/summary-red.log": {
+      "sha256": "25422516a92d947e3638479f5ef74dcb2560b4c05dc1063fbe22843e2acfad6a",
+      "bytes": 5105
+    },
+    ".build/native-canonical/followup/ui/93E1113F-6736-4CCB-827D-0E2F1C3876EA/go.log": {
+      "sha256": "8c94c5e155f25a15ce7d3dae338f0d0ba4694aea8f16ff37bdc37295d417ed2f",
+      "bytes": 144
+    },
+    ".build/native-canonical/followup/ui/93E1113F-6736-4CCB-827D-0E2F1C3876EA/xcode.log": {
+      "sha256": "7f5ad48a12937bf8ccded3308ecce9cb5aa5ba97a4e43c6d0dc3caa1fea22734",
+      "bytes": 972750
+    },
+    ".build/native-canonical/followup/ui/56A70197-59DE-4410-9E76-25272244E9C8/go.log": {
+      "sha256": "903c7e6648be93318f0313cf732d0d3fd258934aa4ec46b328f4fbe2bab7da48",
+      "bytes": 144
+    },
+    ".build/native-canonical/followup/ui/56A70197-59DE-4410-9E76-25272244E9C8/xcode.log": {
+      "sha256": "6abcab64224655f5514f997ec6cafddb5f0d1a45070d6d3c345abddc50fb0afe",
+      "bytes": 34441
+    },
+    ".build/native-canonical/followup/ui-final/93E1113F-6736-4CCB-827D-0E2F1C3876EA/go.log": {
+      "sha256": "54f502c5b899cc3786a5fa114c69bdf6a9dbbfd6557a72339e8d78ad46f2a081",
+      "bytes": 142
+    },
+    ".build/native-canonical/followup/ui-final/93E1113F-6736-4CCB-827D-0E2F1C3876EA/xcode.log": {
+      "sha256": "98475cccf754793e171be7bd4c0cdf49066164cb55cbea717333cda50fea56e7",
+      "bytes": 91990
+    },
+    ".build/native-canonical/followup/ui-final/56A70197-59DE-4410-9E76-25272244E9C8/go.log": {
+      "sha256": "67e0db327548068e65c10f6b02afc3a8f505c23aeb822d429306ae2c44cfd34d",
+      "bytes": 144
+    },
+    ".build/native-canonical/followup/ui-final/56A70197-59DE-4410-9E76-25272244E9C8/xcode.log": {
+      "sha256": "28d15906b81b6f764f85a5a5839d94ae6bdce59a92f9040112ce8883b1f6a8b0",
+      "bytes": 40207
+    },
+    ".build/native-canonical/followup/ui-reviewed/93E1113F-6736-4CCB-827D-0E2F1C3876EA/go.log": {
+      "sha256": "a783be417050c4dd7baf7e12d190ae12f3bc1c34db400a38cfb1a327b4c46db7",
+      "bytes": 142
+    },
+    ".build/native-canonical/followup/ui-reviewed/93E1113F-6736-4CCB-827D-0E2F1C3876EA/xcode.log": {
+      "sha256": "e4c3499d48a4e8a79ef59ea07689a626543889ce382bd56887a6f8059b29d90a",
+      "bytes": 864457
+    },
+    ".build/native-canonical/followup/ui-reviewed/56A70197-59DE-4410-9E76-25272244E9C8/go.log": {
+      "sha256": "0d1ee1dd57a8969b13c12e3071e1bffca70b2001f99420421b1c5f7416c09ca7",
+      "bytes": 142
+    },
+    ".build/native-canonical/followup/ui-reviewed/56A70197-59DE-4410-9E76-25272244E9C8/xcode.log": {
+      "sha256": "3a1c2682fb5f9f030051c12a74eb132c5f724ed3ae794169e7163b754ebc1cdf",
+      "bytes": 40337
+    },
+    ".build/native-canonical/optional-dictation.log": {
+      "sha256": "c5dc6a796c9510471ad1a38690c6eeb0a60d2b267571cd6cae118b15ecd6eb45",
+      "bytes": 18829,
+      "knownFailurePreserved": true
+    },
+    ".build/native-canonical/followup/core-context-final.log": {
+      "sha256": "f0ab99c87e83bae1027f306cb58c0620b65d1839366382e7c02c08579cb13d7c",
+      "bytes": 65128
+    },
+    ".build/native-canonical/followup/summary-context-final.log": {
+      "sha256": "0cc41bf5365dc17dc33bb0092b1f0af0f8112d5ea45bf9ba8781255a682668b9",
+      "bytes": 4734
+    }
+  },
+  "ui": {
+    "devices": [
+      "93E1113F-6736-4CCB-827D-0E2F1C3876EA",
+      "56A70197-59DE-4410-9E76-25272244E9C8"
+    ],
+    "failures": []
+  },
+  "uiDirectory": ".build/native-canonical/followup/ui-reviewed",
+  "sequential": {
+    "iphone17Finished": 1796551095.425,
+    "seStarted": 1796551102.025
+  },
+  "actualGoSubscriptionsSHA256": "a88648f1be8ff5af059d77edfd3950f5fc9e8e6c575060788158792845460f0d",
+  "simulators": {
+    "newUUIDs": [],
+    "finalStates": {
+      "93E1113F-6736-4CCB-827D-0E2F1C3876EA": "Shutdown",
+      "56A70197-59DE-4410-9E76-25272244E9C8": "Shutdown"
+    },
+    "beforeInventorySHA256": "b64869cb15ef6285e696f4d1eda93f9ed8378a573901ef92e281d45a7682e8d4",
+    "afterInventorySHA256": "a8c68b3ba8164fc1b418e1ae26d7e48c6c6641d85951192d67d2392d9933db3d"
+  }
+}

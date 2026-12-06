@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestNativeCanonicalWireFixture(t *testing.T) {
@@ -87,6 +88,16 @@ func TestNativeCanonicalWireFixture(t *testing.T) {
 	j.Segments[1].Translation = "Второй точный перевод"
 	save()
 	read("canonical")
+	if _, e := store.saveSubscription(j.Owner, "", podcastDiscovery{URL: "https://example.com/feed", Title: "Canonical subscription", Episodes: []podcastEpisode{{ID: "canonical-episode", Title: "Montag ist frei", URL: j.URL}}}, time.Now()); e != nil {
+		t.Fatal(e)
+	}
+	subscription := authCall(h, "GET", "/v1/podcasts/subscriptions", "", token)
+	if subscription.Code != 200 {
+		t.Fatalf("subscriptions %d %s", subscription.Code, subscription.Body)
+	}
+	if e := os.WriteFile(filepath.Join(root, "subscriptions.json"), subscription.Body.Bytes(), 0600); e != nil {
+		t.Fatal(e)
+	}
 	old := j
 	old.Segments = append([]podcastSegment(nil), j.Segments...)
 	old.SourceVersion = ""

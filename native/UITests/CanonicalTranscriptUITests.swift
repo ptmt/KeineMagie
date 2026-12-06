@@ -75,6 +75,18 @@ extension CanonicalTranscriptUITests {
         XCTAssertLessThan(firstTranslation.frame.maxY, secondSource.frame.minY, "Each legacy constituent must remain paired with its own translation")
 
         capture(app, "actual-go-legacy-mixed")
+        let search = app.textFields["episode-search"]
+        search.tap(); search.typeText("Echo")
+        let next = app.buttons["episode-next-match"]
+        next.tap()
+        XCTAssertTrue(app.staticTexts["1 / 2"].exists)
+        next.tap()
+        XCTAssertTrue(app.staticTexts["2 / 2"].exists, "Three occurrences in two constituents produce two row-navigation stops")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["1 / 2"].exists, "Navigation wraps without changing membership or annotating")
+        let searched = try await control("state")
+        XCTAssertEqual((searched["requests"] as? [String])?.filter { $0.hasPrefix("PUT ") || $0.hasPrefix("POST ") }.count, 0)
+        capture(app, "actual-go-search-navigation")
         _ = try await control("fail-read")
         star.tap()
         let error = app.staticTexts["Saved. Refresh failed; retry to confirm the latest marks."]
@@ -91,6 +103,8 @@ extension CanonicalTranscriptUITests {
         app.terminate()
         _ = try await control("canonical")
         open()
+        let canonicalSource = app.staticTexts.matching(NSPredicate(format: "label == %@", "Dr. Ada sieht 😀 é.")).firstMatch
+        XCTAssertTrue(canonicalSource.waitForExistence(timeout: 10), "Wait for refreshed canonical source, not a cached legacy star with the same time range")
         XCTAssertTrue(star.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["0:00–0:02"].exists)
         capture(app, "actual-go-canonical")

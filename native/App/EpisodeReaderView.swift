@@ -22,7 +22,7 @@ struct EpisodeReaderView<Header: View>: View {
     @State private var readerWidth: CGFloat = 0
     @State private var showProfile = false
     @State private var showSectionSelection = false
-    @State private var vocabularyDraft: VocabularyDraft?
+    @State private var vocabularyDraft: EpisodeVocabularyDraft?
     @State private var creatingSummary = false
     @FocusState private var editing: Bool
     private var learning: EpisodeLearning? { model.episodeLearning[job.id] }
@@ -71,7 +71,7 @@ struct EpisodeReaderView<Header: View>: View {
         })
         .sheet(item: $vocabularyDraft) { draft in
             EpisodeVocabularyForm(draft: draft) { term in
-                await model.saveEpisodeVocabulary(job, unit: draft.unit, segment: draft.segment, term: term, range: draft.range, translated: false)
+                await model.saveEpisodeVocabulary(draft, term: term)
             }
         }
         .task(id: "passages-\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadPassageGroups(job) }
@@ -271,7 +271,7 @@ struct EpisodeReaderView<Header: View>: View {
                                 Menu {
                                     Button("episode.copy.original") { UIPasteboard.general.string = unit.segmentIDs.map { job.segments[$0].text }.joined(separator: "\n") }
                                     if unit.segmentIDs.count == 1, job.annotationReady {
-                                        Button("episode.save.word") { vocabularyDraft = VocabularyDraft(unit: unit, segment: index, term: "", range: nil) }
+                                        Button("episode.save.word") { vocabularyDraft = model.captureEpisodeVocabulary(job, unit: unit, segment: index, term: "", range: nil) }
                                     }
                                 } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44) }
                                     .accessibilityIdentifier("episode-unit-menu-\(index)")
@@ -318,7 +318,7 @@ struct EpisodeReaderView<Header: View>: View {
         } else {
             TranslationSelectableText(text: job.segments[index].text, actionTitle: AppL10n.text("episode.save.word"), clarify: job.annotationReady ? { range in
                 guard let term = PodcastJob.exactUTF16(job.segments[index].text, range.location, NSMaxRange(range)) else { return }
-                vocabularyDraft = VocabularyDraft(unit: unit, segment: index, term: term, range: range)
+                vocabularyDraft = model.captureEpisodeVocabulary(job, unit: unit, segment: index, term: term, range: range)
             } : nil, highlights: TranscriptSelection.matches(query, in: job.segments[index].text))
         }
     }
@@ -561,15 +561,8 @@ struct LearningProfileView: View {
     }
 }
 
-private struct VocabularyDraft: Identifiable {
-    let id = UUID()
-    let unit: TranscriptUnit
-    let segment: Int
-    let term: String
-    let range: NSRange?
-}
 private struct EpisodeVocabularyForm: View {
-    let draft: VocabularyDraft
+    let draft: EpisodeVocabularyDraft
     let save: (String) async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var term = ""

@@ -175,3 +175,59 @@ extension CanonicalTranscriptTests {
         XCTAssertNil(contextual.toUTF16)
     }
 }
+
+extension CanonicalTranscriptTests {
+    func testActualGoCanonicalSubscriptionPreparationIsReadOnlySummary() throws {
+        guard let directory = ProcessInfo.processInfo.environment["KM_CANONICAL_WIRE_DIR"] else { throw XCTSkip("Run native/ci/verify_canonical_wire.py") }
+        let data = try Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent("subscriptions.json"))
+        let feeds = try JSONDecoder().decode(PodcastSubscriptions.self, from: data)
+        let summary = try XCTUnwrap(feeds.items.first?.episodes.first?.preparation)
+        XCTAssertTrue(summary.segments.isEmpty)
+        XCTAssertNotNil(summary.sourceVersion)
+        XCTAssertFalse(try XCTUnwrap(summary.rawSegments).isEmpty)
+        let full = try JSONDecoder().decode(PodcastJob.self, from: Data(contentsOf: URL(fileURLWithPath: directory).appendingPathComponent("canonical.json")))
+        XCTAssertEqual(summary.sourceVersion, full.sourceVersion)
+        XCTAssertEqual(summary.rawSegments?.map(\.text), full.rawSegments?.map(\.text))
+        let api = PodcastAPI(endpoint: try ServerEndpoint("https://example.org"), token: "token")
+        XCTAssertThrowsError(try api.vocabularySaveRequest(job: summary, unit: full.readingUnits[0], segment: 0, term: "Ada", range: nil, translated: false))
+        XCTAssertFalse(summary.annotationReady)
+        XCTAssertTrue(summary.readingUnits.isEmpty)
+        // Identical truncated bytes remain invalid as a full job response.
+        XCTAssertThrowsError(try JSONDecoder().decode(PodcastJob.self, from: JSONEncoder().encode(summary)))
+        var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(full)) as! [String: Any]
+        var episode: [String: Any] = ["id":"episode", "title":"Episode", "url":full.url]
+        var segments = object["segments"] as! [[String: Any]]
+        segments[0]["start"] = 0.1
+        object["segments"] = segments
+        episode["preparation"] = object
+        // The nested context cannot bypass validation when transcript bytes are present.
+        XCTAssertThrowsError(try JSONDecoder().decode(PodcastEpisode.self, from: JSONSerialization.data(withJSONObject: episode)))
+        object["segments"] = NSNull()
+        episode["preparation"] = object
+        let typed = try XCTUnwrap(JSONDecoder().decode(PodcastEpisode.self, from: JSONSerialization.data(withJSONObject: episode)).preparation)
+        XCTAssertEqual(typed.transcriptUnits?.count, full.transcriptUnits?.count)
+        XCTAssertTrue(typed.readingUnits.isEmpty)
+        XCTAssertFalse(typed.annotationReady)
+    }
+}
+
+extension CanonicalTranscriptTests {
+    func testOverlappingOccurrencesKeepEmojiAndDecomposedOffsets() {
+        XCTAssertEqual(TranscriptSelection.matches("ana", in: "banana banana"), [NSRange(location: 1, length: 3), NSRange(location: 3, length: 3), NSRange(location: 8, length: 3), NSRange(location: 10, length: 3)])
+        XCTAssertEqual(TranscriptSelection.matches("😀😀", in: "😀😀😀"), [NSRange(location: 0, length: 4), NSRange(location: 2, length: 4)])
+        XCTAssertEqual(TranscriptSelection.matches("👩", in: "👩‍👩‍👧"), [NSRange(location: 0, length: 2), NSRange(location: 3, length: 2)])
+        XCTAssertEqual(TranscriptSelection.matches("éé", in: "😀 e\u{301}e\u{301}e\u{301}"), [NSRange(location: 3, length: 4), NSRange(location: 5, length: 4)])
+    }
+    func testReaderSearchUsesFullSourceAndOneNavigationStopPerMatchingRow() throws {
+        let source = "😀 e\u{301} " + String(repeating: "unrelated ", count: 800) + "banana banana"
+        let segment = try JSONDecoder().decode(PodcastSegment.self, from: JSONSerialization.data(withJSONObject: ["start":0, "end":1, "text":source, "translation":"Текст"]))
+        let segments = Array(repeating: try decode().segments[0], count: 2113) + [segment, segment]
+        // This is the reader's actual navigation input, independent of its row window.
+        XCTAssertEqual(EpisodeNavigation.matches("ana", segments: segments), [2113, 2114])
+        let ranges = TranscriptSelection.matches("ana", in: segments[2113].text)
+        XCTAssertEqual(ranges.count, 4)
+        XCTAssertTrue(ranges.allSatisfy { PodcastJob.exactUTF16(source, $0.location, NSMaxRange($0)) == "ana" })
+        XCTAssertEqual(EpisodeNavigation.matches("Текст", segments: segments), [2113, 2114])
+        XCTAssertEqual(EpisodeNavigation.matches("  ", segments: segments), [])
+    }
+}

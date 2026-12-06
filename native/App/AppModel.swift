@@ -5,6 +5,20 @@ import KeineMagieCore
 import UIKit
 #endif
 
+/// Immutable source and owner context captured when the reader opens the sheet.
+struct EpisodeVocabularyDraft: Identifiable {
+    let id = UUID()
+    let job: PodcastJob
+    let unit: TranscriptUnit
+    let segment: Int
+    let term: String
+    let range: NSRange?
+    fileprivate let owner: String?
+    fileprivate let generation: Int
+    fileprivate let contentEpoch: UUID
+    fileprivate let requirePresent: Bool
+}
+
 @MainActor @Observable
 final class AppModel {
     let session: SessionController
@@ -411,16 +425,18 @@ final class AppModel {
             }
         }
     }
+    private var episodeContentEpoch = UUID()
     private(set) var episodeLearning: [String: EpisodeLearning] = [:]
     private(set) var passageErrors: [String: String] = [:]
     private(set) var passageWrites: [String: UUID] = [:]
     private var passageReads: [String: UUID] = [:]
     func loadPassageGroups(_ job: PodcastJob) async {
         guard session.phase == .signedIn, passageReads[job.id] == nil, passageWrites[job.id] == nil else { return }
+        let requirePresent = podcasts.jobs.contains { $0.id == job.id }
         let version = session.generation, request = UUID()
         passageReads[job.id] = request
         defer { if passageReads[job.id] == request { passageReads[job.id] = nil } }
-        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageReads[job.id] == request && sameEpisodeSource(job) }
+        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageReads[job.id] == request && sameEpisodeSource(job, requirePresent: requirePresent) }
         await hydrateLearning()
         guard current(), session.canWrite, let owner = session.user?.id else { return }
         do {
@@ -438,22 +454,35 @@ final class AppModel {
             if !learningFailure(error) { passageErrors[job.id] = AppL10n.text("episode.load.error") }
         }
     }
-    private func sameEpisodeSource(_ job: PodcastJob) -> Bool {
-        guard let current = podcasts.jobs.first(where: { $0.id == job.id }) else { return true }
+    private func sameEpisodeSource(_ job: PodcastJob, requirePresent: Bool = false) -> Bool {
+        guard let current = podcasts.jobs.first(where: { $0.id == job.id }) else { return !requirePresent }
         return current.sourceVersion == job.sourceVersion && current.segmentationVersion == job.segmentationVersion &&
             current.sourceLanguage == job.sourceLanguage && current.targetLanguage == job.targetLanguage &&
             current.segments.count == job.segments.count && zip(current.segments, job.segments).allSatisfy {
                 Array($0.text.utf16) == Array($1.text.utf16) && $0.start == $1.start && $0.end == $1.end && $0.canonicalID == $1.canonicalID
             } && current.readingUnits.map(\.id) == job.readingUnits.map(\.id)
     }
+    func captureEpisodeVocabulary(_ job: PodcastJob, unit: TranscriptUnit, segment: Int, term: String, range: NSRange?) -> EpisodeVocabularyDraft {
+        EpisodeVocabularyDraft(job: job, unit: unit, segment: segment, term: term, range: range,
+                               owner: session.user?.id, generation: session.generation,
+                               contentEpoch: episodeContentEpoch, requirePresent: podcasts.jobs.contains { $0.id == job.id })
+    }
+    func saveEpisodeVocabulary(_ draft: EpisodeVocabularyDraft, term: String) async -> Bool {
+        guard draft.owner != nil, draft.owner == session.user?.id,
+              draft.generation == session.generation, draft.contentEpoch == episodeContentEpoch,
+              sameEpisodeSource(draft.job, requirePresent: draft.requirePresent) else { return false }
+        return await saveEpisodeVocabulary(draft.job, unit: draft.unit, segment: draft.segment, term: term, range: draft.range, translated: false)
+    }
     func saveEpisodeVocabulary(_ job: PodcastJob, unit: TranscriptUnit, segment: Int, term: String, range: NSRange?, translated: Bool) async -> Bool {
         guard !Task.isCancelled, session.canWrite, sameEpisodeSource(job), let owner = session.user?.id else { return false }
+        let requirePresent = podcasts.jobs.contains { $0.id == job.id }
+        let contentEpoch = episodeContentEpoch
         let generation = session.generation
         do {
             let api = try podcastAPI()
             let request = try api.vocabularySaveRequest(job: job, unit: unit, segment: segment, term: term, range: range, translated: translated)
             let saved = try await api.saveVocabulary(request, owner: owner)
-            guard !Task.isCancelled, generation == session.generation, session.phase == .signedIn, sameEpisodeSource(job) else { return false }
+            guard !Task.isCancelled, generation == session.generation, contentEpoch == episodeContentEpoch, session.phase == .signedIn, sameEpisodeSource(job, requirePresent: requirePresent) else { return false }
             var value = episodeLearning[job.id] ?? EpisodeLearning()
             value.vocabulary = (value.vocabulary ?? []).filter { $0.id != saved.id } + [saved]
             episodeLearning[job.id] = value
@@ -476,12 +505,13 @@ final class AppModel {
     private func writeEpisodeLearning(_ job: PodcastJob, index: Int?, favorite: Bool) async {
         guard !Task.isCancelled, session.canWrite, passageWrites[job.id] == nil,
               episodeLearning[job.id]?.passageGroups != nil, let owner = session.user?.id else { return }
+        let requirePresent = podcasts.jobs.contains { $0.id == job.id }
         let version = session.generation, request = UUID()
         passageWrites[job.id] = request
         passageReads[job.id] = nil // An older read cannot undo an acknowledged mutation.
         passageErrors[job.id] = nil
         defer { if passageWrites[job.id] == request { passageWrites[job.id] = nil } }
-        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageWrites[job.id] == request && sameEpisodeSource(job) }
+        func current() -> Bool { !Task.isCancelled && session.generation == version && session.phase == .signedIn && passageWrites[job.id] == request && sameEpisodeSource(job, requirePresent: requirePresent) }
         var acknowledged = false
         do {
             let value: PassageGroups
@@ -1345,6 +1375,7 @@ final class AppModel {
         #endif
     }
     func resetSessionContent() {
+        episodeContentEpoch = UUID()
         resetShortcuts()
         coachAnswerDrafts = [:]; coachSpokenPreviews = [:]
         closeTranslationDiscussion(); discussionID = nil; discussionDrafts = [:]

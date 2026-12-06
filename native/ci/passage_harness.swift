@@ -36,6 +36,11 @@ import KeineMagieCore
         let old = wire
         if (holdWrite && ["PUT", "POST"].contains(r.httpMethod ?? "")) || (holdRead && r.httpMethod == "GET") { await withCheckedContinuation { releases.append($0) } }
         if unauthorized { return AuthResponse(data: Data(), status: 401) }
+        if r.httpMethod == "POST", r.url!.path == "/v1/learning/vocabulary" {
+            let body = try JSONSerialization.jsonObject(with: r.httpBody!) as! [String: Any]
+            let saved: [String: Any] = ["id":"saved-word", "term":body["term"]!, "translation":"", "favorite":false, "status":"saved", "segment_id":body["segment_id"]!, "quote":body["quote"]!]
+            return AuthResponse(data: try JSONSerialization.data(withJSONObject: saved), status: 201)
+        }
         if r.httpMethod == "PUT" {
             if failWrite { return AuthResponse(data: Data(), status: 503) }
             let body = try JSONSerialization.jsonObject(with: r.httpBody!) as! [String:Bool]
@@ -197,4 +202,104 @@ import KeineMagieCore
     await model.loadPassageGroups(gate.job)
     #expect(model.episodeLearning[gate.job.id]?.passageGroups?.starredIDs == [])
     #expect(gate.calls.filter { $0.httpMethod == "PUT" }.count == 2)
+}
+
+@Test @MainActor func deletionWhilePassagePendingCannotPublishReceipt() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = PassageGate(); let model = try await gate.model(root)
+    model.podcasts.jobs = [gate.job]
+    await model.loadPassageGroups(gate.job)
+    gate.holdWrite = true
+    let pending = Task { await model.setPassage(gate.job, index: 0, favorite: true) }
+    while gate.releases.isEmpty { await Task.yield() }
+    model.podcasts.jobs = []
+    gate.release(); await pending.value
+    #expect(model.episodeLearning[gate.job.id]?.passageGroups?.starredIDs == [])
+}
+
+@Test @MainActor func vocabularyPendingDeletionOrResetRejectsLateReceipt() async throws {
+    for reset in [false, true] {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = PassageGate(); let model = try await gate.model(root)
+        let job = gate.job
+        model.podcasts.jobs = [job]
+        gate.holdWrite = true
+        let pending = Task { await model.saveEpisodeVocabulary(job, unit: job.readingUnits[0], segment: 0, term: "Hallo", range: NSRange(location: 0, length: 5), translated: false) }
+        while gate.releases.isEmpty { await Task.yield() }
+        if reset { model.resetSessionContent() } else { model.podcasts.jobs = [] }
+        gate.release()
+        #expect(await pending.value == false)
+        #expect(model.episodeLearning[job.id]?.vocabulary == nil)
+    }
+}
+
+@Test @MainActor func vocabularyDraftRejectsReplacementDeletionResetAndOwnerChangeBeforeHTTP() async throws {
+    for change in ["source", "unicode", "version", "delete", "reset", "owner"] {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let gate = PassageGate(); let model = try await gate.model(root)
+        var object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(gate.job)) as! [String: Any]
+        if change == "unicode" {
+            var segments = object["segments"] as! [[String: Any]]
+            segments[0]["text"] = "Hallo 😀 e\u{301}"
+            object["segments"] = segments
+        }
+        if change == "version" {
+            let version = "cs1_" + String(repeating: "a", count: 64)
+            var segments = object["segments"] as! [[String: Any]]
+            object["raw_segments"] = segments
+            segments[0]["canonical_id"] = version + ".u0"
+            segments[0]["provenance"] = [["raw_index":0, "from_utf16":0, "to_utf16":5, "unit_from_utf16":0, "unit_to_utf16":5]]
+            object["segments"] = segments
+            object["source_version"] = version
+            object["segmentation_version"] = "canonical-v1"
+            object["transcript_units"] = [["id":version + ".u0", "kind":"canonical-v1", "segment_ids":[0]]]
+        }
+        let original = try JSONDecoder().decode(PodcastJob.self, from: JSONSerialization.data(withJSONObject: object))
+        model.podcasts.jobs = [original]
+        let draft = model.captureEpisodeVocabulary(original, unit: original.readingUnits[0], segment: 0, term: "Hallo", range: NSRange(location: 0, length: 5))
+        if change == "source" {
+            // Old server: same ID, index, range and selected term; only the full source changed.
+            let replaced = LearningGate.job.replacingOccurrences(of: "\"text\":\"Hallo\"", with: "\"text\":\"Hallo replaced\"")
+            model.podcasts.jobs = [try JSONDecoder().decode(PodcastJob.self, from: Data(replaced.utf8))]
+        } else if change == "unicode" || change == "version" {
+            let originalWire = String(decoding: try JSONEncoder().encode(original), as: UTF8.self)
+            let replaced = change == "unicode" ? originalWire.replacingOccurrences(of: "e\u{301}", with: "é") : originalWire.replacingOccurrences(of: "cs1_" + String(repeating: "a", count: 64), with: "cs1_" + String(repeating: "b", count: 64))
+            model.podcasts.jobs = [try JSONDecoder().decode(PodcastJob.self, from: Data(replaced.utf8))]
+        } else if change == "delete" {
+            model.podcasts.jobs = []
+        } else if change == "reset" {
+            let generation = model.session.generation
+            model.resetSessionContent()
+            model.podcasts.jobs = [original]
+            #expect(model.session.generation == generation)
+        } else {
+            gate.owner = "replacement-owner"
+            await model.session.restore()
+            model.resetSessionContent()
+            model.podcasts.jobs = [original]
+        }
+        #expect(await model.saveEpisodeVocabulary(draft, term: "Hallo") == false)
+        #expect(gate.calls.filter { $0.httpMethod == "POST" }.isEmpty)
+        #expect(model.episodeLearning[original.id]?.vocabulary == nil)
+    }
+}
+
+@Test @MainActor func vocabularyDraftPreservesDetachedReaderAndExactCapturedPayload() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = PassageGate(); let model = try await gate.model(root)
+    let job = gate.job // Intentionally absent from the library, as with a detached reader.
+    let draft = model.captureEpisodeVocabulary(job, unit: job.readingUnits[0], segment: 0, term: "Hallo", range: NSRange(location: 0, length: 5))
+    #expect(await model.saveEpisodeVocabulary(draft, term: "Hallo"))
+    let request = try #require(gate.calls.first { $0.httpMethod == "POST" })
+    let body = try #require(JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+    #expect(body["source_text"] as? String == "Hallo")
+    #expect(body["quote"] as? String == "Hallo")
+    #expect(body["from_utf16"] as? Int == 0)
+    #expect(body["to_utf16"] as? Int == 5)
+    #expect(request.value(forHTTPHeaderField: "X-Passage-Owner") == gate.owner)
+    #expect(model.episodeLearning[job.id]?.vocabulary?.count == 1)
 }

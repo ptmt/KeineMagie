@@ -20,3 +20,11 @@ class CanonicalTranscriptUI(unittest.TestCase):
     def test_pending_raw_units_use_numeric_membership_for_view_identity(self):
         source = (ROOT/'App/EpisodeReaderView.swift').read_text()
         self.assertIn('id: \\.segmentIDs', source)
+
+    def test_sheet_submits_captured_source_and_owner_fence(self):
+        source = (ROOT/'App/EpisodeReaderView.swift').read_text()
+        self.assertEqual(source.count('model.captureEpisodeVocabulary(job,'), 2)
+        self.assertIn('model.saveEpisodeVocabulary(draft, term: term)', source)
+        self.assertNotIn('private struct VocabularyDraft', source)
+        self.assertIn('EpisodeNavigation.matches(query, segments: job.segments)', source)
+        self.assertIn('TranscriptSelection.matches(query, in: job.segments[index].text)', source)
