@@ -15,7 +15,35 @@ class CoachCompactTests(unittest.TestCase):
         self.assertIn('coach-submitted-', bubble)
         self.assertIn('coach-stop', bubble)
         self.assertNotIn('CoachSourceView', bubble)
-        self.assertNotIn('coach-source-', bubble)
+        # Source navigation is available after an answer (or an explicit reveal).
+        self.assertIn('''if let source = turn.sourceReference {
+                        Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources").font(.caption).foregroundStyle(CoachPalette.secondary)
+                        if (turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked) {
+                            Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
+                                .disabled(!writable).accessibilityIdentifier("coach-source-" + turn.id)
+                        }
+                    }''', bubble)
+        feedback = bubble.split('if let attempt = turn.attempt, !masked {', 1)[1]
+        self.assertIn('''if let explanation = attempt.assessment?.explanation ?? turn.explanation,
+                           attempt.assessmentState == nil || attempt.assessmentState == "completed" {
+                            Text(explanation).font(.callout).textSelection(.enabled)
+                                .accessibilityIdentifier("coach-explanation")
+                        }''', feedback)
+        self.assertIn('if attempt.assisted { Text("coach.assisted").font(.caption) }', feedback)
+        # A preanswer source reveal remains a Hint, with its quote and explanation.
+        self.assertIn('''if turn.attempt == nil, (turn.sourceReveals ?? 0) > 0, let quote = turn.quote {
+                        Text("coach.hint").font(.caption)
+                        Text(quote).textSelection(.enabled)
+                        if let explanation = turn.explanation { Text(explanation).font(.callout) }
+                    }''', bubble)
+        # Evidence corrections belong to Profile; answer feedback stays in chat.
+        for label, outcome in [('coach.count.correct', 'correct'), ('coach.count.wrong', 'wrong'), ('coach.exclude', 'excluded')]:
+            control = f'Button("{label}") {{ model.sendCoach("review", text: "{outcome}", turnID: turn.id) }}'
+            self.assertIn(control, profile)
+            self.assertNotIn(f'Button("{label}")', bubble)
+        self.assertNotIn('model.sendCoach("review"', bubble)
+        self.assertIn('(turn.attempt?.assessmentState != nil && turn.attempt?.assessmentState != "completed")', profile)
+        self.assertIn('CoachObservationsView()', (ROOT/'App/EpisodeReaderView.swift').read_text())
         self.assertNotIn('$0.action != "reveal"', bubble)
         self.assertIn('Text("coach.hint")', bubble)
         self.assertNotIn('Text(LocalizedStringKey("coach.target.', bubble)

@@ -1,5 +1,6 @@
 """Execute real AppModel with synthetic API transport, never Keychain/provider."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import unittest
@@ -852,7 +853,7 @@ final class JournalProbe: @unchecked Sendable {
 '''
 
 def main(scratch=None, test_filter=None):
-    scratch = scratch or Path.home()/'.hermes/cache/scratch'
+    scratch = scratch or Path(os.environ.get('TMPDIR', Path.home()/'.hermes/cache/scratch'))
     scratch.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='km-lifecycle-', dir=scratch) as temp:
         p = Path(temp)
