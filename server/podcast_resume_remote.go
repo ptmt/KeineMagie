@@ -100,7 +100,7 @@ func (c *podcastRemote) transcribeResumable(ctx context.Context, path string, j 
 				s := &event.Segments[i]
 				*s = podcastRecognitionSegment(*s, j.SegmentationVersion == canonicalVersion)
 				chars += runeCount(s.Text)
-				if strings.TrimSpace(s.Text) == "" || runeCount(s.Text) > podcastMaxSegmentCharacters || chars > podcastMaxCharacters || math.IsNaN(s.Start) || math.IsNaN(s.End) || math.IsInf(s.Start, 0) || math.IsInf(s.End, 0) || s.Start < previous || s.End <= s.Start || s.End > event.End {
+				if (j.SegmentationVersion != canonicalVersion && strings.TrimSpace(s.Text) == "") || runeCount(s.Text) > podcastMaxSegmentCharacters || chars > podcastMaxCharacters || math.IsNaN(s.Start) || math.IsNaN(s.End) || math.IsInf(s.Start, 0) || math.IsInf(s.End, 0) || s.Start < previous || s.End <= s.Start || s.End > event.End {
 					return invalid
 				}
 				previous = s.End

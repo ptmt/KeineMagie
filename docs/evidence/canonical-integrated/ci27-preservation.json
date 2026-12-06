@@ -1,0 +1,29 @@
+{
+  "main": "1968dd56aabe2bcac25cbd53d428587943ada5f6",
+  "files": {
+    ".github/workflows/ios-testflight.yml": {
+      "matches_main": true,
+      "sha256": "babd81254bfecba3bcb1b9cac6fb2608169239f2ae4b40cdcc4626fdd7124e92"
+    },
+    "native/ci/SDK27.md": {
+      "matches_main": true,
+      "sha256": "14f99093ac453377465239f7459d4dd93216beffa075ca2110c4fe4627014ebf"
+    },
+    "native/ci/fixtures/altool-27-help.txt": {
+      "matches_main": true,
+      "sha256": "a258e2785c66c35a0f90ee9dac9cb5a1db6bc293ef09806785dcb77ae71702d6"
+    },
+    "native/ci/sdk27.py": {
+      "matches_main": true,
+      "sha256": "dc1548af799c8307f9c382a5adf674b87166ed94682587e7c948003a9eb107f8"
+    },
+    "native/ci/test_sdk27.py": {
+      "matches_main": true,
+      "sha256": "7c42f1ea821fb4b4712adc261452d8724a6525c0fd1149137cc1fcfa98295f02"
+    },
+    "native/ci/testflight.sh": {
+      "matches_main": true,
+      "sha256": "1389f0965c11fc8cbc7f3da7866f27299fc4eab4fa100372cb9bd13fed131a2a"
+    }
+  }
+}

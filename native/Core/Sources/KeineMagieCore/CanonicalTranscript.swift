@@ -53,7 +53,7 @@ extension PodcastJob {
             for span in spans {
                 guard raw.indices.contains(span.rawIndex), span.rawIndex >= lastRaw,
                       span.fromUTF16 == consumed[span.rawIndex],
-                      segment.speaker == raw[span.rawIndex].speaker, segment.speakerID == raw[span.rawIndex].speakerID, span.toUTF16 > span.fromUTF16,
+                      (raw[span.rawIndex].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (segment.speaker == raw[span.rawIndex].speaker && segment.speakerID == raw[span.rawIndex].speakerID)), span.toUTF16 > span.fromUTF16,
                       span.unitFromUTF16 >= end,
                       let original = Self.exactUTF16(raw[span.rawIndex].text, span.fromUTF16, span.toUTF16),
                       let unit = Self.exactUTF16(segment.text, span.unitFromUTF16, span.unitToUTF16),

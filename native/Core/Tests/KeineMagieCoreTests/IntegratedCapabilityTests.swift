@@ -23,5 +23,14 @@ final class IntegratedCapabilityTests: XCTestCase {
         let legacy = try JSONDecoder().decode(PodcastJob.self,from:oldData)
         XCTAssertNil(legacy.segmentationVersion)
         XCTAssertNotEqual(canonical.id,legacy.id)
+        var read = newRequest
+        read.httpMethod = "GET"; read.httpBody = nil
+        read.url = URL(string: try XCTUnwrap(config["url"]) + "/v1/podcasts/" + (try XCTUnwrap(config["whitespace_id"])))
+        let (sourceData,sourceResponse) = try await URLSession.shared.data(for:read)
+        XCTAssertEqual((sourceResponse as? HTTPURLResponse)?.statusCode,200)
+        let source = try JSONDecoder().decode(PodcastJob.self,from:sourceData)
+        XCTAssertEqual(source.rawSegments?.count,6)
+        XCTAssertEqual(source.segments.map(\.text),[" \nHello. \n\t","😀 next.\n"])
+        XCTAssertTrue(source.segments.allSatisfy { !$0.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty })
     }
 }

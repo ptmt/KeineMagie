@@ -1,0 +1,774 @@
+{
+  ".build/canonical-integrated/browser-acceptance.log": {
+    "bytes": 3358,
+    "sha256": "77b3a0ce80eb7f49a9e947a343524952d4c5ff5b7db6ebf38b87c9441b2784cb"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-go-chromium-functional.log": {
+    "bytes": 1184,
+    "sha256": "0f2e2101420d86a242091b16b03fff844ec03c256a4cf6aa1216cb199c68e689"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-go-chromium-matrix.log": {
+    "bytes": 2896,
+    "sha256": "0bddc95974b6e70cb9480be72484b4cd3fc896e7e4422d647caf356470ebbc0f"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-go-webkit-functional.log": {
+    "bytes": 328,
+    "sha256": "eede63b518126c5cb16bcc33b051554a836af91f0b125a980cd68baa97bbdb72"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-go-webkit-matrix.log": {
+    "bytes": 328,
+    "sha256": "281fc3826a7c7dedfec42d488b9985bed292853735d5c18d6dd9399d353ea03b"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-results-chromium-matrix.json": {
+    "bytes": 920,
+    "sha256": "7592539942e2aa1e1abad3de294d98f56094a3569e363d4177f1a3d5e6dee67b"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-results-chromium.json": {
+    "bytes": 759,
+    "sha256": "becb87d06d4fe47dcec5c619c0833ba2902663a63077890e3e243abfb872b83d"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-results-webkit-matrix.json": {
+    "bytes": 918,
+    "sha256": "49e6d86c0671ae282bf44ea49a2eafec1eb68596492b7e5c3fe8e2ad3fa0cbf1"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-results-webkit.json": {
+    "bytes": 757,
+    "sha256": "e21984ab12f2b7e7ba78903ff9d30d928d2f74cbbc7f7f0b1d66e37b8448b8a4"
+  },
+  ".build/canonical-integrated/browser-acceptance/browser-results.json": {
+    "bytes": 3348,
+    "sha256": "f477ae9e889b1bf9faf12782fef5f56abbb09cefb9c3d3c925ac719607aabc02"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-chromium-320.png": {
+    "bytes": 59765,
+    "sha256": "8f0a20480c27fb9917f4bd4ded85bf6df66a181dd2773ec5d1f869751c3f8d6e"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-chromium-375.png": {
+    "bytes": 61566,
+    "sha256": "bdefd6b031dd1e4f6cbb5209e463f862b7cc77f5deececb82ec9491c087947c4"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-chromium.png": {
+    "bytes": 71507,
+    "sha256": "3b2e49443f65981cb902665ed61c482f82582b93f95da17f9db9ce0ff87c20d2"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-matrix-chromium-1280.png": {
+    "bytes": 69161,
+    "sha256": "3b7cfabe157bb010cf79b2bff1bcfc7b68d133eaf5700ce9a3edcc3afc293ed8"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-matrix-chromium-320.png": {
+    "bytes": 48796,
+    "sha256": "94f742c6d9b08a56a1ed7272f3d688e2837c5a353f1447b8aa71cff646226227"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-matrix-chromium-375.png": {
+    "bytes": 53799,
+    "sha256": "d5796745cad07d1c9c1fce8fe2848fabac7a72860d4ec27639928de95350f4e7"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-matrix-webkit-1280.png": {
+    "bytes": 94114,
+    "sha256": "0a688cbd2309f1fa5b70bbc92623b18b4c515ad120ffa3852d9d60d418519440"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-matrix-webkit-320.png": {
+    "bytes": 59242,
+    "sha256": "0730d7d1d3751598f7fb3ce85389571c06a36cf1177ae88db33769bc6f5f58a2"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-matrix-webkit-375.png": {
+    "bytes": 65201,
+    "sha256": "d304f181ab3d5812a9e5b3ad753dea3d3a06552f148a780b2b5b5d59abf1e043"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-webkit-320.png": {
+    "bytes": 73875,
+    "sha256": "d7967edc3409199c4d8ca4f15f36fe9a1b59e1bf0459ec0f4ad27144de7d1f0a"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-webkit-375.png": {
+    "bytes": 74724,
+    "sha256": "b940c18687018645534055b20181f3b052ec4e90c9aad50fd85970fcc7c02281"
+  },
+  ".build/canonical-integrated/browser-acceptance/canonical-webkit.png": {
+    "bytes": 98808,
+    "sha256": "c7cb1a0583051a7d2491dc7c0fd9a8f1f10eea90ea97fe97c016f11aeca8501d"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-chromium.png": {
+    "bytes": 1864724,
+    "sha256": "0d63c81d59a7d9233213a5080b8bae708b7db6a02018a2e70593e1a1d07285d4"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-initial-chromium.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-initial-webkit.png": {
+    "bytes": 105168,
+    "sha256": "51a9a9b4add5186beb44468513d875dc45608937db2acb583d270cb71d9f8708"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-matrix-chromium-1280.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-matrix-chromium-320.png": {
+    "bytes": 48998,
+    "sha256": "72d6c91cede56110186b6973341982fcf4ba151e5b269a9c5d1317e0ce1a53b4"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-matrix-chromium-375.png": {
+    "bytes": 57492,
+    "sha256": "912b446092d617df3aae716eebab02da856ced8b98efbe9ea3756302f326a2a6"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-matrix-webkit-1280.png": {
+    "bytes": 105168,
+    "sha256": "51a9a9b4add5186beb44468513d875dc45608937db2acb583d270cb71d9f8708"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-matrix-webkit-320.png": {
+    "bytes": 58862,
+    "sha256": "4219922087a38f9a6a2185ad641624219a034ebaccf4652318b4f0564aa2843a"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-matrix-webkit-375.png": {
+    "bytes": 68069,
+    "sha256": "777969719486842d6277c1046c5cdf936af30814c2bc798dad4427c0e9dc384b"
+  },
+  ".build/canonical-integrated/browser-acceptance/legacy-webkit.png": {
+    "bytes": 2490597,
+    "sha256": "95f73dc1b64259e28c1390c10b813edcc77a44d4073570d26114c9119ac5263b"
+  },
+  ".build/canonical-integrated/browser-acceptance/raw-readonly-chromium.png": {
+    "bytes": 54146,
+    "sha256": "1090ab3d672590c9d69a991d73d88cf4561e51c5944dcbe0caada10ee534ccdc"
+  },
+  ".build/canonical-integrated/browser-acceptance/raw-readonly-webkit.png": {
+    "bytes": 65847,
+    "sha256": "77af718f5bd6f8cb268edceb283f724b36252627ff5ce932055ac8d278cec8bb"
+  },
+  ".build/canonical-integrated/browser-acceptance/readback-failure-chromium.png": {
+    "bytes": 86082,
+    "sha256": "86279ec48f73744bbcaea9c41d3f46610ccbcdc6556515ae0f7d3f03f25a48e7"
+  },
+  ".build/canonical-integrated/browser-acceptance/readback-failure-webkit.png": {
+    "bytes": 120798,
+    "sha256": "4c05df5a7eb3e56cdf4068c355367e7da5605849fff0e056b29a42c213f2c816"
+  },
+  ".build/canonical-integrated/browser-complete.log": {
+    "bytes": 3358,
+    "sha256": "77b3a0ce80eb7f49a9e947a343524952d4c5ff5b7db6ebf38b87c9441b2784cb"
+  },
+  ".build/canonical-integrated/browser-complete/browser-go-chromium-functional.log": {
+    "bytes": 2147,
+    "sha256": "b49e04a90e227a2a8216c2e81edfb33f4baba7e5978f4f6eeb99ebac86ba30e6"
+  },
+  ".build/canonical-integrated/browser-complete/browser-go-chromium-matrix.log": {
+    "bytes": 1077,
+    "sha256": "cf979bc008aa91108abb812ddf213667e18096c5aa252fdc49f1e332070a23b6"
+  },
+  ".build/canonical-integrated/browser-complete/browser-go-webkit-functional.log": {
+    "bytes": 328,
+    "sha256": "5bba6231896ec278782fa9bff265d5c982878ca324f0b76ed88a2350cb752bd9"
+  },
+  ".build/canonical-integrated/browser-complete/browser-go-webkit-matrix.log": {
+    "bytes": 328,
+    "sha256": "890dd60ef3da246534af9939cfd42da20703443fbd37775d308d8fe3d7a8b44d"
+  },
+  ".build/canonical-integrated/browser-complete/browser-results-chromium-matrix.json": {
+    "bytes": 920,
+    "sha256": "7592539942e2aa1e1abad3de294d98f56094a3569e363d4177f1a3d5e6dee67b"
+  },
+  ".build/canonical-integrated/browser-complete/browser-results-chromium.json": {
+    "bytes": 759,
+    "sha256": "becb87d06d4fe47dcec5c619c0833ba2902663a63077890e3e243abfb872b83d"
+  },
+  ".build/canonical-integrated/browser-complete/browser-results-webkit-matrix.json": {
+    "bytes": 918,
+    "sha256": "49e6d86c0671ae282bf44ea49a2eafec1eb68596492b7e5c3fe8e2ad3fa0cbf1"
+  },
+  ".build/canonical-integrated/browser-complete/browser-results-webkit.json": {
+    "bytes": 757,
+    "sha256": "e21984ab12f2b7e7ba78903ff9d30d928d2f74cbbc7f7f0b1d66e37b8448b8a4"
+  },
+  ".build/canonical-integrated/browser-complete/browser-results.json": {
+    "bytes": 3348,
+    "sha256": "f477ae9e889b1bf9faf12782fef5f56abbb09cefb9c3d3c925ac719607aabc02"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-chromium-320.png": {
+    "bytes": 59765,
+    "sha256": "8f0a20480c27fb9917f4bd4ded85bf6df66a181dd2773ec5d1f869751c3f8d6e"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-chromium-375.png": {
+    "bytes": 61566,
+    "sha256": "bdefd6b031dd1e4f6cbb5209e463f862b7cc77f5deececb82ec9491c087947c4"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-chromium.png": {
+    "bytes": 71507,
+    "sha256": "3b2e49443f65981cb902665ed61c482f82582b93f95da17f9db9ce0ff87c20d2"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-matrix-chromium-1280.png": {
+    "bytes": 69161,
+    "sha256": "3b7cfabe157bb010cf79b2bff1bcfc7b68d133eaf5700ce9a3edcc3afc293ed8"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-matrix-chromium-320.png": {
+    "bytes": 48796,
+    "sha256": "94f742c6d9b08a56a1ed7272f3d688e2837c5a353f1447b8aa71cff646226227"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-matrix-chromium-375.png": {
+    "bytes": 53799,
+    "sha256": "d5796745cad07d1c9c1fce8fe2848fabac7a72860d4ec27639928de95350f4e7"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-matrix-webkit-1280.png": {
+    "bytes": 94114,
+    "sha256": "0a688cbd2309f1fa5b70bbc92623b18b4c515ad120ffa3852d9d60d418519440"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-matrix-webkit-320.png": {
+    "bytes": 59242,
+    "sha256": "0730d7d1d3751598f7fb3ce85389571c06a36cf1177ae88db33769bc6f5f58a2"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-matrix-webkit-375.png": {
+    "bytes": 65201,
+    "sha256": "d304f181ab3d5812a9e5b3ad753dea3d3a06552f148a780b2b5b5d59abf1e043"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-webkit-320.png": {
+    "bytes": 73875,
+    "sha256": "d7967edc3409199c4d8ca4f15f36fe9a1b59e1bf0459ec0f4ad27144de7d1f0a"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-webkit-375.png": {
+    "bytes": 74724,
+    "sha256": "b940c18687018645534055b20181f3b052ec4e90c9aad50fd85970fcc7c02281"
+  },
+  ".build/canonical-integrated/browser-complete/canonical-webkit.png": {
+    "bytes": 98808,
+    "sha256": "c7cb1a0583051a7d2491dc7c0fd9a8f1f10eea90ea97fe97c016f11aeca8501d"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-chromium.png": {
+    "bytes": 1864724,
+    "sha256": "0d63c81d59a7d9233213a5080b8bae708b7db6a02018a2e70593e1a1d07285d4"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-initial-chromium.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-initial-webkit.png": {
+    "bytes": 105168,
+    "sha256": "51a9a9b4add5186beb44468513d875dc45608937db2acb583d270cb71d9f8708"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-matrix-chromium-1280.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-matrix-chromium-320.png": {
+    "bytes": 48998,
+    "sha256": "72d6c91cede56110186b6973341982fcf4ba151e5b269a9c5d1317e0ce1a53b4"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-matrix-chromium-375.png": {
+    "bytes": 57492,
+    "sha256": "912b446092d617df3aae716eebab02da856ced8b98efbe9ea3756302f326a2a6"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-matrix-webkit-1280.png": {
+    "bytes": 105168,
+    "sha256": "51a9a9b4add5186beb44468513d875dc45608937db2acb583d270cb71d9f8708"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-matrix-webkit-320.png": {
+    "bytes": 58862,
+    "sha256": "4219922087a38f9a6a2185ad641624219a034ebaccf4652318b4f0564aa2843a"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-matrix-webkit-375.png": {
+    "bytes": 68069,
+    "sha256": "777969719486842d6277c1046c5cdf936af30814c2bc798dad4427c0e9dc384b"
+  },
+  ".build/canonical-integrated/browser-complete/legacy-webkit.png": {
+    "bytes": 2490597,
+    "sha256": "95f73dc1b64259e28c1390c10b813edcc77a44d4073570d26114c9119ac5263b"
+  },
+  ".build/canonical-integrated/browser-complete/raw-readonly-chromium.png": {
+    "bytes": 54146,
+    "sha256": "1090ab3d672590c9d69a991d73d88cf4561e51c5944dcbe0caada10ee534ccdc"
+  },
+  ".build/canonical-integrated/browser-complete/raw-readonly-webkit.png": {
+    "bytes": 65847,
+    "sha256": "77af718f5bd6f8cb268edceb283f724b36252627ff5ce932055ac8d278cec8bb"
+  },
+  ".build/canonical-integrated/browser-complete/readback-failure-chromium.png": {
+    "bytes": 86082,
+    "sha256": "86279ec48f73744bbcaea9c41d3f46610ccbcdc6556515ae0f7d3f03f25a48e7"
+  },
+  ".build/canonical-integrated/browser-complete/readback-failure-webkit.png": {
+    "bytes": 120798,
+    "sha256": "4c05df5a7eb3e56cdf4068c355367e7da5605849fff0e056b29a42c213f2c816"
+  },
+  ".build/canonical-integrated/browser-final.log": {
+    "bytes": 3358,
+    "sha256": "77b3a0ce80eb7f49a9e947a343524952d4c5ff5b7db6ebf38b87c9441b2784cb"
+  },
+  ".build/canonical-integrated/browser-final/browser-go-chromium-functional.log": {
+    "bytes": 1077,
+    "sha256": "3ed5022fee7570751695db5e274e7de4f42d22080e6c8c93d426f589d1fe3345"
+  },
+  ".build/canonical-integrated/browser-final/browser-go-chromium-matrix.log": {
+    "bytes": 2468,
+    "sha256": "73b6da73ee265c0c05e2dd28bdf35c4d0fd7674a89859f2d963b3bb99cfbbd7a"
+  },
+  ".build/canonical-integrated/browser-final/browser-go-webkit-functional.log": {
+    "bytes": 328,
+    "sha256": "a5058f50dc3dd91d8cc733fb82c9541c3f3dd26b00d5614cf94944f72bd0868c"
+  },
+  ".build/canonical-integrated/browser-final/browser-go-webkit-matrix.log": {
+    "bytes": 328,
+    "sha256": "e36b358745af10fc70e0af0b0ab2f2fc29401c27d8ac7829e1bdba311f05322c"
+  },
+  ".build/canonical-integrated/browser-final/browser-results-chromium-matrix.json": {
+    "bytes": 920,
+    "sha256": "7592539942e2aa1e1abad3de294d98f56094a3569e363d4177f1a3d5e6dee67b"
+  },
+  ".build/canonical-integrated/browser-final/browser-results-chromium.json": {
+    "bytes": 759,
+    "sha256": "becb87d06d4fe47dcec5c619c0833ba2902663a63077890e3e243abfb872b83d"
+  },
+  ".build/canonical-integrated/browser-final/browser-results-webkit-matrix.json": {
+    "bytes": 918,
+    "sha256": "49e6d86c0671ae282bf44ea49a2eafec1eb68596492b7e5c3fe8e2ad3fa0cbf1"
+  },
+  ".build/canonical-integrated/browser-final/browser-results-webkit.json": {
+    "bytes": 757,
+    "sha256": "e21984ab12f2b7e7ba78903ff9d30d928d2f74cbbc7f7f0b1d66e37b8448b8a4"
+  },
+  ".build/canonical-integrated/browser-final/browser-results.json": {
+    "bytes": 3348,
+    "sha256": "f477ae9e889b1bf9faf12782fef5f56abbb09cefb9c3d3c925ac719607aabc02"
+  },
+  ".build/canonical-integrated/browser-final/canonical-chromium-320.png": {
+    "bytes": 59765,
+    "sha256": "8f0a20480c27fb9917f4bd4ded85bf6df66a181dd2773ec5d1f869751c3f8d6e"
+  },
+  ".build/canonical-integrated/browser-final/canonical-chromium-375.png": {
+    "bytes": 61566,
+    "sha256": "bdefd6b031dd1e4f6cbb5209e463f862b7cc77f5deececb82ec9491c087947c4"
+  },
+  ".build/canonical-integrated/browser-final/canonical-chromium.png": {
+    "bytes": 70937,
+    "sha256": "20b15a03ae9b1ba00b0c755597c32c6d4fe1d78c70b1b8d024c5263d6f514f17"
+  },
+  ".build/canonical-integrated/browser-final/canonical-matrix-chromium-1280.png": {
+    "bytes": 69161,
+    "sha256": "3b7cfabe157bb010cf79b2bff1bcfc7b68d133eaf5700ce9a3edcc3afc293ed8"
+  },
+  ".build/canonical-integrated/browser-final/canonical-matrix-chromium-320.png": {
+    "bytes": 47377,
+    "sha256": "7779e084cfee51e0ea304f87a79df92104ccd33621199ff63d9c21ad18a862f8"
+  },
+  ".build/canonical-integrated/browser-final/canonical-matrix-chromium-375.png": {
+    "bytes": 53799,
+    "sha256": "d5796745cad07d1c9c1fce8fe2848fabac7a72860d4ec27639928de95350f4e7"
+  },
+  ".build/canonical-integrated/browser-final/canonical-matrix-webkit-1280.png": {
+    "bytes": 94114,
+    "sha256": "0a688cbd2309f1fa5b70bbc92623b18b4c515ad120ffa3852d9d60d418519440"
+  },
+  ".build/canonical-integrated/browser-final/canonical-matrix-webkit-320.png": {
+    "bytes": 58280,
+    "sha256": "06bb3c5be9f6809185e7bdb65ea4a0f2dcfa4844a2cf3be91c98002abb14ce8f"
+  },
+  ".build/canonical-integrated/browser-final/canonical-matrix-webkit-375.png": {
+    "bytes": 65201,
+    "sha256": "d304f181ab3d5812a9e5b3ad753dea3d3a06552f148a780b2b5b5d59abf1e043"
+  },
+  ".build/canonical-integrated/browser-final/canonical-webkit-320.png": {
+    "bytes": 73875,
+    "sha256": "d7967edc3409199c4d8ca4f15f36fe9a1b59e1bf0459ec0f4ad27144de7d1f0a"
+  },
+  ".build/canonical-integrated/browser-final/canonical-webkit-375.png": {
+    "bytes": 74724,
+    "sha256": "b940c18687018645534055b20181f3b052ec4e90c9aad50fd85970fcc7c02281"
+  },
+  ".build/canonical-integrated/browser-final/canonical-webkit.png": {
+    "bytes": 97093,
+    "sha256": "e20a348ede572eb3e0f108a4d018d8f82ffde463d523a12e776d8ebbe19bd07f"
+  },
+  ".build/canonical-integrated/browser-final/legacy-chromium.png": {
+    "bytes": 1864724,
+    "sha256": "0d63c81d59a7d9233213a5080b8bae708b7db6a02018a2e70593e1a1d07285d4"
+  },
+  ".build/canonical-integrated/browser-final/legacy-initial-chromium.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser-final/legacy-initial-webkit.png": {
+    "bytes": 105168,
+    "sha256": "51a9a9b4add5186beb44468513d875dc45608937db2acb583d270cb71d9f8708"
+  },
+  ".build/canonical-integrated/browser-final/legacy-matrix-chromium-1280.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser-final/legacy-matrix-chromium-320.png": {
+    "bytes": 48702,
+    "sha256": "ea2677b242f9e328cbd82ee8144c138b41dbb7125c62e1f1038346ef0707a907"
+  },
+  ".build/canonical-integrated/browser-final/legacy-matrix-chromium-375.png": {
+    "bytes": 57522,
+    "sha256": "2e2e736e4eb06cd899a0fd9a98dd802d7af89109123662599cc05283c4dab48c"
+  },
+  ".build/canonical-integrated/browser-final/legacy-matrix-webkit-1280.png": {
+    "bytes": 105168,
+    "sha256": "51a9a9b4add5186beb44468513d875dc45608937db2acb583d270cb71d9f8708"
+  },
+  ".build/canonical-integrated/browser-final/legacy-matrix-webkit-320.png": {
+    "bytes": 58633,
+    "sha256": "8cd33f3bf566fc99538ac6d1f3d739fcb837526bb9c4db8966940526fe51b1b9"
+  },
+  ".build/canonical-integrated/browser-final/legacy-matrix-webkit-375.png": {
+    "bytes": 68127,
+    "sha256": "13d233edab601cfbe75a08e50dd3537917e396910caa459ad4600f8026c7b9cb"
+  },
+  ".build/canonical-integrated/browser-final/legacy-webkit.png": {
+    "bytes": 2490597,
+    "sha256": "95f73dc1b64259e28c1390c10b813edcc77a44d4073570d26114c9119ac5263b"
+  },
+  ".build/canonical-integrated/browser-final/raw-readonly-chromium.png": {
+    "bytes": 54146,
+    "sha256": "1090ab3d672590c9d69a991d73d88cf4561e51c5944dcbe0caada10ee534ccdc"
+  },
+  ".build/canonical-integrated/browser-final/raw-readonly-webkit.png": {
+    "bytes": 65847,
+    "sha256": "77af718f5bd6f8cb268edceb283f724b36252627ff5ce932055ac8d278cec8bb"
+  },
+  ".build/canonical-integrated/browser-final/readback-failure-chromium.png": {
+    "bytes": 86082,
+    "sha256": "86279ec48f73744bbcaea9c41d3f46610ccbcdc6556515ae0f7d3f03f25a48e7"
+  },
+  ".build/canonical-integrated/browser-final/readback-failure-webkit.png": {
+    "bytes": 120798,
+    "sha256": "4c05df5a7eb3e56cdf4068c355367e7da5605849fff0e056b29a42c213f2c816"
+  },
+  ".build/canonical-integrated/browser.log": {
+    "bytes": 3748,
+    "sha256": "9451a674380ef5780b36c6b3b57af59db6a873d73b1d1ff4e9b1ac7c5cad6344"
+  },
+  ".build/canonical-integrated/browser/browser-go-chromium.log": {
+    "bytes": 1186,
+    "sha256": "2a34c74d93fc9f08876f556aa3dd93bbb0d3eb2534e448223aead248dba2126d"
+  },
+  ".build/canonical-integrated/browser/canonical-chromium-320.png": {
+    "bytes": 70873,
+    "sha256": "3377d94483def26e5bfee140d0b79e1fa0b0928752d304473c69032e709456bf"
+  },
+  ".build/canonical-integrated/browser/canonical-chromium-375.png": {
+    "bytes": 75361,
+    "sha256": "d9c9abe1316f2eeb97958db3afac4abe55a665557dd029105ff7c08c53309e23"
+  },
+  ".build/canonical-integrated/browser/canonical-chromium.png": {
+    "bytes": 91969,
+    "sha256": "d84d10d7e84ef68dc3027da1e39259a6e6226c96246937bc6e769f88150fbc2c"
+  },
+  ".build/canonical-integrated/browser/canonical-matrix-chromium-1280.png": {
+    "bytes": 69161,
+    "sha256": "3b7cfabe157bb010cf79b2bff1bcfc7b68d133eaf5700ce9a3edcc3afc293ed8"
+  },
+  ".build/canonical-integrated/browser/canonical-matrix-chromium-320.png": {
+    "bytes": 47377,
+    "sha256": "7779e084cfee51e0ea304f87a79df92104ccd33621199ff63d9c21ad18a862f8"
+  },
+  ".build/canonical-integrated/browser/canonical-matrix-chromium-375.png": {
+    "bytes": 53799,
+    "sha256": "d5796745cad07d1c9c1fce8fe2848fabac7a72860d4ec27639928de95350f4e7"
+  },
+  ".build/canonical-integrated/browser/legacy-chromium.png": {
+    "bytes": 1864724,
+    "sha256": "0d63c81d59a7d9233213a5080b8bae708b7db6a02018a2e70593e1a1d07285d4"
+  },
+  ".build/canonical-integrated/browser/legacy-initial-chromium.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser/legacy-matrix-chromium-1280.png": {
+    "bytes": 80593,
+    "sha256": "181c6f982e8c4b19e47993f785ff7887273d1064c3f11e2f43cb73b1874c6ddb"
+  },
+  ".build/canonical-integrated/browser/legacy-matrix-chromium-320.png": {
+    "bytes": 48702,
+    "sha256": "ea2677b242f9e328cbd82ee8144c138b41dbb7125c62e1f1038346ef0707a907"
+  },
+  ".build/canonical-integrated/browser/legacy-matrix-chromium-375.png": {
+    "bytes": 57522,
+    "sha256": "2e2e736e4eb06cd899a0fd9a98dd802d7af89109123662599cc05283c4dab48c"
+  },
+  ".build/canonical-integrated/browser/readback-failure-chromium.png": {
+    "bytes": 86082,
+    "sha256": "86279ec48f73744bbcaea9c41d3f46610ccbcdc6556515ae0f7d3f03f25a48e7"
+  },
+  ".build/canonical-integrated/capability-exact-final.log": {
+    "bytes": 145,
+    "sha256": "ad4ec30d49ba49770941dc7537e76435c15a3e9c01ada5e304cc11e76edff333"
+  },
+  ".build/canonical-integrated/capability-green.log": {
+    "bytes": 1105,
+    "sha256": "4478d5c752e072bee30f08e05bc5911d37ac568e9d693519e4b1d0f63f6b838f"
+  },
+  ".build/canonical-integrated/capability-red-approved.log": {
+    "bytes": 190,
+    "sha256": "181ce71d282cdb35b6ad4b71aac8fa7781ad2433f9036bae1510353f1e31e480"
+  },
+  ".build/canonical-integrated/capability-red-approved2.log": {
+    "bytes": 178,
+    "sha256": "7864cced68b1a12661f70e0077a167412febae003fe940b5c77e257247a747d0"
+  },
+  ".build/canonical-integrated/capability-red-assertion.log": {
+    "bytes": 176,
+    "sha256": "27386381a7eab41e76959b10fcf5bf21d49887f1d5cc191a1d188a80937d9c09"
+  },
+  ".build/canonical-integrated/capability-red-runtime.log": {
+    "bytes": 1400,
+    "sha256": "d607da1d4f29291d3c05148f17e97b476671d0e995cb82df71e0ad66a5caeb1c"
+  },
+  ".build/canonical-integrated/capability-red.log": {
+    "bytes": 602,
+    "sha256": "2e4b3742e0cd69deeb0dc1ee74c05137cd59bb04bb88c9ba5e08bb6b2b6abc98"
+  },
+  ".build/canonical-integrated/ci27-preservation.json": {
+    "bytes": 996,
+    "sha256": "3b939fc99928b7668562ae81a62412a370f12c0e19f757da73fb8501e09fe05e"
+  },
+  ".build/canonical-integrated/discover_isolated.py": {
+    "bytes": 420,
+    "sha256": "2d468241604d1b5c4db7be9047bb6998a3f1b0c5624f542e467393043d709099"
+  },
+  ".build/canonical-integrated/fetch-main-final.log": {
+    "bytes": 86,
+    "sha256": "c3031b43a3cfae9395893c33adc92bcde3d89fbc89a397605a8bdefa1be76ddc"
+  },
+  ".build/canonical-integrated/fetch-main.log": {
+    "bytes": 86,
+    "sha256": "c3031b43a3cfae9395893c33adc92bcde3d89fbc89a397605a8bdefa1be76ddc"
+  },
+  ".build/canonical-integrated/final-verification.log": {
+    "bytes": 185,
+    "sha256": "c83ae37c27e3fa565465c37053e9a5eb2cefaffc0310780e1c5eb0a2e8e49c6a"
+  },
+  ".build/canonical-integrated/go-full-acceptance.log": {
+    "bytes": 28,
+    "sha256": "5dbe949a71ba6e07538556b85608e6e393618f6f8e6349263f4ff3a85324d134"
+  },
+  ".build/canonical-integrated/go-full-final.log": {
+    "bytes": 28,
+    "sha256": "ff543f4a6b0209e4f094c7a5065c9960e276a111addc2abbb9e8942048820c01"
+  },
+  ".build/canonical-integrated/go-full.log": {
+    "bytes": 28,
+    "sha256": "c1c6fa739e03e3bb565c0fc966c86d75cb9bf0c3af4b472938503c768e7e8977"
+  },
+  ".build/canonical-integrated/go-race-acceptance.log": {
+    "bytes": 10290,
+    "sha256": "43c7a836abe5bc72a543e5ca66c2294902922c061ade9f3e6743fffa2283d2c9"
+  },
+  ".build/canonical-integrated/go-race-final.log": {
+    "bytes": 10080,
+    "sha256": "6c23f6a59a5313dbd390fb837792ececc3eeb145d8495916672676c17350466e"
+  },
+  ".build/canonical-integrated/go-race.log": {
+    "bytes": 9673,
+    "sha256": "0a1a16b8088c12870f860b9bf9c37d579f7ccc40f2acd71cf8f7fafcf3972fe9"
+  },
+  ".build/canonical-integrated/go-vet-acceptance.log": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  ".build/canonical-integrated/go-vet-final.log": {
+    "bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  ".build/canonical-integrated/implementation-commit.log": {
+    "bytes": 508,
+    "sha256": "21ac3398b6635b8de44eb46d9ed010d9f8939726037e1cd7a613887e4778d50b"
+  },
+  ".build/canonical-integrated/initial-green.log": {
+    "bytes": 785,
+    "sha256": "fd12ffd134e4aa78bbb18644b6fea791f37a9b6f24c3a0051d6b6cbf69383bc4"
+  },
+  ".build/canonical-integrated/initial-red.log": {
+    "bytes": 2079,
+    "sha256": "84eb4fc23e39df7572416fc8c6f8a0b4064f38a9bf0c432675db3995288dcb7b"
+  },
+  ".build/canonical-integrated/merge-main.log": {
+    "bytes": 647,
+    "sha256": "dacd4328703af90da7060d9704ad2fed46a3ab9f9fb364574ee9db1e61582dbd"
+  },
+  ".build/canonical-integrated/native-canonical-wire-acceptance.log": {
+    "bytes": 4874,
+    "sha256": "72f88aa8659aeb3df1185c48716a65bbe3245d8e96366cec9651406c8ceff0bc"
+  },
+  ".build/canonical-integrated/native-canonical-wire-final.log": {
+    "bytes": 4874,
+    "sha256": "6c1502b6c181f988cdb91049d0604c8e6379b60de9398beb66040807b22aff1c"
+  },
+  ".build/canonical-integrated/native-canonical-wire.log": {
+    "bytes": 4874,
+    "sha256": "bb4dd0c84d0d9a65716b1eac9afdaeae52e5bc23e3c04e012abeb8ee650f85f3"
+  },
+  ".build/canonical-integrated/native-capability-green.log": {
+    "bytes": 1088,
+    "sha256": "22a599e3f628d585f2364d32a072ab34c1aeae53cb21808bd4ba199c131c192d"
+  },
+  ".build/canonical-integrated/native-capability-red-approved.log": {
+    "bytes": 1993,
+    "sha256": "61fbf28e2bec95f5fe13aa6614e4c134c7a6cff7b02eafc6098ecd3da81e6677"
+  },
+  ".build/canonical-integrated/native-capability-red-runtime.log": {
+    "bytes": 2212,
+    "sha256": "58d54ef861a5994f9705b850ee33003f6b84663e82f25c7c8d0953b4191277ff"
+  },
+  ".build/canonical-integrated/native-capability-red.log": {
+    "bytes": 2291,
+    "sha256": "8aaca9aa9370479208fd71ad8601e341717fbf1481bb4de2dda3f0a94669b4da"
+  },
+  ".build/canonical-integrated/native-capability-wire-acceptance.log": {
+    "bytes": 972,
+    "sha256": "d557230e72820daf45e9f01e7ecc9ad8c7f6c4dc7a0190c3ac7f1f22d90cfd9e"
+  },
+  ".build/canonical-integrated/native-capability-wire-final.log": {
+    "bytes": 1081,
+    "sha256": "e36ed8abcdb43d1d36d749ec36885ec1bbafe119c05b7d0fb983061e33051a14"
+  },
+  ".build/canonical-integrated/native-capability-wire.log": {
+    "bytes": 2458,
+    "sha256": "6a1bc26ecad8c900301deb79ff174d2c3485fbe91ba92389ce8a432c7913ec19"
+  },
+  ".build/canonical-integrated/native-discovery-acceptance.log": {
+    "bytes": 45160,
+    "sha256": "84ec52330f115e6857761d0dafe68bd4f5953f442d2ee144426cf4eb3f99d15b"
+  },
+  ".build/canonical-integrated/native-discovery-final.log": {
+    "bytes": 45136,
+    "sha256": "4bee91dbca0a93cb0b8437daff3f1194770863419b2e6d2db08457ed51b6e062"
+  },
+  ".build/canonical-integrated/native-discovery.log": {
+    "bytes": 43576,
+    "sha256": "2bd1e6245df7daf1dc01b9320bece9ee7db12c712c453d5c215fc9194efad399"
+  },
+  ".build/canonical-integrated/native-podcast-wire-acceptance.log": {
+    "bytes": 2289,
+    "sha256": "02111745b9da56071446c0b5c90b378eaf9eaae081171068b6ac2ed0e3d44793"
+  },
+  ".build/canonical-integrated/native-podcast-wire-final.log": {
+    "bytes": 2289,
+    "sha256": "af6f6cb54c4da741854cbf320375a3f7158326044160ca83a0cc6e377f65eb18"
+  },
+  ".build/canonical-integrated/native-podcast-wire.log": {
+    "bytes": 2277,
+    "sha256": "116919059d511593474a8abba7af85ac37bffc11ebcac237251d40b7247e83db"
+  },
+  ".build/canonical-integrated/native-prior-source-comparison.json": {
+    "bytes": 26934,
+    "sha256": "b7e95d5a9f213252a01961d67476643d6bce8892c841f4176f5164a31e4d1c06"
+  },
+  ".build/canonical-integrated/native-whitespace-wire-green.log": {
+    "bytes": 1056,
+    "sha256": "828203567fb32e2a39abf2eb1f955022f4a2418e9ae659211d7c77c240a9aefa"
+  },
+  ".build/canonical-integrated/native-whitespace-wire-red.log": {
+    "bytes": 2422,
+    "sha256": "98ccb31984a5a4e97edb9755692b6492627992470aff6f66cc2abda2a96cfce1"
+  },
+  ".build/canonical-integrated/native-wire-acceptance.log": {
+    "bytes": 972,
+    "sha256": "284b03135bdc9a977e43f7efa0ee20a94dcfb77569b3c8ca94b76fedfeaeae7f"
+  },
+  ".build/canonical-integrated/native-wire/go.log": {
+    "bytes": 135,
+    "sha256": "7227a3d32d692e983d721a81542d38a71d7284da5826db7636c4350698f8e7a2"
+  },
+  ".build/canonical-integrated/native-wire/ready.json": {
+    "bytes": 148,
+    "sha256": "2b0fca224d598deb9741cff13e9e803fba4b48605160d7f7618ad8eeb01b924e"
+  },
+  ".build/canonical-integrated/node-acceptance.log": {
+    "bytes": 29935,
+    "sha256": "c80f91b72638dbac6e757713901ea2563bbebe26684cb13f221740fe3c534593"
+  },
+  ".build/canonical-integrated/node-full.log": {
+    "bytes": 29922,
+    "sha256": "2e6e0c04736c82dd1afe027b6a98adfb99e334fefe4d69aaaded6183218f2078"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/canonical.json": {
+    "bytes": 1649,
+    "sha256": "90313c07a82aed08242904a5868c7e6ccb5c4ca0af191b2a7b07c235c1427c16"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/go-live.log": {
+    "bytes": 140,
+    "sha256": "14deab0ec76ab13a8f268d1b0dc9295c8b8a91ee7642358ea881ad57d35f7a28"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/legacy.json": {
+    "bytes": 706,
+    "sha256": "4f707a7a636060721308815c600fa7c96ef9c4afa82cf2a663b86c8bf39d35a0"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/marked.json": {
+    "bytes": 291,
+    "sha256": "ed926ddb42e67b433289a9f7cccea58d0610487529881c0c2e150e9df42714af"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/mixed.json": {
+    "bytes": 287,
+    "sha256": "0c0010c82b69f4a513bdd83a6eae7ff92c74f887bc722c1d719fe0d010b57c1a"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/old-server.json": {
+    "bytes": 553,
+    "sha256": "7703e91b8a52661c20f31586f04d6bca0a43ab37f06554f650dd2e5f44b81f68"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/overlay.json": {
+    "bytes": 265,
+    "sha256": "f08d8c272e694e3f3e4cdf99cfbbdcaf2c9bb005b7768dcf47ac3e38c813df28"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/protected-checkpoint.json": {
+    "bytes": 744,
+    "sha256": "fbd0df6a5935a16b2d7ba4ef05bc245a8be26b565ccb261fdc1e8d617acd936b"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/raw.json": {
+    "bytes": 800,
+    "sha256": "859f5a987171d05691801697d8b86f19faee6a7469b589c52013ef9dd55cc011"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/reload.json": {
+    "bytes": 735,
+    "sha256": "e031cfcafcdd4ba4530d1ed94a83b027afa8f78bedc1e1fd83e334b12a6183ee"
+  },
+  ".build/canonical-integrated/preserved-native-canonical-wire/subscriptions.json": {
+    "bytes": 936,
+    "sha256": "60ff41b0422d091808036e1622aedbc2db471d3e3f1873327af4d61ed118af8f"
+  },
+  ".build/canonical-integrated/provider-empty-green.log": {
+    "bytes": 145,
+    "sha256": "5e664d94075a51e6113d366d581f1936b1c4a9b344026ee29b24f2beb74a68a0"
+  },
+  ".build/canonical-integrated/provider-empty-red.log": {
+    "bytes": 227,
+    "sha256": "c9b50dd64332b4d21dbe66079910c6c2697133d0ea8c17283fbdda8206dffc20"
+  },
+  ".build/canonical-integrated/raw-stream-green.log": {
+    "bytes": 127,
+    "sha256": "2d8e69197d92d9f6995d3b1e892eb44e599ed748ef98fbd14ff0050889ddaac9"
+  },
+  ".build/canonical-integrated/raw-stream-red.log": {
+    "bytes": 206,
+    "sha256": "ce4be5b0aaaf7aa2f21beac402fdde25b679f7f2020fc3f9e34176cadc1db821"
+  },
+  ".build/canonical-integrated/swift-core-acceptance.log": {
+    "bytes": 66364,
+    "sha256": "a5d327cf3afa319a4c9c7d341c450a3e9ae1c5ae752a2075def5741db6a77363"
+  },
+  ".build/canonical-integrated/swift-core-final.log": {
+    "bytes": 66279,
+    "sha256": "66d107534b0ce30239537ec7c2bf7f276805410ba22c599e9602f16ec9389b08"
+  },
+  ".build/canonical-integrated/swift-core-full.log": {
+    "bytes": 65437,
+    "sha256": "87d3f4befa6b4fb416f1fa34366e84cfc1dd650ecedd3faa4a5b71584763babc"
+  },
+  ".build/canonical-integrated/update-required-red.log": {
+    "bytes": 376,
+    "sha256": "47a5570b28efee9358c5ce2a07fa56016b6389ffe6ecc0cc376a703e86f3539f"
+  },
+  ".build/canonical-integrated/web-capability-green.log": {
+    "bytes": 410,
+    "sha256": "874a8f4c02d75d0bd5386e37493878a332104c8c9972728341659e8f753f8867"
+  },
+  ".build/canonical-integrated/web-capability-red.log": {
+    "bytes": 1198,
+    "sha256": "94319f6286ffb248d504395c1bf328d9d3b11e3edac3109418f47bf1d2126a24"
+  },
+  ".build/canonical-integrated/whitespace-boundaries-green.log": {
+    "bytes": 787,
+    "sha256": "1fcd5ed52fbb0d26d1294c621db7df30786968f5ade7b2d2554d35baa539502e"
+  },
+  ".build/canonical-integrated/whitespace-boundaries-red.log": {
+    "bytes": 216,
+    "sha256": "db94b65746fdb9a77fc0c80bc8faf4c956a76d232c24fdb091e919b2090b4138"
+  }
+}

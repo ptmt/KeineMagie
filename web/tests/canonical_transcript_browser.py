@@ -41,6 +41,14 @@ with sync_playwright() as p:
       size=block.locator('.episode-segment-star').bounding_box()
       assert size['width']>=44 and size['height']>=44,{'kind':kind,'width':width,'size':size}
      assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),{'kind':kind,'width':width}
+     first=page.locator('.episode-paragraph').first
+     first.scroll_into_view_if_needed()
+     left=first.locator('.episode-original').bounding_box();right=first.locator('.episode-translated').bounding_box()
+     assert left['x']+left['width']<=right['x'] and abs(left['y']-right['y'])<2,{'kind':kind,'width':width,'left':left,'right':right}
+     stamp=first.locator('time').bounding_box()
+     assert stamp['x']>=0 and stamp['x']+stamp['width']<=width and stamp['y']>=0 and stamp['y']+stamp['height']<=900
+     hit=first.locator('.episode-segment-star').evaluate('(e)=>{const r=e.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return e===hit||e.contains(hit)}')
+     assert hit,{'kind':kind,'width':width,'star_hit':False}
      page.screenshot(path=str(out/f'{kind}-matrix-{engine}-{width}.png'))
      matrix.append({'kind':kind,'width':width,'full_ranges':True,'one_44_point_star_per_block':True})
    results.append({'engine':engine,'matrix':matrix,'page_errors':errors})

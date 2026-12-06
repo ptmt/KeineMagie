@@ -1,8 +1,10 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -146,6 +148,27 @@ func TestIntegratedNativeCapabilityFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := openPodcastStore(filepath.Join(filepath.Dir(cfg.historyPath), "podcasts", "jobs.json"))
+	// Publish a synthetic whitespace-bearing canonical source through the real store and GET handler.
+	source := old
+	source.SegmentationVersion = canonicalVersion
+	source.Segments = []podcastSegment{{Text: ""}, {Start: 0, End: 1, Text: " \n", Speaker: "A"}, {Start: 1, End: 2, Text: "Hello. ", Speaker: "B"}, {Start: 5, End: 6, Text: "\n\t", Speaker: "C"}, {Start: 8, End: 9, Text: "😀 next.\n", Speaker: "D"}, {Text: ""}}
+	if err := canonicalizePodcast(&source); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.lock.locked(func() error {
+		d, err := s.read()
+		if err != nil {
+			return err
+		}
+		for i := range d.Jobs {
+			if d.Jobs[i].ID == source.ID {
+				d.Jobs[i].podcastJob = source
+			}
+		}
+		return s.write(d)
+	}); err != nil {
+		t.Fatal(err)
+	}
 	ready := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`{"version":1,"ready":true,"capacity":1}`))
 	}))
@@ -164,7 +187,7 @@ func TestIntegratedNativeCapabilityFixture(t *testing.T) {
 		p.handle(w, r)
 	}))
 	defer srv.Close()
-	data, _ := json.Marshal(map[string]string{"url": srv.URL, "token": token})
+	data, _ := json.Marshal(map[string]string{"url": srv.URL, "token": token, "whitespace_id": old.ID})
 	if err := os.WriteFile(readyPath, data, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -242,5 +265,69 @@ func TestIntegratedConcurrentAnnotationsRestart(t *testing.T) {
 	}
 	if got := readGroups(t, restarted, token, j.ID); len(got.FavoriteSegmentIDs) != 2 {
 		t.Fatal("failed old write changed marks")
+	}
+}
+
+func TestIntegratedCapabilityExactAndOwnerBound(t *testing.T) {
+	cfg := &serverConfig{canonicalAdmissions: true, canonicalConsentedOwners: canonicalOwnerConsent(" owner, *, other ")}
+	for _, tc := range []struct {
+		owner   string
+		headers []string
+		want    bool
+	}{
+		{"owner", []string{"canonical-v1"}, true}, {"intruder", []string{"canonical-v1"}, false},
+		{"*", []string{"canonical-v1"}, false}, {"owner", nil, false},
+		{"owner", []string{"canonical-v1", "canonical-v1"}, false},
+		{"owner", []string{" canonical-v1"}, false}, {"owner", []string{"CANONICAL-V1"}, false},
+		{"owner", []string{"canonical-v1, canonical-v2"}, false},
+	} {
+		r := httptest.NewRequest("POST", "/v1/podcasts", nil)
+		for _, value := range tc.headers {
+			r.Header.Add("X-Transcript-Capability", value)
+		}
+		if got := cfg.canonicalAdmission(tc.owner, r); got != tc.want {
+			t.Fatalf("owner %s headers %v: %v", tc.owner, tc.headers, got)
+		}
+	}
+}
+
+func TestIntegratedRawWhitespaceStream(t *testing.T) {
+	for _, canonical := range []bool{false, true} {
+		j := podcastJob{ID: "stream", SourceLanguage: "de", Resume: &podcastResume{Bytes: 1}}
+		if canonical {
+			j.SegmentationVersion = canonicalVersion
+		}
+		path := filepath.Join(t.TempDir(), "audio")
+		if err := os.WriteFile(path, []byte("x"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		raw := []podcastSegment{{Start: 0, End: 1, Text: ""}, {Start: 1, End: 2, Text: " \n", Speaker: "A"}, {Start: 2, End: 3, Text: "Hello. ", Speaker: "B"}, {Start: 3, End: 4, Text: "\t", Speaker: "C"}}
+		checkpoint, _ := json.Marshal(map[string]any{"type": "checkpoint", "chunk_index": 0, "end_seconds": 10, "segments": raw})
+		wire := string(checkpoint) + "\n" + `{"type":"complete","duration_seconds":10,"language":"de"}` + "\n"
+		remote := &podcastRemote{endpoint: "http://synthetic.invalid", token: "synthetic", http: &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: 200, Header: http.Header{"Content-Type": []string{"application/x-ndjson"}}, Body: io.NopCloser(strings.NewReader(wire))}, nil
+		})}}
+		err := remote.transcribeResumable(context.Background(), path, &j, func() error { return nil })
+		if !canonical {
+			if err == nil {
+				t.Fatal("legacy raw acceptance changed")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(j.Segments, raw) {
+			t.Fatal("stream changed raw bytes")
+		}
+		if err = canonicalizePodcast(&j); err != nil {
+			t.Fatal(err)
+		}
+		if err = validateCanonicalSource(j); err != nil {
+			t.Fatal(err)
+		}
+		if len(j.Segments) != 1 || j.Segments[0].Text != " \nHello. \t" {
+			t.Fatal("stream provenance/whitespace lost", j.Segments)
+		}
 	}
 }
