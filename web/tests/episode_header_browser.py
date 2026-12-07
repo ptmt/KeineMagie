@@ -130,7 +130,7 @@ try:
                     assert not errors, errors
                     assert not escaped, escaped
                     page.evaluate('scrollTo(0,0)')
-                    if mode=='original-repro' or (width==320 and state=='failed'):
+                    if mode=='original-repro' or (width==320 and state=='failed') or (mode.startswith('200%') and state in ['failed','completed'] and lang in ['en','ru']):
                         page.screenshot(path=str(OUT/(name+'.png')))
                     results.append({**case,'geometry':before,'open_menu_checks':menu_checks,'actions':page.locator('.episode-actions').inner_text() if page.locator('.episode-actions').count() else '', 'passed':True})
                 except Exception as e:

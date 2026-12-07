@@ -1,3 +1,21 @@
+// Bound the complete operation, including body decoding, and settle on abort
+// even when a transport does not cooperate. Late fulfillment has no consumer.
+export function boundedOperation(operation, {signal, timeout = 8000} = {}) {
+  return new Promise((resolve, reject) => {
+    let timer, settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); signal?.removeEventListener('abort', cancel); fn(value);
+    };
+    const cancel = () => finish(reject, new DOMException('Read replaced', 'AbortError'));
+    if (signal?.aborted) { cancel(); return; }
+    signal?.addEventListener('abort', cancel, {once:true});
+    timer = setTimeout(() => finish(reject, new DOMException('Read timed out', 'TimeoutError')), timeout);
+    try { Promise.resolve(operation()).then(value => finish(resolve, value), error => finish(reject, error)); }
+    catch (error) { finish(reject, error); }
+  });
+}
+
 // Only called by an explicit copy action. Preserve the exact result, never HTML.
 export async function copyText(text) {
   if (typeof text !== 'string' || !text.length) throw new Error('Empty clipboard text');
@@ -173,7 +191,7 @@ export function latestPodcastEpisodes(feed) {
 }
 
 // Owner-scoped in-memory library. No credentials, URLs or transcripts are persisted.
-export function createPodcasts({api, changed = () => {}, unauthorized = () => {}, visible = () => true, schedule = setTimeout, unschedule = clearTimeout, now = Date.now, random = Math.random} = {}) {
+export function createPodcasts({api, changed = () => {}, unauthorized = () => {}, visible = () => true, schedule = setTimeout, unschedule = clearTimeout, now = Date.now, random = Math.random, readTimeout = 8000} = {}) {
   const state = {phase:'guest', feeds:[], jobs:[], limits:null, worker:false, error:'', readError:false, readWaiting:false, refreshError:'', refreshing:false, pending:new Set(), route:{kind:'library'}};
   let session = null, epoch = 0, readVersion = 0, active = false, timer = null, rounds = 0, loading = null, refreshFlight = null;
   const controllers = new Set();
@@ -203,12 +221,13 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     if (reading) readControllers.add(controller);
     const task = (async () => {
     try {
-      const value = await api.request(path, {...options, csrf:session.csrf_token, signal:controller.signal, onResponse:response=>{
+      const perform = () => api.request(path, {...options, csrf:session.csrf_token, signal:controller.signal, onResponse:response=>{
         if (run === epoch && response.status === 401) {
           identity(null); unauthorized(Object.assign(new Error('Authentication required'), {status:401}));
         }
         options.onResponse?.(response);
       }});
+      const value = await (reading ? boundedOperation(perform,{signal:controller.signal,timeout:readTimeout}) : perform());
       if (run !== epoch || (reading && version !== readVersion)) throw new DOMException('Stale account or preparation', 'AbortError');
       return value;
     } catch (error) {
@@ -219,7 +238,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
         readThrottle = error;
       }
       throw error;
-    } finally { controllers.delete(controller); readControllers.delete(controller); }
+    } finally { controller.abort(); controllers.delete(controller); readControllers.delete(controller); }
     })();
     if (reading) {
       reads.set(readKey, task);
@@ -323,16 +342,18 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
       timer = schedule(tick, 5000);
     }
   }
-  async function activate(hash) {
+  async function activate(hash, {job} = {}) {
     active = hash === '#podcasts' || hash.startsWith('#podcasts/'); stop();
-    state.route = parsePodcastRoute(hash); emit();
+    state.route = parsePodcastRoute(hash);
+    if(job&&state.route.kind==='job'&&job.id===state.route.id&&session?.user?.id){detailCache.set(job.id,job);saveJob(job);}
+    emit();
     if (active && visible()) {
       rounds = 0;
       if(state.route.kind==='job'&&session?.user?.id){
         const id=state.route.id;
         // Detail is usable independently of slow feed/library context.
         const context=load();
-        await detail(id);
+        if(!job)await detail(id);
         void context;
       } else await load();
     }

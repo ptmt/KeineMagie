@@ -25,7 +25,7 @@ try:
   page.goto(f'http://127.0.0.1:{server.server_port}/#coach')
   trigger=page.locator('.coach-menu-trigger');expect(trigger).to_be_visible(timeout=10000)
   draft=page.locator('#coach-input');draft.fill('Exact draft ä🙂');draft.focus();page.evaluate('document.querySelector("#coach-input").setSelectionRange(2,6)')
-  before=len(CALLS);trigger.click();menu=page.get_by_role('menu');expect(menu).to_be_visible();assert menu.get_by_role('menuitem').count()==5
+  before=len(CALLS);trigger.click();menu=page.get_by_role('menu');expect(menu).to_be_visible();assert menu.get_by_role('menuitem').count()==7
   assert len(CALLS)==before;assert page.locator('.coach-quick').count()==0
   page.keyboard.press('Escape');expect(menu).to_be_hidden();expect(draft).to_be_focused();assert draft.input_value()=='Exact draft ä🙂'
   assert page.evaluate('document.querySelector("#coach-input").selectionStart')==2

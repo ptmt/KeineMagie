@@ -1,0 +1,74 @@
+# Isolated web episode / Coach candidate — 2026-12-07
+
+Base: `a5d74cb842af1a06c0ae690d61d463611b8b4c1f`. Branch: `candidate/web-episode-stable-20261207`.
+The [machine-readable receipt](WEB-EPISODE-COACH-STABLE-RECEIPT.json) contains the changed-file list, exact measured asset hashes, timings, and limits. Detailed local receipts/screenshots remain in `.scratch/episode-stable/`; they are not committed. `codex-final.txt` is a separate, concise publication receipt.
+
+## Implementation and observed causes
+
+The actual stack is native browser ES modules, dynamic `import()`, and imperative DOM reconciliation: `index.html` loads `bootstrap.js`, styles, and `app.mjs`; `app.mjs` statically imports `core.mjs`/`i18n.mjs`, then lazily imports the episode and Coach graphs. There is no package manifest or React/Suspense boundary in `web/`.
+
+**Episode:** the deep-link route previously serialized identity → reader graph → episode GET. The reader graph is now prefetched as public local code, while the independent episode GET starts after the cookie session has supplied a validated owner and CSRF token. The resolved job is passed into library activation, avoiding its redundant detail GET. Library/history/provider/learning context cannot gate the full detail or selected source. Metadata-only library rows do not become false empty transcripts.
+
+A public template appears before modules/identity, including on legacy SPA job routes. It contains no title, transcript, account data, or persistent private cache. Existing validated same-owner readers remain mounted during revalidation; replacement identity and 401 purge private panels. GET/body/module reads have eight-second deadlines and explicit read-only recovery, including transports ignoring abort. Mutation deadlines/retry semantics remain unchanged. Compatibility fallbacks let new readers/controllers use a cached old core without missing-export failures.
+
+The shared grid uses an 80px cover plus 16px gap on desktop, 56px plus 12px on mobile, a 24px wrapping title, a 4px metadata/tab gap, 44px tabs, and a 16px content gutter. Tab label/underline padding is intentionally 12px. Loading notices remain accessible without adding a second visual loading surface. Keyed panel alignment prevents a background error paragraph from replacing mounted inputs/selections. Transcript membership/search-all, original groups, exact UTF16 ranges, citations, star state, and mounted panels are preserved.
+
+**Coach:** bootstrap's catalog calls Coach `Тренер` in Russian and `Entrenador` in Spanish; the old lazy controller hardcoded `Coach`. It now uses the same catalog, and the shell also binds cached old controller headings. The existing public header/thread/composer nodes are reused. The available-height layout and reserved thread-end gutter prevent module arrival or exercise chips from moving the input. Skeleton geometry is static rather than shimmering. Same-owner refresh keeps drafts, focus and scroll. History reads have bounded recovery; failed history cannot admit an entry. Repeated same-day visibility/readiness changes no longer add daily-entry POSTs; the server remains the authoritative daily admission boundary. No new generation trigger was introduced.
+
+Saved learner answers and ordinary messages now both compute to 15px system sans. The exercise remains ~17.7px serif, and original quotations retain serif. A quiet CSS `border-inline-start` marks the exercise/quote, without changing source text. The permanent source link/descriptor moved into a keyboard-accessible ellipsis disclosure, under the same reveal/assistance rules. Opening it makes no request; explicit activation preserves the exact existing source destination. Historical `More` and model prose remain literal.
+
+## Comparable local timings
+
+These are **single synthetic local runs**, not real-user latency or statistical benchmarks. The same 1,848-segment fixture and delays were used for exact archived base and candidate: identity 400ms, reader module 600ms, episode body 500ms. The library fixture returns metadata only. Instrumentation is installed before modules, and times below subtract `PerformanceNavigationTiming.responseStart` (navigation commit). Raw JSON includes request starts/counts, resource timings, FCP, DOM observations, animation-frame observations, warm state, and asset SHA256s.
+
+| Route / engine | Base header + transcript DOM | Candidate | Cold episode GETs |
+| --- | ---: | ---: | ---: |
+| Deep link / Chromium | 1622.6ms | 998.8ms | 2 → 1 |
+| Deep link / WebKit | 1676.0ms | 1001.0ms | 2 → 1 |
+| SPA job / Chromium | 1119.2ms | 970.0ms | 2 → 2 |
+| SPA job / WebKit | 1169.0ms | 995.0ms | 2 → 2 |
+
+Deep-link cold API GET count is 11 → 10; SPA is 11 → 11. The SPA improvement is smaller because its existing independent detail work already overlapped some loading. Both engines retained the exact same warm header/input nodes and draft/selection while identity was held, and retained them after revalidation. Initial public FCP stays early; this change improves private-content readiness and shell stability, not an asserted universal FCP reduction.
+
+An initial real-browser baseline was captured and visually inspected before implementation (`baseline/`, initial header ~1.71–1.75s). The comparable table above uses the later source-pinned archived base with the final identical metadata-only benchmark fixture (`pinned-base-*` versus `release-*`). Candidate asset-set SHA256: `2b5de69b632f921c251b9168a7424dd33cbd23f1474255c47714a191e4d54bb9`.
+
+Coach's before/after receipts are separate: `coach-baseline2/`, `coach-release/`, `coach-source-matrix3/`, and `coach-lifecycle4/`. The public-to-mounted composer shifted 15px on the base at 1024px; it stays at the same position/72px height on the candidate. At 390px, held locale/module/identity/history and exercise arrival also preserve its position. The styled Russian heading remains `Тренер`; the earlier unstyled prepaint DOM mutation is not reported as a painted title.
+
+## RED → GREEN receipts
+
+Each vertical behavior was exercised failing before its fix. Local logs preserve the failures rather than overwriting them.
+
+| Behavior | RED receipt | GREEN coverage |
+| --- | --- | --- |
+| Episode full-read deadline, abort/late completion, stalled 401 body | `deadline-red.log` | Node deadline tests; `recovery.log` (eight browser cases) |
+| Public shell | `shell-red/`, `spa-shell-red.log` | deep and SPA held lifecycle suites; cold traces |
+| Parallel critical path | `speed-red.log` | source-pinned `release-deep/` |
+| Compact metadata/tab gap | `layout-red.log` | `header-final/` |
+| Selected distant transcript independent of learning reads | `lifecycle-red.log` | deep/SPA held lifecycle suites |
+| Warm draft after background errors | `lifecycle-debug2.log` | keyed-node lifecycle checks in both engines |
+| Coach answer font / localized shell / source menu | `coach-font-red.log`, `coach-startup-red.log`, `coach-menu-red.log` | `coach-release/`, source matrix |
+| Coach repeated daily admission | `coach-admission-red.log` | mounted Node regression; synthetic browser ledgers |
+| Coach history/module deadlines | `coach-read-red.log`, `coach-module-red.log` | Node read test; module recovery and held lifecycle |
+| Cached old core export compatibility | `core-compat-red.log` | episode and Coach mixed-asset suites |
+
+## Verification
+
+- Node: **322 passed, 0 failed, 1 skipped**, 323 tests. The skip is the opt-in live Go translation-profile wire fixture, not an episode/Coach failure. Syntax checks and `git diff --check` passed.
+- Final episode header matrix: **194 passed**, Chromium + WebKit; 320/375/1440px and 200% reflow emulation; English/German/Russian long titles; failed/queued/translating/completed; light/dark; delayed/broken covers; 44px targets; menu hit testing; keyboard tabs; no document overflow. Actual final desktop/mobile/header and reflow screenshots were inspected.
+- Source menu: **160 passed**, both engines × four source families × five locales × 320/1280px × light/dark. Bounds/hit tests, 44px controls, Escape/outside click/focus return, serif/sans computed fonts, no menu-open requests, eight exact one-GET explicit navigation actions.
+- Actual Go-handler synthetic original navigation: all four families in **both engines**, **zero provider calls** (`balanced-chromium/`, `balanced-webkit/`).
+- Passed existing browser regressions: tabs/AX/history/search; three-step authorized analysis lifecycle in both engines; owner isolation; navigation/profile/readback; 20-case locale/width review; UTF16 occurrence/group selection and stale-source fencing in both engines; summary admission/recovery in both engines; session hangs and held optional graphs in both engines; Coach menu, and four light/dark desktop/mobile keyboard/composer variants per engine.
+- Candidate/base compatibility: five episode asset combinations + reader failure per engine; eight Coach combinations per engine. New HTML/old controller and old HTML/new controller remain usable.
+- New held lifecycle suites: module/session/catalog/history held separately, full-body timeout, retry, late completion ignoring abort, same-owner preservation, replacement owner, 401 before held module completion, distant segment 1800 with at most 200 mounted constituents, and no added POSTs from readiness/localization/recovery.
+
+Some inherited browser fixtures needed corrections to exercise current behavior: the source-star fixture needs an actual writable synthetic unit; grouped selections require reselecting one constituent after clearing; source controls are siblings of source spans; empty transcripts cannot authorize summary generation; current Coach has camera/photo menu commands and a single answer/discussion composer. Assertions were adjusted to those existing contracts, with actual regressions retained.
+
+Two untouched historical suites still fail on **both exact base and candidate**: `episode_browser.py` assumes 100 ungrouped rows; `coach_presentation_browser.py` waits for an obsolete `Awaiting answer` label. They are **not counted as passing** (`base-episode.log`, `base-coach-presentation.log`). New/current grouped-source, source-navigation, history/draft and keyboard checks supply the affected coverage.
+
+## Reproduction, scope and publication
+
+Use the existing Python Playwright environment (here `/private/tmp/km-balanced-uv/archive-v0/7gjpISjulpnBTZ9u/bin/python`) and installed Chromium/WebKit. All test APIs/accounts/model replies are synthetic. New tests require `EVIDENCE_DIR` under a scratch directory; `episode_stable_browser.py` accepts `MODE=baseline|shell|speed|layout|context-error` and `ENTRY=deep|spa`. `coach_stable_browser.py` defaults to all font/shell/menu checks; `MODE=module` adds the eight-second module timeout. `PW_TEST_SCREENSHOT_NO_FONTS_READY=1` is used for pre-load WebKit captures because a deliberately held module delays its font-ready barrier; there are no web fonts in this fixture.
+
+Native browser UI zoom and text-only zoom were **not executed**. The existing 200% matrix explicitly emulates 1280→640 CSS-pixel reflow; it is not device scale or a claimed native browser zoom test. No spoken screen-reader session, real owner/provider performance, paid API, deploy, upload, native/SDK change, or main integration was performed.
+
+Only this worktree's web source/tests and these two documentation files are candidates for the commit. The original dirty checkout, task brief, scope-update file, final-output file, and generated screenshots/logs are excluded. Both repository workflows were inspected: pushes are restricted to `main`; a normal push to this candidate branch does not trigger image publication or TestFlight. No PR or workflow dispatch is part of this task. Remote exact-SHA readback is recorded separately after the ordinary candidate push. **The parent's distinct post-push independent review remains pending.**

@@ -32,7 +32,7 @@ try:
   assert page.locator('.podcast-segments>li').count()<=200, 'distant match should load only its chunk'
   assert page.evaluate('document.activeElement.id')=='episode-segment-2012'
   assert page.locator('#episode-segment-2012 mark').inner_text()=='Satz 2012.'
-  assert page.locator('.episode-find').evaluate('(e)=>e.getBoundingClientRect().top>=50&&e.getBoundingClientRect().top<60'), 'search toolbar stays reachable at match'
+  assert page.locator('.episode-find').evaluate("(e)=>Math.abs(e.getBoundingClientRect().top-document.querySelector('.episode-nav').getBoundingClientRect().height)<2"), 'search toolbar stays reachable at match'
   assert page.locator('.episode-quote form').count()==0
   segment_url=page.url;assert 'segment=2012' in segment_url
   page.get_by_role('tab',name='Summary',exact=True).click();assert page.evaluate('document.activeElement.id')=='episode-tab-summary'

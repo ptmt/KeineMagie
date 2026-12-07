@@ -52,8 +52,8 @@ try:
   page.evaluate('document.styleSheets[0].deleteRule(0)');page.locator('#episode-find').fill('')
   page.locator('.episode-nav [role=tab]').first.click();page.locator('.episode-citation').first.click()
   page.evaluate('window.reviewScrollCalls=0;window.reviewScrollStacks=[];window.reviewOriginalScroll=window.scrollTo;window.scrollTo=(...args)=>{window.reviewScrollCalls++;window.reviewScrollStacks.push(new Error().stack);return window.reviewOriginalScroll(...args)};void 0')
-  page.locator('#episode-segment-2012 .episode-quote summary').click()
-  draft=page.locator('#episode-segment-2012 .episode-quote input');draft.fill('Guten')
+  page.locator('#episode-controls-2012 .episode-quote summary').click()
+  draft=page.locator('#episode-controls-2012 .episode-quote input');draft.fill('Guten')
   draft.evaluate('(e)=>{e.focus();e.setSelectionRange(1,3)}')
   for locale in ['fr','ru','en']:
    page.locator('[data-interface-language]').first.select_option(locale)
@@ -112,7 +112,7 @@ try:
   page.goto(origin+PATH);page.locator('.episode-reader').wait_for();page.wait_for_timeout(100)
   assert page.locator('.episode-citation').count()==0 and page.locator('.podcast-segments>li').count()==0
   assert 'Synthetic summary:' not in page.locator('#episode-summary').inner_text()
-  assert page.locator('#episode-summary button:enabled').count()==1,'missing analysis offers explicit generation, never generated text'
+  assert page.locator('#episode-summary button:enabled').count()==0,'empty transcript cannot authorize summary generation'
   JOB['segments']=[{'start':0,'end':3,'text':'Literal <script>alert(1)</script> & Unicode Ж','translation':''}]
   page.reload();page.locator('#episode-tab-transcript').click();page.locator('.podcast-segments>li').wait_for()
   assert page.locator('[data-transcript-text="text"]').inner_text()==JOB['segments'][0]['text']

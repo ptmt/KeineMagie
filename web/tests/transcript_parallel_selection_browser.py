@@ -31,7 +31,7 @@ try:
    refresh=page.evaluate('''async()=>{
     const {createEpisodeView}=await import('/episode-view.mjs');const host=document.createElement('article');document.body.append(host);let release;
     const calls=[];let changed=false;const view=createEpisodeView({api:{request:(path,options)=>{calls.push([path,options]);return options?.method==='PUT'?new Promise(r=>release=r):changed&&path.endsWith('/analysis')?new Promise(()=>{}):Promise.resolve(path.includes('/vocabulary')?{items:[]}:path.endsWith('/analysis')?{state:'completed',result:{narrative:[{text:'OLD_SOURCE_RESULT'}]}}:{cefr:'B1'});}}});
-    const job=text=>({id:'Synthetic_refresh',title:'Synthetic refresh',source_language:'de',target_language:'ru',state:'completed',segments:[{start:0,end:3,text,translation:'Перевод.'}],coverage:{favorite_segment_ids:[]}});
+    const job=text=>({id:'Synthetic_refresh',title:'Synthetic refresh',transcript_units:[{id:'synthetic-unit',kind:'canonical-v1',segment_ids:[0]}],source_language:'de',target_language:'ru',state:'completed',segments:[{start:0,end:3,text,translation:'Перевод.'}],coverage:{favorite_segment_ids:[]}});
     view.identity({user:{id:'fixture'}});view.render(host,job('Alter Text.'));await new Promise(r=>setTimeout(r,40));host.querySelector('#episode-star-0').click();await new Promise(r=>setTimeout(r,20));
     changed=true;view.render(host,job('Neuer Text.'));release({favorite:true});await new Promise(r=>setTimeout(r,40));
     const unlocked=!host.querySelector('#episode-star-0').disabled, readbacks=calls.filter(([path])=>path==='/v1/podcasts/Synthetic_refresh').length;
@@ -55,7 +55,7 @@ try:
     details.open=false;form.remove();await new Promise(r=>setTimeout(r,20));
     const crossing=document.createRange();crossing.setStart(span.firstChild.firstChild,0);crossing.setEnd(host.querySelector('#episode-segment-1').firstChild.firstChild,3);getSelection().removeAllRanges();getSelection().addRange(crossing);
     details.open=true;await new Promise(r=>setTimeout(r,20));const blocked=details.querySelector('form button').disabled;details.querySelector('input').value='Echo';details.querySelector('form').dispatchEvent(new Event('submit',{cancelable:true}));await new Promise(r=>setTimeout(r,20));const noUnsupportedWrite=writes===0;
-    details.open=false;getSelection().removeAllRanges();await new Promise(r=>setTimeout(r,20));details.open=true;await new Promise(r=>setTimeout(r,20));const stillBlocked=details.querySelector('form button').disabled;details.querySelector('[data-clear-selection]').click();const retry=stillBlocked&&!details.querySelector('form button').disabled;
+    details.open=false;getSelection().removeAllRanges();await new Promise(r=>setTimeout(r,20));details.open=true;await new Promise(r=>setTimeout(r,20));const stillBlocked=details.querySelector('form button').disabled;details.querySelector('[data-clear-selection]').click();const groupedStillBlocked=details.querySelector('form button').disabled;const bounded=document.createRange();bounded.selectNodeContents(mark);getSelection().removeAllRanges();getSelection().addRange(bounded);document.dispatchEvent(new Event('selectionchange'));const retry=stillBlocked&&groupedStillBlocked&&!details.querySelector('form button').disabled;
     view.dispose();host.remove();return {retained,selected,blocked,retry,edited,noUnsupportedWrite};
    }''')
    assert stability=={'retained':True,'selected':True,'blocked':True,'retry':True,'edited':True,'noUnsupportedWrite':True},stability

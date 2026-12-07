@@ -204,6 +204,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    recoveryAvailable=null;recoveryReadFailed=false;
    paths.recovery=`/v1/learning/episodes/${encodeURIComponent(job.id)}/summary`;
   }
+  for(const key of ['analysis','profile','vocabulary'])if(learning[key]!=='loaded')learning[key]='loading';
   await Promise.all(Object.entries(paths).map(async([key,path])=>{
    if(key==='recovery'){
     try{const offer=await request('summary-recovery-status:'+recoveryRead,path);if(epoch!==run||recoveryRead!==recoveryReadVersion)return;recoveryAvailable=/^[a-f0-9]{64}$/.test(offer.recovery_token||'');}
@@ -262,9 +263,9 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    if(recoveryEligible())summary.append(button(t('summaryRecover'),()=>createSummary(true),summaryCreateBlocked,'episode-summary-recover'));
    if(!pending&&!uncertain)summary.append(button(t(state==='attention'||stopped?'summaryContinue':'summaryCreate'),createSummary,summaryCreateBlocked||!summaryCreationEligible(job)));
   }host.append(summary);
-  const vocabulary=section('vocabulary',t('vocabulary'));if(learning.vocabulary==='loaded'&&!items.length)vocabulary.append(node('p',t('emptyVocabulary'),'muted'));else if(learning.vocabulary!=='loaded'&&!items.length)vocabulary.append(node('p',t(learning.vocabulary==='error'?'error':'loading'),'muted'));
+  const vocabulary=section('vocabulary',t('vocabulary'));if(learning.vocabulary==='loaded'&&!items.length)vocabulary.append(node('p',t('emptyVocabulary'),'muted'));else if(learning.vocabulary!=='loaded'&&!items.length){vocabulary.append(node('p',t(learning.vocabulary==='error'?'error':'loading'),'muted'));if(learning.vocabulary==='error')vocabulary.append(button(t('retry'),load));}
   for(const item of items){const row=node('article',undefined,'episode-vocabulary');row.append(node('h4',item.term),node('p',item.translation||''));addCitation(row,item);row.append(button(t(item.favorite?'unfavorite':'favorite'),()=>mutate('favorite:'+item.id,`/v1/learning/vocabulary/${encodeURIComponent(item.id)}`,'PATCH',{favorite:!item.favorite})));for(const state of ['saved','learning','known']){const b=button(t(state),()=>mutate('status:'+item.id,`/v1/learning/vocabulary/${encodeURIComponent(item.id)}`,'PATCH',{status:state}),item.status===state);b.setAttribute('aria-pressed',String(item.status===state));row.append(b);}if(item.history?.length)row.append(history(item.history,'episode-vocabulary-history',entry=>t(entry.status)));vocabulary.append(row);}host.append(vocabulary);
-  const recommendations=section('recommendations',t('recommendations'));const level=node('button',`${profile?.cefr&&profile.cefr!=='unknown'?profile.cefr:t('unknown')} · ${t('changeProfile')}`,'quiet-button episode-profile-link');level.type='button';level.onclick=()=>openProfile(job.source_language);recommendations.append(level);if(profile?.cefr==='unknown'||analysis?.profile_required)recommendations.append(node('p',t('chooseLevel'),'muted'));else if(!analysis?.result?.recommendations?.length)recommendations.append(node('p',phase==='error'?t('error'):t('emptyRecommendations'),'muted'));
+  const recommendations=section('recommendations',t('recommendations'));const level=node('button',`${profile?.cefr&&profile.cefr!=='unknown'?profile.cefr:t('unknown')} · ${t('changeProfile')}`,'quiet-button episode-profile-link');level.type='button';level.onclick=()=>openProfile(job.source_language);recommendations.append(level);if(learning.analysis!=='loaded'||learning.profile!=='loaded'){const failed=learning.analysis==='error'||learning.profile==='error';recommendations.append(node('p',t(failed?'error':'loading'),'muted'));if(failed)recommendations.append(button(t('retry'),load));}else if(profile?.cefr==='unknown'||analysis?.profile_required)recommendations.append(node('p',t('chooseLevel'),'muted'));else if(!analysis?.result?.recommendations?.length)recommendations.append(node('p',phase==='error'?t('error'):t('emptyRecommendations'),'muted'));
   if(analysis?.estimate){const progress=node('p',`${t('analysisSteps')}: ${analysis.estimate.completed_requests??analysis.completed_steps??0} / ${analysis.estimate.total_requests??((analysis.estimate.completed_requests??0)+(analysis.estimate.remaining_requests??0))}`);progress.setAttribute('role','status');recommendations.append(progress);}
   if(generation){const status=node('p',t('analysisRunning'));status.setAttribute('role','status');recommendations.append(status);}if(analysisError)recommendations.append(node('p',analysisError,'error-text'));
   if(!analysis?.result){recommendations.append(button(analysis?.completed_steps?t('continue'):t('generate'),generate,learning.analysis!=='loaded'||!['completed','translating'].includes(job.state)));if(generation){const cancel=node('button',t('cancel'),'small-button');cancel.onclick=stop;recommendations.append(cancel);}}
@@ -331,6 +332,9 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   const next=host;host=live;next.id=host.id;for(const [key,value] of Object.entries(host.dataset))next.dataset[key]=value;host.classList.add('episode-reader');
   const mounted=host.querySelector('.podcast-segments'),incoming=next.querySelector('.podcast-segments');alignTranscriptChildren(mounted,incoming);
   for(const group of incoming.children){const previous=mounted?.querySelector('#'+group.id);for(const selector of ['.episode-original','.episode-translated','.episode-constituents'])alignTranscriptChildren(previous?.querySelector(selector),group.querySelector(selector));}
+  // Insert transient status siblings before keyed panels; never replace a
+  // mounted editor merely because a background error adds a paragraph.
+  alignTranscriptChildren(host,next);
   reconcile(host,next);
   syncOffsets();
   host.querySelector('.episode-nav').onkeydown=event=>{
@@ -341,7 +345,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   };
   host.querySelector('#episode-time').oninput=remember;
   const liveSearch=host.querySelector('#episode-find');liveSearch.oninput=find;liveSearch.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();moveMatch(e.shiftKey?-1:1);}};paintMatches();
-  if(restorePending&&phase==='loaded'){restorePending=false;requestAnimationFrame(restorePosition);}
+  if(restorePending&&(!new URL(location.href).searchParams.has('topic')||phase==='loaded')){restorePending=false;requestAnimationFrame(restorePosition);}
  }
  function localize(){
   if(!host)return;

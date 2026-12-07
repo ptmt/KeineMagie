@@ -1,3 +1,20 @@
+// Retain bounded reads with a cached pre-deadline core module during updates.
+import * as deadlineCore from './core.mjs';
+const boundedOperation=deadlineCore.boundedOperation||(function(operation, {signal, timeout = 8000} = {}) {
+  return new Promise((resolve, reject) => {
+    let timer, settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); signal?.removeEventListener('abort', cancel); fn(value);
+    };
+    const cancel = () => finish(reject, new DOMException('Read replaced', 'AbortError'));
+    if (signal?.aborted) { cancel(); return; }
+    signal?.addEventListener('abort', cancel, {once:true});
+    timer = setTimeout(() => finish(reject, new DOMException('Read timed out', 'TimeoutError')), timeout);
+    try { Promise.resolve(operation()).then(value => finish(resolve, value), error => finish(reject, error)); }
+    catch (error) { finish(reject, error); }
+  });
+});
 import { isActive, summaryAdmissionStopped } from './core.mjs';
 export async function episodePath(job) {
   const bytes = new TextEncoder().encode(job.id);
@@ -68,7 +85,7 @@ export function createAnalysisRunner({request,active,update}) {
     }
   };
 }
-export function createEpisodeClient({api, unauthorized=()=>{}}) {
+export function createEpisodeClient({api, unauthorized=()=>{}, readTimeout=8000}) {
   let session=null,epoch=0;const flights=new Map(),controllers=new Set();
   function identity(value) {
     if(session?.user?.id!==value?.user?.id){epoch++;controllers.forEach(c=>c.abort());controllers.clear();flights.clear();}
@@ -81,9 +98,15 @@ export function createEpisodeClient({api, unauthorized=()=>{}}) {
     const run=epoch,controller=new AbortController();controllers.add(controller);
     const abort=()=>controller.abort();
     if(options.signal?.aborted)abort();else options.signal?.addEventListener('abort',abort,{once:true});
-    const task=Promise.resolve(api.request(path,{method:'GET',...options,passageOwner:session.user.id,csrf:session.csrf_token,signal:controller.signal})).then(value=>{
+    const owner=session.user.id,csrf=session.csrf_token;
+    const perform=()=>api.request(path,{method:'GET',...options,passageOwner:owner,csrf,signal:controller.signal,onResponse:response=>{
+      if(run===epoch&&response.status===401)throw Object.assign(new Error('Authentication required'),{status:401});
+      options.onResponse?.(response);
+    }});
+    const operation=(!options.method||options.method==='GET')?boundedOperation(perform,{signal:controller.signal,timeout:readTimeout}):Promise.resolve(perform());
+    const task=operation.then(value=>{
       if(run!==epoch)throw new DOMException('Stale account','AbortError');return value;
-    }).catch(error=>{if(run===epoch&&error.status===401)unauthorized(error);throw error;}).finally(()=>{options.signal?.removeEventListener('abort',abort);controllers.delete(controller);if(flights.get(key)===task)flights.delete(key);});
+    }).catch(error=>{if(run===epoch&&error.status===401)unauthorized(error);throw error;}).finally(()=>{options.signal?.removeEventListener('abort',abort);controllers.delete(controller);controller.abort();if(flights.get(key)===task)flights.delete(key);});
     flights.set(key,task);return task;
   }
   return {identity,request,resolve(permalink){

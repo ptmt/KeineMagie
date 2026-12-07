@@ -76,10 +76,18 @@
     </section>
     <section id="coach" class="coach-page" aria-label="Coach" tabindex="-1" hidden>
       <div class="coach-header"><h1 id="coach-title">Coach</h1><div class="coach-activity-host" aria-hidden="true"></div></div>
-      <div class="coach-messages" aria-hidden="true"></div>
-      <div class="coach-composer" aria-hidden="true"><div class="coach-composer-shell coach-composer-placeholder"></div></div>
+      <div class="coach-messages" aria-hidden="true"><div class="coach-skeleton" data-key="skeleton" aria-hidden="true"><span></span><span class="coach-user"></span><span></span></div></div>
+      <p class="coach-status" role="status"></p><form class="coach-composer" aria-hidden="true"><div class="coach-composer-shell"><button type="button" class="coach-menu-trigger" disabled tabindex="-1">+</button><textarea id="coach-input" rows="1" disabled tabindex="-1"></textarea><button type="submit" disabled tabindex="-1">↑</button></div></form>
     </section>
   </main>
+  <template id="episode-public-shell">
+    <article class="episode-reader episode-public-shell" aria-busy="true">
+      <nav class="episode-breadcrumb"><a href="#podcasts">Podcasts</a></nav>
+      <header class="episode-header"><span class="episode-cover" aria-hidden="true">♫</span><div class="episode-heading" aria-hidden="true"><div class="episode-feed episode-shell-line"></div><div class="episode-shell-title episode-shell-line"></div><div class="episode-shell-line"></div></div></header>
+      <div class="episode-nav" aria-hidden="true"><span class="episode-shell-line"></span></div>
+      <div class="episode-section" aria-hidden="true"><div class="episode-shell-line"></div></div>
+    </article>
+  </template>
   <dialog id="podcast-dialog" aria-labelledby="podcast-dialog-title">
     <form id="podcast-form">
       <div class="dialog-heading"><h2 id="podcast-dialog-title">Podcast hinzufügen</h2><button id="podcast-close" type="button" class="close-button" aria-label="Podcast-Dialog schließen">×</button></div>

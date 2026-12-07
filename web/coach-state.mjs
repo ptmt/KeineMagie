@@ -1,14 +1,31 @@
+// Retain bounded reads with a cached pre-deadline core module during updates.
+import * as deadlineCore from './core.mjs';
+const boundedOperation=deadlineCore.boundedOperation||(function(operation, {signal, timeout = 8000} = {}) {
+  return new Promise((resolve, reject) => {
+    let timer, settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer); signal?.removeEventListener('abort', cancel); fn(value);
+    };
+    const cancel = () => finish(reject, new DOMException('Read replaced', 'AbortError'));
+    if (signal?.aborted) { cancel(); return; }
+    signal?.addEventListener('abort', cancel, {once:true});
+    timer = setTimeout(() => finish(reject, new DOMException('Read timed out', 'TimeoutError')), timeout);
+    try { Promise.resolve(operation()).then(value => finish(resolve, value), error => finish(reject, error)); }
+    catch (error) { finish(reject, error); }
+  });
+});
 // No persistent browser cache, inference polling, or hidden retry. Server owns receipts.
-const errorKey=e=>['storage','session','invalid','quota','canceled','connection_required','catalog_unavailable','model_unavailable','sources_unavailable','sources_required','conflict'].includes(e.code?.replace(/^coach_/,''))?e.code.replace(/^coach_/,''):({401:'session',403:'session',429:'quota'}[e.status]||(e.code==='invalid_response'||e instanceof SyntaxError?'response':e.status?'server':e.name==='TimeoutError'?'timeout':e instanceof TypeError?'network':'unknown'));
-export function createCoachState(api,changed,unauthorized,locale){
- let owner=null,session=null,epoch=0,read=null,controller=null;
+const errorKey=e=>['storage','session','invalid','quota','canceled','connection_required','catalog_unavailable','model_unavailable','sources_unavailable','sources_required','conflict'].includes((typeof e.code==='string'?e.code.replace(/^coach_/,''):''))?e.code.replace(/^coach_/,''):({401:'session',403:'session',429:'quota'}[e.status]||(e.code==='invalid_response'||e instanceof SyntaxError?'response':e.status?'server':e.name==='TimeoutError'?'timeout':e instanceof TypeError?'network':'unknown'));
+export function createCoachState(api,changed,unauthorized,locale,{readTimeout=8000}={}){
+ let owner=null,session=null,epoch=0,read=null,controller=null,readController=null;
  const state={value:null,error:'',busy:false,pendingID:null,action:'',
- identity(next){const id=next?.user?.id||null;if(id!==owner){epoch++;controller?.abort();read=null;controller=null;state.value=null;state.error='';state.busy=false;state.pendingID=null;state.action='';owner=id;}session=next;changed();},
+ identity(next){const id=next?.user?.id||null;if(id!==owner){epoch++;controller?.abort();readController?.abort();readController=null;read=null;controller=null;state.value=null;state.error='';state.busy=false;state.pendingID=null;state.action='';owner=id;}session=next;changed();},
  get signedIn(){return !!owner;},
- async load(){if(!owner||read||state.busy)return;const version=epoch,id=Symbol();read=id;
-  try{const value=await api.request('/v1/learning/coach');if(version===epoch){state.value=value;state.error='';}}
+ async load(){if(!owner||read||state.busy)return;const version=epoch,id=Symbol(),current=new AbortController();read=id;readController=current;
+  try{const value=await boundedOperation(()=>api.request('/v1/learning/coach',{signal:current.signal,onResponse:({status})=>{if(status===401)throw Object.assign(new Error('Authentication required'),{status:401});}}),{signal:current.signal,timeout:readTimeout});if(version===epoch){state.value=value;state.error='';}}
   catch(error){if(version===epoch){state.error=errorKey(error);if(error.status===401)unauthorized(error);}}
-  finally{if(version===epoch&&read===id){read=null;changed();}}
+  finally{current.abort();if(readController===current)readController=null;if(version===epoch&&read===id){read=null;changed();}}
  },
  async seen(turn){
   if(!owner||state.busy||!turn.message_version||turn.seen_version===turn.message_version)return;
@@ -19,6 +36,7 @@ export function createCoachState(api,changed,unauthorized,locale){
  },
  async act(action,text='',turn_id='',photo=null){
   if(!owner||(state.busy&&action!=='cancel')||(photo?.owner_id&&photo.owner_id!==owner))return false;
+  readController?.abort();readController=null;
   const version=++epoch,request_id=photo?.request_id||crypto.randomUUID(),cancel=action==='cancel';read=null;state.action=action;
   if(cancel){controller?.abort();state.busy=true;state.pendingID=null;}
   if(!cancel){state.busy=true;controller=new AbortController();if(['entry','message','practice','more','explain','progress','answer','recheck'].includes(action))state.pendingID=request_id;}

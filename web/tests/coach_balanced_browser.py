@@ -3,7 +3,7 @@ from pathlib import Path
 import os,subprocess,time,json,urllib.request,tempfile,signal
 from playwright.sync_api import sync_playwright,expect
 ROOT=Path(__file__).resolve().parents[2]
-OUT=ROOT/'docs/coach-balanced-evidence/browser'
+OUT=Path(os.environ.get('EVIDENCE_DIR',ROOT/'docs/coach-balanced-evidence/browser'))
 OUT.mkdir(parents=True,exist_ok=True)
 with tempfile.TemporaryDirectory(prefix='km-balanced-browser-') as work:
  ready=Path(work)/'ready.json'
@@ -17,18 +17,21 @@ with tempfile.TemporaryDirectory(prefix='km-balanced-browser-') as work:
    url=json.loads(ready.read_text())['url']
    checked=[]
    with sync_playwright() as p:
-    browser=p.chromium.launch()
+    browser=getattr(p,os.environ.get('BROWSER','chromium')).launch()
     page=browser.new_page(viewport={'width':390,'height':844})
     errors=[];page.on('pageerror',lambda e:errors.append(e.stack))
     page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
     for family,label in [('dictation','Dictation reference'),('vocabulary','Saved vocabulary context'),('translation','Saved translation'),('podcast','Starred podcast passage')]:
      with urllib.request.urlopen(url+'/__fixture/select?family='+family) as response:source=json.load(response)
      page.goto(url+'/#coach')
-     expect(page.locator('.coach-source')).to_contain_text(label,timeout=15000)
+     expect(page.locator('.coach-prompt')).to_be_visible(timeout=15000)
      assert not page.locator('[data-coach-source]').count(),'source link exposed before disclosure'
      page.locator('.coach-menu-trigger').click()
      page.get_by_role('menuitem',name='Hint',exact=True).click()
      link=page.locator('[data-coach-source="balanced-browser"]')
+     expect(page.locator('.coach-source summary')).to_be_visible(timeout=10000)
+     page.locator('.coach-source summary').click()
+     expect(page.locator('.coach-source')).to_contain_text(label)
      expect(link).to_be_visible(timeout=10000)
      href=link.get_attribute('href');assert href and source['source_id'] not in link.inner_text()
      page.screenshot(path=str(OUT/(family+'-source.png')))

@@ -91,3 +91,36 @@
 .coach-exercise .coach-clue.coach-support{margin-top:10px;font-style:italic}
 .coach-composer textarea.coach-target{font-size:17px}
 .coach-user.coach-target{font-size:1.05rem}
+
+/* The public and mounted thread use the same available-height layout. */
+body:has(#coach:not([hidden])){display:grid;grid-template-rows:auto minmax(0,1fr);height:100dvh}
+main:has(#coach:not([hidden])){display:flex;flex-direction:column;width:100%;min-height:0;padding-bottom:12px}
+main #coach:not([hidden]){flex:1;min-height:240px;height:auto;width:100%;margin:0 auto}
+.coach-skeleton,.coach-skeleton span{animation:none;background:var(--soft)}
+/* Answers and messages share the system voice; exercises and quotes keep serif. */
+.coach-user,.coach-user.coach-target{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:1rem;letter-spacing:normal;font-feature-settings:normal}
+.coach-quote{border-inline-start:2px solid var(--line);padding-inline-start:12px}
+.coach-source{position:relative;width:44px;margin-inline-start:auto;white-space:normal}
+.coach-source>summary{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;list-style:none;color:var(--muted)}
+.coach-source>summary::-webkit-details-marker{display:none}
+.coach-source[open]{z-index:4}
+.coach-source-panel{position:absolute;inset-inline-end:0;bottom:100%;width:max-content;max-width:min(280px,calc(100vw - 80px));padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);box-shadow:0 6px 18px #0002}
+.coach-source-panel a{display:flex;align-items:center;min-height:44px;min-width:44px;overflow-wrap:anywhere}
+main:has(#coach:not([hidden])){height:100%;margin:0 auto}
+.coach-exercise .coach-prompt{border-inline-start:2px solid var(--line);padding-inline-start:12px}
+@media(max-width:400px){
+ body:has(#coach:not([hidden])) .topbar{display:flex;flex-wrap:wrap}
+ body:has(#coach:not([hidden])) .topbar .section-nav{order:3;flex-basis:100%}
+ body:has(#coach:not([hidden])) .header-account{max-width:100%;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+}
+/* Context chips occupy the thread's reserved end gutter, so their arrival never
+   moves the input. They scroll locally when long translations exceed one row. */
+.coach-messages{padding-bottom:64px}
+.coach-composer-chips{position:absolute;inset-inline:0;bottom:calc(100% - 8px);flex-wrap:nowrap;overflow-x:auto;max-width:100%;white-space:nowrap}
+.coach-page .coach-composer-chips button{flex-shrink:0;min-height:44px}
+.coach-composer textarea.coach-target{font-family:inherit;font-size:16px;letter-spacing:normal}
+.coach-header h1{min-width:0;overflow-wrap:anywhere}
+.coach-header .coach-activity-host{max-width:calc(100% - 96px)}
+@media(max-width:360px){.coach-header .coach-activity-host .coach-activity{gap:2px}.coach-header .coach-activity-host .coach-activity-day{width:22px;min-width:22px;height:24px}}
+.coach-page>.small-button{position:absolute;inset-inline-start:50%;top:50%;transform:translateX(-50%);z-index:1;max-width:calc(100% - 32px);background:var(--paper)}
+.coach-source-panel a{color:var(--ink)}

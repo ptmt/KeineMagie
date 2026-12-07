@@ -203,3 +203,10 @@ test('one composer: answers the open exercise, Ask switches to chat and keeps bo
  void f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
  assert.equal(f.requests.at(-1).body.action,'answer');assert.equal(f.requests.at(-1).body.text,'bin');assert.equal(f.requests.at(-1).body.turn_id,'task');
 });
+test('same-day readiness/localization/background refresh never adds daily admission',async()=>{
+ const f=fixture({snapshot});f.controller.identity(f.session);await f.show();
+ const count=()=>f.requests.filter(r=>r.body?.action==='entry').length;assert.equal(count(),1);
+ f.controller.localize();f.controller.identity(f.session);await f.flush();assert.equal(count(),1);
+ f.doc.visibilityState='hidden';f.doc.dispatch('visibilitychange');f.doc.visibilityState='visible';f.doc.dispatch('visibilitychange');await f.flush();
+ assert.equal(count(),1,'returning visibility reloads saved history without another entry POST');
+});

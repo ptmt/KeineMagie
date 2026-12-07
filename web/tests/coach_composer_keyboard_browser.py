@@ -38,6 +38,7 @@ try:
    page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
    page.goto(f'http://127.0.0.1:{server.server_port}/#coach')
    draft=page.locator('#coach-input');shell=page.locator('.coach-composer-shell');plus=page.locator('.coach-menu-trigger')
+   expect(page.locator('.coach-prompt')).to_be_visible();page.get_by_role('button',name='Ask a question',exact=True).click()
    expect(draft).to_be_enabled();expect(page.get_by_role('button',name='Stop',exact=True)).to_have_count(0)
    draft.fill('Discussion draft ä🙂');draft.focus();page.wait_for_timeout(100)
    stem=f'{engine}-{width}-{theme}'
