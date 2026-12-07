@@ -1,5 +1,5 @@
 """Mixed old/new module graph and optional reader failure, synthetic API only."""
-from episode_fixture import Handler, PATH
+from episode_fixture import Handler, PATH, fulfill_fixture_asset
 from http.server import ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright
@@ -15,8 +15,11 @@ try:
   browser=getattr(p,__import__('os').environ.get('BROWSER','chromium')).launch();results=[]
   for stale in ['index.html','episode.mjs','episode-view.mjs','app.mjs','core.mjs']:
    page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-   if stale=='index.html':page.route('**/podcasts/episodes/*',lambda r:r.fulfill(content_type='text/html',body=old('index.html')) if '/v1/' not in r.request.url else r.continue_())
-   else:page.route('**/'+stale,lambda r:r.fulfill(content_type='text/javascript',body=old(stale)))
+   archived=old(stale)
+   def route(r):
+    if stale=='index.html' and r.request.resource_type=='document':r.fulfill(content_type='text/html',body=archived)
+    elif not fulfill_fixture_asset(r,origin,{stale:archived}):r.continue_()
+   page.route('**/*',route)
    page.goto(origin+PATH);page.locator('#episode-summary .episode-citation').first.wait_for()
    assert page.locator('#main').is_visible()
    assert page.locator('[role=tabpanel]:visible').count()==1

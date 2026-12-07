@@ -1,5 +1,5 @@
 """Candidate/base Coach asset mixing in both real engines."""
-from episode_fixture import Handler
+from episode_fixture import Handler,fulfill_fixture_asset
 from http.server import ThreadingHTTPServer
 from threading import Thread
 from playwright.sync_api import sync_playwright,expect
@@ -22,8 +22,11 @@ try:
    browser=getattr(p,engine).launch()
    for stale in ['index.html','app.mjs','core.mjs','coach.mjs','coach-state.mjs','coach-chat.mjs','i18n.mjs','coach.css']:
     page=browser.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    if stale=='index.html':page.route('**/*',lambda r:r.fulfill(content_type='text/html',body=old(stale)) if r.request.resource_type=='document' else r.continue_())
-    else:page.route('**/'+stale,lambda r:r.fulfill(content_type='text/css' if stale.endswith('.css') else 'text/javascript',body=old(stale)))
+    archived=old(stale)
+    def route(r):
+     if stale=='index.html' and r.request.resource_type=='document':r.fulfill(content_type='text/html',body=archived)
+     elif not fulfill_fixture_asset(r,origin,{stale:archived}):r.continue_()
+    page.route('**/*',route)
     page.goto(origin+'/#coach')
     try:
      expect(page.locator('#coach-input')).to_be_enabled(timeout=10000);expect(page.locator('.coach-menu-trigger')).to_be_visible();assert not errors,(stale,errors)

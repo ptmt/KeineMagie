@@ -801,8 +801,8 @@ function mountPodcasts({api, account, unauthorized}) {
   const $ = id => document.getElementById(id);
   let session=null, checking=true, config=null, identityError='', identityFailed=false, ownerRun=0, dialogRun=0;
   const library=createPodcasts({api,changed:render,unauthorized,visible:()=>!document.hidden});
-  let episodeView=null, episodeFlight=null;
-  async function ensureEpisode() {
+  let episodeView=null, episodeFlight=null, episodeError='', episodeWatch=null;
+  function ensureEpisode() {
     if (!episodeFlight) {
       const task=boundedRead(()=>import('./episode-view.mjs')).then(({createEpisodeView})=>{
         episodeView=createEpisodeView({api,unauthorized,openProfile:account,refresh:()=>library.reconcile()});episodeView.identity(session);return episodeView;
@@ -811,6 +811,16 @@ function mountPodcasts({api, account, unauthorized}) {
     }
     return episodeFlight;
   }
+  function loadEpisode() {
+    const epoch=ownerRun,key=routeKey;
+    const task=ensureEpisode();
+    if(episodeWatch?.task===task&&episodeWatch.epoch===epoch&&episodeWatch.key===key)return;
+    episodeWatch={task,epoch,key};
+    void task.then(()=>{if(epoch===ownerRun&&key===routeKey)render();}).catch(error=>{
+      if(epoch!==ownerRun||key!==routeKey)return;
+      episodeError=podcastError(error);render();
+    });
+  }
   let renderSignature='', reader=null;
   let resolvedPermalink=null, resolving=null, routeFlight=null, routeKey=null;
   async function openRoute(hash) {
@@ -818,7 +828,10 @@ function mountPodcasts({api, account, unauthorized}) {
     const permalink=episodeLocation(location.pathname,hash);
     const key=`${session?.user?.id||''}:${location.pathname}:${hash}`;
     if(routeFlight&&routeKey===key)return routeFlight;
+    // SPA canonicalization keeps the same resolved job and module operation.
+    if(resolvedPermalink&&permalink===resolvedPermalink.permalink&&library.state.route.kind==='job')return;
     if(routeKey===key&&resolvedPermalink&&library.state.route.kind==='job')return;
+    if(routeKey!==key)episodeError='';
     routeKey=key;const epoch=ownerRun;
     const task=(async()=>{
       try {
@@ -944,11 +957,11 @@ function mountPodcasts({api, account, unauthorized}) {
   }
   function renderBody(content) {
     const s=library.state;
-    const signature=JSON.stringify([session?.user?.id,checking,identityError,config?.apple_available,s.phase,s.error,s.readWaiting,s.refreshError,s.refreshing,s.worker,s.route,s.feeds,s.jobs,[...s.pending],resolvedPermalink,resolving,getInterfaceLanguage(),!!episodeView]);
+    const signature=JSON.stringify([session?.user?.id,checking,identityError,config?.apple_available,s.phase,s.error,s.readWaiting,s.refreshError,s.refreshing,s.worker,s.route,s.feeds,s.jobs,[...s.pending],resolvedPermalink,resolving,getInterfaceLanguage(),!!episodeView,episodeError]);
     if(signature===renderSignature){content.dataset.skipped="true";return;}
     renderSignature=signature;
     const selectedJob=s.route.kind==='job'&&s.jobs.find(j=>j.id===s.route.id&&Array.isArray(j.segments));
-    const episodePending=(!!episodeLocation(location.pathname,location.hash)||/^#podcasts\/job\/[A-Za-z0-9_-]+$/.test(location.hash)||s.route.kind==='job')&&!selectedJob&&(checking||!!session?.user?.id||identityFailed);
+    const episodePending=(!!episodeLocation(location.pathname,location.hash)||/^#podcasts\/job\/[A-Za-z0-9_-]+$/.test(location.hash)||s.route.kind==='job')&&!(selectedJob&&episodeView)&&(checking||!!session?.user?.id||identityFailed);
     const keepPublic=episodePending&&!!content.querySelector('.episode-public-shell');
     const keepSkeleton=!selectedJob&&(checking||['idle','loading'].includes(s.phase)||s.readWaiting&&s.phase==='error')&&content.children.length===3&&[...content.children].every(child=>child.classList.contains('podcast-skeleton'));
     const keepReader=!!(selectedJob&&reader?.isConnected&&reader.dataset.job===selectedJob.id);
@@ -968,10 +981,17 @@ function mountPodcasts({api, account, unauthorized}) {
     // empty the surface between independently completing readiness requests.
     if(episodePending){
       if(!keepPublic)content.append(publicEpisodeShell());
-      const failed=identityFailed||!!s.error||(!checking&&!session?.user?.id);
+      const failed=identityFailed||!!s.error||!!episodeError||(!checking&&!session?.user?.id);
       content.querySelector('.episode-public-shell').setAttribute('aria-busy',String(!failed));
       content.querySelector('.episode-shell-retry')?.remove();
-      if(failed){const retry=node('button',t('Erneut versuchen'),'small-button episode-shell-retry');retry.onclick=()=>identityError||!session?.user?.id?restore():openRoute(location.hash);content.querySelector('.episode-public-shell').append(retry);}
+      if(failed){const retry=node('button',t('Erneut versuchen'),'small-button episode-shell-retry');retry.onclick=()=>{
+        if(identityError||!session?.user?.id)return restore();
+        if(episodeError||(selectedJob&&!episodeView)){episodeError='';loadEpisode();render();return;}
+        return openRoute(location.hash);
+      };content.querySelector('.episode-public-shell').append(retry);}
+      // Full detail is usable only once its reader can mount. Keep the public
+      // shell (including explicit recovery) while that independent asset waits.
+      if(selectedJob&&!episodeView&&!episodeError&&!identityFailed&&session?.user?.id)loadEpisode();
       return;
     }
     if(checking||(session?.user?.id&&(['idle','loading'].includes(s.phase)||s.readWaiting&&s.phase==='error')&&!selectedJob)){if(!keepSkeleton)for(let i=0;i<3;i++){const skeleton=node('div',undefined,'podcast-skeleton');skeleton.setAttribute('aria-hidden','true');content.append(skeleton);}return;}
@@ -1006,7 +1026,7 @@ function mountPodcasts({api, account, unauthorized}) {
     if(route.kind==='job'){
       const job=s.jobs.find(j=>j.id===route.id);
       if(!job){content.append(node('p',t('Vorbereitung nicht gefunden.')));return;}
-      if(!episodeView){void ensureEpisode().then(()=>render()).catch(error=>{library.state.error=podcastError(error);render();});return;}
+      if(!episodeView)return;
       if(!reader){reader=node('article');reader.dataset.job=job.id;content.replaceChildren(reader);}
       episodeView.render(reader,job,{feed:s.feeds.find(f=>f.id===job.feed_id),controls,status});return;
     }
@@ -1043,7 +1063,7 @@ function mountPodcasts({api, account, unauthorized}) {
   $('podcast-reload').onclick=async()=>{if(identityError)return restore();if(episodeLocation(location.pathname,location.hash)&&!resolvedPermalink)return openRoute(location.hash);if(library.state.route.kind==='job'&&resolvedPermalink){await library.detail(library.state.route.id);return;}await library.refreshAll();};
   $('podcast-signin').onclick=openAppleSignIn;
   return {library,
-    identity(value,options={}) {if(session?.user?.id!==value?.user?.id){ownerRun++;close();source='de';resolvedPermalink=null;resolving=null;routeFlight=null;routeKey=null;}session=value;episodeView?.identity(value);checking=!!options.checking&&!value?.user?.id;identityFailed=!!options.error;identityError=options.error||(options.checking?'Sitzung wird im Hintergrund geprüft …':'');config=options.config;library.identity(value);if(checking)library.pause();render();},
+    identity(value,options={}) {if(session?.user?.id!==value?.user?.id){ownerRun++;close();source='de';episodeError='';resolvedPermalink=null;resolving=null;routeFlight=null;routeKey=null;}session=value;episodeView?.identity(value);checking=!!options.checking&&!value?.user?.id;identityFailed=!!options.error;identityError=options.error||(options.checking?'Sitzung wird im Hintergrund geprüft …':'');config=options.config;library.identity(value);if(checking)library.pause();render();},
     route:openRoute,
     localize:()=>{if(library.state.route.kind==='job')episodeView?.localize();else render();$('podcast-mode').onchange();const error=$('podcast-add-error');if(error.dataset.message)error.textContent=t(error.dataset.message);},
     pause:()=>library.pause()

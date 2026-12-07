@@ -10,6 +10,22 @@ PATH='/podcasts/episodes/the-nut-sisters-synthetic-fixture-'+SUFFIX
 CITATION={'segment_id':2012,'quote':'Guten Morgen','start':6036,'end':6039}
 RESULT={'narrative':[{'text':'Synthetic summary: conversation about language and everyday life.','citations':[CITATION]}],'topics':[{'title':'Everyday language','key_points':[{'text':'A source-grounded synthetic topic.','citations':[CITATION]}]},{'title':'Learning together','key_points':[{'text':'Practice in context.','citations':[]}]}],'recommendations':[{'term':'Alltag','cefr':'B1','translation':'повседневность','reason':'Practice a useful word in context.','kind':'word','citation':{**CITATION,'quote':'Alltag'}}]}
 STATE={'signed':True,'owner':'fixture-owner','cefr':'B1','history':[{'cefr':'B1','assessed_at':'2026-11-12T10:00:00Z'}],'calls':[],'profile_error':False,'items':[]}
+def fulfill_fixture_asset(route, origin, overrides=None):
+ """Deliver pinned public assets without unrelated loopback connection resets.
+
+ Compatibility tests already fulfill archived modules. Fulfill the rest of the
+ same graph too, so a failed local dependency cannot masquerade as version skew.
+ API responses and browser module evaluation still use their real boundaries.
+ """
+ if not route.request.url.startswith(origin+'/'):return False
+ name=urlsplit(route.request.url).path.removeprefix('/')
+ if '/' in name or Path(name).suffix not in ['.mjs','.js','.css']:return False
+ path=ROOT/name
+ if not path.is_file():return False
+ body=(overrides or {}).get(name)
+ if body is None:body=path.read_bytes()
+ route.fulfill(content_type='text/css' if name.endswith('.css') else 'text/javascript',body=body,headers={'Cache-Control':'no-store'})
+ return True
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw):super().__init__(*a,directory=str(ROOT),**kw)
  def log_message(self, format, *args):pass
