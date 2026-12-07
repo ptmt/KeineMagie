@@ -203,5 +203,140 @@
     "web/tests/episode_stable_recovery_browser.py",
     "web/tests/episode_tabs_compat_browser.py",
     "web/tests/transcript_parallel_selection_browser.py"
-  ]
+  ],
+  "historical_measurement_notice": "Existing top-level timings and candidate_assets describe their original recorded bytes. Final limited correction source binding and verification are in final_limited_correction; no new performance claim.",
+  "final_limited_correction": {
+    "starting_sha": "f09a67734febd9d1975e5af7b1ca1fcccb17bf20",
+    "recorded_utc": "2026-12-07T13:23:15.487365+00:00",
+    "runtime_sha256": {
+      "web/REDESIGN-VERIFICATION.md": "1f1aaafb47275e983d2417f9b515bf9928023a0e42a1a65a8666cc728881e539",
+      "web/SUMMARY-HOTFIX.md": "e140de8439aef32362c783a142e141283011b79a6cf136c69da7ab5d09d7fc33",
+      "web/app.mjs": "a4b5a17e405e0e98f3708832327ed0d434d38af530e0ecdf92aa14bd7951da34",
+      "web/apple-sign-in-de.png": "5dbc8ad730f76f5665a5ec09f7e9ad73cd8007aad82b04d99c57cedeff5e2fd2",
+      "web/apple-sign-in-en.png": "d89a231a4b3a3ba0dc6b86b3e35ec2dbb8748af3b745ef2ecbd8f8239e9cdac2",
+      "web/apple-sign-in-es.png": "5eb555f999acebbbf37b60fade5fd804ca2d265533e12aa4b375dc6960f860f0",
+      "web/apple-sign-in-fr.png": "1ecdb24a8b11088c5593104999d08101fff6b3cee89ff2477a690f8d69252eb3",
+      "web/apple-sign-in-ru.png": "a7e33bfb90122c4d4114690061f64700010357e18b8d1fabb9e612bb207deaf7",
+      "web/bootstrap.js": "17e4f37965e5b1db9a1c82060e9e422bd8349cf38dfae738b07141947beb9978",
+      "web/coach-activity.mjs": "9aaffefdbdaae267386201ccc99935e04aa853eb8f73d7a0deb1c263c52229bb",
+      "web/coach-camera.mjs": "b944016793673c4e3714a49e4b3e7f04a1ff1f870842441d976cbd07dc84a398",
+      "web/coach-chat.mjs": "8aa8af49ca60947176d0f7bcd759cf8251c228ba753f56462c680f6b39c71588",
+      "web/coach-presentation.mjs": "25ed925efbd838a641d1ef3e7cafdbefc0a9cb36b7103feae4cac7bad666ce03",
+      "web/coach-spoken-view.mjs": "fee1557de5e0e6a15295edcd2c5594d32d600fabcb1a8e002a226686e3553c67",
+      "web/coach-spoken.mjs": "c548dc499d23e9118899203aecd3bdaef3714ac45df2bb615d2765d5003b4496",
+      "web/coach-state.mjs": "5e08087ace0c84b24990c8444f0815f6e3e1a7a26000fc04b17e82e880a0018d",
+      "web/coach.css": "584c241d8c4816320ec23ffef67f72bed541fcd6301461b9f01afbc3232ecb91",
+      "web/coach.mjs": "df5d31dad70be5ebf5850bdc19afcd7a258e8c1b3a36cdf88996919de4f337b0",
+      "web/core.mjs": "b7f232946c7d3a2237bfd95693bfbf90c24501abae9737c51e37c4aab058a5d9",
+      "web/dictation-assessment.mjs": "af880ca303de0d08d9fd1df61b103cb02443964bdbd66842b42f1017252d00cd",
+      "web/dictation-cache.mjs": "cd221b39774f95e627fe0e782888575e167b7025b3de49065b188ca359ad5982",
+      "web/dictation-i18n.mjs": "0a2ee99ac9ff7ed57e830b76c9288c8d5b6d0e15db28ca7e55318b614bda5468",
+      "web/dictation-journal.mjs": "7fc92ddf3d1d017feeaef72b381caf8980a42901cbd0ae0b1163d723d37d2f6b",
+      "web/dictation-playback.mjs": "d64029d2885ce4f299de83135db2cd2039fb2fb8e81f1fdf8ec583444edddd3e",
+      "web/dictation-state.mjs": "7f16a823a081dc89ba86bfa36a7f7e93b4945c4dca4213d7ea217bbb781a8044",
+      "web/dictation.css": "490aae7274f8716fd6b953231083c07450a338d03f708d266a5def3e71f9e963",
+      "web/dictation.mjs": "02d3cba6fdc262c6bf97b8298380c0f32b28c046c779fb2d54889ef206f39dda",
+      "web/episode-i18n.mjs": "8ee46cd2295032d162c3cb05c1994fc88a75729748168975ef6885a212de9477",
+      "web/episode-view.mjs": "bb0f4db8456df3b459a59bbf99b42f9ae67392c4ba2bf9c8c661bf30c3db5593",
+      "web/episode.css": "83ba0a755716cbd7aa0647d0355af1ea8eb30626895ee61f68bc4319d2ecb7c2",
+      "web/episode.mjs": "8aa6628226c6bd73ba4a667db652e2f732aa8ac0c6df0f6234d1f6327f2b5d9d",
+      "web/favicon.svg": "5e089d1a95402447b6674402b80945b220a1ed93c9f482bef37fefa0d2874ecd",
+      "web/i18n.mjs": "37afcd6e1bc8d91a1ebd7c8d7d8120fbbf0bd60d418a0e2142e3ad91c409431d",
+      "web/index.html": "44d4a2d52b43c5d9a9fc14a002e0b35a44218b3bfe722b704d92aaea7e08fb89",
+      "web/profile-sync.mjs": "c72a014e3ad8216c0e85c5ebc0a9ba3bb0ca60f9a3c80f93fb98c8a80c328a80",
+      "web/styles.css": "94dc0d17a0223bd11b5d8982bb326513fbddcfa4114ca15c773cea1bf41abafd",
+      "web/translator-followup.css": "daa0f05676219419bfee6b9b861746c6d040e5bb61823b8497dd81ba2d7d6cea",
+      "web/translator-followup.mjs": "bb36d7572a86a92cdafa8cec2a399035a64384a5c2e9eb46ec0e42dec3647385",
+      "web/translator-selection.mjs": "280027fa4d00a7b012645859ae6da0c2f0c71a96e233ef9ae28161b2279c5d72"
+    },
+    "test_sha256": {
+      "web/tests/bootstrap_recovery_browser.py": "da193c5586e577fb4236307b44ef1792c181894887881cad4be9739b09235efc",
+      "web/tests/episode_module_order_browser.py": "9688f674d040c4b537986f45e71aaabb7ae00a90ac3fe3c06697300865e74e71"
+    },
+    "counts": {
+      "bootstrap": {
+        "total": 34,
+        "passed": 34,
+        "failed": 0
+      },
+      "header": {
+        "total": 194,
+        "passed": 194,
+        "failed": 0
+      },
+      "source_menu": {
+        "total": 160,
+        "passed": 160,
+        "failed": 0,
+        "explicit_source_gets": 8
+      },
+      "order": {
+        "total": 18,
+        "passed": 18,
+        "failed": 0,
+        "reused_source_bound": true
+      },
+      "module": {
+        "total": 2,
+        "passed": 2,
+        "failed": 0,
+        "reused_source_bound": true
+      },
+      "recovery": {
+        "total": 8,
+        "passed": 8,
+        "failed": 0,
+        "reused_source_bound": true
+      },
+      "coach-lifecycle": {
+        "total": 4,
+        "passed": 4,
+        "failed": 0,
+        "reused_source_bound": true
+      },
+      "mixed": {
+        "total": 32,
+        "passed": 32,
+        "failed": 0,
+        "reused_source_bound": true
+      },
+      "node": {
+        "total": 323,
+        "passed": 322,
+        "failed": 0,
+        "skipped": 1,
+        "reused_source_bound": true
+      },
+      "coach-module": {
+        "records": 2,
+        "records_with_errors": 0,
+        "runner_exit": 0,
+        "reused_source_bound": true
+      }
+    },
+    "red_green": {
+      "static_import": {
+        "red_failed": 4,
+        "green_current_archive_cases": 4
+      },
+      "owner_fixture": {
+        "red_failed": 2,
+        "green_ordering": 18
+      }
+    },
+    "evidence": ".scratch/episode-stable/final-correction-finish/finish-receipt.json",
+    "prior_evidence": ".scratch/episode-stable/final-correction-resumed/receipt.json",
+    "font_ready_test_setting": {
+      "PW_TEST_SCREENSHOT_NO_FONTS_READY": "1",
+      "purpose": "Avoid font-ready screenshot barrier for deliberately held static imports; recovery assertions precede capture."
+    },
+    "limits": [
+      "Historical two Chromium 30-second hangs remain UNKNOWN; demonstrated bootstrap gap is not a proven historical cause.",
+      "Native browser zoom remains UNVERIFIED; header suite uses CSS viewport reflow emulation.",
+      "Parent must arrange a NEW DISTINCT independent exact-SHA post-push review before main integration; this is not that review.",
+      "Bootstrap itself and complete HTML transport failure cannot be recovered by code that was never delivered.",
+      "No main push/deploy, production/private access, provider/paid calls, backend/native/workflow changes or canonical activation."
+    ],
+    "publication": "Recorded separately after commit; distinct parent review pending."
+  }
 }

@@ -15,7 +15,7 @@ try:
  with sync_playwright() as p:
   for engine in ['chromium','webkit']:
    for scenario in scenarios:
-    browser=getattr(p,engine).launch(); page=browser.new_page(); held=[]; calls=[]; errors=[]; identity={'owner':'A'}; state={'module_failed':False,'body_failed':False}
+    browser=getattr(p,engine).launch(); page=browser.new_page(); held=[]; owner_lists=[]; calls=[]; errors=[]; identity={'owner':'A'}; state={'module_failed':False,'body_failed':False}
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
     if scenario=='body-timeout':
@@ -25,7 +25,8 @@ try:
      if path=='/v1/web/session':
       r.fulfill(status=200 if identity['owner'] else 401,content_type='application/json',body=json.dumps({'user':{'id':identity['owner']},'csrf_token':identity['owner']} if identity['owner'] else {}))
      elif scenario=='context-failed' and path in ['/v1/podcasts','/v1/podcasts/subscriptions']:r.fulfill(status=503,content_type='application/json',body='{}')
-     elif path=='/v1/podcasts':r.fulfill(content_type='application/json',body=json.dumps({'items':[{k:v for k,v in JOB.items() if k!='segments'}],'worker_available':True}))
+     elif path=='/v1/podcasts' and scenario=='owner-replaced' and identity['owner']=='B':owner_lists.append(r)
+     elif path=='/v1/podcasts':r.fulfill(content_type='application/json',body=json.dumps({'items':[{**{k:v for k,v in JOB.items() if k!='segments'},'title':'Owner '+identity['owner']}],'worker_available':True}))
      elif path.startswith('/episode-view.mjs'):
       if scenario=='module-failed' and not state['module_failed']:
        r.abort()
@@ -66,7 +67,18 @@ try:
       page.wait_for_timeout(300);expect(page.locator('.episode-heading h2')).to_have_count(0)
      else:
       expect(page.locator('.episode-heading h2')).to_be_visible(timeout=3000)
-      if scenario=='owner-replaced':expect(page.locator('.episode-heading h2')).to_have_text('Owner B')
+      if scenario=='owner-replaced':
+       expect(page.locator('.episode-heading h2')).to_have_text('Owner B')
+       for _ in range(100):
+        if owner_lists:break
+        page.wait_for_timeout(20)
+       assert owner_lists,'replacement owner list must start'
+       # Release metadata after detail, then await the list's render before checking isolation.
+       for r in owner_lists:
+        r.fulfill(content_type='application/json',body=json.dumps({'items':[{**{k:v for k,v in JOB.items() if k!='segments'},'title':'Owner '+identity['owner']}],'worker_available':True}))
+       page.wait_for_function("()=>!document.querySelector('#podcast-reload').disabled")
+       expect(page.locator('#podcast-content')).to_have_attribute('aria-busy','false')
+       expect(page.locator('.episode-heading h2')).to_have_text('Owner B')
       assert page.locator('.episode-heading h2').count()==1
       expect(page.locator('.episode-public-shell')).to_have_count(0)
      assert not errors,errors

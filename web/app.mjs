@@ -538,6 +538,8 @@ function restore({force = true, refreshProvider = false, replace = false} = {}) 
     }
   });
   sessionFlight = task;
+  // The queued read owns bounded session recovery; optional for cached bootstrap.
+  window.keineMagieBootstrap?.handoff?.();
   return task;
 }
 function renderRecord(item) {

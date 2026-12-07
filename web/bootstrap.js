@@ -1,9 +1,44 @@
-// Critical static copy only. Runs before body parsing; no network/API work.
+// Public startup safety and static copy. Independent of the app module graph.
+// Runs before body parsing; no network/API work.
 (() => {
  const locales=['de','en','ru','es','fr'];let saved;
  try{saved=localStorage.getItem('keinemagie:interface-language:v1');}catch{}
  const locale=locales.includes(saved)?saved:(navigator.languages||[]).map(v=>v.toLowerCase().split('-')[0]).find(v=>locales.includes(v))||'de';
  document.documentElement.lang=locale;
+ // App static imports can fail before any session deadline exists. Keep this
+ // public watchdog outside that graph; it never reads identity or private data.
+ let handedOff=false, recovery=null;
+ const recoveryCopy={
+  de:['Die Seite konnte nicht geladen werden. Bitte lade sie erneut.','Seite neu laden'],
+  en:['The page could not load. Please reload it.','Reload page'],
+  ru:['Не удалось загрузить страницу. Загрузите её снова.','Перезагрузить страницу'],
+  es:['No se pudo cargar la página. Vuelve a cargarla.','Volver a cargar'],
+  fr:['La page n’a pas pu être chargée. Veuillez la recharger.','Recharger la page']
+ };
+ function handoff(){
+  if(handedOff)return;
+  handedOff=true;clearTimeout(watchdog);compatibility.disconnect();
+  recovery?.remove();recovery=null;
+ }
+ // New apps acknowledge only after installing session/section timeout owners.
+ // Older cached apps expose settled identity (including session failure) in the
+ // header; observe that bounded fallback without depending on their imports.
+ const compatibility=new MutationObserver(()=>{
+  if(document.getElementById('header-account')?.dataset.identityKnown==='true')handoff();
+ });
+ compatibility.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-identity-known']});
+ const watchdog=setTimeout(()=>{
+  if(handedOff)return;
+  recovery=document.createElement('aside');recovery.id='bootstrap-recovery';
+  recovery.setAttribute('role','alert');
+  const message=document.createElement('p'),reload=document.createElement('button');
+  [message.textContent,reload.textContent]=recoveryCopy[locale];
+  reload.type='button';reload.className='quiet-button';
+  reload.addEventListener('click',()=>location.reload());
+  recovery.append(message,reload);(document.body||document.documentElement).prepend(recovery);
+ },10_000);
+ window.keineMagieBootstrap=Object.freeze({handoff});
+
  // Resolve the section before first paint so a deep link never flashes the translator.
  const routes=['translator','dictation','podcasts','coach'];
  const hash=location.hash.slice(1).split('/')[0];
