@@ -38,6 +38,7 @@ import KeineMagieCore
     let created=try await api.dictation(method:"POST",body:model.dictationDrafts.pendingCreate())
     try model.dictationDrafts.finishCreate(created)
     #expect(created.playbackPolicyVersion == 2);#expect(created.mode == "sentences")
+    #expect(created.pacing?.repeats == 3) // Unset new attempts use the production default.
     for asset in Set(created.plan.map(\.asset)) {_ = try await api.dictationAudio(id:created.id,index:asset,prepare:true)}
     try model.dictationDrafts.accept(try await api.dictation(id:created.id))
     var finish:((Bool)->Void)?,plays=0,errors=0
@@ -48,11 +49,12 @@ import KeineMagieCore
     #expect(plays == 1);#expect(!controller.waiting)
     await controller.play();finish?(true)
     try await wait {plays == 3 && controller.playing};finish?(true)
+    try await wait {plays == 4 && controller.playing};finish?(true)
     try await wait {model.dictationDrafts.record(created.id)?.lastCompletedFragment == 1 && !controller.busy}
-    #expect(!controller.playing);#expect(!controller.waiting);#expect(plays == 3)
+    #expect(!controller.playing);#expect(!controller.waiting);#expect(plays == 4)
     await controller.play(replayStep:1);finish?(true)
     try await wait {model.dictationDrafts.record(created.id)?.playback?.listens?.contains(where:{$0.intent == "extra" && $0.ended == true}) == true && !controller.busy}
-    #expect(model.dictationDrafts.record(created.id)?.playback?.cursor == 3)
+    #expect(model.dictationDrafts.record(created.id)?.playback?.cursor == 4)
     #expect(model.dictationDrafts.record(created.id)?.playback?.wholeStarts == 1)
     await controller.stop().value
     #expect(model.dictationDrafts.playbackStop(id:created.id) != nil)
@@ -68,7 +70,7 @@ import KeineMagieCore
     let receipt=try #require(model.dictationDrafts.record(created.id)?.assessment)
     #expect(receipt.state == "completed");#expect(receipt.alignment.omissions == 1)
     let fragment=try #require(receipt.assistanceSummary?.segments.first(where:{$0.step == 1}))
-    #expect(fragment.plannedStarted == 2);#expect(fragment.extraRequested == 1);#expect(fragment.completed == 3)
+    #expect(fragment.plannedStarted == 3);#expect(fragment.extraRequested == 1);#expect(fragment.completed == 4)
     try await model.recoverDictationAssessment(id:created.id)
     try await model.checkDictation(id:created.id,complete:true,locale:"de")
     #expect(gate.checkPosts == 1);#expect(errors == 1) // Lost Stop acknowledgment only.
