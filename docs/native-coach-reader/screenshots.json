@@ -1,0 +1,66 @@
+[
+  {
+    "file": "docs/native-coach-reader/reader-before-se.png",
+    "source": "evidence/native-coach-reader/baseline-se-attachments/5EED346A-E54D-44C4-B762-CFFBC8A65864.png",
+    "bundle": "baseline-se.xcresult",
+    "test": "CoachReaderParityUITests/testTranscriptFillsRemainingViewport()",
+    "sha256": "9fae05132ac81afbbf57b7b9450a488e0d6902ea331ac17ef9250398816438fd",
+    "synthetic_fixture": true
+  },
+  {
+    "file": "docs/native-coach-reader/reader-before-iphone.png",
+    "source": "evidence/native-coach-reader/baseline-iphone-attachments/1C2EDAC1-4D51-436C-AF3D-1ADD14F65510.png",
+    "bundle": "baseline-iphone.xcresult",
+    "test": "CoachReaderParityUITests/testTranscriptFillsRemainingViewport()",
+    "sha256": "c6a429fbc00643f6c91e55010b755cc78af68e4164b8d867cced8f1103ffceff",
+    "synthetic_fixture": true
+  },
+  {
+    "file": "docs/native-coach-reader/coach-before-se.png",
+    "source": "evidence/native-coach-reader/baseline-coach-se-attachments/6D9733D1-418A-4A4C-B3FB-4FFE392194A2.png",
+    "bundle": "baseline-coach-se.xcresult",
+    "test": "CoachReaderParityUITests/testCoachTypographyPreview()",
+    "sha256": "a9137f63fed450096de8ea42b3c6f8675f3777e503cabd76e7ebbf559d24de01",
+    "synthetic_fixture": true
+  },
+  {
+    "file": "docs/native-coach-reader/coach-before-iphone.png",
+    "source": "evidence/native-coach-reader/baseline-coach-iphone-attachments/DD3052F6-31EF-422F-A331-FC3283840130.png",
+    "bundle": "baseline-coach-iphone.xcresult",
+    "test": "CoachReaderParityUITests/testCoachTypographyPreview()",
+    "sha256": "5890ff4575880061cf806d775d4fa2e08e4855b98f7677505f500c36c3f8f994",
+    "synthetic_fixture": true
+  },
+  {
+    "file": "docs/native-coach-reader/reader-after-se.png",
+    "source": "evidence/native-coach-reader/accept3-se-dark-attachments/E46BDDCB-E815-473B-B69C-C0347E168F3D.png",
+    "bundle": "accept3-se-dark.xcresult",
+    "test": "CoachReaderParityUITests/testTranscriptFillsRemainingViewport()",
+    "sha256": "62d8e07f2f04d5b42d69afceab5669c3c83e7c025c1ee79b00b7fc8bb1fcda5b",
+    "synthetic_fixture": true
+  },
+  {
+    "file": "docs/native-coach-reader/coach-after-se.png",
+    "source": "evidence/native-coach-reader/accept3-se-dark-attachments/EC56142A-152D-4A4F-950F-2BF5F97FF5A3.png",
+    "bundle": "accept3-se-dark.xcresult",
+    "test": "CoachReaderParityUITests/testCoachTypographyPreview()",
+    "sha256": "2b3c106d62d8de8c47000ae5fbbf144307f0f0ded6a77f91b191eafa0e374b96",
+    "synthetic_fixture": true
+  },
+  {
+    "file": "docs/native-coach-reader/reader-after-iphone.png",
+    "source": "evidence/native-coach-reader/accept3-iphone-dark-attachments/A04D07FE-EF2D-4AEA-AB9F-3380BA36F791.png",
+    "bundle": "accept3-iphone-dark.xcresult",
+    "test": "CoachReaderParityUITests/testTranscriptFillsRemainingViewport()",
+    "sha256": "693beaeade362fd2443abd69858fc58479d7b471d1c334489ee719d9670de4fd",
+    "synthetic_fixture": true
+  },
+  {
+    "file": "docs/native-coach-reader/coach-after-iphone.png",
+    "source": "evidence/native-coach-reader/accept3-iphone-dark-attachments/AF3814D6-094B-410E-9B3B-2BFB33A75D2B.txt",
+    "bundle": "accept3-iphone-dark.xcresult",
+    "test": "CoachReaderParityUITests/testCoachTypographyPreview()",
+    "sha256": "86af6fa9d2fb941b632bf0cd56f6378faaf1d1fbe675410aadff24e5c1f9a2a0",
+    "synthetic_fixture": true
+  }
+]

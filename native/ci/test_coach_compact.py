@@ -19,8 +19,15 @@ class CoachCompactTests(unittest.TestCase):
         self.assertIn('''if let source = turn.sourceReference {
                         Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources").font(.caption).foregroundStyle(CoachPalette.secondary)
                         if (turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked) {
-                            Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
-                                .disabled(!writable).accessibilityIdentifier("coach-source-" + turn.id)
+                            Menu {
+                                Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
+                                    .accessibilityIdentifier("coach-source-" + turn.id)
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources"))
+                            .accessibilityIdentifier("coach-source-menu-" + turn.id)
+                            .disabled(!writable)
                         }
                     }''', bubble)
         feedback = bubble.split('if let attempt = turn.attempt, !masked {', 1)[1]
@@ -33,7 +40,7 @@ class CoachCompactTests(unittest.TestCase):
         # A preanswer source reveal remains a Hint, with its quote and explanation.
         self.assertIn('''if turn.attempt == nil, (turn.sourceReveals ?? 0) > 0, let quote = turn.quote {
                         Text("coach.hint").font(.caption)
-                        Text(quote).textSelection(.enabled)
+                        Text(quote).textSelection(.enabled).modifier(CoachQuoteRule())
                         if let explanation = turn.explanation { Text(explanation).font(.callout) }
                     }''', bubble)
         # Evidence corrections belong to Profile; answer feedback stays in chat.

@@ -13,8 +13,8 @@ private enum CoachPalette {
     static let user = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.34, green: 0.25, blue: 0.70, alpha: 1) : UIColor(red: 0.34, green: 0.25, blue: 0.78, alpha: 1) })
 }
 
-/// The language being learned is set in a book face; interface-language text
-/// (instructions, clues, chrome) stays in the system face, smaller and muted.
+/// Exercise and quoted target language use a book face; learner answers and
+/// ordinary conversation share the system face.
 enum CoachType {
     static func target(_ style: Font.TextStyle) -> Font { .system(style, design: .serif) }
 }
@@ -270,7 +270,7 @@ struct CoachView: View {
         @Bindable var model = model
         if let turn = answering {
             TextField("coach.answerPlaceholder", text: Binding(get: { model.coachAnswerDraft(for: turn.id) }, set: { text in do { try model.saveCoachAnswerDraft(text, for: turn.id) } catch { model.reportCoachDraftFailure() } }), prompt: Text("coach.answerPlaceholder").foregroundStyle(CoachPalette.secondary), axis: .vertical)
-                .font(CoachType.target(.body))
+                .font(.body)
                 .accessibilityIdentifier("coach-answer-" + turn.id)
                 .accessibilityLabel("coach.answer")
         } else {
@@ -431,6 +431,17 @@ private struct CoachAssistantBubble: ViewModifier {
     }
 }
 
+/// A visual quotation rule never becomes part of the source string or spoken text.
+private struct CoachQuoteRule: ViewModifier {
+    func body(content: Content) -> some View {
+        content.padding(.leading, 12)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Color(uiColor: .separator)).frame(width: 2)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
 private struct CoachTurnView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppModel.self) private var model
@@ -446,6 +457,7 @@ private struct CoachTurnView: View {
             if let kind = turn.kind, !["clarification", "nudge"].contains(kind), let prompt = turn.prompt {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(highlightedPrompt(prompt)).font(CoachType.target(.title3)).textSelection(.enabled)
+                        .modifier(CoachQuoteRule())
                         .accessibilityIdentifier("coach-prompt-" + turn.id)
                         .accessibilityValue(turn.taskKind == "context_translation" ? turn.targetText ?? "" : "")
                     if let message = turn.instructionText, turn.showsInstruction {
@@ -458,8 +470,15 @@ private struct CoachTurnView: View {
                     if let source = turn.sourceReference {
                         Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources").font(.caption).foregroundStyle(CoachPalette.secondary)
                         if (turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked) {
-                            Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
-                                .disabled(!writable).accessibilityIdentifier("coach-source-" + turn.id)
+                            Menu {
+                                Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
+                                    .accessibilityIdentifier("coach-source-" + turn.id)
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources"))
+                            .accessibilityIdentifier("coach-source-menu-" + turn.id)
+                            .disabled(!writable)
                         }
                     }
                     if masked {
@@ -467,7 +486,7 @@ private struct CoachTurnView: View {
                     }
                     if turn.attempt == nil, (turn.sourceReveals ?? 0) > 0, let quote = turn.quote {
                         Text("coach.hint").font(.caption)
-                        Text(quote).textSelection(.enabled)
+                        Text(quote).textSelection(.enabled).modifier(CoachQuoteRule())
                         if let explanation = turn.explanation { Text(explanation).font(.callout) }
                     }
                 }.modifier(CoachAssistantBubble(unread: turn.isUnread, card: true))
@@ -478,7 +497,7 @@ private struct CoachTurnView: View {
                 if !attempt.answer.isEmpty {
                     HStack {
                         Spacer(minLength: 32)
-                        Text(attempt.answer).font(CoachType.target(.body)).textSelection(.enabled)
+                        Text(attempt.answer).font(.body).textSelection(.enabled)
                             .padding(14).foregroundStyle(CoachPalette.onColor)
                             .background(CoachPalette.user, in: RoundedRectangle(cornerRadius: 18))
                             .accessibilityIdentifier("coach-submitted-" + turn.id)

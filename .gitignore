@@ -24,3 +24,6 @@ server/data/
 .env
 .env.*
 !.env.example
+
+# Local native Coach / reader acceptance artifacts
+/evidence/native-coach-reader/

@@ -2,7 +2,17 @@ import XCTest
 
 /// Loopback real Go handlers and synthetic owner stores. No provider dispatch.
 final class CoachBalancedSourceUITests: XCTestCase {
-    private let readyPath = "/Users/tinyserve/.hermes/cache/scratch/coach-balanced-native-ready.json"
+    private var evidence: URL {
+        URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("evidence/native-coach-reader")
+    }
+    private var readyPath: String { evidence.appendingPathComponent("balanced-ready.json").path }
+    private func ledger() throws -> [[String: String]] {
+        let data = try Data(contentsOf: evidence.appendingPathComponent("balanced-ledger.json"))
+        let state = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        XCTAssertEqual(state["provider_calls"] as? Int, 0)
+        return state["requests"] as! [[String: String]]
+    }
     @MainActor private func launch(_ family: String, late: Bool = false) throws -> XCUIApplication {
         let data = try Data(contentsOf: URL(fileURLWithPath: readyPath))
         let ready = try JSONSerialization.jsonObject(with: data) as! [String: String]
@@ -39,7 +49,19 @@ final class CoachBalancedSourceUITests: XCTestCase {
     @MainActor private func open(_ app: XCUIApplication) {
         app.buttons["coach-actions"].tap()
         app.buttons["coach-reveal"].tap()
-        XCTAssertTrue(app.buttons["coach-source-balanced-browser"].waitForExistence(timeout: 8))
+        let menu = app.buttons["coach-source-menu-balanced-browser"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["coach-source-balanced-browser"].exists, "Original action lives only in the native menu")
+        XCTAssertGreaterThanOrEqual(menu.frame.height, 43.99)
+        XCTAssertGreaterThanOrEqual(menu.frame.width, 43.99)
+        let before = try! ledger()
+        menu.tap()
+        capture("source-menu-open")
+        let after = try! ledger()
+        // Quiet viewport receipts may arrive; opening the menu must never read a source or reveal it.
+        XCTAssertEqual(after.filter { $0["method"] == "GET" }, before.filter { $0["method"] == "GET" })
+        XCTAssertEqual(after.filter { $0["action"] == "reveal" }, before.filter { $0["action"] == "reveal" })
+        XCTAssertTrue(app.buttons["coach-source-balanced-browser"].exists)
         app.buttons["coach-source-balanced-browser"].tap()
     }
     @MainActor private func navigate(_ family: String, label: String) throws {

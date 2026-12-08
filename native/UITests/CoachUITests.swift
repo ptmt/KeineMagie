@@ -292,6 +292,9 @@ final class CoachUITests: XCTestCase {
         app.buttons["coach-reveal"].tap()
         XCTAssertTrue(app.staticTexts["Ich warte auf den Bus."].waitForExistence(timeout: 8))
         XCTAssertFalse(app.buttons["Source"].exists)
+        XCTAssertFalse(app.buttons["coach-source-synthetic-coach"].exists)
+        let sourceMenu = app.buttons["coach-source-menu-synthetic-coach"]
+        XCTAssertTrue(sourceMenu.exists); sourceMenu.tap()
         XCTAssertTrue(app.buttons["coach-source-synthetic-coach"].exists)
     }
     @MainActor func testFiveLocaleCompactFeedback() {
@@ -449,7 +452,9 @@ final class CoachUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.textFields["coach-answer-synthetic-coach"].waitForExistence(timeout: 8))
         let snapshot = app.debugDescription
-        let expected = ["Ich warte ___ den Bus.", "coach-skip-synthetic-coach", "coach-ask", "coach-actions", "coach-answer-synthetic-coach", "coach-check-synthetic-coach"]
+        // The answer's existing local sort priority reads it before the plus menu.
+        // Verified against the pinned Release baseline as well as this candidate.
+        let expected = ["Ich warte ___ den Bus.", "coach-skip-synthetic-coach", "coach-ask", "coach-answer-synthetic-coach", "coach-actions", "coach-check-synthetic-coach"]
         var previous = snapshot.startIndex
         for key in expected {
             guard let range = snapshot.range(of: key, range: previous..<snapshot.endIndex) else { XCTFail("Missing/out-of-order accessible element: \(key)"); continue }

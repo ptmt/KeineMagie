@@ -96,6 +96,22 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let choice = app.collectionViews.buttons[key.prefix(1).uppercased() + key.dropFirst()]
         XCTAssertTrue(choice.waitForExistence(timeout: 3)); choice.tap()
     }
+    @MainActor private func assertRetainedSearchAndSelection(_ app: XCUIApplication) {
+        let passage = app.staticTexts["Synthetic passage 75"]
+        XCTAssertTrue(passage.isHittable)
+        let search = app.textFields["episode-search"]
+        let list = app.collectionViews.firstMatch
+        for _ in 0..<30 {
+            if search.exists && search.frame.minY >= list.frame.minY && search.frame.maxY <= list.frame.maxY { break }
+            list.swipeDown(velocity: .fast)
+        }
+        XCTAssertTrue(search.isHittable)
+        XCTAssertEqual(search.value as? String, "passage 75")
+        // Tools share the List now. Return to the retained match through its real action.
+        app.buttons["episode-next-match"].tap()
+        XCTAssertTrue(passage.waitForExistence(timeout: 5))
+        XCTAssertTrue(passage.isHittable)
+    }
     @MainActor func testReadyKeepsSearchSelectionAcrossSectionsBackAndTabs() {
         let app = open("episode-review-ready")
         let search = app.textFields["episode-search"]
@@ -109,14 +125,13 @@ final class NativeEpisodeReviewUITests: XCTestCase {
             capture(app, "episode-" + key)
         }
         select("transcript", in: app)
-        XCTAssertEqual(search.value as? String, "passage 75")
-        XCTAssertTrue(app.staticTexts["Synthetic passage 75"].isHittable)
+        assertRetainedSearchAndSelection(app)
         app.tabBars.buttons["Translator"].tap()
         app.tabBars.buttons["Podcasts"].tap()
-        XCTAssertEqual(search.value as? String, "passage 75")
+        assertRetainedSearchAndSelection(app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch.tap()
-        XCTAssertEqual(search.value as? String, "passage 75")
+        assertRetainedSearchAndSelection(app)
         XCTAssertTrue(app.staticTexts["Synthetic passage 75"].waitForExistence(timeout: 5))
         capture(app, "episode-ready-reentry")
     }
@@ -161,7 +176,7 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let app = open("episode-review-ready")
         let list = app.collectionViews.firstMatch
         list.swipeUp(velocity: .slow)
-        let top = app.textFields["episode-time"].frame.maxY + 20
+        let top = list.frame.minY + 20
         let rows = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Synthetic passage ")).allElementsBoundByIndex
         guard let row = rows.first(where: { $0.frame.minY > top && $0.frame.maxY < app.tabBars.firstMatch.frame.minY }) else { XCTFail("No fully visible passage"); return }
         let label = row.label

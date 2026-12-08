@@ -191,6 +191,40 @@ func TestNativeCanonicalWireFixture(t *testing.T) {
 				save()
 				reply(map[string]bool{"ok": true})
 				return
+			case "/_fixture/long-legacy", "/_fixture/long-canonical":
+				requests = nil
+				transport = nil
+				j = canonical
+				j.SourceVersion = ""
+				j.SegmentationVersion = ""
+				j.RawSegments = nil
+				j.TranscriptUnits = nil
+				j.Segments = make([]podcastSegment, 120)
+				for i := range j.Segments {
+					j.Segments[i] = podcastSegment{Start: float64(i * 10), End: float64(i*10 + 8), Text: fmt.Sprintf("Synthetic reader sentence %d.", i), Translation: fmt.Sprintf("Синтетический перевод %d.", i)}
+				}
+				if strings.HasSuffix(r.URL.Path, "long-canonical") {
+					j.SegmentationVersion = canonicalVersion
+					for i := range j.Segments {
+						j.Segments[i].Translation = ""
+					}
+					if err := canonicalizePodcast(&j); err != nil {
+						t.Error(err)
+						http.Error(w, "fixture", 500)
+						return
+					}
+					if j.SourceVersion == "" || len(j.Segments) != 120 {
+						t.Error("long canonical fixture did not publish 120 canonical sentences")
+						http.Error(w, "fixture", 500)
+						return
+					}
+					for i := range j.Segments {
+						j.Segments[i].Translation = fmt.Sprintf("Синтетический перевод %d.", i)
+					}
+				}
+				save()
+				reply(map[string]bool{"ok": true})
+				return
 			case "/_fixture/canonical":
 				j = canonical
 				save()

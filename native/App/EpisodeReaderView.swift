@@ -238,7 +238,6 @@ struct EpisodeReaderView<Header: View>: View {
     }
     private var transcript: some View {
         VStack(spacing: 0) {
-            if !scrollsTools { transcriptTools }
             if let error = model.passageErrors[job.id] {
                 HStack {
                     Text(verbatim: error).font(.caption).foregroundStyle(.secondary)
@@ -249,7 +248,8 @@ struct EpisodeReaderView<Header: View>: View {
             ScrollViewReader { proxy in
                 List {
                     scrollingHeader
-                    if scrollsTools { transcriptTools }
+                    // Keep the full remaining reader viewport scrollable at every text size.
+                    transcriptTools
                     if let returnSection { Button("episode.return") { section = returnSection; self.returnSection = nil }.frame(minHeight: 44) }
                     if visible.lowerBound > 0 { Button("episode.previous.segments") { selected = max(0, visible.lowerBound - 70) }.frame(minHeight: 44) }
                     ForEach(job.readingUnits.filter { $0.segmentIDs.contains(where: visible.contains) }, id: \.segmentIDs) { unit in
