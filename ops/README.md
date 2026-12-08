@@ -206,3 +206,14 @@ and persistent restart fencing. Full `go test ./...` fails on TCP fixture listen
 in this sandbox. Actual Linux helper/image behavior, nonroot ownership, installed
 daemon exclusion, registry-artifact acceptance, and full-suite socket tests remain
 parent execution gates.
+
+## Candidate-only canonical-owner activation
+
+The separately reviewed, fixed-image activation option and its private consent,
+structured independent runner approval, exact future command and forward-only
+recovery requirements are specified in
+[CANONICAL_OWNER_ACTIVATION.md](CANONICAL_OWNER_ACTIVATION.md). Ordinary image-only
+operation retains its original source/image binding. An activation attempt blocks
+later generic entry; never restore old configuration or use an old writer to clear
+canonical policy, even when new admissions are disabled. This documentation grants
+no production execution permission.

@@ -22,6 +22,8 @@ name = Path(sys.argv[0]).name
 if name == 'docker-compose':
     a = ['compose'] + a
 if name == 'gh':
+    if a[:1] == ['api']:
+        out(s['review'] if '/reviews/' in a[1] else s['pull_request']);sys.exit()
     if a[:2] == ['run', 'download']:
         if s.get('missing_publication'): sys.exit(1)
         (Path(a[a.index('--dir')+1])/'image-receipt.json').write_text(json.dumps(s['publication']))
@@ -29,9 +31,15 @@ if name == 'gh':
         out(s['ci'])
     sys.exit()
 if name == 'git':
+    if 'rev-parse' in a:
+        print(s['pull_request']['head']['sha']);sys.exit()
+    if 'diff' in a and '--name-only' in a:
+        print(s.get('changed_paths','ops/keinemagie_lifecycle.py'));sys.exit()
     if 'show' in a:
         target = a[-1].split(':', 1)[1]
-        sys.stdout.buffer.write((Path(os.environ['KM_SOURCE']) / target).read_bytes())
+        data=(Path(os.environ['KM_SOURCE']) / target).read_bytes()
+        if s.get('bad_protocol') and a[-1].startswith('2e132740') and target=='server/drain_protocol.go':data+=b'changed'
+        sys.stdout.buffer.write(data)
     sys.exit(1 if s.get('bad_ancestor') and 'merge-base' in a else 0)
 if name == 'curl':
     if s.get('public_timeout'): sys.exit(28)
@@ -53,7 +61,11 @@ if a[:2] == ['compose', '-p']:
             svc['image'] = json.loads(re.search(r'    image: (.+)', text)[1])
             svc['restart'] = 'no'
             svc['networks'] = {'podcast_private': {}}
-            svc.setdefault('environment', {})['KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN'] = json.loads(re.search(r'      KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN: (.+)',text)[1])
+            for key, value in re.findall(r'^      ([A-Z_]+): (.+)$', text, re.MULTILINE):
+                svc.setdefault('environment', {})[key] = json.loads(value)
+            if s.get('planned_extra'):svc['environment']['UNREVIEWED']='1'
+        if len(files)==3 and s.get('race_path'):
+            p=Path(s['race_path']);p.parent.mkdir(parents=True,exist_ok=True);p.write_text('raced input')
         if s.get('mutate_compose'):
             Path(s['mutate_compose']).write_text('changed during preflight')
         out(c); sys.exit()
@@ -74,6 +86,9 @@ if a[:2] == ['compose', '-p']:
         import re
         token = json.loads(re.search(r'      KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN: (.+)',files[-1].read_text())[1])
         c['Config']['Env'].append('KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN='+token)
+        for key,value in re.findall(r'^      (PODCAST_CANONICAL_[A-Z_]+): (.+)$',files[-1].read_text(),re.MULTILINE):
+            c['Config']['Env']=[v for v in c['Config']['Env'] if not v.startswith(key+'=')]
+            c['Config']['Env'].append(key+'='+json.loads(value))
         c['State']['Running'] = True
         c['NetworkSettings']['Networks'] = {'tinyserve_podcast_private': {}}
         p = root / 'data/lifecycle/process.json'
@@ -103,6 +118,8 @@ if a[:2] == ['network', 'inspect']:
         c['Id']: {'Name':c['Name'].lstrip('/')} for c in s['containers']
         if a[2] in c['NetworkSettings']['Networks'] and c['State']['Running']}}]); sys.exit()
 if a[:2] == ['network', 'disconnect']:
+    if s.get('fail_disconnect'):
+        s['containers'][0]['NetworkSettings']['Networks'].pop(a[2],None);save();sys.exit(1)
     if not (s.get('connected') and s.get('ignore_disconnect_after_connect')):s['containers'][0]['NetworkSettings']['Networks'].pop(a[2], None)
     save(); sys.exit()
 if a[:2] == ['network', 'connect']:
@@ -134,6 +151,8 @@ if a[0] == 'run':
         code=a[-1].replace('/state/',str(root/'data')+'/')
         sys.exit(subprocess.run([sys.executable,'-c',code]).returncode)
     if 'probe' in a:
+        if s.get('env_after_probe'):
+            s['containers'][0]['Config']['Env'].append('UNAPPROVED=1');save()
         if s.get('mutate_after_probe'):(root/'data/podcasts/jobs.json').write_text('{"jobs":[],"budgets":{"late":1}}')
         out({'health':500 if s.get('bad_health') else 200, 'private':401}); sys.exit()
     mounts={}
@@ -148,6 +167,8 @@ if a[0] == 'run':
         idx=command.index('--mounts')+1
         command[idx]=json.dumps({k:mounts[v] for k,v in json.loads(command[idx]).items()})
     if command[0] == 'helper':
+        if s.get('offline_race_path'):Path(s['offline_race_path']).write_text('offline raced input')
+        if s.get('fail_backup'):(root/'data/podcasts/jobs.json').write_text('malformed synthetic store')
         helper_name = a[a.index('--name')+1]
         helper = {'Id':'helper-id','Name':'/'+helper_name,'State':{'Running':True},'Mounts':[{'Type':'volume','Name':Path(v).name,'RW':True} for k,v in mounts.items() if k.startswith('/volumes/') or k=='/state'],'NetworkSettings':{'Networks':{}}}
         s['containers'].append(helper);save()

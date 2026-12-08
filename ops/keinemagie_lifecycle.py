@@ -5,6 +5,7 @@ Not a substitute for tinyserved's independently installed service exclusion.
 The host CLI refuses operation unless that exclusion is read back live.
 """
 import argparse
+from dataclasses import dataclass
 import datetime
 import fcntl
 import hashlib
@@ -32,7 +33,7 @@ EDGE = 'tinyserve_edge'
 PRIVATE = 'tinyserve_podcast_private'
 
 
-def atomic(path, data, owner=None):
+def atomic(path, data, owner=None, exclusive=False):
     path = Path(path)
     tmp = path.with_name(path.name + '.new')
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
@@ -42,7 +43,13 @@ def atomic(path, data, owner=None):
         f.write(data)
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, path)
+    if exclusive:
+        try:
+            os.link(tmp, path)  # Atomic no-clobber publication for pinned absence.
+        finally:
+            tmp.unlink()
+    else:
+        os.replace(tmp, path)
     fd = os.open(path.parent, os.O_RDONLY)
     try:
         os.fsync(fd)
@@ -50,8 +57,8 @@ def atomic(path, data, owner=None):
         os.close(fd)
 
 
-def save(path, data, owner=None):
-    atomic(path, (json.dumps(data, indent=2) + '\n').encode(), owner=owner)
+def save(path, data, owner=None, exclusive=False):
+    atomic(path, (json.dumps(data, indent=2) + '\n').encode(), owner=owner, exclusive=exclusive)
 
 
 def strict_json(data):
@@ -341,6 +348,130 @@ TOKEN_ENV = 'KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN'
 WORKER = 'tinyserve-podcast-worker-1'
 
 
+# Deliberately one reviewed activation baseline, never an arbitrary source escape.
+CANONICAL_SOURCE = '2e132740446101887897eccc36d14d3750afd8cb'
+CANONICAL_IMAGE_ID = 'sha256:8d7351bfbb9df6ac709c1552a136de423729508a83bbe3fb3d81665286774eb1'
+CANONICAL_IMAGE = 'ghcr.io/ptmt/diktat-server@sha256:8d7351bfbb9df6ac709c1552a136de423729508a83bbe3fb3d81665286774eb1'
+CANONICAL_FLAG = 'PODCAST_CANONICAL_ADMISSIONS'
+CANONICAL_OWNERS = 'PODCAST_CANONICAL_CONSENTED_OWNERS'
+SOURCE_PATHS = ('ops/keinemagie_lifecycle.py', 'server/drain_protocol.go')
+
+
+def input_snapshot(path, private=False, absent=False):
+    """Identity + bytes, including absence. No final or parent symlinks."""
+    path = Path(path).absolute()
+    require(all(not p.is_symlink() for p in (path, *path.parents)), 'symlink input refused')
+    directory = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        for component in path.parts[1:-1]:
+            child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW,
+                            dir_fd=directory)
+            os.close(directory)
+            directory = child
+        try:
+            fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                         dir_fd=directory)
+        except FileNotFoundError:
+            require(absent, 'required input unavailable')
+            return None
+    finally:
+        os.close(directory)
+    with os.fdopen(fd, 'rb') as f:
+        before = os.fstat(f.fileno())
+        require(stat.S_ISREG(before.st_mode), 'regular input required')
+        if private:
+            require(stat.S_IMODE(before.st_mode) == 0o600 and before.st_uid == os.getuid()
+                    and before.st_nlink == 1, 'private owned 0600 input required')
+        data = f.read()
+        after = os.fstat(f.fileno())
+    identity = lambda v: (v.st_dev, v.st_ino, v.st_mode, v.st_uid, v.st_gid,
+                           v.st_nlink, v.st_size, v.st_mtime_ns, v.st_ctime_ns)
+    require(identity(before) == identity(after) == identity(path.lstat())
+            and all(not p.is_symlink() for p in (path, *path.parents)), 'input changed during read')
+    return identity(after), data
+
+
+@dataclass(frozen=True)
+class CanonicalActivation:
+    owner: str
+    approval: dict
+
+    def environment(self):
+        return {CANONICAL_FLAG: '1', CANONICAL_OWNERS: self.owner}
+
+    def baseline(self, environment):
+        require(environment.get(CANONICAL_FLAG, '') in ('', '0')
+                and environment.get(CANONICAL_OWNERS, '') == '', 'unexpected activation baseline')
+
+
+def activation_inputs(args):
+    consent_path = getattr(args, 'activate_canonical_owner', None)
+    approval_path = getattr(args, 'activation_approval', None)
+    require(bool(consent_path) == bool(approval_path), 'both activation inputs required')
+    if not consent_path:
+        return None, {}
+    require(args.action == 'deploy' and args.sha == CANONICAL_SOURCE
+            and args.image == CANONICAL_IMAGE, 'activation requires exact reviewed image source')
+    snapshots = {str(Path(p).absolute()): input_snapshot(p, private=True)
+                 for p in (consent_path, approval_path)}
+    consent = strict_json(snapshots[str(Path(consent_path).absolute())][1])
+    require(isinstance(consent, dict) and set(consent) == {
+        'version', 'owner', 'explicit_consent', 'old_client_warning_acknowledged'}
+        and type(consent['version']) is int and consent['version'] == 1
+        and consent['explicit_consent'] is True
+        and consent['old_client_warning_acknowledged'] is True,
+        'explicit single-owner consent required')
+    owner = consent['owner']
+    require(isinstance(owner, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', owner),
+            'invalid single-owner consent')
+    approval = strict_json(snapshots[str(Path(approval_path).absolute())][1])
+    require(isinstance(approval, dict) and set(approval) == {
+        'subject', 'pull_request', 'review_id', 'reviewer'}, 'structured approval required')
+    require(all(type(approval[k]) is int and approval[k] > 0 for k in ('pull_request', 'review_id'))
+            and isinstance(approval['reviewer'], str) and bool(approval['reviewer']), 'review identity required')
+    subject = approval['subject']
+    require(isinstance(subject, dict) and set(subject) == {'version', 'mode', 'runner_sha',
+        'blobs_sha256', 'image_source_sha', 'image', 'image_id'}
+        and type(subject['version']) is int and subject['version'] == 1
+        and subject['mode'] == 'canonical-owner-activation'
+        and isinstance(subject['runner_sha'], str) and re.fullmatch('[0-9a-f]{40}', subject['runner_sha'])
+        and subject['runner_sha'] != CANONICAL_SOURCE
+        and subject['image_source_sha'] == CANONICAL_SOURCE
+        and subject['image'] == CANONICAL_IMAGE and subject['image_id'] == CANONICAL_IMAGE_ID
+        and isinstance(subject['blobs_sha256'], dict) and set(subject['blobs_sha256']) == set(SOURCE_PATHS)
+        and all(isinstance(v, str) and re.fullmatch('[0-9a-f]{64}', v)
+                for v in subject['blobs_sha256'].values()), 'exact activation approval subject required')
+    return CanonicalActivation(owner, approval), snapshots
+
+
+def verify_activation_source(args, activation):
+    approval = activation.approval
+    subject = approval['subject']
+    sha = subject['runner_sha']
+    require(run(['git', '-C', args.source, 'rev-parse', 'HEAD']).decode().strip() == sha,
+            'runner checkout differs from approved SHA')
+    run(['git', '-C', args.source, 'merge-base', '--is-ancestor', CANONICAL_SOURCE, sha])
+    changed = run(['git', '-C', args.source, 'diff', '--name-only', CANONICAL_SOURCE, sha]).decode().splitlines()
+    require(changed and all(p.startswith(('ops/', 'docs/')) for p in changed),
+            'activation source changes outside ops/docs')
+    for relative in SOURCE_PATHS:
+        committed = run(['git', '-C', args.source, 'show', sha + ':' + relative])
+        require(hashlib.sha256(committed).hexdigest() == subject['blobs_sha256'][relative]
+                and committed == (Path(__file__).resolve().parents[1] / relative).read_bytes(),
+                'approved runner/protocol blob mismatch')
+    protocol = SOURCE_PATHS[1]
+    require(run(['git', '-C', args.source, 'show', CANONICAL_SOURCE + ':' + protocol]) ==
+            (Path(__file__).resolve().parents[1] / protocol).read_bytes(), 'image protocol changed')
+    prefix = 'repos/ptmt/KeineMagie/pulls/' + str(approval['pull_request'])
+    pr = decoded(['gh', 'api', prefix])
+    review = decoded(['gh', 'api', prefix + '/reviews/' + str(approval['review_id'])])
+    require(pr['head']['sha'] == sha and review['state'] == 'APPROVED'
+            and review['commit_id'] == sha and review['user']['login'] == approval['reviewer']
+            and review['user']['login'] != pr['user']['login']
+            and strict_json(review['body']) == subject, 'independent exact-source approval missing')
+    return review
+
+
 def run(argv, timeout=180):
     result = subprocess.run([str(x) for x in argv], capture_output=True, timeout=timeout)
     require(result.returncode == 0, 'external command failed (output withheld)')
@@ -429,10 +560,14 @@ def effective(args, layer=None):
     return config
 
 
-def layer_bytes(image, token):
-    return ('services:\n  keinemagie:\n    image: ' + json.dumps(image) +
+def layer_bytes(image, token, activation=None):
+    data = ('services:\n  keinemagie:\n    image: ' + json.dumps(image) +
             '\n    restart: "no"\n    networks: !override\n      podcast_private: {}\n'
             '    environment:\n      ' + TOKEN_ENV + ': ' + json.dumps(token) + '\n').encode()
+    if activation:
+        data += ''.join('      ' + k + ': ' + json.dumps(v) + '\n'
+                        for k, v in activation.environment().items()).encode()
+    return data
 
 
 def verify_live_config(config, container):
@@ -591,7 +726,7 @@ if not ok:raise RuntimeError('edge route health timed out')
          'python:3.12-alpine', 'python', '-c', code], timeout=30)
 
 
-def compare_container(prior, current, image_id, sha, token):
+def compare_container(prior, current, image_id, sha, token, activation=None):
     require(current['State']['Running'] and current['Image'] == image_id, 'replacement not running intended image')
     require(current['Config']['Labels'].get('org.opencontainers.image.revision') == sha, 'replacement revision mismatch')
     for key in ('Cmd', 'Entrypoint', 'User', 'WorkingDir', 'ExposedPorts'):
@@ -600,6 +735,8 @@ def compare_container(prior, current, image_id, sha, token):
         return dict(v.split('=', 1) for v in c['Config']['Env'])
     expected = environment(prior)
     expected[TOKEN_ENV] = token
+    if activation:
+        expected.update(activation.environment())
     require(environment(current) == expected, 'backend environment changed')
     def host(c):
         h = dict(c['HostConfig'])
@@ -629,11 +766,26 @@ def host_runner(args):
     require(not Path(args.receipts).resolve().is_relative_to(Path(args.source).resolve()),
             'private receipts must live outside source tree')
     require(Path(args.deployment).resolve() == ROOT.resolve(), 'noncanonical deployment directory refused')
+    activation, private_inputs = activation_inputs(args)
+    early_inputs = {str(Path(p).absolute()): input_snapshot(p)
+                    for p in (args.guard_installation, args.artifact_evidence,
+                              Path(__file__).resolve(),
+                              Path(__file__).resolve().parents[1] / SOURCE_PATHS[1])}
+    def check_inputs():
+        require(all(input_snapshot(p, private=True) == snapshot
+                    for p, snapshot in private_inputs.items()), 'activation input changed')
+        require(all(input_snapshot(p) == snapshot for p, snapshot in early_inputs.items()),
+                'evidence input changed')
+    check_inputs()
     deployment = ROOT.resolve()
     deployment.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (deployment / 'lifecycle.lock').open('a+b') as hostlock:
         fcntl.flock(hostlock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         # Everything including failure cleanup and receipt publication is under flock.
+        check_inputs()
+        require(input_snapshot(deployment / 'canonical-activation-attempt.json', absent=True) is None
+                and input_snapshot(deployment / 'compose.canonical-recovery.yml', absent=True) is None,
+                'activation attempt retained; independently reviewed forward recovery required')
         installation = guard(args)
         receipt = Path(args.receipts).resolve() / (datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + secrets.token_hex(6))
         receipt.mkdir(mode=0o700, parents=True)
@@ -668,7 +820,9 @@ def host_runner(args):
             for ancestor in [ACCEPTED, *args.allowed_ancestor]:
                 require(re.fullmatch('[0-9a-f]{40}', ancestor), 'full ancestor SHA required')
                 run(['git', '-C', args.source, 'merge-base', '--is-ancestor', ancestor, args.sha])
-            for relative in ('ops/keinemagie_lifecycle.py', 'server/drain_protocol.go'):
+            if activation:
+                save(receipt / 'independent-review.json', verify_activation_source(args, activation))
+            for relative in (() if activation else SOURCE_PATHS):
                 require(run(['git', '-C', args.source, 'show', args.sha + ':' + relative]) ==
                         (Path(__file__).resolve().parents[1] / relative).read_bytes(), 'runner/protocol differs from reviewed source SHA')
             artifact = strict_json(Path(args.artifact_evidence).read_bytes())
@@ -679,6 +833,16 @@ def host_runner(args):
             original = inspect_all()
             old = backend(original)
             require(old['State']['Running'], 'backend must be live for a new lifecycle operation')
+            if activation:
+                require(old['Image'] == CANONICAL_IMAGE_ID
+                        and old['Config']['Labels'].get('org.opencontainers.image.revision') == CANONICAL_SOURCE,
+                        'activation live image/source mismatch')
+                entries = old['Config']['Env']
+                require(len({v.split('=', 1)[0] for v in entries}) == len(entries),
+                        'duplicate baseline environment')
+                activation.baseline(dict(v.split('=', 1) for v in entries))
+                require(not (deployment / 'canonical-activation-attempt.json').exists(),
+                        'activation already attempted; reviewed forward recovery required')
             mounts = old['Mounts']
             require(len(mounts) == 6 and all(m['Type'] == 'volume' for m in mounts)
                     and len({m['Name'] for m in mounts}) == 6
@@ -697,8 +861,10 @@ def host_runner(args):
                 process = records(args, mounts).get('process.json')
                 require(isinstance(process, dict) and process.get('state') == 'running' and process.get('generation'), 'current process generation unavailable')
             layer = deployment / 'compose.lifecycle.yml'
+            layer_snapshot = input_snapshot(layer, absent=True)
             inputs = [Path(args.base), Path(args.override)] + ([layer] if layer.exists() else [])
-            config_hashes = {str(p): file_hash(p) for p in inputs}
+            config_snapshots = {str(p): input_snapshot(p) for p in inputs}
+            config_hashes = {str(p): hashlib.sha256(config_snapshots[str(p)][1]).hexdigest() for p in inputs}
             evidence_hashes = {str(p): file_hash(p) for p in
                 (Path(args.guard_installation), Path(args.artifact_evidence),
                  publication_dir / 'image-receipt.json', Path(__file__).resolve())}
@@ -712,10 +878,14 @@ def host_runner(args):
                     and baseline_hash[1] == old['Config']['Labels'].get('com.docker.compose.config-hash'),
                     'resolved Compose hash differs from live backend before stop')
             verify_live_config(baseline, old)
+            if activation:
+                activation.baseline(baseline['services'][SERVICE].get('environment', {}))
             run(['docker', 'pull', args.image])
             image = decoded(['docker', 'image', 'inspect', args.image])[0]
             require(image.get('Architecture') == 'arm64' and image['Config']['Labels'].get('org.opencontainers.image.revision') == args.sha
                     and args.image in image.get('RepoDigests', []), 'immutable image/revision mismatch')
+            if activation:
+                require(image['Id'] == old['Image'] == CANONICAL_IMAGE_ID, 'activation changes live image')
             current_image = decoded(['docker', 'image', 'inspect', old['Image']])[0]
             def defaults(value):
                 return {k: v for k, v in value['Config'].items()
@@ -735,20 +905,43 @@ def host_runner(args):
             sync_dir(receipt)
             token = secrets.token_hex(32)
             staged = receipt / 'compose.fenced.yml'
-            atomic(staged, layer_bytes(args.image, token))
+            atomic(staged, layer_bytes(args.image, token, activation))
             planned = effective(args, staged)
             expected = strict_json(json.dumps(baseline))
             service = expected['services'][SERVICE]
             service.update(image=args.image, restart='no', networks={'podcast_private': {}})
             service.setdefault('environment', {})[TOKEN_ENV] = token
+            if activation:
+                service['environment'].update(activation.environment())
             require(planned == expected, 'effective Compose changes beyond reviewed backend image/fence')
             save(receipt / 'effective.fenced.json', planned)
             def recheck():
+                check_inputs()
+                require(input_snapshot(layer, absent=True) == layer_snapshot, 'lifecycle layer changed since preflight')
                 require(all(file_hash(p) == h for p, h in evidence_hashes.items()), 'evidence/runner changed since preflight')
                 guard(args)
-                require(all(file_hash(p) == h for p, h in config_hashes.items()), 'Compose input changed since preflight')
+                require(all(input_snapshot(p) == snapshot for p, snapshot in config_snapshots.items()),
+                        'Compose input changed since preflight')
                 require(effective(args, staged) == planned, 'staged effective configuration changed')
+                if activation:
+                    verify_activation_source(args, activation)
+                # Config resolution/review readback must not race any prewrite input.
+                check_inputs()
+                require(input_snapshot(layer, absent=True) == layer_snapshot
+                        and all(input_snapshot(p) == snapshot for p, snapshot in config_snapshots.items()),
+                        'Compose input changed during recheck')
             recheck()
+            if activation:
+                # Separate durable recovery config: never replace the live baseline early.
+                recovery = deployment / 'compose.canonical-recovery.yml'
+                require(input_snapshot(recovery, absent=True) is None, 'recovery config already exists')
+                atomic(recovery, staged.read_bytes(), exclusive=True)
+                # Consume once before any lifecycle mutation. No automatic retry/resume.
+                save(deployment / 'canonical-activation-attempt.json', {
+                    'runner_sha': activation.approval['subject']['runner_sha'],
+                    'image_source_sha': args.sha, 'image': args.image, 'receipt': str(receipt),
+                    'forward_only': True, 'recovery_layer_sha256': file_hash(recovery)}, exclusive=True)
+                evidence_hashes[str(recovery)] = file_hash(recovery)
             record_stage('ingress-fence')
             run(['docker', 'update', '--restart=no', old['Id']])
             require(backend(inspect_all())['HostConfig']['RestartPolicy']['Name'] == 'no', 'restart disabling not confirmed')
@@ -800,13 +993,15 @@ def host_runner(args):
             helper_process.stdout.close()
             helper_process = None
             recheck()
-            atomic(layer, staged.read_bytes())
+            atomic(layer, staged.read_bytes(), exclusive=layer_snapshot is None)
             config_hashes[str(layer)] = file_hash(layer)
+            layer_snapshot = input_snapshot(layer)
+            config_snapshots[str(layer)] = layer_snapshot
             record_stage('fenced-start')
             compose(args, 'up', '-d', '--no-deps', '--pull', 'never', SERVICE, layer=layer)
             current_all = inspect_all()
             current = backend(current_all)
-            compare_container(old, current, image['Id'], args.sha, token)
+            compare_container(old, current, image['Id'], args.sha, token, activation)
             prior_ids = {c['Name']: c['Id'] for c in original if c['Id'] != old['Id']}
             require({c['Name']: c['Id'] for c in current_all if c['Name'] in prior_ids} == prior_ids, 'unrelated container changed')
             no_writers(current_all, mounts, current['Id'])
@@ -827,7 +1022,7 @@ def host_runner(args):
                 'python:3.12-alpine', 'python', '/runner.py', 'probe'])
             require(probe == {'health': 200, 'private': 401}, 'internal health/security probes failed')
             recheck()
-            compare_container(old, backend(inspect_all()), image['Id'], args.sha, token)
+            compare_container(old, backend(inspect_all()), image['Id'], args.sha, token, activation)
             worker_idle()
             exceptions = preservation('before-edge')
             record_stage('restore-edge')
@@ -838,6 +1033,8 @@ def host_runner(args):
                 require(run(['curl', '--silent', '--show-error', '--max-time', '20', '-o', '/dev/null', '-w', '%{http_code}',
                              'https://keinemagie.tinyserve.org' + path]).strip() == status, 'public TLS health/auth failed')
             save(receipt / 'verified.json', {'source_sha': args.sha, 'image': args.image,
+                'runner_source_sha': activation.approval['subject']['runner_sha'] if activation else args.sha,
+                'runner_sha256': file_hash(Path(__file__)),
                 'container_id': current['Id'], 'generation': launched['generation'], 'no_rollback': True,
                 'serialization_only_exceptions': exceptions})
             print('Lifecycle completed. Private receipt: ' + str(receipt))
@@ -894,6 +1091,8 @@ def parser():
         h.add_argument('--deployment', default=str(ROOT))
         h.add_argument('--guard-url', required=True)
         h.add_argument('--wait-seconds', type=float, default=600)
+        h.add_argument('--activate-canonical-owner', metavar='PRIVATE_CONSENT_JSON')
+        h.add_argument('--activation-approval', metavar='PRIVATE_APPROVAL_JSON')
     return p
 
 
