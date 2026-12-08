@@ -57,10 +57,10 @@
   },
   {
     "file": "docs/native-coach-reader/coach-after-iphone.png",
-    "source": "evidence/native-coach-reader/accept3-iphone-dark-attachments/AF3814D6-094B-410E-9B3B-2BFB33A75D2B.txt",
+    "source": "evidence/native-coach-reader/accept3-iphone-dark-attachments/22D09B6D-FAC6-4C53-8EA0-67713E9D2BD6.png",
     "bundle": "accept3-iphone-dark.xcresult",
     "test": "CoachReaderParityUITests/testCoachTypographyPreview()",
-    "sha256": "86af6fa9d2fb941b632bf0cd56f6378faaf1d1fbe675410aadff24e5c1f9a2a0",
+    "sha256": "66634c27cd00e5b6d919be90cb1111b52064da1898c1f4ad50f1ca175d945072",
     "synthetic_fixture": true
   }
 ]
