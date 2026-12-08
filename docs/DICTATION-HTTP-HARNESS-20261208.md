@@ -1,5 +1,21 @@
 # Dictation optional HTTP harness — local repair, 8 December 2026
 
+## Publication integration checkpoint
+
+The sections below preserve the original nightly receipt; their local-only status and next-gate statements describe that earlier checkpoint, not a later publication verdict.
+
+The candidate was cherry-picked without executable changes onto fresh main `57c9eddfccf94d16c7b1dd8cdbac975ca7d48ab0` in isolated branch `candidate/dictation-http-publish-20261208`. The integration adds only this document and the HTTP test delta; the intervening ops activation changes are preserved. Native, server and workflow source trees match the nightly candidate. No production behavior, canonical configuration or deployment is changed.
+
+Fresh integration verification on 8 December 2026:
+
+- Actual opt-in Go HTTP fixture and selected Swift test: one test passed in 9.674 seconds, Swift exit 0 and fixture exit 0. `DICTATION_NATIVE_INTEGRATION` was set to a fresh synthetic fixture directory, so this is not the early-return path.
+- Full native CI discovery: 104 Python tests, successful with one expected built-application-metadata skip; included lifecycle harness: 153 Swift Testing tests passed. Optional HTTP early returns in the general harness are not counted as HTTP acceptance.
+- Full Swift Core suite was rerun on this integration separately; detailed results retained in the scratch evidence.
+- Existing saved two-repeat fixtures and strict lost-ACK identical Stop retry, extra replay, assessment recovery, single check POST and retained draft assertions remain unchanged.
+- No simulator, live provider, upload or backend deployment was used. Main push paths trigger native validation only; the Apple job requires explicit manual dispatch. Independent exact-SHA post-push review and subsequent hosted main CI remain publication gates, not outcomes claimed by this checkpoint.
+
+Fresh evidence: `/Users/tinyserve/.hermes/cache/scratch/dictation-publish-evidence-20261208/green/`, `dictation-publish-discovery.log`, and `dictation-publish-core.log`. Bounded fixture orchestrator: `/Users/tinyserve/.hermes/cache/scratch/run-dictation-publish-20261208.py`. The original nightly candidate and RED/GREEN evidence are retained unchanged.
+
 ## Scope
 
 Base: `2e132740446101887897eccc36d14d3750afd8cb` (fresh remote main).
