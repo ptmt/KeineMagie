@@ -57,6 +57,42 @@ def atomic(path, data, owner=None, exclusive=False):
         os.close(fd)
 
 
+def private_atomic(path, data, exclusive=False):
+    """Publish immutable bytes through an opened, symlink-free directory chain."""
+    path = Path(path).absolute()
+    directory = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    tmp = path.name + '.' + secrets.token_hex(8) + '.new'
+    created = False
+    try:
+        for component in path.parts[1:-1]:
+            child = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=directory)
+            os.close(directory)
+            directory = child
+        try:
+            info = os.stat(path.name, dir_fd=directory, follow_symlinks=False)
+            require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid()
+                    and info.st_nlink == 1, 'unsafe publication target')
+        except FileNotFoundError:
+            pass
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=directory)
+        created = True
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if exclusive:
+            os.link(tmp, path.name, src_dir_fd=directory, dst_dir_fd=directory, follow_symlinks=False)
+            os.unlink(tmp, dir_fd=directory)
+        else:
+            os.replace(tmp, path.name, src_dir_fd=directory, dst_dir_fd=directory)
+        created = False
+        os.fsync(directory)
+    finally:
+        if created:
+            os.unlink(tmp, dir_fd=directory)
+        os.close(directory)
+
+
 def save(path, data, owner=None, exclusive=False):
     atomic(path, (json.dumps(data, indent=2) + '\n').encode(), owner=owner, exclusive=exclusive)
 
@@ -391,10 +427,125 @@ def input_snapshot(path, private=False, absent=False):
     return identity(after), data
 
 
+class InputDrift(RuntimeError):
+    """Only fixed logical labels, hashes and changed stat fields; never contents."""
+
+
+def check_snapshot(label, path, expected, private=False, absent=False):
+    try:
+        actual = input_snapshot(path, private=private, absent=absent)
+    except (OSError, RuntimeError):
+        raise InputDrift(json.dumps({'input': label, 'changed': {'readable_identity': False}})) from None
+    if actual == expected:
+        return
+    changed = {}
+    if actual is None or expected is None:
+        changed['exists'] = {'before': expected is not None, 'after': actual is not None}
+    else:
+        names = ('st_dev', 'st_ino', 'st_mode', 'st_uid', 'st_gid', 'st_nlink', 'st_size', 'st_mtime_ns', 'st_ctime_ns')
+        changed.update({name: {'before': old, 'after': new}
+                        for name, old, new in zip(names, expected[0], actual[0]) if old != new})
+        if actual[1] != expected[1]:
+            changed['sha256'] = {'before': hashlib.sha256(expected[1]).hexdigest(),
+                                 'after': hashlib.sha256(actual[1]).hexdigest()}
+    raise InputDrift(json.dumps({'input': label, 'changed': changed}, sort_keys=True))
+
+
+def git_blob(data):
+    return hashlib.sha1(b'blob ' + str(len(data)).encode() + b'\0' + data).hexdigest()
+
+
+def exact_fields(value, fields):
+    require(isinstance(value, dict) and set(value) == set(fields.split()), 'unexpected document fields')
+
+
+def digest(value, length=64):
+    return isinstance(value, str) and re.fullmatch('[0-9a-f]{' + str(length) + '}', value) is not None
+
+
+def validate_parent_approval(approval, owner_snapshot):
+    """The owned private document is issued ONLY by the trusted supervising parent.
+
+    This is an out-of-band authority boundary, not authentication of the issuing
+    process. The constructor cannot establish genuine Codex provenance: the parent
+    must verify it in the trusted session before supplying its private proof.
+    """
+    exact_fields(approval, 'version subject provenance review_report_sha256 review_receipt_sha256 '
+                 'user_consent_sha256 owner_consent_sha256 review_provenance_verified '
+                 'reviewer_independent user_authorized evidence')
+    require(type(approval['version']) is int and approval['version'] == 1
+            and all(approval[k] is True for k in ('review_provenance_verified',
+                    'reviewer_independent', 'user_authorized')), 'parent verification required')
+    for key in ('review_report_sha256', 'review_receipt_sha256', 'user_consent_sha256', 'owner_consent_sha256'):
+        require(digest(approval[key]), 'exact evidence digest required')
+    require(hashlib.sha256(owner_snapshot[1]).hexdigest() == approval['owner_consent_sha256'],
+            'owner consent digest mismatch')
+    subject = approval['subject']
+    exact_fields(subject, 'version mode runner_sha blobs_sha256 blobs_git image_source_sha image image_id ci_run ci_attempt')
+    require(type(subject['version']) is int and subject['version'] == 1
+            and subject['mode'] == 'canonical-owner-activation'
+            and digest(subject['runner_sha'], 40) and subject['runner_sha'] != CANONICAL_SOURCE
+            and subject['image_source_sha'] == CANONICAL_SOURCE
+            and subject['image'] == CANONICAL_IMAGE and subject['image_id'] == CANONICAL_IMAGE_ID
+            and type(subject['ci_run']) is int and subject['ci_run'] == 47832522224
+            and type(subject['ci_attempt']) is int and subject['ci_attempt'] == 1,
+            'exact activation approval subject required')
+    for key, length in (('blobs_sha256', 64), ('blobs_git', 40)):
+        require(isinstance(subject[key], dict) and set(subject[key]) == set(SOURCE_PATHS)
+                and all(digest(v, length) for v in subject[key].values()), 'exact blob identities required')
+    provenance = approval['provenance']
+    exact_fields(provenance, 'tool version mode process implementer_process parent_process exit_code')
+    require(provenance['tool'] == 'codex' and provenance['mode'] == 'exec --sandbox read-only'
+            and type(provenance['exit_code']) is int and provenance['exit_code'] == 0
+            and all(isinstance(provenance[k], str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}', provenance[k])
+                    for k in ('version', 'process', 'implementer_process', 'parent_process'))
+            and len({provenance[k] for k in ('process', 'implementer_process', 'parent_process')}) == 3,
+            'independent review provenance required')
+    evidence = approval['evidence']
+    exact_fields(evidence, 'review_report review_receipt user_consent')
+    snapshots = {}
+    captured = {}
+    for label, path in evidence.items():
+        require(isinstance(path, str) and Path(path).is_absolute(), 'absolute private evidence path required')
+        snap = input_snapshot(path, private=True)
+        snapshots[str(Path(path).absolute())] = snap
+        require(hashlib.sha256(snap[1]).hexdigest() == approval[label + '_sha256'],
+                'parent evidence digest mismatch')
+        captured[label] = snap[1]
+    require(captured['review_report'].strip(), 'nonempty actual review report required')
+    receipt = strict_json(captured['review_receipt'])
+    exact_fields(receipt, 'version verdict reviewed_sha base_sha runner_blob runner_sha256 actual_codex')
+    actual = receipt['actual_codex']
+    exact_fields(actual, 'version mode process exit_code report_sha256')
+    require(type(receipt['version']) is int and receipt['version'] == 1
+            and receipt['verdict'] == 'APPROVED' and receipt['reviewed_sha'] == subject['runner_sha']
+            and receipt['base_sha'] == CANONICAL_SOURCE
+            and receipt['runner_blob'] == subject['blobs_git'][SOURCE_PATHS[0]]
+            and receipt['runner_sha256'] == subject['blobs_sha256'][SOURCE_PATHS[0]]
+            and actual['report_sha256'] == approval['review_report_sha256']
+            and type(actual['exit_code']) is int
+            and all(actual[k] == provenance[k] for k in ('version', 'mode', 'process', 'exit_code')),
+            'actual exact-source independent review required')
+    user = strict_json(captured['user_consent'])
+    exact_fields(user, 'version explicit_activation_consent owner_consent_sha256 subject')
+    require(type(user['version']) is int and user['version'] == 1
+            and user['explicit_activation_consent'] is True
+            and user['owner_consent_sha256'] == approval['owner_consent_sha256']
+            and json.dumps(user['subject'], sort_keys=True, separators=(',', ':')) ==
+                json.dumps(subject, sort_keys=True, separators=(',', ':')),
+            'exact explicit user authorization required')
+    return snapshots
+
+
 @dataclass(frozen=True)
 class CanonicalActivation:
     owner: str
-    approval: dict
+    approval_bytes: bytes
+
+    @property
+    def approval(self):
+        # Each caller receives a fresh view; captured authority remains immutable.
+        return strict_json(self.approval_bytes)
 
     def environment(self):
         return {CANONICAL_FLAG: '1', CANONICAL_OWNERS: self.owner}
@@ -425,23 +576,10 @@ def activation_inputs(args):
     require(isinstance(owner, str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_-]{0,127}', owner),
             'invalid single-owner consent')
     approval = strict_json(snapshots[str(Path(approval_path).absolute())][1])
-    require(isinstance(approval, dict) and set(approval) == {
-        'subject', 'pull_request', 'review_id', 'reviewer'}, 'structured approval required')
-    require(all(type(approval[k]) is int and approval[k] > 0 for k in ('pull_request', 'review_id'))
-            and isinstance(approval['reviewer'], str) and bool(approval['reviewer']), 'review identity required')
-    subject = approval['subject']
-    require(isinstance(subject, dict) and set(subject) == {'version', 'mode', 'runner_sha',
-        'blobs_sha256', 'image_source_sha', 'image', 'image_id'}
-        and type(subject['version']) is int and subject['version'] == 1
-        and subject['mode'] == 'canonical-owner-activation'
-        and isinstance(subject['runner_sha'], str) and re.fullmatch('[0-9a-f]{40}', subject['runner_sha'])
-        and subject['runner_sha'] != CANONICAL_SOURCE
-        and subject['image_source_sha'] == CANONICAL_SOURCE
-        and subject['image'] == CANONICAL_IMAGE and subject['image_id'] == CANONICAL_IMAGE_ID
-        and isinstance(subject['blobs_sha256'], dict) and set(subject['blobs_sha256']) == set(SOURCE_PATHS)
-        and all(isinstance(v, str) and re.fullmatch('[0-9a-f]{64}', v)
-                for v in subject['blobs_sha256'].values()), 'exact activation approval subject required')
-    return CanonicalActivation(owner, approval), snapshots
+    snapshots.update(validate_parent_approval(approval, snapshots[str(Path(consent_path).absolute())]))
+    require(args.ci_run == str(approval['subject']['ci_run']), 'activation CI run mismatch')
+    return CanonicalActivation(owner, snapshots[str(Path(approval_path).absolute())][1]), snapshots
+
 
 
 def verify_activation_source(args, activation):
@@ -456,20 +594,17 @@ def verify_activation_source(args, activation):
             'activation source changes outside ops/docs')
     for relative in SOURCE_PATHS:
         committed = run(['git', '-C', args.source, 'show', sha + ':' + relative])
-        require(hashlib.sha256(committed).hexdigest() == subject['blobs_sha256'][relative]
+        require(git_blob(committed) == subject['blobs_git'][relative]
+                and hashlib.sha256(committed).hexdigest() == subject['blobs_sha256'][relative]
                 and committed == (Path(__file__).resolve().parents[1] / relative).read_bytes(),
                 'approved runner/protocol blob mismatch')
     protocol = SOURCE_PATHS[1]
     require(run(['git', '-C', args.source, 'show', CANONICAL_SOURCE + ':' + protocol]) ==
             (Path(__file__).resolve().parents[1] / protocol).read_bytes(), 'image protocol changed')
-    prefix = 'repos/ptmt/KeineMagie/pulls/' + str(approval['pull_request'])
-    pr = decoded(['gh', 'api', prefix])
-    review = decoded(['gh', 'api', prefix + '/reviews/' + str(approval['review_id'])])
-    require(pr['head']['sha'] == sha and review['state'] == 'APPROVED'
-            and review['commit_id'] == sha and review['user']['login'] == approval['reviewer']
-            and review['user']['login'] != pr['user']['login']
-            and strict_json(review['body']) == subject, 'independent exact-source approval missing')
-    return review
+    return {'review_report_sha256': approval['review_report_sha256'],
+            'review_receipt_sha256': approval['review_receipt_sha256'],
+            'provenance': approval['provenance']}
+
 
 
 def run(argv, timeout=180):
@@ -767,15 +902,20 @@ def host_runner(args):
             'private receipts must live outside source tree')
     require(Path(args.deployment).resolve() == ROOT.resolve(), 'noncanonical deployment directory refused')
     activation, private_inputs = activation_inputs(args)
-    early_inputs = {str(Path(p).absolute()): input_snapshot(p)
-                    for p in (args.guard_installation, args.artifact_evidence,
-                              Path(__file__).resolve(),
-                              Path(__file__).resolve().parents[1] / SOURCE_PATHS[1])}
+    early_paths = dict(zip(('guard-installation', 'artifact-evidence', 'runner-source', 'protocol-source'),
+                           (args.guard_installation, args.artifact_evidence, Path(__file__).resolve(),
+                            Path(__file__).resolve().parents[1] / SOURCE_PATHS[1])))
+    early_inputs = {label: input_snapshot(path) for label, path in early_paths.items()}
     def check_inputs():
-        require(all(input_snapshot(p, private=True) == snapshot
-                    for p, snapshot in private_inputs.items()), 'activation input changed')
-        require(all(input_snapshot(p) == snapshot for p, snapshot in early_inputs.items()),
-                'evidence input changed')
+        for p, snapshot in private_inputs.items():
+            label = 'activation-private-input'
+            if activation:
+                for name, value in activation.approval['evidence'].items():
+                    if str(Path(value).absolute()) == p:
+                        label = name
+            check_snapshot(label, p, snapshot, private=True)
+        for label, snapshot in early_inputs.items():
+            check_snapshot(label, early_paths[label], snapshot)
     check_inputs()
     deployment = ROOT.resolve()
     deployment.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -806,6 +946,8 @@ def host_runner(args):
                     and all(j.get('conclusion') in ('success', 'skipped') for j in ci['jobs']), 'exact server CI success missing')
             require(type(ci.get('databaseId')) is int and str(ci['databaseId']) == args.ci_run
                     and type(ci.get('attempt')) is int and ci['attempt'] > 0, 'live CI identity missing')
+            if activation:
+                require(ci['attempt'] == activation.approval['subject']['ci_attempt'], 'activation CI attempt mismatch')
             save(receipt / 'ci.json', ci)
             publication_dir = receipt / 'publication'
             publication_dir.mkdir(mode=0o700)
@@ -905,7 +1047,9 @@ def host_runner(args):
             sync_dir(receipt)
             token = secrets.token_hex(32)
             staged = receipt / 'compose.fenced.yml'
-            atomic(staged, layer_bytes(args.image, token, activation))
+            validated_layer = layer_bytes(args.image, token, activation)
+            private_atomic(staged, validated_layer, exclusive=True)
+            staged_snapshot = input_snapshot(staged, private=True)
             planned = effective(args, staged)
             expected = strict_json(json.dumps(baseline))
             service = expected['services'][SERVICE]
@@ -913,9 +1057,11 @@ def host_runner(args):
             service.setdefault('environment', {})[TOKEN_ENV] = token
             if activation:
                 service['environment'].update(activation.environment())
+            check_snapshot('staged-layer', staged, staged_snapshot, private=True)
             require(planned == expected, 'effective Compose changes beyond reviewed backend image/fence')
             save(receipt / 'effective.fenced.json', planned)
             def recheck():
+                check_snapshot('staged-layer', staged, staged_snapshot, private=True)
                 check_inputs()
                 require(input_snapshot(layer, absent=True) == layer_snapshot, 'lifecycle layer changed since preflight')
                 require(all(file_hash(p) == h for p, h in evidence_hashes.items()), 'evidence/runner changed since preflight')
@@ -926,6 +1072,7 @@ def host_runner(args):
                 if activation:
                     verify_activation_source(args, activation)
                 # Config resolution/review readback must not race any prewrite input.
+                check_snapshot('staged-layer', staged, staged_snapshot, private=True)
                 check_inputs()
                 require(input_snapshot(layer, absent=True) == layer_snapshot
                         and all(input_snapshot(p) == snapshot for p, snapshot in config_snapshots.items()),
@@ -935,7 +1082,7 @@ def host_runner(args):
                 # Separate durable recovery config: never replace the live baseline early.
                 recovery = deployment / 'compose.canonical-recovery.yml'
                 require(input_snapshot(recovery, absent=True) is None, 'recovery config already exists')
-                atomic(recovery, staged.read_bytes(), exclusive=True)
+                private_atomic(recovery, validated_layer, exclusive=True)
                 # Consume once before any lifecycle mutation. No automatic retry/resume.
                 save(deployment / 'canonical-activation-attempt.json', {
                     'runner_sha': activation.approval['subject']['runner_sha'],
@@ -993,11 +1140,17 @@ def host_runner(args):
             helper_process.stdout.close()
             helper_process = None
             recheck()
-            atomic(layer, staged.read_bytes(), exclusive=layer_snapshot is None)
+            private_atomic(layer, validated_layer, exclusive=layer_snapshot is None)
             config_hashes[str(layer)] = file_hash(layer)
             layer_snapshot = input_snapshot(layer)
             config_snapshots[str(layer)] = layer_snapshot
             record_stage('fenced-start')
+            check_inputs()
+            check_snapshot('staged-layer', staged, staged_snapshot, private=True)
+            for n, (path, snapshot) in enumerate(config_snapshots.items()):
+                check_snapshot('compose-input-' + str(n), path, snapshot)
+            require(input_snapshot(layer, private=True) == layer_snapshot
+                    and layer_snapshot[1] == validated_layer, 'published layer differs before startup')
             compose(args, 'up', '-d', '--no-deps', '--pull', 'never', SERVICE, layer=layer)
             current_all = inspect_all()
             current = backend(current_all)
@@ -1127,7 +1280,9 @@ def main():
             emit(result)
         else:
             host_runner(args)
-    except Exception:
+    except Exception as error:
+        if isinstance(error, InputDrift):
+            print('Input drift: ' + str(error), file=sys.stderr)
         # Exception strings from subprocess/JSON may contain credentials.
         print('Lifecycle operation failed; fences and private evidence retained.', file=sys.stderr)
         return 1

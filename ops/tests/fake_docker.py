@@ -21,8 +21,25 @@ def out(obj):
 name = Path(sys.argv[0]).name
 if name == 'docker-compose':
     a = ['compose'] + a
+def staged_review_race():
+    if s.get('staged_review_race'):
+        for p in (root/'receipts').rglob('compose.fenced.yml'):
+            s['staged_lookups']=s.get('staged_lookups',0)+1;save()
+            if s['staged_lookups'] != s.get('staged_race_lookup',1):return
+            text=p.read_text()
+            if s['staged_review_race']=='symlink':
+                target=p.with_suffix('.target');target.write_text(text);p.unlink();p.symlink_to(target)
+            else:
+                key=s['staged_review_race']
+                import re
+                text=re.sub(r'('+key+r': )[^\n]+',r'\1"synthetic-drift"',text)
+                p.write_text(text)
+
 if name == 'gh':
+    if a[:2] == ['run','view'] and s.get('diagnostic_drift_path'):
+        p=Path(s['diagnostic_drift_path']);info=p.stat();os.utime(p,ns=(info.st_atime_ns,info.st_mtime_ns+1000000))
     if a[:1] == ['api']:
+        if '/reviews/' in a[1]:staged_review_race()
         out(s['review'] if '/reviews/' in a[1] else s['pull_request']);sys.exit()
     if a[:2] == ['run', 'download']:
         if s.get('missing_publication'): sys.exit(1)
@@ -31,6 +48,8 @@ if name == 'gh':
         out(s['ci'])
     sys.exit()
 if name == 'git':
+    if 'show' in a and a[-1].startswith('2e132740') and a[-1].endswith('server/drain_protocol.go'):
+        staged_review_race()
     if 'rev-parse' in a:
         print(s['pull_request']['head']['sha']);sys.exit()
     if 'diff' in a and '--name-only' in a:
@@ -38,6 +57,7 @@ if name == 'git':
     if 'show' in a:
         target = a[-1].split(':', 1)[1]
         data=(Path(os.environ['KM_SOURCE']) / target).read_bytes()
+        if s.get('bad_runner') and target=='ops/keinemagie_lifecycle.py':data+=b'changed'
         if s.get('bad_protocol') and a[-1].startswith('2e132740') and target=='server/drain_protocol.go':data+=b'changed'
         sys.stdout.buffer.write(data)
     sys.exit(1 if s.get('bad_ancestor') and 'merge-base' in a else 0)
