@@ -48,6 +48,7 @@ actor SimulatorSessionFixture {
     private var balancedReplacementOwner = false
     private var validations = 0
     private var dictationHistoryReads = 0
+    private var activeReaderStopAckDropped = false
     private var profileLevels: [String: String] = [:]
     private var podcastRefreshed = false
     private var podcastRefreshPendingUntil: Date?
@@ -328,16 +329,27 @@ actor SimulatorSessionFixture {
             return try await AuthClient.network(local)
         }
         if mode == "dictation-local", let path = request.url?.path,
-           (path.hasPrefix("/v1/learning/dictations") || path == "/v1/auth/session"),
+           (path.hasPrefix("/v1/learning/dictations") || path == "/v1/auth/session" ||
+            (ProcessInfo.processInfo.environment["KM_ACTIVE_READER_FIXTURE"] == "1" &&
+             (path.hasPrefix("/v1/podcasts") || path.hasPrefix("/v1/learning")))),
            let token = ProcessInfo.processInfo.environment["KM_DICTATION_FIXTURE_TOKEN"] {
             var local = request
-            local.url = URL(string: "http://localhost:8799" + path)
+            local.url = URL(string: "http://localhost:8799" + path + (request.url?.query.map { "?" + $0 } ?? ""))
             local.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             let configuration = URLSessionConfiguration.ephemeral
             configuration.urlCache = nil
             let session = URLSession(configuration: configuration)
             defer { session.invalidateAndCancel() }
             let (data, response) = try await session.data(for: local)
+            // Lose only the first real Stop acknowledgment in the combined synthetic fixture.
+            // The real handler has already durably applied it; retry must retain its ID.
+            if ProcessInfo.processInfo.environment["KM_ACTIVE_READER_FIXTURE"] == "1",
+               !activeReaderStopAckDropped, request.httpMethod == "POST", path.hasSuffix("/playback"),
+               let body = request.httpBody,
+               let command = try? JSONDecoder().decode(DictationPlaybackRequest.self, from: body), command.action == "stop" {
+                activeReaderStopAckDropped = true
+                throw URLError(.networkConnectionLost)
+            }
             // Hold a real admitted response to prove native Stop's late-result fence.
             if request.httpMethod == "POST", path.hasSuffix("/playback"),
                ProcessInfo.processInfo.environment["KM_DICTATION_ADMISSION_DELAY"] == "1",
