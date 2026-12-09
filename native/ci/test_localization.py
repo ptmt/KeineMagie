@@ -20,7 +20,11 @@ class LoginSurfaceTests(unittest.TestCase):
         self.assertNotIn('.accessibilityLabel(', gate)  # Apple supplies matching native localized label.
         for phase in ['offline', 'restoring', 'preparing', 'authorizing', 'exchanging', 'loggingOut']:
             self.assertIn('case .' + phase, gate)
-        self.assertIn('cancelLogin()', gate)
+        for phase, following in [('preparing', 'authorizing'), ('authorizing', 'exchanging'), ('exchanging', 'loggingOut')]:
+            section = gate.split('case .' + phase + ':', 1)[1].split('case .' + following + ':', 1)[0]
+            self.assertIn('Button("Abbrechen") { apple.cancel() }', section)
+        coordinator = (NATIVE / 'App/AppleLoginCoordinator.swift').read_text()
+        self.assertIn('session.cancelLogin()', coordinator)
         self.assertIn('session.message', gate)
 
 class LocalizationTests(unittest.TestCase):

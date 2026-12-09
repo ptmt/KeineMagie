@@ -1,67 +1,128 @@
-import SwiftUI
+import Foundation
+import Observation
 import AuthenticationServices
 import KeineMagieCore
 
-/// Async coordinator fetches a fresh server challenge BEFORE presenting Apple's native sheet.
+/// Owns one bounded challenge + native authorization operation. Apple holds its delegates weakly.
 @MainActor @Observable
 final class AppleLoginCoordinator: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
     private var controller: ASAuthorizationController?
     private var attempt: SessionController.LoginAttempt?
     private var session: SessionController?
     private var anchor: ASPresentationAnchor?
+    private var operation: UUID?
+    private var generation: Int?
+    private var deadline: Task<Void, Never>?
+    private let anchorProvider: () -> ASPresentationAnchor?
+    private let perform: (ASAuthorizationController) -> Void
+    private let wait: () async throws -> Void
 
-    func signIn(session: SessionController) async {
-        guard controller == nil else { return }
-        guard let attempt = await session.prepareLogin() else { return }
-        guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
-            .flatMap(\.windows).first(where: \.isKeyWindow) else {
-            session.failLogin(attempt: attempt, cancelled: false)
+    init(anchorProvider: @escaping () -> ASPresentationAnchor?,
+         perform: @escaping (ASAuthorizationController) -> Void = { $0.performRequests() },
+         wait: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(120)) }) {
+        self.anchorProvider = anchorProvider; self.perform = perform; self.wait = wait
+        super.init()
+    }
+
+    func signIn(session: SessionController, anchor: ASPresentationAnchor? = nil) async {
+        guard operation == nil, session.phase == .signedOut else { return }
+        let id = UUID()
+        operation = id
+        self.session = session
+        generation = session.generation + 1 // prepareLogin increments synchronously before its first suspension.
+        // Strong capture intentionally keeps Apple's weak delegates alive even if the initiating view disappears.
+        // Every terminal path cancels/releases this bounded lifetime.
+        deadline = Task { [self] in
+            do { try await wait() } catch { return }
+            guard operation == id, !Task.isCancelled else { return }
+            cancel()
+        }
+        guard let attempt = await session.prepareLogin() else {
+            if operation == id { clear() }
             return
         }
-        self.session = session
+        guard operation == id, generation == session.generation, !Task.isCancelled else {
+            if operation == id { cancel() }
+            return
+        }
+        guard let window = anchor ?? anchorProvider() else {
+            session.failLogin(attempt: attempt, cancelled: false)
+            clear()
+            return
+        }
         self.attempt = attempt
-        anchor = window
+        self.anchor = window
         let request = ASAuthorizationAppleIDProvider().createRequest()
-        request.nonce = attempt.challenge.nonce // Server-supplied nonce, exactly; NO additional hashing.
+        request.nonce = attempt.challenge.nonce // Server-supplied nonce exactly; no additional hashing.
         request.state = attempt.challenge.state
-        request.requestedScopes = [] // No name, email, or authorization code sent to our server.
+        request.requestedScopes = []
         let controller = ASAuthorizationController(authorizationRequests: [request])
         controller.delegate = self
         controller.presentationContextProvider = self
         self.controller = controller
-        controller.performRequests()
+        perform(controller)
     }
+
+    /// Local escape works even when no Apple sheet appeared. Invalidate before cancel can call back.
+    func cancel() {
+        if let session, generation == session.generation,
+           [.preparing, .authorizing, .exchanging].contains(session.phase) {
+            session.cancelLogin()
+        }
+        let controller = self.controller
+        clear()
+        controller?.cancel()
+    }
+
+    /// Session/server changes retire old native work without changing the new identity.
+    func sessionChanged() {
+        if let session, generation != session.generation { cancel() }
+    }
+
     func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        // Set before performRequests; kept alive through completion.
+        // Active requests always have the initiating window, retained before performRequests.
         anchor ?? ASPresentationAnchor()
     }
+
     func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
-        guard let session, let attempt else { clear(); return }
+        guard controller === self.controller else { return }
         guard let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
               let data = credential.identityToken, let token = String(data: data, encoding: .utf8), !token.isEmpty else {
-            session.failLogin(attempt: attempt, cancelled: false); clear(); return
+            if let session, let attempt { session.failLogin(attempt: attempt, cancelled: false) }
+            clear(); return
         }
-        let returnedState = credential.state
-        clear()
-        Task { await session.completeLogin(attempt: attempt, identityToken: token, state: returnedState) }
+        receivedCredential(controller: controller, identityToken: token, state: credential.state)
     }
+
+    // Shared admission path for the native callback and deterministic synthetic credential tests.
+    func receivedCredential(controller: ASAuthorizationController, identityToken: String, state: String?) {
+        guard controller === self.controller else { return }
+        guard let session, let attempt, generation == session.generation, session.phase == .authorizing else {
+            clear(); return
+        }
+        let id = operation
+        controller.delegate = nil
+        controller.presentationContextProvider = nil
+        self.controller = nil; self.attempt = nil; anchor = nil
+        // Keep cancellation/deadline ownership through the asynchronous exchange handoff.
+        Task { [weak self] in
+            await session.completeLogin(attempt: attempt, identityToken: identityToken, state: state)
+            if self?.operation == id { self?.clear() }
+        }
+    }
+
     func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        guard controller === self.controller else { return }
         if let session, let attempt {
             session.failLogin(attempt: attempt, cancelled: (error as? ASAuthorizationError)?.code == .canceled)
         }
         clear()
     }
-    private func clear() { controller = nil; attempt = nil; session = nil; anchor = nil }
-}
-
-/// Apple's own branded control; coordinator handles the asynchronous challenge before authorization.
-struct NativeAppleButton: UIViewRepresentable {
-    let action: () -> Void
-    func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
-        let button = ASAuthorizationAppleIDButton(type: .signIn, style: .black)
-        button.cornerRadius = 10
-        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
-        return button
+    private func clear() {
+        controller?.delegate = nil
+        controller?.presentationContextProvider = nil
+        controller = nil; attempt = nil; session = nil; anchor = nil
+        operation = nil; generation = nil
+        deadline?.cancel(); deadline = nil
     }
-    func updateUIView(_ uiView: ASAuthorizationAppleIDButton, context: Context) {}
 }

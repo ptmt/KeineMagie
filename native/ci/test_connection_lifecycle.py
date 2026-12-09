@@ -10,6 +10,8 @@ HARNESS = r'''
 import Foundation
 import Testing
 import CryptoKit
+import AppKit
+import AuthenticationServices
 import Observation
 import KeineMagieCore
 @testable import Lifecycle
@@ -102,6 +104,41 @@ final class PendingObservation: @unchecked Sendable {
     private var changed = false
     func record() { lock.withLock { changed = true } }
     var didChange: Bool { lock.withLock { changed } }
+}
+@Test @MainActor func cancelledNativeAppleLoginKeepsUnassignedDraftAndOwnerFence() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = TranslationOutboxStore(root: root)
+    var exchanges = 0
+    var writes = 0
+    let transport: AuthClient.Transport = { request in
+        if request.url?.path.hasSuffix("challenge") == true {
+            return AuthResponse(data: Data(#"{"challenge_id":"synthetic","nonce":"n","state":"s"}"#.utf8), status: 200)
+        }
+        await MainActor.run { exchanges += 1 }
+        throw URLError(.unsupportedURL)
+    }
+    let session = SessionController(serverURL: "https://synthetic.invalid", readToken: { "" }, saveToken: { _ in writes += 1 }, readIdentity: { nil }, saveIdentity: { _ in writes += 1 }, transport: transport)
+    let model = AppModel(session: session, client: APIClient(endpoint: try ServerEndpoint("https://synthetic.invalid"), token: "synthetic", transport: transport), outboxStore: store)
+    model.draft = "  local e\u{301} 👩🏽‍💻\n"
+    let draft = model.draft
+    #expect(await model.flushTranslationPersistence())
+    let window = NSWindow()
+    var controller: ASAuthorizationController?
+    let apple = AppleLoginCoordinator(anchorProvider: { window }, perform: { controller = $0 })
+    await apple.signIn(session: session)
+    let native = try #require(controller)
+    // Mirror RootView's generation + phase observers, including its identity fence.
+    model.resetSessionContent(); model.loadShortcuts(); model.loadTranslationOutbox()
+    #expect(model.draft == draft)
+    apple.cancel()
+    model.resetSessionContent(); model.loadShortcuts(); model.loadTranslationOutbox()
+    apple.receivedCredential(controller: native, identityToken: "synthetic", state: "s")
+    #expect(session.phase == .signedOut && session.user == nil)
+    #expect(model.draft == draft)
+    #expect(try store.load(origin: session.serverURL, owner: nil).draft == draft)
+    #expect(try store.load(origin: session.serverURL, owner: "other-owner").draft.isEmpty)
+    #expect(exchanges == 0 && writes == 0)
 }
 @Test @MainActor func localReadOnlyRefreshNeverFabricatesServer401() async throws {
     let gate = Gate(); let model = await fixture(gate)
@@ -865,6 +902,7 @@ let package = Package(name:"Lifecycle",platforms:[.macOS(.v14)],dependencies:[.p
 ''' % (ROOT/'Core'))
         app = (ROOT/'App/AppModel.swift').read_text().replace('import SwiftUI','import Foundation\nimport Observation')
         (p/'Sources/Lifecycle/AppModel.swift').write_text(app)
+        (p/'Sources/Lifecycle/AppleLoginCoordinator.swift').write_text((ROOT/'App/AppleLoginCoordinator.swift').read_text())
         coordinator = (ROOT/'App/DictationPlaybackCoordinator.swift').read_text().replace('import SwiftUI','import Foundation\nimport Observation')
         (p/'Sources/Lifecycle/DictationPlaybackCoordinator.swift').write_text(coordinator)
         # Only the platform output adapter is substituted. Production coordinator,

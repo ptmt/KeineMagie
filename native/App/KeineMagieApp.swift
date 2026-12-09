@@ -15,13 +15,14 @@ struct RootView: View {
     @State private var showSettings = false
     @State private var started = false
     @State private var enteredBackground = false
+    @State private var apple = AppleLoginCoordinator.live()
     var body: some View {
         Group {
             if model.session.phase == .signedIn {
                 MainTabsView(showSettings: $showSettings)
             } else {
                 NavigationStack {
-                    LoginGate()
+                    LoginGate(apple: apple)
                         .navigationTitle(ProductIdentity.displayName)
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
@@ -45,7 +46,8 @@ struct RootView: View {
             started = true
             await model.session.restore()
         }
-        .onChange(of: model.session.generation) { _, _ in model.resetSessionContent(); model.loadShortcuts(); model.loadTranslationOutbox() }
+        .onDisappear { apple.cancel() }
+        .onChange(of: model.session.generation) { _, _ in apple.sessionChanged(); model.resetSessionContent(); model.loadShortcuts(); model.loadTranslationOutbox() }
         .onChange(of: model.session.phase) { _, phase in
             if phase != .signedIn { model.resetSessionContent() }
             model.loadShortcuts()
@@ -53,7 +55,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             model.translationForeground = phase == .active
-            if phase == .background { enteredBackground = true }
+            if phase == .background { enteredBackground = true; apple.cancel() }
             if phase == .active && enteredBackground {
                 enteredBackground = false
                 if started && model.session.phase == .signedIn {
@@ -66,7 +68,7 @@ struct RootView: View {
 
 struct LoginGate: View {
     @Environment(AppModel.self) private var model
-    @State private var apple = AppleLoginCoordinator()
+    let apple: AppleLoginCoordinator
     private var session: SessionController { model.session }
     var body: some View {
         ScrollView {
@@ -89,7 +91,7 @@ struct LoginGate: View {
                 if let message = session.message { ErrorNotice(text: message) }
                 switch session.phase {
                 case .signedOut:
-                    NativeAppleButton { Task { await apple.signIn(session: session) } }
+                    NativeAppleButton { window in Task { await apple.signIn(session: session, anchor: window) } }
                         .frame(height: 50)
                 case .offline:
                     Label("Sitzung nicht bestätigt", systemImage: "wifi.exclamationmark").font(.headline)
@@ -100,13 +102,13 @@ struct LoginGate: View {
                     ProgressView("Sitzung wird geprüft …")
                 case .preparing:
                     ProgressView("Sichere Apple-Anmeldung wird vorbereitet …")
-                    Button("Abbrechen") { session.cancelLogin() }
+                    Button("Abbrechen") { apple.cancel() }
                 case .authorizing:
                     ProgressView("Apple-Anmeldung bestätigen …")
-                    Text("Zum Abbrechen die Apple-Anmeldung schließen.").font(.caption).foregroundStyle(.secondary)
+                    Button("Abbrechen") { apple.cancel() }
                 case .exchanging:
                     ProgressView("Anmeldung wird beim Server bestätigt …")
-                    Button("Abbrechen") { session.cancelLogin() }
+                    Button("Abbrechen") { apple.cancel() }
                 case .loggingOut:
                     ProgressView("Sitzung wird widerrufen …")
                 case .signedIn:
