@@ -140,6 +140,57 @@ final class PendingObservation: @unchecked Sendable {
     #expect(try store.load(origin: session.serverURL, owner: "other-owner").draft.isEmpty)
     #expect(exchanges == 0 && writes == 0)
 }
+// Complements rendered XCUI coverage: actual storage executor is held before save.
+final class UnsavedAppleDraftGate: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var released = false
+    func hold(_ value: TranslationOutbox) {
+        guard !value.draft.isEmpty else { return }
+        condition.lock()
+        while !released { condition.wait() }
+        condition.unlock()
+    }
+    func release() { condition.lock(); released = true; condition.broadcast(); condition.unlock() }
+}
+@Test @MainActor func unsavedAnonymousDraftSurvivesLoginGenerationsWithoutOwnerAdoption() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let gate = UnsavedAppleDraftGate()
+    defer { gate.release() }
+    let store = TranslationOutboxStore(root: root, beforeSave: { gate.hold($0) })
+    let transport: AuthClient.Transport = { request in
+        if request.url?.path == "/v1/auth/apple" {
+            return AuthResponse(data: Data(#"{"session_token":"synthetic-only","user":{"id":"other-owner"},"expires_at":"2099-12-01T12:00:00Z"}"#.utf8), status: 200)
+        }
+        return AuthResponse(data: Data(#"{"challenge_id":"synthetic","nonce":"n","state":"s"}"#.utf8), status: 200)
+    }
+    let session = SessionController(serverURL: "https://synthetic.invalid", readToken: { "" }, saveToken: { _ in }, transport: transport)
+    let model = AppModel(session: session, client: APIClient(endpoint: try ServerEndpoint("https://synthetic.invalid"), token: "synthetic", transport: transport), outboxStore: store)
+    let text = "fresh e\u{301} 👩🏽‍💻 Кириллица 漢字"
+    model.draft = text
+    #expect(try store.load(origin: session.serverURL, owner: nil).draft.isEmpty)
+    _ = await session.prepareLogin()
+    model.resetSessionContent(); model.loadTranslationOutbox()
+    #expect(model.draft == text)
+    session.cancelLogin()
+    model.resetSessionContent(); model.loadTranslationOutbox()
+    #expect(model.draft == text)
+    #expect(try store.load(origin: session.serverURL, owner: "other-owner").draft.isEmpty)
+    gate.release()
+    #expect(await model.flushTranslationPersistence())
+    #expect(try store.load(origin: session.serverURL, owner: nil).draft == text)
+    let attempt = try #require(await session.prepareLogin())
+    await session.completeLogin(attempt: attempt, identityToken: "synthetic-only", state: "s")
+    model.resetSessionContent(); model.loadTranslationOutbox()
+    #expect(session.user?.id == "other-owner")
+    #expect(model.draft.isEmpty) // Unassigned text must never be adopted by a signed-in owner.
+    #expect(try store.load(origin: session.serverURL, owner: "other-owner").draft.isEmpty)
+    await session.logout()
+    model.resetSessionContent(); model.loadTranslationOutbox()
+    #expect(model.draft == text)
+    try session.switchServer("https://other.invalid")
+    model.resetSessionContent(); model.loadTranslationOutbox()
+    #expect(model.draft.isEmpty)
+}
 @Test @MainActor func localReadOnlyRefreshNeverFabricatesServer401() async throws {
     let gate = Gate(); let model = await fixture(gate)
     model.draft = "retain my draft"

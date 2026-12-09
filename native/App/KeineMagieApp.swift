@@ -5,7 +5,13 @@ import KeineMagieCore
 struct KeineMagieApp: App {
     @State private var model = AppModel()
     var body: some Scene {
-        WindowGroup { RootView().environment(model).tint(.indigo) }
+        WindowGroup {
+            RootView().tint(.indigo)
+                #if targetEnvironment(simulator)
+                .modifier(AppleAcceptanceScene())
+                #endif
+                .environment(model)
+        }
     }
 }
 
@@ -73,6 +79,11 @@ struct LoginGate: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                #if targetEnvironment(simulator)
+                if SimulatorAppleAcceptance.enabled {
+                    NavigationLink { Text(verbatim: "Synthetic destination detail").accessibilityIdentifier("apple-destination") } label: { Text(verbatim: "Synthetic destination") }
+                }
+                #endif
                 Text("outbox.local").font(.headline)
                 TextEditor(text: Binding(get: { model.draft }, set: { model.draft = $0 }))
                     .frame(minHeight: 120).accessibilityIdentifier("translator-input")

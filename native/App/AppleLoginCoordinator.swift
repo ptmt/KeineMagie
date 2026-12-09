@@ -14,13 +14,16 @@ final class AppleLoginCoordinator: NSObject, ASAuthorizationControllerDelegate, 
     private var generation: Int?
     private var deadline: Task<Void, Never>?
     private let anchorProvider: () -> ASPresentationAnchor?
+    private let anchorIsEligible: (ASPresentationAnchor) -> Bool
     private let perform: (ASAuthorizationController) -> Void
     private let wait: () async throws -> Void
 
     init(anchorProvider: @escaping () -> ASPresentationAnchor?,
+         anchorIsEligible: @escaping (ASPresentationAnchor) -> Bool = { _ in true },
          perform: @escaping (ASAuthorizationController) -> Void = { $0.performRequests() },
          wait: @escaping () async throws -> Void = { try await Task.sleep(for: .seconds(120)) }) {
-        self.anchorProvider = anchorProvider; self.perform = perform; self.wait = wait
+        self.anchorProvider = anchorProvider; self.anchorIsEligible = anchorIsEligible
+        self.perform = perform; self.wait = wait
         super.init()
     }
 
@@ -45,7 +48,7 @@ final class AppleLoginCoordinator: NSObject, ASAuthorizationControllerDelegate, 
             if operation == id { cancel() }
             return
         }
-        guard let window = anchor ?? anchorProvider() else {
+        guard let window = anchor ?? anchorProvider(), anchorIsEligible(window) else {
             session.failLogin(attempt: attempt, cancelled: false)
             clear()
             return

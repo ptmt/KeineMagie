@@ -981,6 +981,16 @@ final class AppModel {
     private var outboxStore = TranslationOutboxStore()
     private var outboxLease = TranslationOutboxLease()
     private var outboxRevision = 0
+    // A generation change is not a new owner for the unassigned editor. Retain
+    // its newest snapshot while asynchronous disk writes are fenced/replaced.
+    private var unassignedOutbox: (origin: String, value: TranslationOutbox)?
+    private func retainUnassignedOutbox() {
+        if let scope = outboxScope, scope.owner == nil, scope.origin == session.serverURL {
+            unassignedOutbox = outboxLoadingFailed ? nil : (scope.origin, outbox)
+        } else if unassignedOutbox?.origin != session.serverURL {
+            unassignedOutbox = nil
+        }
+    }
     private var outboxScope: (origin: String, owner: String?, generation: Int)?
     // Purge target only; never used to load, authorize, or send content.
     private var invalidatedOutboxOwner: (origin: String, owner: String)?
@@ -1008,11 +1018,17 @@ final class AppModel {
     func loadTranslationOutbox() {
         let owner = session.phase == .signedIn ? session.user?.id : nil
         if let scope = outboxScope, scope.origin == session.serverURL, scope.owner == owner, scope.generation == session.generation { return }
+        retainUnassignedOutbox()
         translationEpoch += 1; translationTask?.cancel(); translationTask = nil; translationSending = false
         checkingTranslations.removeAll(); translationCheckNotices.removeAll()
         outboxLease.invalidate(); outboxLease = TranslationOutboxLease(); outboxRevision = 0
         outboxScope = (session.serverURL, owner, session.generation)
         outboxLoadingFailed = false
+        if owner == nil, let retained = unassignedOutbox, retained.origin == session.serverURL {
+            outbox = retained.value
+            _ = saveTranslationOutbox()
+            return
+        }
         do { outbox = try outboxStore.load(origin: session.serverURL, owner: owner); outboxStorageError = false }
         catch { outbox = TranslationOutbox(); outboxLoadingFailed = true; outboxStorageError = true }
     }
@@ -1372,6 +1388,13 @@ final class AppModel {
         // use loopback fixtures. Never reads/writes Keychain, contacts production,
         // signs in with Apple, or claims a real provider connection.
         if let mode = ProcessInfo.processInfo.environment["KM_SIMULATOR_SESSION_FIXTURE"] {
+            if mode == "apple-acceptance" {
+                let f = SimulatorAppleAcceptance.shared
+                outboxStore = TranslationOutboxStore(root: URL.applicationSupportDirectory.appendingPathComponent("AppleAcceptance").appendingPathComponent(UUID().uuidString), beforeSave: { f.writes.hold($0) })
+                fixtureTransport = { request in await f.send(request) }
+                session = SessionController(serverURL: "https://synthetic.invalid", readToken: { "" }, saveToken: { _ in f.tokenWrites += 1 }, readIdentity: { nil }, saveIdentity: { _ in f.identityWrites += 1 }, transport: { request in await f.send(request) })
+                return
+            }
             let fixture = SimulatorSessionFixture(mode: mode)
             shortcutProfileStore = TranslationProfileStore(root: URL.applicationSupportDirectory.appendingPathComponent("UITestProfiles").appendingPathComponent(UUID().uuidString))
             outboxStore = TranslationOutboxStore(root: URL.applicationSupportDirectory.appendingPathComponent("UITestOutbox").appendingPathComponent(UUID().uuidString))
@@ -1406,6 +1429,7 @@ final class AppModel {
         #endif
     }
     func resetSessionContent() {
+        retainUnassignedOutbox()
         episodeContentEpoch = UUID()
         resetShortcuts()
         coachAnswerDrafts = [:]; coachSpokenPreviews = [:]

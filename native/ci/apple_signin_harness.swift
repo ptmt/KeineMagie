@@ -230,3 +230,20 @@ private actor ManualDeadline {
     #expect(f.exchanges == 1 && f.tokenWrites == 0 && f.identityWrites == 0)
     #expect(f.session.user == nil && !f.session.translationOwnerValidated)
 }
+
+@Test @MainActor func anchorEligibilityIsCheckedAfterChallengeSuspension() async throws {
+    let f = Fixture(); f.holdChallenge = true
+    var eligible = true
+    let apple = AppleLoginCoordinator(anchorProvider: { f.window }, anchorIsEligible: { _ in eligible }, perform: { f.controllers.append($0) })
+    let start = Task { await apple.signIn(session: f.session, anchor: f.window) }
+    try await f.until { f.challenge != nil }
+    eligible = false
+    f.challenge?.resume(returning: f.challengeResponse); f.challenge = nil
+    await start.value
+    #expect(f.controllers.isEmpty && f.session.phase == .signedOut)
+    f.expectNoIdentity()
+    eligible = true; f.holdChallenge = false
+    await apple.signIn(session: f.session, anchor: f.window)
+    #expect(f.controllers.count == 1 && f.session.phase == .authorizing)
+    apple.cancel()
+}

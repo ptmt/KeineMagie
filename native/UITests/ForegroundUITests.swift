@@ -6,7 +6,7 @@ final class ForegroundUITests: XCTestCase {
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "valid"
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
-        let draft = app.textViews["Text zum Übersetzen"]
+        let draft = app.textViews["translator-input"]
         XCTAssertTrue(draft.waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["Verbinden – in Planung"].exists)
         draft.tap()
@@ -29,7 +29,7 @@ final class ForegroundUITests: XCTestCase {
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "account-change"
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
-        let draft = app.textViews["Text zum Übersetzen"]
+        let draft = app.textViews["translator-input"]
         XCTAssertTrue(draft.waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Synthetic account A history"].waitForExistence(timeout: 5))
         draft.tap()
@@ -42,7 +42,10 @@ final class ForegroundUITests: XCTestCase {
         XCTAssertTrue(emptyHistory.waitForExistence(timeout: 10))
         app.swipeDown()
         XCTAssertEqual(draft.value as? String, "")
-        XCTAssertTrue(app.buttons["ChatGPT verbinden"].exists)
+        // Connection entry moved into Settings; it must remain available for B.
+        app.buttons["main-settings"].tap()
+        XCTAssertTrue(app.buttons["ChatGPT"].waitForExistence(timeout: 5))
+        app.buttons["Fertig"].tap()
         // Wait beyond the deliberately late account A translation response.
         XCTAssertFalse(app.staticTexts["Synthetic stale account A result"].waitForExistence(timeout: 8))
         XCTAssertFalse(app.staticTexts["Synthetic account A history"].exists)
@@ -67,9 +70,15 @@ final class ForegroundUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 10))
+        let privateDraft = app.textViews["translator-input"]
+        privateDraft.tap(); privateDraft.typeText("Private revoked-account draft")
         XCUIDevice.shared.press(.home)
         app.activate()
         XCTAssertTrue(app.buttons["Mit Apple anmelden"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.textViews.firstMatch.exists)
+        // Signed-out now has an unassigned editor. The authenticated translator
+        // must disappear and its private draft must never enter that editor.
+        XCTAssertFalse(app.textViews["Text zum Übersetzen"].exists)
+        XCTAssertFalse(app.buttons["translator-submit"].exists)
+        XCTAssertEqual(app.textViews["translator-input"].value as? String, "")
     }
 }
