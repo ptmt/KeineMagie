@@ -10,7 +10,13 @@ final class AppleAcceptanceUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         app.launch()
         XCTAssertTrue(app.buttons["Mit Apple anmelden"].waitForExistence(timeout: 10))
+        XCTAssertNotEqual(owner(app), "owner0")
         return app
+    }
+    private func owner(_ app: XCUIApplication) -> String {
+        let value = app.staticTexts["apple-status"].label.split(separator: " ").first { $0.hasPrefix("owner") }
+        XCTAssertNotNil(value)
+        return value.map(String.init) ?? "missing-owner"
     }
     private func status(_ app: XCUIApplication, _ value: String, timeout: Double = 5) {
         let element = app.staticTexts["apple-status"]
@@ -18,6 +24,19 @@ final class AppleAcceptanceUITests: XCTestCase {
     }
     private func shot(_ app: XCUIApplication, _ name: String) {
         let a = XCTAttachment(screenshot: app.screenshot()); a.name = name; a.lifetime = .keepAlways; add(a)
+    }
+    func testRootStateOwnerSurvivesNativeButtonGenerationReplacement() {
+        let app = launch()
+        let initialOwner = owner(app)
+        app.buttons["Mit Apple anmelden"].tap()
+        status(app, "preparing"); status(app, "c1 p0")
+        XCTAssertEqual(owner(app), initialOwner)
+        app.buttons["Challenge"].tap()
+        status(app, "authorizing"); status(app, "c1 p1 e0 t0 i0")
+        XCTAssertEqual(owner(app), initialOwner)
+        app.buttons["Abbrechen"].tap(); status(app, "signedOut")
+        XCTAssertEqual(owner(app), initialOwner)
+        shot(app, "Root-State-owner-survives-native-button-generation-replacement")
     }
     func testFreshUnsavedUnicodeSurvivesRenderedGenerationReplacement() {
         let app = launch()
@@ -41,6 +60,7 @@ final class AppleAcceptanceUITests: XCTestCase {
     }
     func testNavigationReplacementRapidTapsCancelRetryAndOldCallbacks() {
         let app = launch()
+        let initialOwner = owner(app)
         app.buttons["Synthetic destination"].tap()
         XCTAssertTrue(app.staticTexts["apple-destination"].waitForExistence(timeout: 3))
         app.buttons["Burst"].tap()
@@ -51,6 +71,7 @@ final class AppleAcceptanceUITests: XCTestCase {
         app.buttons["Challenge"].tap(); status(app, "p0 e0 t0 i0")
         app.buttons["Burst"].tap(); status(app, "c2 p0")
         app.buttons["Challenge"].tap(); status(app, "authorizing"); status(app, "p1 e0")
+        XCTAssertEqual(owner(app), initialOwner)
         app.buttons["Abbrechen"].tap(); status(app, "signedOut")
         app.buttons["Burst"].tap(); status(app, "c3 p1")
         app.buttons["Challenge"].tap(); status(app, "p2 e0")
@@ -76,11 +97,15 @@ final class AppleAcceptanceUITests: XCTestCase {
         app.buttons["Old callback"].tap(); status(app, "e0 t0 i0")
         shot(app, "synthetic-scene-transitions-and-actual-home-background")
     }
-    func testDelayedChallengeRejectsDetachedWindow() {
+    func testDelayedChallengeRejectsWindowDetachedDuringChallenge() {
         let app = launch()
-        app.buttons["Detached"].tap()
+        app.buttons["Secondary window"].tap()
         app.buttons["Burst"].tap(); status(app, "preparing"); status(app, "c1 p0")
+        status(app, "anchor=eligible")
+        shot(app, "UIKit-window-attached-and-eligible-during-held-challenge")
         app.buttons["Detach now"].tap()
+        status(app, "preparing"); status(app, "anchor=detached")
+        shot(app, "UIKit-window-scene-detached-before-challenge-release")
         app.buttons["Challenge"].tap()
         status(app, "signedOut"); status(app, "p0 e0 t0 i0")
         app.buttons["Attached"].tap()

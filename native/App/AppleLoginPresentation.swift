@@ -4,7 +4,7 @@ import AuthenticationServices
 extension AppleLoginCoordinator {
     static func live() -> AppleLoginCoordinator {
         #if targetEnvironment(simulator)
-        if SimulatorAppleAcceptance.enabled { return SimulatorAppleAcceptance.shared.coordinator }
+        if SimulatorAppleAcceptance.enabled { return SimulatorAppleAcceptance.shared.makeCoordinator() }
         #endif
         return AppleLoginCoordinator(anchorProvider: {
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

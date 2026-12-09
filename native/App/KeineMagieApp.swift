@@ -52,6 +52,11 @@ struct RootView: View {
             started = true
             await model.session.restore()
         }
+        #if targetEnvironment(simulator)
+        .onAppear {
+            if SimulatorAppleAcceptance.enabled { SimulatorAppleAcceptance.shared.bind(apple) }
+        }
+        #endif
         .onDisappear { apple.cancel() }
         .onChange(of: model.session.generation) { _, _ in apple.sessionChanged(); model.resetSessionContent(); model.loadShortcuts(); model.loadTranslationOutbox() }
         .onChange(of: model.session.phase) { _, phase in

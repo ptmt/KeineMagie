@@ -32,24 +32,38 @@ final class AppleDraftWriteGate: @unchecked Sendable {
     var challenge: CheckedContinuation<AuthResponse, Never>?
     var exchange: CheckedContinuation<AuthResponse, Never>?
     var anchor: UIWindow?
-    var useDetachedAnchor = false
-    var detachedAnchor: UIWindow?
+    var useSecondaryAnchor = false
+    var secondaryAnchor: UIWindow?
     var real: Bool { ProcessInfo.processInfo.environment["KM_APPLE_REAL_PRESENTATION"] == "1" }
-    @ObservationIgnored lazy var coordinator = AppleLoginCoordinator(anchorProvider: { self.anchor }, anchorIsEligible: { AppleLoginCoordinator.isEligible($0) }, perform: { controller in
-        self.controllers.append(controller)
-        print("KM_APPLE_ACCEPTANCE presenter=\(self.real ? "REAL" : "SYNTHETIC")")
-        if self.real { controller.performRequests() }
-    })
+    @ObservationIgnored weak var coordinator: AppleLoginCoordinator?
+    var ownerBindings = 0
+    var anchorState = "none"
+
+    // Bind only after SwiftUI mounts the actual State owner. live() may be called
+    // for discarded speculative View values; the factory must never bind those.
+    func bind(_ owner: AppleLoginCoordinator) {
+        if coordinator !== owner { ownerBindings += 1 }
+        coordinator = owner
+    }
+    func makeCoordinator() -> AppleLoginCoordinator {
+        AppleLoginCoordinator(anchorProvider: { self.anchor }, anchorIsEligible: { AppleLoginCoordinator.isEligible($0) }, perform: { controller in
+            self.controllers.append(controller)
+            print("KM_APPLE_ACCEPTANCE presenter=\(self.real ? "REAL" : "SYNTHETIC")")
+            if self.real { controller.performRequests() }
+        })
+    }
     func start(_ session: SessionController, window: UIWindow? = nil, taps: Int = 1) {
         anchor = window ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first(where: \.isKeyWindow)
-        if useDetachedAnchor, let scene = anchor?.windowScene {
+        if useSecondaryAnchor, let scene = anchor?.windowScene {
             let window = UIWindow(windowScene: scene)
             window.windowLevel = .init(rawValue: -1)
             window.rootViewController = UIViewController()
             window.isHidden = false
-            detachedAnchor = window; anchor = window
+            secondaryAnchor = window; anchor = window
         }
-        for _ in 0..<taps { Task { await self.coordinator.signIn(session: session, anchor: self.anchor) } }
+        anchorState = anchor.map { AppleLoginCoordinator.isEligible($0) ? "eligible" : "ineligible" } ?? "none"
+        guard let coordinator else { return }
+        for _ in 0..<taps { Task { await coordinator.signIn(session: session, anchor: self.anchor) } }
     }
     func send(_ request: URLRequest) async -> AuthResponse {
         switch request.url?.path {
@@ -70,8 +84,8 @@ final class AppleDraftWriteGate: @unchecked Sendable {
     }
     func callback(old: Bool) {
         guard let controller = old ? controllers.first : controllers.last else { return }
-        coordinator.receivedCredential(controller: controller, identityToken: "synthetic-not-an-Apple-token", state: "synthetic-state")
-        coordinator.authorizationController(controller: controller, didCompleteWithError: ASAuthorizationError(.canceled))
+        coordinator?.receivedCredential(controller: controller, identityToken: "synthetic-not-an-Apple-token", state: "synthetic-state")
+        coordinator?.authorizationController(controller: controller, didCompleteWithError: ASAuthorizationError(.canceled))
     }
 }
 
@@ -100,7 +114,7 @@ struct AppleAcceptanceControls: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(verbatim: f.real ? "REAL Apple presenter / SYNTHETIC transport" : "SYNTHETIC presenter / transport").font(.caption2)
-            Text(verbatim: "\(model.session.phase) g\(model.session.generation) c\(f.challenges) p\(f.controllers.count) e\(f.exchanges) t\(f.tokenWrites) i\(f.identityWrites)")
+            Text(verbatim: "\(model.session.phase) g\(model.session.generation) c\(f.challenges) p\(f.controllers.count) e\(f.exchanges) t\(f.tokenWrites) i\(f.identityWrites) owner\(f.ownerBindings) anchor=\(f.anchorState)")
                 .font(.caption2).accessibilityIdentifier("apple-status")
             HStack {
                 control("Burst") { f.start(model.session, taps: 8) }
@@ -116,9 +130,13 @@ struct AppleAcceptanceControls: View {
                 control("Background") { f.overridePhase = true; f.phase = .background }
             }
             HStack {
-                control("Detached") { f.useDetachedAnchor = true }
-                control("Detach now") { f.detachedAnchor?.isHidden = true }
-                control("Attached") { f.useDetachedAnchor = false }
+                control("Secondary window") { f.useSecondaryAnchor = true }
+                control("Detach now") {
+                    f.secondaryAnchor?.isHidden = true
+                    f.secondaryAnchor?.windowScene = nil
+                    f.anchorState = f.secondaryAnchor?.windowScene == nil ? "detached" : "associated"
+                }
+                control("Attached") { f.useSecondaryAnchor = false }
                 control("Release writes") { f.writes.release() }
             }
         }.font(.system(size: 10)).buttonStyle(.bordered).background(.regularMaterial)
