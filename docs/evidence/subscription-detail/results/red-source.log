@@ -1,0 +1,30 @@
+test_detail_copy_in_five_locales (test_subscription_detail.SubscriptionDetailTests.test_detail_copy_in_five_locales) ... FAIL
+test_detail_uses_cached_model_without_reads_artwork_or_player (test_subscription_detail.SubscriptionDetailTests.test_detail_uses_cached_model_without_reads_artwork_or_player) ... FAIL
+
+======================================================================
+FAIL: test_detail_copy_in_five_locales (test_subscription_detail.SubscriptionDetailTests.test_detail_copy_in_five_locales)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/ci/test_subscription_detail.py", line 10, in test_detail_copy_in_five_locales
+    self.assertEqual(set(strings.get(key, {}).get('localizations', {})), {'de','en','ru','es','fr'}, key)
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Items in the second set but not the first:
+'de'
+'en'
+'fr'
+'ru'
+'es' : podcast.latest
+
+======================================================================
+FAIL: test_detail_uses_cached_model_without_reads_artwork_or_player (test_subscription_detail.SubscriptionDetailTests.test_detail_uses_cached_model_without_reads_artwork_or_player)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/ci/test_subscription_detail.py", line 16, in test_detail_uses_cached_model_without_reads_artwork_or_player
+    self.assertIn('episode.publicationDate', detail)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'episode.publicationDate' not found in '_ id: String, episodeID: String? = nil) -> AnyView {\n        let feed = subscriptions.first { $0.id == id }\n        return AnyView(List {\n            if let feed {\n            if let message { Text(message).foregroundStyle(.secondary).accessibilityIdentifier("podcast.error") }\n            if let date = feed.lastRefresh {\n                (Text("podcast.refresh.updated") + Text(verbatim: " ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))\n                    .font(.caption).foregroundStyle(.secondary)\n            }\n            if feed.refreshError != nil { Text("podcast.refresh.failed").font(.caption).foregroundStyle(.secondary) }\n            if feed.episodes.isEmpty { Text("podcast.empty").foregroundStyle(.secondary) }\n            ForEach(feed.episodes.filter { episodeID == nil || $0.id == episodeID }) { episode in\n                VStack(alignment: .leading, spacing: 6) {\n                    Text(episode.title.isEmpty ? episode.url : episode.title)\n                    if let published = episode.published { Text(published).font(.caption).foregroundStyle(.secondary) }\n                    if let duration = episode.duration { Text(duration).font(.caption).foregroundStyle(.secondary) }\n                    let key = PodcastStore.EpisodeKey(feedID: feed.id, episodeID: episode.id)\n                    let pending = model.podcasts.isPending(feedID: feed.id, episodeID: episode.id)\n                    let matches = jobs.filter { $0.belongs(to: episode, feedID: feed.id) }\n                    let linked = matches.isEmpty ? episode.preparation.map { [$0] } ?? [] : matches\n                    if pending { HStack { ProgressView(); Text(verbatim: AppL10n.text("podcast.state.queued")) }.accessibilityIdentifier("podcast-pending-" + episode.id) }\n                    ForEach(linked) { job in\n                        NavigationLink { jobDetail(job) } label: {\n                            HStack {\n                                Text(verbatim: jobStateLabel(job))\n                                if job.active { ProgressView() }\n                            }\n                        }\n                        if let progress = job.displayProgress { ProgressView(value: progress) }\n                        if job.canRetry {\n                            if job.state == "failed" { Text("podcast.failed").font(.caption).foregroundStyle(.secondary) }\n                            Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.bordered).disabled(busy || !model.session.canWrite || !workerAvailable)\n                        }\n                    }\n                    if let error = model.podcasts.episodeErrors[key] { Text(verbatim: error).font(.caption).foregroundStyle(.secondary) }\n                    if linked.isEmpty {\n                        Button("podcast.prepare") {\n                            model.preparePodcast(episode, feedID: feed.id, source: source)\n                        }.disabled(!model.session.canWrite || pending || !workerAvailable)\n                            .accessibilityIdentifier("podcast-prepare-" + episode.id)\n                    }\n                }.padding(.vertical, 4)\n            }\n            Section {\n                Button("podcast.feed.refresh") { Task { await subscriptionAction(feed, "refresh") } }.disabled(busy || model.podcasts.feedRefreshing || !model.session.canWrite)\n                if episodeID != nil { NavigationLink("podcast.all.episodes") { feedDetail(id) } }\n                Button("podcast.unsubscribe", role: .destructive) { Task { await subscriptionAction(feed, "delete") } }\n                    .disabled(busy || !model.session.canWrite)\n                if busy { ProgressView().accessibilityIdentifier("podcast.feed.busy") }\n            }\n            }\n        }.navigationTitle(feed?.title ?? AppL10n.text("podcast.title")).navigationBarTitleDisplayMode(.inline))\n    }\n    '
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.288s
+
+FAILED (failures=2)

@@ -1,0 +1,20 @@
+{
+  "branch": "ui/subscription-detail-20261210",
+  "candidate_remote_preflight": "absent",
+  "workflows": {
+    ".github/workflows/server-docker.yml": {
+      "sha256": "16a641479492ee8ff15a6e4d6c1fc98cb2ac5b291b4285831e2e7e466fd2cbfa",
+      "push_branches": [
+        "main"
+      ]
+    },
+    ".github/workflows/ios-testflight.yml": {
+      "sha256": "babd81254bfecba3bcb1b9cac6fb2608169239f2ae4b40cdcc4626fdd7124e92",
+      "push_branches": [
+        "main"
+      ]
+    }
+  },
+  "testflight": "main + workflow_dispatch + explicit UPLOAD only; no candidate push trigger",
+  "docker": "main push only; no candidate push trigger"
+}

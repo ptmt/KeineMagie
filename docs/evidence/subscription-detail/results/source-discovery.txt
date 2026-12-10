@@ -1,0 +1,7 @@
+test_effective_built_plist_declares_only_exempt_encryption (test_app_metadata.AppMetadataTests.test_effective_built_plist_declares_only_exempt_encryption) ... skipped 'Set KM_BUILT_APP_PLIST after xcodebuild to check effective app metadata'
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.002) seconds
+✔ Test run with 10 tests in 0 suites passed after 0.499 seconds.
+	 Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.006) seconds
+✔ Test run with 155 tests in 0 suites passed after 11.182 seconds.
+Ran 110 tests in 97.019s
+OK (skipped=1)

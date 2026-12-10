@@ -1,0 +1,407 @@
+{
+  "base": "b789d7b68d5e62947ca11ede9131aec7ec4532b6",
+  "ui_latest_device_cases": [
+    {
+      "device": "normal",
+      "test": "PodcastOverviewUITests/testEpisodeFirstLibraryCoversAndFooter",
+      "result": "passed",
+      "seconds": 16.172,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastOverviewUITests/testSameEpisodeIDInSecondFeedOpensUnpreparedDetail",
+      "result": "passed",
+      "seconds": 21.136,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastUITests/testPreparedSummaryOpensReaderWhenLibraryIsEmpty",
+      "result": "passed",
+      "seconds": 13.067,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastUITests/testProductionWireShapeShowsFeedAndPreparedTitle",
+      "result": "passed",
+      "seconds": 12.834,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testCompositionCaptures",
+      "result": "passed",
+      "seconds": 36.181,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testConfirmedUnsubscribeReturnsAndEmptyFeed",
+      "result": "passed",
+      "seconds": 26.23,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testContentFirstHierarchyAndOverflow",
+      "result": "passed",
+      "seconds": 16.141,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testEarlyCandidateCapture",
+      "result": "passed",
+      "seconds": 11.614,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testFiveLocalesAtLargestType",
+      "result": "passed",
+      "seconds": 76.58,
+      "run": "locales-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testImportFailureAndCapabilityGate",
+      "result": "passed",
+      "seconds": 29.892,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testImportPendingDuplicateAndImportedReader",
+      "result": "passed",
+      "seconds": 21.26,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testRefreshSuccessFailureAndListNavigation",
+      "result": "passed",
+      "seconds": 37.995,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testRootPlayerRemainsOnSubscriptionDetail",
+      "result": "passed",
+      "seconds": 38.455,
+      "run": "player-normal"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testCompositionCaptures",
+      "result": "passed",
+      "seconds": 40.122,
+      "run": "composition-small-last"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testConfirmedUnsubscribeReturnsAndEmptyFeed",
+      "result": "passed",
+      "seconds": 25.907,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testContentFirstHierarchyAndOverflow",
+      "result": "passed",
+      "seconds": 15.935,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testEarlyCandidateCapture",
+      "result": "passed",
+      "seconds": 11.497,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testFiveLocalesAtLargestType",
+      "result": "passed",
+      "seconds": 87.901,
+      "run": "locales-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testImportFailureAndCapabilityGate",
+      "result": "passed",
+      "seconds": 28.88,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testImportPendingDuplicateAndImportedReader",
+      "result": "passed",
+      "seconds": 20.929,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testRefreshSuccessFailureAndListNavigation",
+      "result": "passed",
+      "seconds": 37.887,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testRootPlayerRemainsOnSubscriptionDetail",
+      "result": "passed",
+      "seconds": 31.051,
+      "run": "final-small"
+    }
+  ],
+  "ui_unique_passed": 22,
+  "ui_normal_unique_passed": 13,
+  "ui_small_unique_passed": 9,
+  "ui_attempt_history": [
+    {
+      "device": "normal",
+      "test": "PodcastOverviewUITests/testEpisodeFirstLibraryCoversAndFooter",
+      "result": "passed",
+      "seconds": 16.172,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastOverviewUITests/testSameEpisodeIDInSecondFeedOpensUnpreparedDetail",
+      "result": "passed",
+      "seconds": 12.642,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastUITests/testProductionWireShapeShowsFeedAndPreparedTitle",
+      "result": "passed",
+      "seconds": 12.834,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testCompositionCaptures",
+      "result": "passed",
+      "seconds": 34.945,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testConfirmedUnsubscribeReturnsAndEmptyFeed",
+      "result": "passed",
+      "seconds": 26.23,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testContentFirstHierarchyAndOverflow",
+      "result": "passed",
+      "seconds": 16.141,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testEarlyCandidateCapture",
+      "result": "passed",
+      "seconds": 11.614,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testFiveLocalesAtLargestType",
+      "result": "passed",
+      "seconds": 63.184,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testImportFailureAndCapabilityGate",
+      "result": "passed",
+      "seconds": 29.892,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testImportPendingDuplicateAndImportedReader",
+      "result": "passed",
+      "seconds": 21.398,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testRefreshSuccessFailureAndListNavigation",
+      "result": "passed",
+      "seconds": 37.995,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testRootPlayerRemainsOnSubscriptionDetail",
+      "result": "failed",
+      "seconds": 31.78,
+      "run": "final-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testRootPlayerRemainsOnSubscriptionDetail",
+      "result": "passed",
+      "seconds": 38.455,
+      "run": "player-normal"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testCompositionCaptures",
+      "result": "passed",
+      "seconds": 39.613,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testConfirmedUnsubscribeReturnsAndEmptyFeed",
+      "result": "passed",
+      "seconds": 25.907,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testContentFirstHierarchyAndOverflow",
+      "result": "passed",
+      "seconds": 15.935,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testEarlyCandidateCapture",
+      "result": "passed",
+      "seconds": 11.497,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testFiveLocalesAtLargestType",
+      "result": "failed",
+      "seconds": 86.082,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testImportFailureAndCapabilityGate",
+      "result": "passed",
+      "seconds": 28.88,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testImportPendingDuplicateAndImportedReader",
+      "result": "passed",
+      "seconds": 20.929,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testRefreshSuccessFailureAndListNavigation",
+      "result": "passed",
+      "seconds": 37.887,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testRootPlayerRemainsOnSubscriptionDetail",
+      "result": "passed",
+      "seconds": 31.051,
+      "run": "final-small"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testFiveLocalesAtLargestType",
+      "result": "passed",
+      "seconds": 87.901,
+      "run": "locales-small"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testFiveLocalesAtLargestType",
+      "result": "passed",
+      "seconds": 76.58,
+      "run": "locales-normal"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastUITests/testPreparedSummaryOpensReaderWhenLibraryIsEmpty",
+      "result": "failed",
+      "seconds": 23.66,
+      "run": "red-summary-route"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastOverviewUITests/testSameEpisodeIDInSecondFeedOpensUnpreparedDetail",
+      "result": "passed",
+      "seconds": 21.136,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "normal",
+      "test": "PodcastUITests/testPreparedSummaryOpensReaderWhenLibraryIsEmpty",
+      "result": "passed",
+      "seconds": 13.067,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testCompositionCaptures",
+      "result": "passed",
+      "seconds": 36.181,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "normal",
+      "test": "SubscriptionDetailUITests/testImportPendingDuplicateAndImportedReader",
+      "result": "passed",
+      "seconds": 21.26,
+      "run": "green-route-normal"
+    },
+    {
+      "device": "small",
+      "test": "SubscriptionDetailUITests/testCompositionCaptures",
+      "result": "passed",
+      "seconds": 40.122,
+      "run": "composition-small-last"
+    }
+  ],
+  "core": {
+    "xctest_passed": 154,
+    "xctest_skipped": 10,
+    "swift_testing_passed": 95
+  },
+  "native_source_discovery": {
+    "total": 110,
+    "passed": 109,
+    "skipped": 1,
+    "skipped_built_metadata_gate_then_passed": 3,
+    "nested_swift_harnesses": [
+      10,
+      155
+    ]
+  },
+  "focused_appmodel_passed": 13,
+  "go_fence_top_level_passed": 7,
+  "png_count": 57,
+  "unchanged_model_player_and_contract_hashes": {
+    "native/App/MainTabsView.swift": "84d9041906bfaff5ca6d12fdcf50b67faeb318f2c1ae2b4184b1d2a7b3ce7ee8",
+    "native/App/AppModel.swift": "803c5e7c0b749e3a4dd7e016c9c5142909008b8661b52ab8cadc041bf094da2f",
+    "native/App/PodcastStore.swift": "e23f4027848098694849b6e1272ceb5cebcf3ac8a65241ecd01c349db3233ccb",
+    "native/App/DictationPlaybackCoordinator.swift": "7942b7a844ce355e52c8e60b5b9e6dcc82b9f45e900d520fbc54232d68eb5a7d",
+    "native/App/DictationPracticeComponents.swift": "20f3cb3299ba6fcbaef015230cff176819d8bc8a17a0470fbc25b9623a1c67df",
+    "native/Core/Sources/KeineMagieCore/Podcasts.swift": "383664e74071e261c5c033f1e5c251ae9fa2289f83e6885f7fd05374c29cfb48"
+  },
+  "simulators_final": "both authorized devices shutdown; no create/reset/clone; sequential exclusive runs",
+  "source_limitations": [
+    "Debug iOS 27.2 Simulator",
+    "synthetic RSS/job states, local generated PCM",
+    "Core fixture-dependent skips retained",
+    "no physical-device or live provider/RSS acceptance"
+  ]
+}

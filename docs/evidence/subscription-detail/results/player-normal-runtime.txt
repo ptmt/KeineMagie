@@ -1,0 +1,5 @@
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testRootPlayerRemainsOnSubscriptionDetail]' passed (38.455 seconds).
+Test Suite 'SubscriptionDetailUITests' passed at 2026-12-10 23:26:12.672.
+Test Suite 'KeineMagieUITests.xctest' passed at 2026-12-10 23:26:12.673.
+Test Suite 'Selected tests' passed at 2026-12-10 23:26:12.674.
+** TEST SUCCEEDED **

@@ -1,0 +1,190 @@
+Build complete! (16,86 sec)
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/CanonicalTranscriptTests.swift:61: -[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalLegacyMixedAndReload] : Test skipped - Run native/ci/verify_canonical_wire.py
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/CanonicalTranscriptTests.swift:181: -[KeineMagieCoreTests.CanonicalTranscriptTests testActualGoCanonicalSubscriptionPreparationIsReadOnlySummary] : Test skipped - Run native/ci/verify_canonical_wire.py
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testAtomicOpaqueUnitRoute]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testCanonicalMetadataWithoutSourceVersionIsRejected]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testExactCanonicalEquivalentSearchKeepsOriginalUTF16]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testImportAdvertisesCanonicalCapabilityWithoutConsent]' passed (0.000 seconds).
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/CanonicalTranscriptTests.swift:143: -[KeineMagieCoreTests.CanonicalTranscriptTests testNativeVocabularyWritesThroughActualGoHTTP] : Test skipped - Run native/ci/verify_canonical_wire.py
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testNonfirstMemberSecondOccurrenceIsExactAndSurrogateSafe]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testOldServerSingletonFallback]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testOverlappingOccurrencesKeepEmojiAndDecomposedOffsets]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testProtectedHistoricalCheckpointUsesExplicitLegacyUnits]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testRawRecognitionCannotAnnotate]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testReaderSearchUsesFullSourceAndOneNavigationStopPerMatchingRow]' passed (0.008 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testRejectInvalidMembershipAndTimestamp]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testServerMembershipAndMixedMarksPreserveConstituents]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CanonicalTranscriptTests testVocabularySelectionBindsNonfirstMemberAndVersion]' passed (0.000 seconds).
+	 Executed 16 tests, with 3 tests skipped and 0 failures (0 unexpected) in 0.016 (0.018) seconds
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testExpiredHistoryPhotoCannotDisplay]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testMaximumFrozenPhotoDraftIsReclaimedAcrossOwners]' passed (0.016 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testOpeningCacheReclaimsExpiredPhotoDraftAcrossOwners]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoCannotCrossOwnerOrExpiry]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoDraftOwnerLogoutDeletesPrivateBytes]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoReloadFreezesExactLocaleAndCompleteRequest]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPhotoSubmissionRetainsLiteralQuestionAndRequestIdentity]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachCameraTests testPrivateHistoryPhotoPixelsNeverEnterOfflineCache]' passed (0.000 seconds).
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.020 (0.020) seconds
+Test Case '-[KeineMagieCoreTests.CoachClueTests testAdditiveClueDecodesWithoutInventingLegacyClue]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachComposerIntentTests testSelectedPhotoIsMessageEvenWithOwnedExercise]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachComposerIntentTests testTextOnlyRetainsExerciseOwnership]' passed (0.000 seconds).
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testContextTranslationTargetAndLanguageDecodeWithoutChangingLegacy]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testEarlierBoundsRenderingWithoutDroppingSavedGroups]' passed (0.012 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testEntryTimeZoneIsOptionalAndLegacyCodingSurvives]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testExplicitPinnedTurnDoesNotExpandOldHistory]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testFailedAssessmentIsNeutralEvenWithOldCorrectOutcome]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testInstructionSurvivesAnswerSubmission]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testLegacyGreetingsAreFilteredWithoutMutatingHistory]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testPendingOldTurnStaysVisibleWithoutOpeningEarlier]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testRollingDayBoundaryDSTUnknownFutureAndRecentAttempt]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testStatusesDoNotConfuseAttemptWithIncorrectOrWaiting]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachPresentationTests testSyntheticHistoryPresentationBenchmark]' passed (0.009 seconds).
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.023 (0.024) seconds
+Test Case '-[KeineMagieCoreTests.CoachSourceTests testSourceReferenceAndLegacyFallback]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testAssessmentPreservesVerbatimAndLegacyCompatibility]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testChatReceiptContract]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testCoachFailureStagesAreNotAllNetwork]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testCompactInstructionRetainsUsefulContext]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testDifferentAuthoritativeAttemptAndMissingTurnDoNotEraseLiteral]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testErrorsAreTypedAndDoNotExposeUpstreamText]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testExplicitActionPreservesID]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testLegacyPendingCacheSurvivesMissingReceipt]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testMatchingServerAcknowledgementAlwaysWins]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testReadDoesNotPostAndDecodesEvidence]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testRecoveryPreservesPriorRecheckIdentityThroughCodingAndReads]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testServerActionsAndLegacyFallback]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.CoachTests testSourceTargetsRejectMalformedIDs]' passed (0.000 seconds).
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.004 (0.005) seconds
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testLogoutRemovesCoachAnswerSnapshot]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testLogoutRemovesLearningSnapshot]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testNewSessionSupersedesQueuedOldWriteAndCleanup]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testOwnerAndServerIsolation]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testRevisionFenceRejectsOutOfOrderWritesAndInvalidatedSession]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.ContentCacheTests testSynchronousDictationJournalIsDurableAndLogoutPurged]' passed (0.001 seconds).
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/DictationAssessmentTests.swift:6: -[KeineMagieCoreTests.DictationAssessmentTests testActualGoHandlerReceipts] : Test skipped - Set DICTATION_ASSESSMENT_FIXTURE to actual Go handler JSON
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/DictationGoBridgeTests.swift:50: -[KeineMagieCoreTests.DictationGoBridgeTests testActualGoLostStartAndProgressAcknowledgmentsStopColdRestart] : Test skipped - Real Go bridge executable required
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/DictationGoBridgeTests.swift:143: -[KeineMagieCoreTests.DictationGoBridgeTests testActualGoNativeRoundTripAdmissionRecoveryAndRevocation] : Test skipped - Run native/ci/verify_dictation_policy_bridge.py; synthetic Go bridge only
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/DictationGoBridgeTests.swift:111: -[KeineMagieCoreTests.DictationGoBridgeTests testActualGoStopRestartZeroAndFourStartCap] : Test skipped - Run native/ci/verify_dictation_policy_bridge.py
+	 Executed 3 tests, with 3 tests skipped and 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testDiskFailureNeverSendsAndKeepsDraft]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testDurablePendingSurvivesAcknowledgementLoss]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationJournalTests testOwnerResetFencesSuspendedSave]' passed (0.000 seconds).
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testExplicitExtraReplayUsesChosenCachedFragmentWithoutAutoRepeating]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testIntroductionAndFragmentRequireExplicitNextButRepeatsUseConfiguredGap]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testManualTimingContainsOnlyCurrentFragmentAndConfiguredRepeatGaps]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testNewAttemptsOptIntoManualPacingWithoutChangingStoredAttempts]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationManualIntegrationTests testPacingMutationSurvivesColdRestoreWithExactBody]' passed (0.000 seconds).
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.005 (0.006) seconds
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testAttemptRequestIsStablePerSourceAcrossRestart]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCachedAttemptRequiresSuccessfulCommitBeforeReturn]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCachedCreateRequiresSuccessfulCommitBeforeReturn]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCheckedConflictCannotRebaseIntoMutation]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testConflictKeepsLocalUntilExplicitResolution]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testConflictRequiresRebaseBeforeNewMutation]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testCreateRequestSurvivesLostAcknowledgementAndRestart]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testHistorySummaryCannotEraseFullOfflineDraft]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testLogoutDuringSave404CannotArchiveNewOwnersDraft]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testRejectedCreateUnlocksFormButNetworkFailureKeepsIdentity]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testRemoteDeleteArchivesDraftAndPreventsResurrection]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSave404ArchivesDraftAndUnblocksHistory]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSaveFenceCompletionInvalidatesObservedReadiness]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationOperationJournalTests testSaveFenceSurvivesDownloadAndInterruptionButFencesLogout]' passed (0.000 seconds).
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Case '-[KeineMagieCoreTests.DictationPacingCompatibilityTests testNewPolicyRefreshIsNotDowngradedByCachedPolicyOne]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPacingCompatibilityTests testPolicyTwoRoundTripPreservesPacingAndEvidenceWithoutClaimingTransportSupport]' passed (0.000 seconds).
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testCancelledTimingDownloadCannotPublishDurationOrAdmitPlayback]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testCompletedGapRemainsCountedDuringNextAdmission]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testContinuousSequenceUsesRealThreeSecondPauseAndStopsOnBackground]' passed (3.485 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testDecodeFailureNeverCompletesAndRevokedOwnerCannotResume]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testExpiredLeaseStopsMediaWithoutEndedOrAnotherStart]' passed (0.201 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testExplicitStopImmediatelyResetsTimingAndNeverEnds]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testGapClockFreezesOnCancellationAndRejectsLateGapCompletion]' passed (0.007 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testInterruptedContinueUsesSameReservationAndDoesNotEnd]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLate401RevokesSameOwnerAfterAttemptNavigationButNotReplacementOwner]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLateStopAcknowledgmentPreservesNewerPersistedStop]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testLateTrackedAcknowledgmentDoesNotOverwriteNewerStopIntent]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testModeCancellationWaitsForPendingExplicitReset]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testOfflineGapStopColdRestartDoesNotResetNewerReleasedForeignReservation]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testOfflineStopColdRelaunchResetsBeforeNextStart]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testRealCachedDurationsEndPersistsAndFinalStartsFresh]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testReplacedAttemptReleasesLateAdmissionWithoutStartingOrEndingMedia]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testSentenceChainWaitsThreeSecondsAndFinalIsExplicit]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopAdvancesOnlyToHeldEndedAcknowledgment]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopIntentSurvivesColdJournalAndOwnerResetPurges]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testStopWhileAdmissionIsHeldNeverPlaysLate]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPlaybackControllerTests testTimingDownloadSurvivesPlaybackAdmission]' passed (0.000 seconds).
+	 Executed 21 tests, with 0 failures (0 unexpected) in 3.715 (3.720) seconds
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testCleanRefreshAndStaleUIUpdateCannotRewindLedger]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testLedgerRefreshMergesThroughDirtyDraftAndColdRestore]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testNewCreateAndAttemptOptInButPersistedLegacyRetryIsUnchanged]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testPlaybackRequestUsesExistingAuthenticatedRouteAndShortLeaseTimeout]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testPolicySurvivesDecodeEncodeInsteadOfOldClientDroppingIt]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testRevokedAudioIsNotHiddenByCancellation]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationPolicyTests testUseServerConflictCannotRewindPlaybackLedger]' passed (0.000 seconds).
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Case '-[KeineMagieCoreTests.DictationTests testAuthenticatedPrivateAudioRequest]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTests testCanceledDelayedAudioCannotReturnBytes]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTests testPracticeStopsAtWritingPauses]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTests testRapidModeSwitchKeepsLastExplicitChoice]' passed (0.000 seconds).
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testGapAndFinalBoundariesAreClampedAndNonseekable]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testInvalidDurationsAndPositionsDoNotProduceNaN]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.DictationTimingTests testUnknownDurationsNeverEstimateAndRepeatsCountEveryOccurrence]' passed (0.000 seconds).
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Case '-[KeineMagieCoreTests.DictationWAVTimingTests testDecodedDurationsIncludeEachDistinctAssetRepeatAndOnlyInternalGaps]' passed (0.004 seconds).
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/IntegratedCapabilityTests.swift:10: -[KeineMagieCoreTests.IntegratedCapabilityTests testActualGoSameOwnerNewAndInstalledRequestShapes] : Test skipped - Run scripts/verify_integrated_capability.py
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/PassageGroupTests.swift:6: -[KeineMagieCoreTests.PassageGroupTests testActualGoStudyReceipt] : Test skipped - Explicit Go handler receipt required
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testCoachGroupLinkKeepsOriginalAnchor]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testExplicitStudyRequestIsOwnerScoped]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testGroupsRoundTripRetainsOriginalIndicesAndRevision]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testPassageProtocolAndLegacyCache]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PassageGroupTests testStudyDateSurvivesOwnerCacheRoundTrip]' passed (0.000 seconds).
+	 Executed 6 tests, with 1 test skipped and 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Case '-[KeineMagieCoreTests.PodcastEpisodeStateTests testLegacySourceAndIdentityAssociation]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastEpisodeStateTests testLinkedImportCarriesActualIdentity]' passed (0.000 seconds).
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testCoverageIsServerMetadataAndZeroUnknownDenominatorIsOmitted]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testEpisodeArtworkRequestUsesQueryNotPathAndRejectsURLs]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testEpisodeArtworkSurvivesMetadataRoundtrip]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testLatestThreeArePerFeedAndStableWithInvalidDates]' passed (0.004 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastOverviewTests testStudiedReceiptDecodesFromLibrarySummary]' passed (0.000 seconds).
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Case '-[KeineMagieCoreTests.PodcastRecoveryTests testRecoveryAndUncertaintyAreDistinct]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testFeedRequestsAreAuthenticatedAndDiscoveryDoesNotEnqueue]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testPodcastRequestUsesExplicitSessionAndSource]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testPublisherQueryAudioCanBeEnqueuedWithoutPrivateCapabilities]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testShareAcceptsOnlySinglePublicWebURL]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastTests testSubscriptionMetadataBackwardCompatibleAndAuthenticatedArtwork]' passed (0.000 seconds).
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/PodcastWireShapeTests.swift:24: -[KeineMagieCoreTests.PodcastWireShapeTests testActualGoSerializedWire] : Test skipped - Executed by native/ci/verify_podcast_wire.py with actual Go output
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testMalformedRequiredDataStillFailsRatherThanPretendingEmpty]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testMissingSegmentsAndOldCachedTitleRemainCompatible]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testOptionalFieldsAndWrongTypesStayStrict]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testProductionSummaryNullSegmentsAndServerTitleDecode]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.PodcastWireShapeTests testSubscriptionNullMissingCollectionsAndWrongTypes]' passed (0.000 seconds).
+	 Executed 6 tests, with 1 test skipped and 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAbandonedAudioIsSweptBeforeAnotherDraftUsesCapacity]' passed (0.069 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAbandonedTemporaryCaptureFilesExpireWithoutTouchingOtherFiles]' passed (0.002 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testAcknowledgmentRetainsUnsavedTypingAgainstItsNewBaseRevision]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testActiveRecordingExpiresAtStoredPreviewDeadline]' passed (0.541 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testCancelAndGlobalSweepDeletePrivatePreviewWithAudio]' passed (0.008 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testLatePermissionDoesNotRecordForAReplacementOwner]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testLegacyUnexpiredPreviewCacheCannotRetainPrivateTranscriptsForever]' passed (0.005 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testMultipartUsesOwnerAndOriginalAudioWithoutSubscriptionFallback]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testOnlyProvenReadyRecoveryAllowsAnExplicitUpload]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testPreviewCannotOverwriteAnExistingAnswerDraft]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testPreviewExpiryIsFixedWhenAcknowledgingAnEdit]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testProviderAuthenticationFailureIsDistinctFromLearnerSessionExpiry]' passed (0.001 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testRecordingStoreIsPrivateOwnerScopedAndExpires]' passed (0.005 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testSavedPreviewKeepsOriginalTranscriptAndBaseRevision]' passed (0.000 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testStopPreservesRecordingAndExplicitCancelDeletesIt]' passed (0.003 seconds).
+Test Case '-[KeineMagieCoreTests.SpokenAnswerTests testStopStorageFailureRetainsBoundedAudioAndCanRetryWithoutStoppingTwice]' passed (0.004 seconds).
+	 Executed 16 tests, with 0 failures (0 unexpected) in 0.645 (0.649) seconds
+	 Executed 164 tests, with 10 tests skipped and 0 failures (0 unexpected) in 4.463 (4.482) seconds
+	 Executed 164 tests, with 10 tests skipped and 0 failures (0 unexpected) in 4.463 (4.489) seconds
+◇ Test run started.
+✔ Test run with 95 tests in 3 suites passed after 10.685 seconds.

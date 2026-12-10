@@ -1,0 +1,6 @@
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/PodcastUITests.swift:54: error: -[KeineMagieUITests.PodcastUITests testPreparedSummaryOpensReaderWhenLibraryIsEmpty] : XCTAssertTrue failed
+Test Case '-[KeineMagieUITests.PodcastUITests testPreparedSummaryOpensReaderWhenLibraryIsEmpty]' failed (23.660 seconds).
+Test Suite 'PodcastUITests' failed at 2026-12-10 23:38:35.642.
+Test Suite 'KeineMagieUITests.xctest' failed at 2026-12-10 23:38:35.645.
+Test Suite 'Selected tests' failed at 2026-12-10 23:38:35.645.
+** TEST FAILED **

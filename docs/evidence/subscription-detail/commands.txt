@@ -1,0 +1,34 @@
+All commands run from the isolated km-subscription-detail checkout unless noted.
+
+xcodegen generate --spec native/project.yml
+swift test --package-path native/Core --scratch-path "$PWD/.build/subscription-core-xcode" --jobs 2
+python3 -m unittest discover -s native/ci -v
+python3 native/ci/run_podcast_refresh_model.py
+KM_BUILT_APP_PLIST="$PWD/.build/subscription-detail/Build/Products/Debug-iphonesimulator/KeineMagie.app/Info.plist" python3 -m unittest discover -s native/ci -p test_app_metadata.py -v
+
+From server/ (existing tests, no backend changes):
+go test -run '^(TestIntegratedCapabilityHTTP|TestIntegratedCapabilityExactAndOwnerBound|TestPodcastOwnerLimitsGET|TestPodcastBatchQuotaAdmissionIsAtomic|TestPodcastHTTPLostAdmissionResponseReplay|TestSummaryRepeatableConsentHistoryGuards|TestSummaryRepeatableConsentConsumedShape)$' -count=1 -v .
+
+Player-only synthetic fixture setup, task-owned scratch:
+python3 native/UITests/Fixtures/generate_dictation_player_wav.py --output .build/subscription-player/clock-fixture.wav
+mkdir -p .build/subscription-player/fixture
+From server/:
+DICTATION_FIXTURE_DIR="$PWD/../.build/subscription-player/fixture" DICTATION_FIXTURE_CACHED_WAV="$PWD/../.build/subscription-player/clock-fixture.wav" go test -run '^TestDictationLocalFixture$' -count=1 -timeout 22m -v .
+
+Final normal UI gate (no parallel tests or simulator clones):
+TEST_RUNNER_KM_SUBSCRIPTION_PLAYER_FIXTURE="$PWD/.build/subscription-player/fixture" xcodebuild -project native/KeineMagie.xcodeproj -scheme KeineMagie -configuration Debug -destination 'platform=iOS Simulator,id=93E1113F-6736-4CCB-827D-0E2F1C3876EA' -derivedDataPath .build/subscription-detail -resultBundlePath .build/final-normal.xcresult -parallel-testing-enabled NO -only-testing:KeineMagieUITests/SubscriptionDetailUITests -only-testing:KeineMagieUITests/PodcastUITests/testProductionWireShapeShowsFeedAndPreparedTitle -only-testing:KeineMagieUITests/PodcastOverviewUITests/testEpisodeFirstLibraryCoversAndFooter -only-testing:KeineMagieUITests/PodcastOverviewUITests/testSameEpisodeIDInSecondFeedOpensUnpreparedDetail CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES test
+
+After normal gate has finished and both devices are shutdown, small UI gate uses the same built artifact, changes destination to 56A70197-59DE-4410-9E76-25272244E9C8, result to .build/final-small.xcresult, only-testing to SubscriptionDetailUITests, and action to test. Only the strengthened UI test geometry was recompiled; application sources were unchanged.
+
+xcresult export for each completed bundle:
+xcrun xcresulttool export attachments --path BUNDLE --output-path EXPORT_DIRECTORY
+xcrun xcresulttool get test-results summary --path BUNDLE
+
+All Swift, Clang, Go, and temporary package scratch/cache paths used by this task were owned by this checkout. Only those generated paths were eligible for cleanup after export.
+
+Final summary-only regression:
+KeineMagieUITests/PodcastUITests/testPreparedSummaryOpensReaderWhenLibraryIsEmpty
+RED was recorded in red-summary-route.xcresult before the route fallback edit.
+GREEN normal gate selected that test, PodcastOverviewUITests/testSameEpisodeIDInSecondFeedOpensUnpreparedDetail, SubscriptionDetailUITests/testImportPendingDuplicateAndImportedReader, and SubscriptionDetailUITests/testCompositionCaptures.
+The final SE test-without-building gate selected testCompositionCaptures again.
+The corrected testFiveLocalesAtLargestType was run alone on SE then normal, with native lazy-list scrolling before looking up the older row.

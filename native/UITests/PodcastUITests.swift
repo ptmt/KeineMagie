@@ -47,6 +47,15 @@ final class PodcastUITests: XCTestCase {
         let button = app.collectionViews.buttons[key.prefix(1).uppercased() + key.dropFirst()]
         XCTAssertTrue(button.waitForExistence(timeout: 3)); button.tap()
     }
+    @MainActor func testPreparedSummaryOpensReaderWhenLibraryIsEmpty() {
+        let app = launch("podcast-wire-summary-only")
+        let row = app.buttons["podcast-overview-synthetic-feed-000000001-episode-one"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
+        XCTAssertTrue(app.staticTexts["podcast-detail-title"].waitForExistence(timeout: 3))
+        XCTAssertEqual(app.staticTexts["podcast-detail-title"].label, "Synthetic saved episode title")
+        XCTAssertFalse(app.buttons["podcast-prepare-episode-one"].exists)
+        screenshot(app, "summary-only-reader-route")
+    }
     @MainActor func testProductionWireShapeShowsFeedAndPreparedTitle() {
         let app = launch("podcast-wire")
         let feed = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic language podcast")).firstMatch
@@ -55,7 +64,7 @@ final class PodcastUITests: XCTestCase {
         screenshot(app, "podcast-wire-feed")
         feed.tap()
         XCTAssertTrue(app.staticTexts["Synthetic saved episode title"].waitForExistence(timeout: 3))
-        app.buttons["Ready"].tap()
+        app.buttons["subscription-imported-episode-one"].tap()
         XCTAssertEqual(app.staticTexts["podcast-detail-title"].label, "Synthetic saved episode title")
         XCTAssertTrue(app.staticTexts["Synthetic transcript"].exists)
         screenshot(app, "podcast-wire-prepared-title")
@@ -74,7 +83,7 @@ final class PodcastUITests: XCTestCase {
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.staticTexts["podcast.error"])
         waitForExpectations(timeout: 5)
         feed.tap()
-        app.buttons["Ready"].tap()
+        app.buttons["subscription-imported-episode-one"].tap()
         XCTAssertEqual(app.staticTexts["podcast-detail-title"].label, "Synthetic saved episode title")
         XCTAssertTrue(app.staticTexts["Synthetic transcript"].exists)
         screenshot(app, "podcast-wire-recovered")

@@ -1,0 +1,9 @@
+--- PASS: TestIntegratedCapabilityHTTP (0.44s)
+--- PASS: TestIntegratedCapabilityExactAndOwnerBound (0.00s)
+--- PASS: TestPodcastOwnerLimitsGET (0.02s)
+--- PASS: TestPodcastBatchQuotaAdmissionIsAtomic (0.02s)
+--- PASS: TestPodcastHTTPLostAdmissionResponseReplay (0.04s)
+--- PASS: TestSummaryRepeatableConsentHistoryGuards (1.21s)
+--- PASS: TestSummaryRepeatableConsentConsumedShape (1.22s)
+PASS
+ok  	diktat/server	3.086s

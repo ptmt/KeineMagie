@@ -1,0 +1,24 @@
+Test Case '-[KeineMagieUITests.PodcastOverviewUITests testEpisodeFirstLibraryCoversAndFooter]' passed (16.172 seconds).
+Test Case '-[KeineMagieUITests.PodcastOverviewUITests testSameEpisodeIDInSecondFeedOpensUnpreparedDetail]' passed (12.642 seconds).
+Test Suite 'PodcastOverviewUITests' passed at 2026-12-10 23:19:03.061.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 28.814 (28.821) seconds
+Test Case '-[KeineMagieUITests.PodcastUITests testProductionWireShapeShowsFeedAndPreparedTitle]' passed (12.834 seconds).
+Test Suite 'PodcastUITests' passed at 2026-12-10 23:19:15.896.
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testCompositionCaptures]' passed (34.945 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testConfirmedUnsubscribeReturnsAndEmptyFeed]' passed (26.230 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testContentFirstHierarchyAndOverflow]' passed (16.141 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testEarlyCandidateCapture]' passed (11.614 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testFiveLocalesAtLargestType]' passed (63.184 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testImportFailureAndCapabilityGate]' passed (29.892 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testImportPendingDuplicateAndImportedReader]' passed (21.398 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testRefreshSuccessFailureAndListNavigation]' passed (37.995 seconds).
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:183: error: -[KeineMagieUITests.SubscriptionDetailUITests testRootPlayerRemainsOnSubscriptionDetail] : XCTAssertTrue failed
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:185: error: -[KeineMagieUITests.SubscriptionDetailUITests testRootPlayerRemainsOnSubscriptionDetail] : Failed to get matching snapshot: No matches found for Elements matching predicate '"dictation-prepare" IN identifiers' from input {(
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testRootPlayerRemainsOnSubscriptionDetail]' failed (31.780 seconds).
+Test Suite 'SubscriptionDetailUITests' failed at 2026-12-10 23:23:49.083.
+	 Executed 9 tests, with 2 failures (0 unexpected) in 273.179 (273.187) seconds
+Test Suite 'KeineMagieUITests.xctest' failed at 2026-12-10 23:23:49.085.
+	 Executed 12 tests, with 2 failures (0 unexpected) in 314.828 (314.845) seconds
+Test Suite 'Selected tests' failed at 2026-12-10 23:23:49.085.
+	 Executed 12 tests, with 2 failures (0 unexpected) in 314.828 (314.847) seconds
+** TEST FAILED **

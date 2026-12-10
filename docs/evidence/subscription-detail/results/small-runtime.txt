@@ -1,0 +1,17 @@
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testCompositionCaptures]' passed (39.613 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testConfirmedUnsubscribeReturnsAndEmptyFeed]' passed (25.907 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testContentFirstHierarchyAndOverflow]' passed (15.935 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testEarlyCandidateCapture]' passed (11.497 seconds).
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:170: error: -[KeineMagieUITests.SubscriptionDetailUITests testFiveLocalesAtLargestType] : XCTAssertTrue failed
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testFiveLocalesAtLargestType]' failed (86.082 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testImportFailureAndCapabilityGate]' passed (28.880 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testImportPendingDuplicateAndImportedReader]' passed (20.929 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testRefreshSuccessFailureAndListNavigation]' passed (37.887 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testRootPlayerRemainsOnSubscriptionDetail]' passed (31.051 seconds).
+Test Suite 'SubscriptionDetailUITests' failed at 2026-12-10 23:32:02.233.
+	 Executed 9 tests, with 1 failure (0 unexpected) in 297.780 (297.790) seconds
+Test Suite 'KeineMagieUITests.xctest' failed at 2026-12-10 23:32:02.234.
+	 Executed 9 tests, with 1 failure (0 unexpected) in 297.780 (297.792) seconds
+Test Suite 'Selected tests' failed at 2026-12-10 23:32:02.235.
+	 Executed 9 tests, with 1 failure (0 unexpected) in 297.780 (297.793) seconds
+** TEST FAILED **

@@ -1,0 +1,15 @@
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testCompositionCaptures]' passed (46.404 seconds).
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:132: error: -[KeineMagieUITests.SubscriptionDetailUITests testConfirmedUnsubscribeReturnsAndEmptyFeed] : XCTAssertTrue failed
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:133: error: -[KeineMagieUITests.SubscriptionDetailUITests testConfirmedUnsubscribeReturnsAndEmptyFeed] : XCTAssertFalse failed
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testConfirmedUnsubscribeReturnsAndEmptyFeed]' failed (30.957 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testContentFirstHierarchyAndOverflow]' passed (16.140 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testEarlyCandidateCapture]' passed (12.525 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testFiveLocalesAtLargestType]' passed (64.280 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testImportFailureAndCapabilityGate]' passed (30.683 seconds).
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:77: error: -[KeineMagieUITests.SubscriptionDetailUITests testImportPendingDuplicateAndImportedReader] : XCTAssertTrue failed
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:78: error: -[KeineMagieUITests.SubscriptionDetailUITests testImportPendingDuplicateAndImportedReader] : Failed to get matching snapshot: No matches found for Elements matching predicate '"subscription-imported-episode-one" IN identifiers' from input {(
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testImportPendingDuplicateAndImportedReader]' failed (25.623 seconds).
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testRefreshSuccessFailureAndListNavigation]' passed (38.179 seconds).
+	 Executed 8 tests, with 4 failures (0 unexpected) in 264.791 (264.835) seconds
+	 Executed 8 tests, with 4 failures (0 unexpected) in 264.791 (264.836) seconds
+	 Executed 8 tests, with 4 failures (0 unexpected) in 264.791 (264.838) seconds

@@ -5,8 +5,9 @@ import SwiftUI
 /// AppleInterfaceStyle launch defaults do not reliably change UIKit's traits.
 enum SimulatorAppearance {
     static var colorScheme: ColorScheme? {
-        guard ProcessInfo.processInfo.environment["KM_SIMULATOR_SESSION_FIXTURE"] == "dictation-local" else { return nil }
-        switch ProcessInfo.processInfo.environment["KM_DICTATION_UI_APPEARANCE"] {
+        let fixture = ProcessInfo.processInfo.environment["KM_SIMULATOR_SESSION_FIXTURE"] ?? ""
+        guard fixture == "dictation-local" || fixture.hasPrefix("subscription-detail") else { return nil }
+        switch ProcessInfo.processInfo.environment["KM_SUBSCRIPTION_UI_APPEARANCE"] ?? ProcessInfo.processInfo.environment["KM_DICTATION_UI_APPEARANCE"] {
         case "Dark": return .dark
         case "Light": return .light
         default: return nil

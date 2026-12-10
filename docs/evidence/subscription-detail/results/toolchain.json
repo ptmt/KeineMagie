@@ -1,0 +1,9 @@
+{
+  "xcode": "27.2",
+  "xcode_build": "27B52",
+  "simulator_sdk": "27.2",
+  "runtime_build": "24B8117",
+  "configuration": "Debug",
+  "signing": "ad hoc simulator, CODE_SIGN_IDENTITY=-",
+  "deployment_target": "iOS 17.0"
+}

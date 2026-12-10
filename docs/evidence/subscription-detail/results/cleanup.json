@@ -1,0 +1,15 @@
+{
+  "removed_owned_generated_paths": [
+    ".build",
+    "native/KeineMagie.xcodeproj",
+    "native/ci/__pycache__",
+    "native/Core/.swiftpm",
+    "server/.build",
+    "evidence/subscription-detail"
+  ],
+  "pngs_and_compact_results_retained": true,
+  "free_bytes_before": 74137600000,
+  "free_bytes_after": 76185600000,
+  "simulator_data": "not reset, erased, or removed",
+  "protected_worktree": "never entered or edited; normal shared Git metadata is required for worktree commit"
+}

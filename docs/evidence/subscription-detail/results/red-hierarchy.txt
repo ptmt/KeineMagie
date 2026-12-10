@@ -1,0 +1,6 @@
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testBaselineCaptures]' passed (43.211 seconds).
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/UITests/SubscriptionDetailUITests.swift:31: error: -[KeineMagieUITests.SubscriptionDetailUITests testContentFirstHierarchyAndOverflow] : XCTAssertTrue failed
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testContentFirstHierarchyAndOverflow]' failed (10.774 seconds).
+	 Executed 2 tests, with 1 failure (0 unexpected) in 53.986 (53.990) seconds
+	 Executed 2 tests, with 1 failure (0 unexpected) in 53.986 (53.991) seconds
+	 Executed 2 tests, with 1 failure (0 unexpected) in 53.986 (53.993) seconds

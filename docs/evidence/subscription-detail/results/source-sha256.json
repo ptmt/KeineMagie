@@ -1,0 +1,10 @@
+{
+  "native/App/PodcastLibraryView.swift": "f1fd9f6e166edb6c796e1d9e33ff97467ca91bca08cdec78b26c29eca589c5d6",
+  "native/App/Localizable.xcstrings": "8d90f73cd95eb23447e2d1ee6f8dc9d670485025680e327b8da8aee73a3275de",
+  "native/App/SimulatorAppearance.swift": "1a47ff56879aa3b2b4486d2b46057002442cf54b42be6611413bf44ddb24be2a",
+  "native/App/SimulatorSessionFixture.swift": "72f8aae0d9c7667b08196cf96477e13f7d5972b04df5d8d8045b98f64d41c789",
+  "native/UITests/SubscriptionDetailUITests.swift": "c4faba26c857ddb9d213d14e373fb7211df18d1f8a6ce6c6d68c952b031d27ce",
+  "native/UITests/PodcastUITests.swift": "10458f5ec6e3e91f3e31e0b6667232179324d3432aa74fa7ffd98a0d15cfea0f",
+  "native/ci/test_subscription_detail.py": "b6f7d32699ea871c48531947ea792732a4121ff5dda8e8a38a03bfa19fa1dc4d",
+  "native/ci/localization_data.py": "c6e3d690f92d7f3a323fb8451c710efe48181659359654c788a344a3c593f108"
+}

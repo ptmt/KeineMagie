@@ -1,0 +1,5 @@
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testFiveLocalesAtLargestType]' passed (87.901 seconds).
+Test Suite 'SubscriptionDetailUITests' passed at 2026-12-10 23:34:47.752.
+Test Suite 'KeineMagieUITests.xctest' passed at 2026-12-10 23:34:47.753.
+Test Suite 'Selected tests' passed at 2026-12-10 23:34:47.754.
+** TEST SUCCEEDED **

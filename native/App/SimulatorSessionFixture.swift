@@ -50,6 +50,7 @@ actor SimulatorSessionFixture {
     private var dictationHistoryReads = 0
     private var activeReaderStopAckDropped = false
     private var profileLevels: [String: String] = [:]
+    private var subscriptionDeleted = false
     private var podcastRefreshed = false
     private var podcastRefreshPendingUntil: Date?
     private var overviewState = "transcribing"
@@ -74,6 +75,12 @@ actor SimulatorSessionFixture {
     }
     private let mode: String
     private func podcastFeed() -> [String: Any] {
+        if mode.hasPrefix("subscription-detail") {
+            let episodes: [[String: Any]] = mode.hasSuffix("empty") ? [] : [
+                ["id": "episode-one", "title": "Das große Werkzeugwichteln", "url": "https://audio.example/episode.mp3", "published": "Tue, 08 Dec 2026 00:01:00 +0100"],
+                ["id": "episode-older", "title": "Older Radio RTW episode", "url": "https://audio.example/older.mp3", "published": "2026-12-01"]]
+            return ["id": "synthetic-feed-000000001", "url": "https://audio.example/feed.xml", "title": "Radio RTW", "refreshed_at": podcastRefreshed ? "2026-12-10T22:09:00Z" : "2026-12-10T21:07:00Z", "episodes": episodes]
+        }
         var episodes: [[String: Any]] = [["id": "episode-one", "title": "Synthetic episode one", "url": "https://audio.example/episode.mp3", "published": "2026-11-10"]]
         if podcastRefreshed {
             episodes.insert(["id": "episode-new", "title": "Synthetic refreshed episode", "url": "https://audio.example/new.mp3", "published": "2026-11-29"], at: 0)
@@ -122,6 +129,43 @@ actor SimulatorSessionFixture {
                 await Task.detached { try? await Task.sleep(for: .seconds(15)) }.value
             }
             return response
+        }
+        // Reuse the existing local generated-WAV fixture only for explicit player acceptance.
+        if mode == "subscription-detail-player", let path = request.url?.path,
+           path == "/v1/auth/session" || path.hasPrefix("/v1/learning/dictations"),
+           let token = ProcessInfo.processInfo.environment["KM_DICTATION_FIXTURE_TOKEN"] {
+            var local = request
+            local.url = URL(string: "http://127.0.0.1:8799" + path)
+            local.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            return try await AuthClient.network(local)
+        }
+        if mode.hasPrefix("subscription-detail"), let path = request.url?.path {
+            if path == "/v1/podcasts", request.httpMethod == "POST" {
+                prepareRequests += 1
+                // A duplicate dispatch or implicit consent field fails the synthetic gate.
+                let body = try JSONSerialization.jsonObject(with: request.httpBody ?? Data()) as? [String: Any] ?? [:]
+                guard prepareRequests == 1, !body.keys.contains(where: { $0.contains("consent") || $0.contains("paid") }) else { return AuthResponse(data: Data(), status: 409) }
+                try await Task.sleep(for: .seconds(6))
+                if mode.hasSuffix("import-failure") { return AuthResponse(data: Data(), status: 503) }
+                var job = Self.job(1)
+                job["feed_id"] = "synthetic-feed-000000001"; job["episode_id"] = "episode-one"
+                job["url"] = "https://audio.example/episode.mp3"; job["title"] = "Das große Werkzeugwichteln"
+                preparedJob = job
+                return AuthResponse(data: try JSONSerialization.data(withJSONObject: job), status: 202)
+            }
+            if path == "/v1/podcasts", request.httpMethod == "GET" {
+                return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["items": preparedJob.map { [$0] } ?? [], "worker_available": !mode.hasSuffix("unavailable")]), status: 200)
+            }
+            if path == "/v1/podcasts/subscriptions/synthetic-feed-000000001", request.httpMethod == "DELETE" {
+                subscriptionDeleted = true
+                return AuthResponse(data: Data(), status: 204)
+            }
+            if path.hasSuffix("/refresh"), request.httpMethod == "POST" {
+                try await Task.sleep(for: .seconds(2))
+                if mode.hasSuffix("refresh-failure") { return AuthResponse(data: Data(), status: 503) }
+                podcastRefreshed = true
+                return AuthResponse(data: try JSONSerialization.data(withJSONObject: podcastFeed()), status: 200)
+            }
         }
         if mode.hasPrefix("episode-review"), let response = try await episodeReview.send(request, mode: mode) { return response }
         if mode == "dictation-swipe", let path = request.url?.path,
@@ -281,6 +325,9 @@ actor SimulatorSessionFixture {
             if request.url?.path == "/v1/podcasts" {
                 guard request.httpMethod == "GET" else { return AuthResponse(data: Data(), status: 405) }
                 wireLibraryReads += 1
+                if mode == "podcast-wire-summary-only" {
+                    return AuthResponse(data: Data(#"{"items":[],"worker_available":false}"#.utf8), status: 200)
+                }
                 if mode == "podcast-wire-partial", wireLibraryReads == 1 {
                     try await Task.sleep(for: .seconds(60))
                     return AuthResponse(data: Data(), status: 503)
@@ -620,7 +667,7 @@ actor SimulatorSessionFixture {
             }
             let feed = podcastFeed()
             if request.httpMethod == "POST" { return AuthResponse(data: try JSONSerialization.data(withJSONObject: feed), status: 200) }
-            let items = ["podcast-populated", "podcast-refresh-coalesced", "podcast-refresh-failure", "delayed-populated", "podcast-prepare", "cache-populated"].contains(mode) ? [feed] : []
+            let items = subscriptionDeleted ? [] : ["podcast-populated", "podcast-refresh-coalesced", "podcast-refresh-failure", "delayed-populated", "podcast-prepare", "cache-populated"].contains(mode) || mode.hasPrefix("subscription-detail") ? [feed] : []
             return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["items": items]), status: 200)
         case "/v1/podcasts/subscriptions/synthetic-feed-000000001/refresh":
             try await Task.sleep(for: .milliseconds(700))

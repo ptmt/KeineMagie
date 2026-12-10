@@ -1,0 +1,4 @@
+Test Case '-[KeineMagieUITests.SubscriptionDetailUITests testCompositionCaptures]' passed (40.122 seconds).
+Test Suite 'SubscriptionDetailUITests' passed at 2026-12-10 23:43:00.141.
+Test Suite 'KeineMagieUITests.xctest' passed at 2026-12-10 23:43:00.141.
+Test Suite 'Selected tests' passed at 2026-12-10 23:43:00.141.

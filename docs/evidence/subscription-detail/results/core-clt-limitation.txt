@@ -1,0 +1,5 @@
+Command: bash native/test-core.sh --jobs 2 --scratch-path .build/subscription-core
+/Users/tinyserve/.hermes/cache/scratch/km-subscription-detail/native/Core/Tests/KeineMagieCoreTests/CanonicalTranscriptTests.swift:1:8: error: no such module 'XCTest'
+    |        `- error: no such module 'XCTest'
+error: fatalError
+Successful replacement: Xcode swift test; see core.txt.

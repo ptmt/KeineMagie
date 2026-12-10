@@ -3,6 +3,13 @@ import KeineMagieCore
 import ImageIO
 
 private struct PodcastFeedRoute: Hashable { let id: String }
+// Capture the user's destination at the tap. Import completion must not replace
+// an open subscription detail with the reader underneath their finger.
+private struct PodcastEpisodeRoute: Hashable {
+    let feedID: String
+    let episodeID: String
+    let jobID: String?
+}
 
 struct PodcastLibraryView: View {
     @Environment(AppModel.self) private var model
@@ -108,6 +115,13 @@ struct PodcastLibraryView: View {
         }
         .listStyle(.plain)
         .navigationDestination(item: $sourceFeed) { route in feedDetail(route.id) }
+        .navigationDestination(for: PodcastEpisodeRoute.self) { route in
+            if let jobID = route.jobID,
+               let job = jobs.first(where: { $0.id == jobID })
+                    ?? subscriptions.first(where: { $0.id == route.feedID })?.episodes.first(where: { $0.id == route.episodeID })?.preparation,
+               job.id == jobID { jobDetail(job) }
+            else { feedDetail(route.feedID, episodeID: route.episodeID) }
+        }
         .navigationDestination(item: $coachSourceRoute) { route in
             if let job = jobs.first(where: { $0.id == (route.jobID ?? route.recordID) }) { jobDetail(job) }
             else { Text("coach.sourceMissing") }
@@ -197,10 +211,7 @@ struct PodcastLibraryView: View {
             let untouched = job == nil && !pending
             let studied = job?.state == "completed" && coverage?.isStudied(groups: job.flatMap { model.episodeLearning[$0.id]?.passageGroups }) == true
             let status = studied ? String(localized: "episode.studied", table: "PodcastStudy") : state
-            NavigationLink {
-                if let job { jobDetail(job) }
-                else { feedDetail(feed.id, episodeID: episode.id) }
-            } label: {
+            NavigationLink(value: PodcastEpisodeRoute(feedID: feed.id, episodeID: episode.id, jobID: job?.id)) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 4) {
                         if !feed.title.isEmpty { Text(verbatim: feed.title).lineLimit(1) }
@@ -302,33 +313,41 @@ struct PodcastLibraryView: View {
         }
     }
     private func feedDetail(_ id: String, episodeID: String? = nil) -> AnyView {
-        let feed = subscriptions.first { $0.id == id }
-        return AnyView(List {
+        return AnyView(PodcastSubscriptionSnapshot(id: id) { feed in
+        List {
             if let feed {
             if let message { Text(message).foregroundStyle(.secondary).accessibilityIdentifier("podcast.error") }
-            if let date = feed.lastRefresh {
-                (Text("podcast.refresh.updated") + Text(verbatim: " ") + Text(date, format: .dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))
-                    .font(.caption).foregroundStyle(.secondary)
-            }
             if feed.refreshError != nil { Text("podcast.refresh.failed").font(.caption).foregroundStyle(.secondary) }
             if feed.episodes.isEmpty { Text("podcast.empty").foregroundStyle(.secondary) }
             ForEach(feed.episodes.filter { episodeID == nil || $0.id == episodeID }) { episode in
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 12) {
+                    if episodeID != nil {
+                        Text(feed.latestEpisodes.first?.id == episode.id ? LocalizedStringKey("podcast.latest") : LocalizedStringKey("podcast.episode"))
+                            .font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    }
                     Text(episode.title.isEmpty ? episode.url : episode.title)
-                    if let published = episode.published { Text(published).font(.caption).foregroundStyle(.secondary) }
+                        .font(.title2.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                    if let date = episode.publicationDate {
+                        Text(date, format: .dateTime.day().month(.wide).year())
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("subscription-publication-" + episode.id)
+                    }
                     if let duration = episode.duration { Text(duration).font(.caption).foregroundStyle(.secondary) }
                     let key = PodcastStore.EpisodeKey(feedID: feed.id, episodeID: episode.id)
                     let pending = model.podcasts.isPending(feedID: feed.id, episodeID: episode.id)
                     let matches = jobs.filter { $0.belongs(to: episode, feedID: feed.id) }
                     let linked = matches.isEmpty ? episode.preparation.map { [$0] } ?? [] : matches
-                    if pending { HStack { ProgressView(); Text(verbatim: AppL10n.text("podcast.state.queued")) }.accessibilityIdentifier("podcast-pending-" + episode.id) }
                     ForEach(linked) { job in
                         NavigationLink { jobDetail(job) } label: {
                             HStack {
-                                Text(verbatim: jobStateLabel(job))
+                                Label {
+                                    Text(verbatim: job.state == "completed" ? AppL10n.text("podcast.imported") : jobStateLabel(job))
+                                } icon: { Image(systemName: job.state == "completed" ? "checkmark.circle.fill" : "doc.text") }
                                 if job.active { ProgressView() }
-                            }
+                            }.frame(maxWidth: .infinity, minHeight: 44)
                         }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("subscription-imported-" + episode.id)
                         if let progress = job.displayProgress { ProgressView(value: progress) }
                         if job.canRetry {
                             if job.state == "failed" { Text("podcast.failed").font(.caption).foregroundStyle(.secondary) }
@@ -337,22 +356,43 @@ struct PodcastLibraryView: View {
                     }
                     if let error = model.podcasts.episodeErrors[key] { Text(verbatim: error).font(.caption).foregroundStyle(.secondary) }
                     if linked.isEmpty {
-                        Button("podcast.prepare") {
+                        Button {
                             model.preparePodcast(episode, feedID: feed.id, source: source)
-                        }.disabled(!model.session.canWrite || pending || !workerAvailable)
-                            .accessibilityIdentifier("podcast-prepare-" + episode.id)
+                        } label: {
+                            HStack {
+                                if pending { ProgressView() }
+                                Label(pending ? LocalizedStringKey("podcast.state.queued") : LocalizedStringKey("podcast.prepare"), systemImage: "square.and.arrow.down")
+                            }.frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!model.session.canWrite || pending || !workerAvailable)
+                        .accessibilityIdentifier("podcast-prepare-" + episode.id)
                     }
                 }.padding(.vertical, 4)
             }
             Section {
-                Button("podcast.feed.refresh") { Task { await subscriptionAction(feed, "refresh") } }.disabled(busy || model.podcasts.feedRefreshing || !model.session.canWrite)
-                if episodeID != nil { NavigationLink("podcast.all.episodes") { feedDetail(id) } }
-                Button("podcast.unsubscribe", role: .destructive) { Task { await subscriptionAction(feed, "delete") } }
-                    .disabled(busy || !model.session.canWrite)
-                if busy { ProgressView().accessibilityIdentifier("podcast.feed.busy") }
+                if episodeID != nil {
+                    NavigationLink { feedDetail(id) } label: {
+                        Label("podcast.all.episodes", systemImage: "list.bullet").frame(minHeight: 44)
+                    }.accessibilityIdentifier("subscription-all-episodes")
+                }
+            } footer: {
+                if let date = feed.lastRefresh {
+                    (Text("podcast.refresh.updated") + Text(verbatim: " ") + Text(date, format: .dateTime.month(.abbreviated).day().hour().minute()))
+                        .accessibilityIdentifier("subscription-updated")
+                }
             }
             }
-        }.navigationTitle(feed?.title ?? AppL10n.text("podcast.title")).navigationBarTitleDisplayMode(.inline))
+        }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, 12, for: .scrollContent)
+        .navigationTitle(feed?.title ?? AppL10n.text("podcast.title")).navigationBarTitleDisplayMode(.inline)
+        .modifier(PodcastSubscriptionActions(feed: feed, busy: busy,
+                    refreshing: model.podcasts.feedRefreshing || feed?.refreshing == true,
+                    canWrite: model.session.canWrite) { action in
+            if let feed { await subscriptionAction(feed, action) }
+        })
+        })
     }
     private func jobDetail(_ original: PodcastJob) -> some View {
         let job = jobs.first { $0.id == original.id } ?? original
@@ -548,5 +588,51 @@ private struct PodcastArtwork: View {
 private struct CompactLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 3) { configuration.icon; configuration.title }
+    }
+}
+
+private struct PodcastSubscriptionSnapshot<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+    @ViewBuilder let content: (PodcastSubscription?) -> Content
+
+    var body: some View {
+        content(model.podcasts.subscriptions.first { $0.id == id })
+    }
+}
+
+/// Each destination owns its confirmation and dismissal, including the full list route.
+private struct PodcastSubscriptionActions: ViewModifier {
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmUnsubscribe = false
+    let feed: PodcastSubscription?
+    let busy: Bool
+    let refreshing: Bool
+    let canWrite: Bool
+    let action: @MainActor (String) async -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    if busy { ProgressView().accessibilityIdentifier("podcast.feed.busy") }
+                    else {
+                        Menu {
+                            Button("podcast.feed.refresh", systemImage: "arrow.clockwise") { Task { await action("refresh") } }
+                                .disabled(refreshing || !canWrite)
+                            Button("podcast.unsubscribe", systemImage: "minus.circle", role: .destructive) { confirmUnsubscribe = true }
+                                .disabled(!canWrite)
+                        } label: { Label("podcast.subscription.actions", systemImage: "ellipsis") }
+                        .accessibilityIdentifier("subscription-actions")
+                    }
+                }
+            }
+            .alert("podcast.unsubscribe.confirm", isPresented: $confirmUnsubscribe) {
+                Button("podcast.unsubscribe", role: .destructive) { Task { await action("delete") } }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { Text("podcast.unsubscribe.hint") }
+            .onChange(of: feed?.id) { previous, current in
+                if previous != nil && current == nil { dismiss() }
+            }
     }
 }
