@@ -744,6 +744,11 @@ final class AppModel {
     private var injectedPodcastClient: PodcastAPI?
     private struct PodcastSnapshot: Codable { let jobs: [PodcastJob]; let subscriptions: [PodcastSubscription] }
     func warmData() async {
+        #if targetEnvironment(simulator)
+        let traceID = UUID().uuidString
+        SubscriptionTrace.event("warm-start id=\(traceID) generation=\(session.generation) writable=\(session.canWrite)")
+        defer { SubscriptionTrace.event("warm-end id=\(traceID) cancelled=\(Task.isCancelled) writable=\(session.canWrite) podcast=\(podcasts.phase)") }
+        #endif
         guard session.phase == .signedIn else { return }
         let version = session.generation
         let snapshot = historyState.snapshot()
@@ -758,6 +763,9 @@ final class AppModel {
             if podcasts.phase == .idle, podcasts.jobs.isEmpty, let podcastData, let snapshot = try? JSONDecoder().decode(PodcastSnapshot.self, from: podcastData) { podcasts.jobs = snapshot.jobs; podcasts.subscriptions = snapshot.subscriptions; podcasts.phase = .loaded }
         }
         guard session.canWrite else { return }
+        #if targetEnvironment(simulator)
+        SubscriptionTrace.event("warm-network id=\(traceID) cancelled=\(Task.isCancelled)")
+        #endif
         async let translator: () = refreshTranslator()
         async let podcast: () = refreshPodcasts()
         _ = await (translator, podcast)
@@ -1429,6 +1437,9 @@ final class AppModel {
         #endif
     }
     func resetSessionContent() {
+        #if targetEnvironment(simulator)
+        SubscriptionTrace.event("reset generation=\(session.generation)")
+        #endif
         retainUnassignedOutbox()
         episodeContentEpoch = UUID()
         resetShortcuts()

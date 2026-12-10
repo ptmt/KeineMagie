@@ -114,6 +114,9 @@ struct PodcastLibraryView: View {
             }
         }
         .listStyle(.plain)
+        #if targetEnvironment(simulator)
+        .modifier(SubscriptionAuditOverlay())
+        #endif
         .navigationDestination(item: $sourceFeed) { route in feedDetail(route.id) }
         .navigationDestination(for: PodcastEpisodeRoute.self) { route in
             if let jobID = route.jobID,
@@ -385,6 +388,9 @@ struct PodcastLibraryView: View {
             }
         }
         .listStyle(.insetGrouped)
+        #if targetEnvironment(simulator)
+        .modifier(SubscriptionAuditOverlay())
+        #endif
         .contentMargins(.top, 12, for: .scrollContent)
         .navigationTitle(feed?.title ?? AppL10n.text("podcast.title")).navigationBarTitleDisplayMode(.inline)
         .modifier(PodcastSubscriptionActions(feed: feed, busy: busy,

@@ -17,6 +17,12 @@ import KeineMagieCore
     private(set) var feedRefreshing = false
     private(set) var feedRefreshMessage: String?
     private var feedFlight: Task<Void, Never>?
+    private var readFlight: Task<Void, Never>?
+    private var readFlightID: UUID?
+    private func invalidateRead() {
+        readFlight?.cancel(); readFlight = nil; readFlightID = nil
+        refreshID = nil; refreshing = false
+    }
     private var refreshing = false
     private var refreshID: UUID?
     func isPending(feedID: String, episodeID: String) -> Bool { preparations[EpisodeKey(feedID: feedID, episodeID: episodeID)] != nil }
@@ -30,6 +36,7 @@ import KeineMagieCore
     }
     func reset() {
         epoch = UUID()
+        invalidateRead()
         feedFlight?.cancel(); feedFlight = nil; feedRefreshing = false; feedRefreshMessage = nil
         for task in preparations.values { task.cancel() }
         preparations = [:]; episodeErrors = [:]
@@ -64,7 +71,7 @@ import KeineMagieCore
         let version = epoch
         feedRefreshing = true; feedRefreshMessage = nil
         // Invalidate older read snapshots without tying this operation to a view.
-        refreshID = nil; refreshing = false
+        invalidateRead()
         let task = Task { [self] in
             defer { if epoch == version { feedFlight = nil; feedRefreshing = false } }
             var failed = false
@@ -75,7 +82,7 @@ import KeineMagieCore
                 failed = true
             }
             guard epoch == version, current(), !Task.isCancelled else { return }
-            refreshID = nil; refreshing = false
+            invalidateRead()
             await refresh(client: client, current: current, unauthorized: unauthorized)
             guard epoch == version, current(), !Task.isCancelled else { return }
             if failed { feedRefreshMessage = AppL10n.text("podcast.refresh.failed") }
@@ -101,8 +108,25 @@ import KeineMagieCore
         let reasonKey = "podcast.load." + reason
         return AppL10n.text(stageKey) + "\n" + AppL10n.text(reasonKey)
     }
-    func refresh(client: PodcastAPI, current: @MainActor () -> Bool,
-                 unauthorized: @MainActor () -> Void = {}) async {
+    func refresh(client: PodcastAPI, current: @escaping @MainActor () -> Bool,
+                 unauthorized: @escaping @MainActor () -> Void = {}) async {
+        // A replacement view shares the owner-scoped read. Cancelling its old
+        // caller must not discard the only response and strand the loading state.
+        if readFlight != nil { return }
+        guard current() else { return }
+        let id = UUID(); readFlightID = id
+        let task = Task { [self] in
+            await read(client: client, current: current, unauthorized: unauthorized)
+        }
+        readFlight = task
+        await task.value
+        if readFlightID == id { readFlight = nil; readFlightID = nil }
+    }
+    private func read(client: PodcastAPI, current: @MainActor () -> Bool,
+                      unauthorized: @MainActor () -> Void) async {
+        #if targetEnvironment(simulator)
+        SubscriptionTrace.event("refresh-enter refreshing=\(refreshing) cancelled=\(Task.isCancelled)")
+        #endif
         guard !refreshing else { return }
         let id = UUID(); refreshID = id
         let startRevision = revision
@@ -113,6 +137,9 @@ import KeineMagieCore
             group.addTask { do { return .library(.success(try await client.library())) } catch { return .library(.failure(error)) } }
             group.addTask { do { return .subscriptions(.success(try await client.subscriptions())) } catch { return .subscriptions(.failure(error)) } }
             for await response in group {
+                #if targetEnvironment(simulator)
+                SubscriptionTrace.event("refresh-response current=\(current()) cancelled=\(Task.isCancelled) matching=\(refreshID == id)")
+                #endif
                 guard current(), refreshID == id else { group.cancelAll(); continue }
                 let failure: Error?
                 let stage: String

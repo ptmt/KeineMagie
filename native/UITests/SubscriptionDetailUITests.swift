@@ -3,6 +3,8 @@ import XCTest
 final class SubscriptionDetailUITests: XCTestCase {
     @MainActor private func open(_ style: String, large: Bool = false, mode: String = "subscription-detail", locale: String = "en", playerToken: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
+        app.launchEnvironment["KM_SUBSCRIPTION_TRACE"] = "1"
+        app.launchEnvironment["KM_SUBSCRIPTION_AUTH_DELAY"] = "1"
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = mode
         if let playerToken { app.launchEnvironment["KM_DICTATION_FIXTURE_TOKEN"] = playerToken }
         app.launchEnvironment["KM_SUBSCRIPTION_UI_APPEARANCE"] = style
@@ -56,6 +58,11 @@ final class SubscriptionDetailUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "early-candidate-full-composition"; shot.lifetime = .keepAlways; add(shot)
         XCTAssertTrue(app.staticTexts["Latest episode"].exists)
+    }
+
+    @MainActor private func audit(_ app: XCUIApplication, prepares: Int = 0, deletes: Int = 0) {
+        XCTAssertEqual(app.staticTexts["subscription-fixture-audit"].label,
+                       "owner=synthetic-ui-fixture;prepares=\(prepares);deletes=\(deletes);unexpected=0")
     }
 
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
@@ -132,6 +139,7 @@ final class SubscriptionDetailUITests: XCTestCase {
         app.buttons["Unsubscribe"].tap()
         XCTAssertTrue(app.buttons["podcast-add"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Radio RTW"].exists)
+        audit(app, deletes: 1)
         app.terminate()
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "subscription-detail-empty"
         app.launch()
@@ -142,6 +150,66 @@ final class SubscriptionDetailUITests: XCTestCase {
         XCTAssertTrue(app.buttons["subscription-actions"].exists)
         XCTAssertFalse(app.buttons["podcast-prepare-episode-one"].exists)
         capture(app, "empty-feed")
+        audit(app)
+    }
+
+    @MainActor func testNestedAllEpisodesUnsubscribeCancelThenConfirm() {
+        let app = open("Light")
+        app.buttons["subscription-all-episodes"].tap()
+        XCTAssertTrue(app.staticTexts["Older Radio RTW episode"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["subscription-all-episodes"].exists)
+        audit(app)
+        app.buttons["subscription-actions"].tap(); app.buttons["Unsubscribe"].tap()
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Older Radio RTW episode"].exists)
+        XCTAssertTrue(app.navigationBars["Radio RTW"].exists)
+        XCTAssertFalse(app.buttons["subscription-all-episodes"].exists)
+        audit(app)
+        capture(app, "nested-unsubscribe-cancel")
+        app.buttons["subscription-actions"].tap(); app.buttons["Unsubscribe"].tap()
+        app.buttons["Unsubscribe"].tap()
+        XCTAssertTrue(app.buttons["podcast-add"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.navigationBars["Radio RTW"].exists)
+        XCTAssertFalse(app.buttons["subscription-actions"].exists)
+        XCTAssertFalse(app.buttons["podcast-all-synthetic-feed-000000001"].exists)
+        XCTAssertEqual(app.tabBars.buttons.count, 4)
+        audit(app, deletes: 1)
+        capture(app, "nested-unsubscribe-confirm")
+    }
+
+    @MainActor private func openOlderFromOverview(_ app: XCUIApplication) {
+        // Leave All episodes and the latest-episode destination. Open the older
+        // episode's own overview route instead of treating visibility as a tap.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let older = app.buttons["podcast-overview-synthetic-feed-000000001-episode-older"]
+        for _ in 0..<4 { if older.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(older.isHittable); older.tap()
+        XCTAssertTrue(app.navigationBars["Radio RTW"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Older Radio RTW episode"].exists)
+        XCTAssertTrue(app.buttons["podcast-prepare-episode-older"].exists)
+        XCTAssertFalse(app.buttons["podcast-prepare-episode-one"].exists)
+        XCTAssertFalse(app.staticTexts["Das große Werkzeugwichteln"].exists)
+        // Largest type on the SE places this separate List section below the
+        // viewport. Materialize it through the same bounded user scroll as entry.
+        let all = app.buttons["subscription-all-episodes"]
+        for _ in 0..<6 {
+            if all.isHittable && all.frame.maxY < app.tabBars.firstMatch.frame.minY - 8 { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(app.buttons["subscription-all-episodes"].exists)
+        XCTAssertTrue(all.isHittable)
+        XCTAssertLessThan(all.frame.maxY, app.tabBars.firstMatch.frame.minY)
+        XCTAssertEqual(app.tabBars.buttons.count, 4)
+        audit(app)
+    }
+
+    @MainActor func testOlderEpisodeOpensWithoutPreparation() {
+        let app = open("Dark")
+        app.buttons["subscription-all-episodes"].tap()
+        XCTAssertTrue(app.staticTexts["Older Radio RTW episode"].waitForExistence(timeout: 3))
+        openOlderFromOverview(app)
+        capture(app, "older-episode-opened")
     }
 
     @MainActor func testFiveLocalesAtLargestType() {
@@ -173,6 +241,8 @@ final class SubscriptionDetailUITests: XCTestCase {
             // first episode's large-type content on the SE.
             for _ in 0..<8 { if older.exists { break }; app.swipeUp() }
             XCTAssertTrue(older.waitForExistence(timeout: 3))
+            openOlderFromOverview(app)
+            capture(app, "largest-older-opened-" + locale)
             app.terminate()
         }
     }

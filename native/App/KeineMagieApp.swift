@@ -48,6 +48,10 @@ struct RootView: View {
         #endif
         .sheet(isPresented: $showSettings) { SettingsView() }
         .task {
+            #if targetEnvironment(simulator)
+            SubscriptionTrace.event("root-task-start started=\(started) generation=\(model.session.generation)")
+            defer { SubscriptionTrace.event("root-task-end cancelled=\(Task.isCancelled) generation=\(model.session.generation) writable=\(model.session.canWrite)") }
+            #endif
             guard !started else { return }
             started = true
             await model.session.restore()
@@ -58,7 +62,11 @@ struct RootView: View {
         }
         #endif
         .onDisappear { apple.cancel() }
-        .onChange(of: model.session.generation) { _, _ in apple.sessionChanged(); model.resetSessionContent(); model.loadShortcuts(); model.loadTranslationOutbox() }
+        .onChange(of: model.session.generation) { _, _ in
+            #if targetEnvironment(simulator)
+            SubscriptionTrace.event("generation=\(model.session.generation)")
+            #endif
+            apple.sessionChanged(); model.resetSessionContent(); model.loadShortcuts(); model.loadTranslationOutbox() }
         .onChange(of: model.session.phase) { _, phase in
             if phase != .signedIn { model.resetSessionContent() }
             model.loadShortcuts()

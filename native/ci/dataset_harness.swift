@@ -469,3 +469,20 @@ import KeineMagieCore
     #expect(relaunched.podcasts.message != nil)
     #expect(relaunched.historyLoadError != nil)
 }
+
+@Test @MainActor func podcastBootstrapReplacementSurvivesCancelledViewCaller() async throws {
+    let gate = PodcastReadGate(); gate.holdLibrary = true
+    let model = try await gate.model()
+    let first = Task { await model.refreshPodcasts() }
+    while gate.libraryWait == nil { await Task.yield() }
+    first.cancel()
+    let replacement = Task { await model.refreshPodcasts() }
+    for _ in 0..<20 { await Task.yield() }
+    gate.libraryWait?.resume(); gate.libraryWait = nil
+    await first.value; await replacement.value
+    #expect(model.podcasts.phase == .loaded)
+    #expect(model.podcasts.subscriptions.count == 1)
+    #expect(model.podcasts.jobs.count == 1)
+    #expect(gate.requests.filter { $0.url!.path.hasPrefix("/v1/podcasts") }.count == 2)
+    #expect(gate.requests.allSatisfy { $0.httpMethod == "GET" })
+}

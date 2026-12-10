@@ -1,5 +1,7 @@
 #if targetEnvironment(simulator)
 import Foundation
+import Observation
+import SwiftUI
 import UIKit
 import AVFAudio
 import KeineMagieCore
@@ -24,6 +26,60 @@ final class SimulatorTranslationJournalProbe: @unchecked Sendable {
 }
 
 /// Test transport only. Device builds do not contain this fixture.
+/// Opt-in synthetic acceptance counters; never included in device builds.
+@MainActor @Observable final class SubscriptionAudit {
+    static let shared = SubscriptionAudit()
+    var prepares = 0
+    var deletes = 0
+    var unexpected = 0
+    func record(_ request: URLRequest) {
+        let path = request.url?.path ?? ""
+        let method = request.httpMethod ?? "GET"
+        if method == "POST", path == "/v1/podcasts" { prepares += 1 }
+        else if method == "DELETE", path == "/v1/podcasts/subscriptions/synthetic-feed-000000001" { deletes += 1 }
+        else if method != "GET", !(method == "POST" && path == "/v1/podcasts/subscriptions/synthetic-feed-000000001/refresh") { unexpected += 1 }
+    }
+    func value(owner: String?) -> String {
+        let expected = ["synthetic-ui-fixture", "dictation-local-fixture"].contains(owner ?? "")
+        return "owner=\(expected ? owner! : "unexpected");prepares=\(prepares);deletes=\(deletes);unexpected=\(unexpected)"
+    }
+}
+
+/// A transparent, opt-in AX probe avoids toolbar adapters dropping audit values.
+struct SubscriptionAuditOverlay: ViewModifier {
+    @Environment(AppModel.self) private var model
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topLeading) {
+            if ProcessInfo.processInfo.environment["KM_SUBSCRIPTION_TRACE"] == "1" {
+                Text(verbatim: SubscriptionAudit.shared.value(owner: model.session.user?.id))
+                    .font(.system(size: 1)).foregroundStyle(.clear)
+                    .frame(width: 1, height: 1)
+                    .accessibilityIdentifier("subscription-fixture-audit")
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+enum SubscriptionTrace {
+    private static let lock = NSLock()
+    private nonisolated(unsafe) static var count = 0
+    static func event(_ event: String) {
+        guard ProcessInfo.processInfo.environment["KM_SUBSCRIPTION_TRACE"] == "1" else { return }
+        lock.withLock {
+            guard count < 512 else { return }; count += 1
+            let line = "\(ProcessInfo.processInfo.processIdentifier) \(Date().timeIntervalSince1970) \(event)\n"
+            let url = URL.documentsDirectory.appendingPathComponent("subscription-trace.log")
+            if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
+            if let file = try? FileHandle(forWritingTo: url) {
+                defer { try? file.close() }
+                guard let end = try? file.seekToEnd(), end < 1_048_576 else { return }
+                try? file.write(contentsOf: Data(line.utf8))
+            }
+        }
+    }
+}
+
 actor SimulatorSessionFixture {
     private let stableCoach = SimulatorCoachStableFixture()
     private var cameraTurns: [[String: Any]] = []
@@ -98,6 +154,20 @@ actor SimulatorSessionFixture {
     private var followupAttempts = 0
     private var followupRequestID: String?
     func send(_ request: URLRequest) async throws -> AuthResponse {
+        guard mode.hasPrefix("subscription-detail") else { return try await sendResponse(request) }
+        await SubscriptionAudit.shared.record(request)
+        let traceID = UUID().uuidString
+        SubscriptionTrace.event("request id=\(traceID) mode=\(mode) method=\(request.httpMethod ?? "GET") path=\(request.url?.path ?? "")")
+        do {
+            let response = try await sendResponse(request)
+            SubscriptionTrace.event("response id=\(traceID) status=\(response.status) cancelled=\(Task.isCancelled)")
+            return response
+        } catch {
+            SubscriptionTrace.event("response id=\(traceID) error=\(error is CancellationError ? "cancelled" : "transport") cancelled=\(Task.isCancelled)")
+            throw error
+        }
+    }
+    private func sendResponse(_ request: URLRequest) async throws -> AuthResponse {
         // Explicit simulator-only loopback integration with actual Go source,
         // translation, dictation and episode handlers. Preserve query and owner.
         if mode == "coach-balanced-local", let path = request.url?.path,
@@ -596,6 +666,11 @@ actor SimulatorSessionFixture {
         }
         switch request.url?.path {
         case "/v1/auth/session":
+            if mode == "subscription-detail-empty", ProcessInfo.processInfo.environment["KM_SUBSCRIPTION_AUTH_DELAY"] == "1" {
+                SubscriptionTrace.event("auth-delay-start")
+                try await Task.sleep(for: .milliseconds(300))
+                SubscriptionTrace.event("auth-delay-end")
+            }
             validations += 1
             if validations > 1 {
                 if mode == "coach-menu-offline" { throw URLError(.notConnectedToInternet) }
