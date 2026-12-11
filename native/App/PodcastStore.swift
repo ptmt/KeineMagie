@@ -19,6 +19,10 @@ import KeineMagieCore
     private var feedFlight: Task<Void, Never>?
     private var readFlight: Task<Void, Never>?
     private var readFlightID: UUID?
+    #if DEBUG
+    // Deterministic harness barrier before an owned read enters the model.
+    var beforeReadTaskEntry: (@MainActor () async -> Void)?
+    #endif
     private func invalidateRead() {
         readFlight?.cancel(); readFlight = nil; readFlightID = nil
         refreshID = nil; refreshing = false
@@ -116,6 +120,10 @@ import KeineMagieCore
         guard current() else { return }
         let id = UUID(); readFlightID = id
         let task = Task { [self] in
+            #if DEBUG
+            await beforeReadTaskEntry?()
+            #endif
+            guard readFlightID == id, !Task.isCancelled, current() else { return }
             await read(client: client, current: current, unauthorized: unauthorized)
         }
         readFlight = task

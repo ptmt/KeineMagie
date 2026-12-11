@@ -486,3 +486,69 @@ import KeineMagieCore
     #expect(gate.requests.filter { $0.url!.path.hasPrefix("/v1/podcasts") }.count == 2)
     #expect(gate.requests.allSatisfy { $0.httpMethod == "GET" })
 }
+
+// Continuations control task entry, independent of executor ordering and time.
+@MainActor final class PodcastEntryBarrier {
+    private var entered = false
+    private var arrival: CheckedContinuation<Void, Never>?
+    private var release: CheckedContinuation<Void, Never>?
+    func pause() async {
+        await withCheckedContinuation { continuation in
+            release = continuation; entered = true
+            arrival?.resume(); arrival = nil
+        }
+    }
+    func wait() async {
+        if entered { return }
+        await withCheckedContinuation { arrival = $0 }
+    }
+    func open() { release?.resume(); release = nil }
+}
+
+@Test @MainActor func podcastOwnedEntryRejectsChangedCurrentOwner() async {
+    let gate = PodcastGate(); let store = PodcastStore()
+    let entry = PodcastEntryBarrier()
+    store.beforeReadTaskEntry = { await entry.pause() }
+    var current = true
+    let stale = Task { await store.refresh(client: gate.api, current: { current }) }
+    await entry.wait()
+    current = false
+    entry.open(); await stale.value
+    #expect(gate.gets == 0, "Stale owner must not issue GETs before entry")
+    #expect(store.phase == .idle, "Stale owner must not claim loading")
+    store.beforeReadTaskEntry = nil
+    await store.refresh(client: gate.api, current: { true })
+    #expect(gate.gets == 2)
+    #expect(store.phase == .loaded)
+}
+
+@Test(arguments: [false, true]) @MainActor
+func podcastOwnedEntryRejectsInvalidatedFlight(feedRefresh: Bool) async {
+    let gate = PodcastGate(); let store = PodcastStore()
+    let oldEntry = PodcastEntryBarrier(); let newEntry = PodcastEntryBarrier()
+    store.beforeReadTaskEntry = { await oldEntry.pause() }
+    let stale = Task { await store.refresh(client: gate.api, current: { true }) }
+    await oldEntry.wait()
+    let replacement: Task<Void, Never>
+    if feedRefresh {
+        store.beforeReadTaskEntry = { await newEntry.pause() }
+        replacement = Task { await store.refreshFeeds(client: gate.api, current: { true }) }
+    } else {
+        store.reset()
+        store.beforeReadTaskEntry = { await newEntry.pause() }
+        replacement = Task { await store.refresh(client: gate.api, current: { true }) }
+    }
+    await newEntry.wait() // Replacement flight is installed, but has not read.
+    oldEntry.open(); await stale.value
+    #expect(gate.gets == 0, "Invalidated task must not issue GETs")
+    #expect(store.phase == .idle, "Invalidated task must not claim loading")
+    // If old cleanup cleared the newer flight, this caller would enter the hook.
+    await store.refresh(client: gate.api, current: { true })
+    #expect(gate.gets == 0, "Coalesced callers remain nonblocking")
+    newEntry.open(); await replacement.value
+    #expect(gate.gets == 2, "Only replacement may read")
+    #expect(store.phase == .loaded, "Stale entry must not strand replacement loading")
+    store.beforeReadTaskEntry = nil
+    await store.refresh(client: gate.api, current: { true })
+    #expect(gate.gets == 4, "Replacement releases its flight for a later read")
+}
