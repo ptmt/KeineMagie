@@ -256,17 +256,26 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 check_old(live,sub)
                 require(live['State']['Running'] and time.time()<sub['expires'],'preflight expired')
                 exclusive(inspect_all(),mounts,{old['Id'],hid})
-                save(marker,dict(attempt=attempt,receipt=str(receipt),subject=sha(compact(sub)),
-                                 prior=file_hash(receipt/'containers.before.json'),layer=sha(l.layer_bytes(args.image,token,policy))),exclusive=True)
+                record=dict(attempt=attempt,receipt=str(receipt),subject=sha(compact(sub)),
+                            prior=file_hash(receipt/'containers.before.json'),layer=sha(l.layer_bytes(args.image,token,policy)))
+                recheck()
+                require(time.time()<sub['expires'],'expired before attempt')
+                save(marker,record,exclusive=True)
                 l.sync_dir(receipt.parent)
                 initial=input_snapshot(marker,private=True)
                 check()
-                stage('forward-fencing')
                 check_old(backend(inspect_all()),sub)
-                run(['docker','network','disconnect',l.EDGE,old['Id']])
+                # Until disconnect is attempted failure cleanup must remain
+                # in preflight: it must never initiate an outage itself.
+                require(time.time()<sub['expires'],'expired before disconnect')
+                try:
+                    run(['docker','network','disconnect',l.EDGE,old['Id']])
+                finally:
+                    stage('forward-fencing')
                 check_private(live,mounts,hid)
                 check()
                 stage('forward-drain')
+                require(time.time()<sub['expires'],'expired before USR1')
                 run(['docker','kill','--signal=USR1',old['Id']])
                 require(send('ack')=={'ack':True},'fresh drain evidence missing')
                 check()
@@ -298,6 +307,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 require(send('publish-intent',intent=intent)=={'cleared':True}, 'handoff failed')
                 stage('forward-intent')
                 stopped()
+                check()
                 publish_layer()
                 check()
                 l.compose(args,'up','-d','--no-deps','--pull','never',l.SERVICE,layer=layer)
@@ -327,6 +337,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
             require(digest(challenge),'invalid activation challenge')
             private()
             stage('forward-activating')
+            check()
             require(send('activate',challenge=challenge)=={'published':True},'activation uncertain')
             require(helper.wait(timeout=args.wait_seconds)==0,'helper exit unknown')
         finally:
@@ -362,7 +373,8 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
     exclusive(containers,mounts,{c['Id']})
     l.worker_idle()
     stage('forward-edge')
-    restore_edge(current, sub['helper_image'])
+    check()
+    restore_edge(current, sub['helper_image'],sub['expires'])
     record_monitored(stage, receipt, dict(source_sha=args.sha,image=args.image,container_id=current['Id'],
                      generation=held['generation'],no_rollback=True,attempt=attempt))
 
@@ -379,7 +391,7 @@ def record_monitored(stage, receipt, result):
         raise AdmittedReceiptFailure('admitted but bookkeeping incomplete') from exc
 
 
-def restore_edge(current, helper_image):
+def restore_edge(current, helper_image, expires):
     def exact():
         live = backend(inspect_all())
         require(live['Id'] == current['Id'] and live['State']['Running'] is True and
@@ -388,6 +400,7 @@ def restore_edge(current, helper_image):
         return set(live['NetworkSettings']['Networks'])
     try:
         require(exact() == {l.PRIVATE}, 'edge already exposed')
+        require(time.time()<expires,'expired before edge')
         run(['docker','network','connect',l.EDGE,current['Id']])
         require(exact() == {l.EDGE, l.PRIVATE}, 'edge mismatch')
         l.edge_probe(helper_image)
@@ -445,6 +458,7 @@ def recover(args,sub,check_inputs):
         require(c['Id']==auth['id'] and c['State']['StartedAt']==auth['started'],'wrong recovery container')
         l.compare_container(old,c,sub['image_id'],args.sha,token,Policy(sub['owner']))
     check()
+    require(time.time()<sub['expires'],'expired recovery authority')
     save(deployment/'canonical-held-recovery.json',auth,exclusive=True)
     def stage(value):
         save(receipt/'recovery-progress.json',dict(stage=value))

@@ -36,7 +36,7 @@ class ForwardHost(unittest.TestCase):
         with patch.object(host,'run') as command, patch.object(host,'inspect_all',return_value=[restarted]), \
              patch.object(host.l,'edge_probe') as probe:
             with self.assertRaisesRegex(RuntimeError,'identity'):
-                host.restore_edge(admitted,'synthetic')
+                host.restore_edge(admitted,'synthetic',time.time()+60)
             probe.assert_not_called()
             self.assertFalse(any('disconnect' in call.args[0] for call in command.call_args_list))
 
@@ -75,7 +75,7 @@ class ForwardHost(unittest.TestCase):
         with patch.object(host,'run',side_effect=network), patch.object(host,'inspect_all',return_value=[container]), \
              patch.object(host.l,'edge_probe',side_effect=RuntimeError('health')):
             with self.assertRaisesRegex(RuntimeError,'health'):
-                host.restore_edge(container,'synthetic')
+                host.restore_edge(container,'synthetic',time.time()+60)
         self.assertNotIn(life.EDGE,container['NetworkSettings']['Networks'])
 
 

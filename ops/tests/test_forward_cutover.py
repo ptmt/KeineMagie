@@ -48,6 +48,14 @@ class Cutover(unittest.TestCase):
         sp.run(['go','test','-count=1','-run','^TestForwardInert$','.'],cwd=OPS.parent/'server', check=True,
                env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off',KM_SYNTHETIC_FORWARD_DIR=str(cls.tmp)))
 
+    def test_expired_edge_stays_private(self):
+        self.exercise('expire-edge')
+
+    def test_expiry_at_outage_boundaries(self):
+        for mode in ('expire-marker','expire-disconnect','expire-usr1'):
+            with self.subTest(mode=mode):
+                self.exercise(mode)
+
     def test_expired_after_confirm_no_term(self):
         self.exercise('expire-confirm')
 
@@ -150,7 +158,7 @@ class Cutover(unittest.TestCase):
             except OSError:
                 return False
         calls=[]
-        if mode in ('host','blocked'):
+        if mode in ('host','blocked','expire-edge'):
             import http.server, threading
             class Ready(http.server.BaseHTTPRequestHandler):
                 def do_GET(handler):
@@ -188,7 +196,7 @@ class Cutover(unittest.TestCase):
                     uncertain={} if mode=='unapproved' else {'0/'+str(item.relative_to(state)):life.file_hash(item)})
         if mode in ('host','death','wrong-source','missing-writer','lock-mode'):
             hand['uncertain']['0/podcasts/jobs.json']=life.file_hash(jobs)
-        if blocked or mode in ('host','no-worker','expire-confirm'):
+        if blocked or (mode.startswith('expire-') and mode!='expire-proof') or mode in ('host','no-worker'):
             # Substitute only container/namespace transport; neither records nor
             # signals nor the subprocess protocol are mocked.
             from types import SimpleNamespace
@@ -210,7 +218,7 @@ class Cutover(unittest.TestCase):
             lockholder=dict(Id='helper',State=dict(Running=True),Name='/helper',Mounts=[])
             life.save(backup/'containers.before.json',[prior])
             shutil.copyfile(self.new,backup/'validator')
-            sub=dict(hand,old_id='old',old_started='initial',old_token_sha256=fw.sha(b'a'*64),
+            sub: dict=dict(hand,old_id='old',old_started='initial',old_token_sha256=fw.sha(b'a'*64),
                      volumes=host.mount_hash(volumes),image_id='target',helper_image='pinned',runner_sha256={})
             ctl=SimpleNamespace(deployment=root,sha='revision',image='candidate',wait_seconds=8)
             stages=[]
@@ -245,8 +253,16 @@ class Cutover(unittest.TestCase):
                     self.assertEqual(cmd[2],'--signal=TERM')
                     old.terminate()
                     live['State'].update(Status='exited',Running=False,ExitCode=old.wait(timeout=5),OOMKilled=False)
+            inspected=[]
+            def inspect_local():
+                if mode=='expire-disconnect' and (root/host.ATTEMPT).exists():
+                    sub['expires']=0
+                return [deepcopy(live),lockholder]
             def read_local(cmd):
                 if cmd[1]=='volume':
+                    inspected.append(cmd)
+                    if mode=='expire-marker' and len(inspected)==2:
+                        sub['expires']=0
                     return [dict(Name=k,Driver='local',Options=None,Mountpoint=v) for k,v in mounts.items()]
                 if cmd[1]=='inspect':
                     return [lockholder]
@@ -263,6 +279,8 @@ class Cutover(unittest.TestCase):
                 children.append(launch([self.new],env=dict(env,**{life.TOKEN_ENV:hand['token']})))
             def stage(label):
                 stages.append(label)
+                if (mode,label) in [('expire-usr1','forward-drain'),('expire-edge','forward-edge')]:
+                    sub['expires']=0
                 if label in ('forward-held','forward-activating'):
                     self.assertFalse(health())
             exchange=life.helper_send
@@ -271,10 +289,20 @@ class Cutover(unittest.TestCase):
                 if mode=='expire-confirm' and request['command']=='confirm':
                     sub['expires']=0
                 return result
-            with patch.multiple(host, inspect_all=lambda:[deepcopy(live),lockholder],run=run_local,
+            with patch.multiple(host, inspect_all=inspect_local,run=run_local,
                                 decoded=read_local,prepare_validator=lambda *a:None,helper_command=lambda *a:args,
                                 server_uid=lambda c:os.geteuid(),server_pid=lambda c:children[0 if c['Id']=='old' else 1].pid), \
                     patch.multiple(host.l,helper_send=delayed,compose=compose,worker_idle=lambda:None,edge_probe=lambda image:None):
+                if mode in ('expire-marker','expire-disconnect','expire-usr1'):
+                    with self.assertRaises(RuntimeError):
+                        host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+                    self.assertEqual((root/host.ATTEMPT).exists(),mode!='expire-marker')
+                    self.assertEqual(life.EDGE in live['NetworkSettings']['Networks'],mode!='expire-usr1')
+                    self.assertFalse((lc/'maintenance.json').exists())
+                    if mode!='expire-usr1':
+                        self.assertEqual(stages,[]) # failure cleanup still in preflight
+                    self.assertIsNone(old.poll())
+                    return
                 if mode=='expire-confirm':
                     with self.assertRaises(RuntimeError):
                         host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
@@ -282,10 +310,12 @@ class Cutover(unittest.TestCase):
                     self.assertTrue((lc/'complete.json').exists())
                     self.assertEqual(stages[-1],'forward-drain')
                     return
-                if mode=='no-worker':
+                if mode in ('no-worker','expire-edge'):
                     ctl.wait_seconds=3
                     with self.assertRaises(RuntimeError):
                         host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+                    if mode=='expire-edge':
+                        self.assertEqual(stages[-1],'forward-edge')
                     self.assertTrue(health())
                     self.assertNotIn(life.EDGE,live['NetworkSettings']['Networks'])
                     self.assertFalse((backup/'verified.json').exists())
