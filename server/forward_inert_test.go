@@ -44,6 +44,47 @@ func recoveredLegacySummary(t *testing.T) podcastStoredJob {
 	return podcastStoredJob{podcastJob: j, Owner: j.Owner, Resume: j.Resume, SummaryWork: w, Claim: "retained", Lease: n.Add(time.Hour)}
 }
 
+func TestForwardRejectionReason(t *testing.T) {
+	for _, reason := range []string{"child_citation", "phrase_evidence", "evidence_context", "validation", "schema", "citation", "recommendations"} {
+		j := storedPodcast(recoveredLegacySummary(t))
+		outer := j.SummaryWork.Recovery
+		middle := outer.PreviousWork
+		middle.Responses[0].Reason = reason
+		prior := j
+		prior.Summary, prior.SummaryWork = &outer.PreviousSummary, middle
+		outer.Token = podcastSummaryRecoveryToken(podcastData{}, prior)
+		if outer.Token == "" {
+			t.Fatal("could not recompute receipt")
+		}
+		want := reason == "schema" || reason == "citation" || reason == "recommendations"
+		if _, err := forwardSummary(j); (err == nil) != want {
+			t.Errorf("legacy leaf reason %s: %v", reason, err)
+		}
+	}
+	w := storedPodcast(recoveredLegacySummary(t)).SummaryWork.Recovery.PreviousWork
+	w.Recovery = nil
+	w.Contract = summaryEvidenceVersion
+	plan := []learningStep{{IDs: []int{0}}}
+	for _, reason := range []string{"child_citation", "recommendations", "phrase_evidence", "evidence_context", "schema", "citation"} {
+		w.Responses[0].Reason = reason
+		if forwardSummaryResponses(w, plan) != (reason != "child_citation" && reason != "recommendations") {
+			t.Errorf("evidence leaf reason %s", reason)
+		}
+	}
+	w.Responses[0].Citation = &learningCitationError{Reason: "quote_not_verbatim"}
+	if forwardSummaryResponses(w, plan) {
+		t.Error("legacy diagnostics on evidence contract")
+	}
+	w.Contract = ""
+	if !forwardSummaryResponses(w, plan) {
+		t.Error("legacy citation diagnostic rejected")
+	}
+	w.Responses[0].Citation.Reason = "segment_id"
+	if forwardSummaryResponses(w, plan) {
+		t.Error("allowed segment marked unknown")
+	}
+}
+
 func TestForwardRejectedSnapshotWithResult(t *testing.T) {
 	for _, nested := range []bool{false, true} {
 		j := storedPodcast(recoveredLegacySummary(t))

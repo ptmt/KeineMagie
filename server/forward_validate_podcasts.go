@@ -367,13 +367,40 @@ func forwardSummaryResponses(w *podcastSummaryWork, plan []learningStep) bool {
 			if r.Reason != "valid" || r.Citation != nil {
 				return false
 			}
-		} else {
-			switch r.Reason {
-			case "schema", "citation", "recommendations", "child_citation", "evidence_context", "phrase_evidence", "validation":
-			default:
-				return false
-			}
+		} else if !forwardSummaryRejection(w, plan[index], r) {
+			return false
 		}
 	}
 	return true
+}
+
+func forwardSummaryRejection(w *podcastSummaryWork, step learningStep, r podcastSummaryResponse) bool {
+	evidence := summaryEvidenceContract(w.Contract)
+	if c := r.Citation; c != nil {
+		if evidence || r.Reason != "citation" {
+			return false
+		}
+		allowed := map[int]bool{}
+		for _, id := range step.IDs {
+			allowed[id] = true
+		}
+		for _, child := range step.Children {
+			if child < 0 || child >= len(w.Steps) {
+				return false
+			}
+			learningResultIDs(w.Steps[child], allowed)
+		}
+		return c.Reason == "segment_id" && !allowed[c.SegmentID] || c.Reason == "quote_not_verbatim" && allowed[c.SegmentID]
+	}
+	switch r.Reason {
+	case "schema", "citation": // Early legacy writers did not record citation diagnostics.
+		return true
+	case "child_citation":
+		return len(step.Children) > 0
+	case "recommendations":
+		return !evidence
+	case "evidence_context", "phrase_evidence":
+		return evidence
+	}
+	return false
 }
