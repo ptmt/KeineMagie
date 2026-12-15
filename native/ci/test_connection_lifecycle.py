@@ -491,6 +491,23 @@ final class JournalProbe: @unchecked Sendable {
         #expect(gate.translationRequests.count == 1)
     }
 }
+@Test @MainActor func completedComposerPreservesEditedStyleWithSameID() async throws {
+    let gate = Gate(); gate.holdTranslation = true
+    let model = await fixture(gate); let style = UUID()
+    try model.saveShortcut(id: style, title: "Synthetic", instruction: "Before")
+    model.selectedShortcutID = style.uuidString
+    model.draft = "Synthetic source"
+    let accepted = try #require(model.beginTranslation())
+    while gate.translationRelease == nil { await Task.yield() }
+    try model.saveShortcut(id: style, title: "Synthetic", instruction: "After")
+    gate.translationRelease?.resume(); await accepted.value
+    #expect(await model.flushTranslationPersistence())
+    let cold = await fixture(gate); cold.loadTranslationOutbox(); cold.loadShortcuts()
+    #expect(cold.translationInstruction == "After")
+    #expect(cold.outbox.items.first?.instructions == "Before")
+    #expect(cold.draft == "Synthetic source")
+    #expect(gate.translationRequests.count == 1)
+}
 @Test @MainActor func completedComposerOnlyLivesWithItsResult() async throws {
     let gate = Gate(); let model = await fixture(gate)
     model.draft = "Synthetic source"; model.direction = .germanToRussian

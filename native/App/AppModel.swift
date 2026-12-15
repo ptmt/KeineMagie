@@ -1177,7 +1177,18 @@ final class AppModel {
         guard session.translationOwnerValidated else { return }
         await drainTranslations(explicit: false)
     }
-    var shortcuts: [TranslationShortcut] = []
+    var shortcuts: [TranslationShortcut] = [] {
+        didSet {
+            // Local edits and profile sync can change the selected instruction
+            // without changing its UUID. Initial hydration is not an edit.
+            guard let selected = selectedShortcutID,
+                  let before = oldValue.first(where: { $0.id.uuidString == selected }),
+                  let after = shortcuts.first(where: { $0.id.uuidString == selected }),
+                  before.instruction != after.instruction else { return }
+            changedTranslationOptions()
+            _ = saveTranslationOutbox()
+        }
+    }
     var shortcutJournal = TranslationProfileJournal()
     var shortcutProfileStore = TranslationProfileStore()
     var shortcutScope: (origin: String, owner: String)?
