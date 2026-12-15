@@ -48,6 +48,11 @@ class Cutover(unittest.TestCase):
         sp.run(['go','test','-count=1','-run','^TestForwardInert$','.'],cwd=OPS.parent/'server', check=True,
                env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off',KM_SYNTHETIC_FORWARD_DIR=str(cls.tmp)))
 
+    def test_failed_disconnect_not_retried(self):
+        for mode in ('expire-failed-disconnect','expire-lost-ack'):
+            with self.subTest(mode=mode):
+                self.exercise(mode)
+
     def test_expired_edge_stays_private(self):
         self.exercise('expire-edge')
 
@@ -223,6 +228,7 @@ class Cutover(unittest.TestCase):
             ctl=SimpleNamespace(deployment=root,sha='revision',image='candidate',wait_seconds=8)
             stages=[]
             children=[old]
+            disconnects=[]
             def run_local(cmd):
                 if cmd[1]=='run':
                     probe=[sys.executable,*cmd[cmd.index('-c'):]]
@@ -241,7 +247,14 @@ class Cutover(unittest.TestCase):
                     return b'200' if cmd[-1].endswith('/health') else b'401'
                 if cmd[1]=='network':
                     if cmd[2]=='disconnect':
+                        disconnects.append(cmd)
+                        if mode=='expire-failed-disconnect':
+                            sub['expires']=0
+                            raise RuntimeError('disconnect failed')
                         del live['NetworkSettings']['Networks'][life.EDGE]
+                        if mode=='expire-lost-ack':
+                            sub['expires']=0
+                            raise RuntimeError('lost disconnect acknowledgement')
                     else:
                         live['NetworkSettings']['Networks'][life.EDGE]={}
                     return
@@ -293,6 +306,18 @@ class Cutover(unittest.TestCase):
                                 decoded=read_local,prepare_validator=lambda *a:None,helper_command=lambda *a:args,
                                 server_uid=lambda c:os.geteuid(),server_pid=lambda c:children[0 if c['Id']=='old' else 1].pid), \
                     patch.multiple(host.l,helper_send=delayed,compose=compose,worker_idle=lambda:None,edge_probe=lambda image:None):
+                if mode in ('expire-failed-disconnect','expire-lost-ack'):
+                    with self.assertRaises(RuntimeError):
+                        host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+                    self.assertEqual(stages,[]) # host stays preflight: no failure disconnect
+                    self.assertEqual(len(disconnects),1)
+                    attached=mode=='expire-failed-disconnect'
+                    self.assertEqual(json.loads((backup/'disconnect-failure.json').read_bytes())['observation'],
+                                     'connected' if attached else 'private')
+                    self.assertEqual(life.EDGE in live['NetworkSettings']['Networks'],attached)
+                    self.assertTrue(health())
+                    self.assertFalse((lc/'maintenance.json').exists())
+                    return
                 if mode in ('expire-marker','expire-disconnect','expire-usr1'):
                     with self.assertRaises(RuntimeError):
                         host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)

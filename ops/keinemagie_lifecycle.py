@@ -1245,8 +1245,12 @@ def host_runner(args):
                 try:
                     failed = backend(inspect_all())
                     if forward:
-                        require(failed['Id']==old['Id'] or failed['Image']==forward['image_id'], 'unrelated container')
+                        require(failed['Id']==forward['old_id'] or failed['Image']==forward['image_id'], 'unrelated container')
                     if EDGE in failed['NetworkSettings']['Networks']:
+                        # Never turn reconciliation into a second outage attempt
+                        # against the original forward writer. Preserve evidence.
+                        if forward:
+                            require(failed['Id']!=forward['old_id'], 'original writer still connected; manual readback required')
                         run(['docker', 'network', 'disconnect', EDGE, failed['Id']])
                     fenced = backend(inspect_all())
                     require(fenced['Id'] == failed['Id'] and EDGE not in fenced['NetworkSettings']['Networks'],

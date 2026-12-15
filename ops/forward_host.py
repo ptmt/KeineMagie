@@ -265,14 +265,28 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 initial=input_snapshot(marker,private=True)
                 check()
                 check_old(backend(inspect_all()),sub)
-                # Until disconnect is attempted failure cleanup must remain
-                # in preflight: it must never initiate an outage itself.
+                # Remain in read-only preflight until the exact fence is
+                # confirmed. A failed command can have succeeded remotely;
+                # reconcile once without retrying either network operation.
                 require(time.time()<sub['expires'],'expired before disconnect')
                 try:
                     run(['docker','network','disconnect',l.EDGE,old['Id']])
-                finally:
-                    stage('forward-fencing')
-                check_private(live,mounts,hid)
+                    check_private(live,mounts,hid)
+                except BaseException:
+                    observation='unconfirmed'
+                    try:
+                        observed=backend(inspect_all())
+                        check_old(observed,sub)
+                        networks=set(observed['NetworkSettings']['Networks'])
+                        if networks=={l.PRIVATE,l.EDGE}:
+                            observation='connected'
+                        elif networks=={l.PRIVATE}:
+                            observation='private'
+                    except Exception:
+                        pass
+                    save(receipt/'disconnect-failure.json',dict(observation=observation,attempt=attempt),exclusive=True)
+                    raise
+                stage('forward-fencing')
                 check()
                 stage('forward-drain')
                 require(time.time()<sub['expires'],'expired before USR1')
