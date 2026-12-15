@@ -236,6 +236,12 @@ func TestPodcastSIGKILLRecovery(t *testing.T) {
 			if phase == "translation" && (downloads != 1 || workerCalls != 1 || providerCalls != 2 || fmt.Sprint(ids[1]) != "[64]" || !jobs[0].TranslationPending || jobs[0].ErrorCode != "provider_outcome_uncertain") {
 				t.Fatalf("completed batch replay downloads=%d worker=%d calls=%d ids=%v", downloads, workerCalls, providerCalls, ids)
 			}
+			if phase == "translation" {
+				v := jobs[0].TranslationRecovery
+				if v == nil || len(v.Blocked) != 1 || fmt.Sprint(v.Blocked[0].Positions) != "[64]" || v.Blocked[0].Cause != "interrupted" || v.ContinueBatches != 0 {
+					t.Fatal("lost exact interrupted dispatch")
+				}
+			}
 			remaining, _ := os.ReadDir(s.mediaRoot())
 			if phase != "translation" && len(remaining) != 0 {
 				t.Fatalf("completed media retained: %d", len(remaining))

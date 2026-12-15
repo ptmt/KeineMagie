@@ -192,6 +192,10 @@ func (p *podcastService) handle(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 404, "podcast not found")
 		return
 	}
+	if len(parts) == 2 && parts[1] == "translation-recovery" && r.Method == "POST" {
+		p.translationRecoveryHTTP(w, r, owner, id)
+		return
+	}
 	action := ""
 	if len(parts) == 2 && r.Method == "POST" && (parts[1] == "retry" || parts[1] == "cancel") {
 		action = parts[1]

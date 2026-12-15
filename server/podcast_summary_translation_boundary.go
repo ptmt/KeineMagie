@@ -10,7 +10,7 @@ import (
 // receipts, authorizes a summary retry, or repairs an uncertain recovery chain.
 func podcastSummaryRejectedImport(j podcastJob) bool {
 	w := j.SummaryWork
-	if j.RecoveryPolicy != 1 || j.Summary == nil || j.Summary.State != "attention" || (j.Summary.ErrorCode != "summary_invalid_output" && j.Summary.ErrorCode != "summary_outcome_unknown") || w == nil || !w.Attempted || w.Only || w.Recovery != nil || j.Resume == nil || !j.Resume.Complete || j.Summary.TranscriptHash != podcastTranscriptHash(j) || !summaryWorkContextValid(j) || len(w.Responses) != len(w.Steps)+1 {
+	if (j.RecoveryPolicy != 1 && j.RecoveryPolicy != 2) || j.Summary == nil || j.Summary.State != "attention" || (j.Summary.ErrorCode != "summary_invalid_output" && j.Summary.ErrorCode != "summary_outcome_unknown") || w == nil || !w.Attempted || w.Only || w.Recovery != nil || j.Resume == nil || !j.Resume.Complete || j.Summary.TranscriptHash != podcastTranscriptHash(j) || !summaryWorkContextValid(j) || len(w.Responses) != len(w.Steps)+1 {
 		return false
 	}
 	planning := j

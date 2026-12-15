@@ -243,7 +243,7 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 	if errors.Is(e, errPodcastRecoveryScheduled) {
 		return
 	}
-	if parent.Err() != nil {
+	if parent.Err() != nil && job.authorization == nil {
 		job.State = "queued"
 		job.ResumePending = true
 		job.Error = ""
@@ -284,6 +284,9 @@ func (p *podcastService) settleJob(job podcastJob) {
 	}
 }
 func (p *podcastService) prepare(ctx context.Context, job *podcastJob) error {
+	if job.authorization != nil {
+		return p.translatePodcast(ctx, job)
+	}
 	return p.prepareResumable(ctx, job)
 }
 

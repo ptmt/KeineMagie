@@ -78,11 +78,22 @@ func podcastTranslationBatches(segments []podcastSegment) ([][]podcastTranslatio
 }
 
 func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) error {
-	if job.TranslationPending {
+	if job.TranslationPending && job.authorization == nil {
 		return podcastFailureCode("provider_outcome_uncertain")
 	}
-	job.RecoveryPolicy = 1
-	batches, err := podcastTranslationBatches(job.Segments)
+	if job.RecoveryPolicy == 0 {
+		job.RecoveryPolicy = 1
+	}
+	var batches [][]podcastTranslationItem
+	var err error
+	if job.authorization != nil {
+		batches = job.authorizedBatches
+		if len(batches) == 0 {
+			return errTranslationConflict
+		}
+	} else {
+		batches, err = podcastTranslationBatches(job.Segments)
+	}
 	if err != nil || len(batches) == 0 {
 		return err
 	}
@@ -133,19 +144,19 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 				return nil, err
 			}
 			// Keep quota charged and dispatch intent durable before network send.
-			job.TranslationPending = true
+			job.beginTranslation(batch, model)
 			if err = p.store.update(*job); err != nil {
 				return nil, err
 			}
+			job.priorSeal = job.Journal.Seal
 			result, sendErr := provider.translatePodcastBatch(ctx, credential.AccessToken, model, job.SourceLanguage, job.TargetLanguage, batch)
-			var failure *podcastFailure
-			if sendErr == nil || (errors.As(sendErr, &failure) && failure.Definite) {
-				job.TranslationPending = false
+			if sendErr != nil {
+				job.finishTranslation(sendErr)
 			}
 			return result, sendErr
 		}()
 		if err != nil {
-			if job.TranslationPending {
+			if job.TranslationPending || job.authorization != nil {
 				return podcastFailureCode("provider_outcome_uncertain")
 			}
 			var failure *podcastFailure
@@ -173,6 +184,7 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 		for _, item := range batch {
 			job.Segments[item.ID].Translation = result[item.ID]
 		}
+		job.finishTranslation(nil)
 		completed := 0
 		for _, s := range job.Segments {
 			if s.Translation != "" {
@@ -180,9 +192,17 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 			}
 		}
 		job.Progress = 50 + completed*49/len(job.Segments)
+		// The final recovery checkpoint and completion are one durable transition.
+		if job.authorization != nil && !job.TranslationPending {
+			job.State, job.Progress = "completed", 100
+		}
 		if err = p.store.update(*job); err != nil {
 			return err
 		}
+		job.priorSeal = job.Journal.Seal
+	}
+	if job.TranslationPending {
+		return podcastFailureCode("provider_outcome_uncertain")
 	}
 	return nil
 }

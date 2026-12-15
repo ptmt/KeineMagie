@@ -33,6 +33,10 @@ func (s *podcastStore) recoverInterrupted(now time.Time) error {
 		changed := false
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
+			if j.Journal != nil && j.Journal.Queued != nil {
+				consumeTranslationGrant(j)
+				changed = true
+			}
 			if podcastActive(j.State) && j.State != "queued" {
 				j.State = "queued"
 				j.Claim = ""
