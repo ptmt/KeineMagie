@@ -1,0 +1,333 @@
+package main
+
+import (
+	"reflect"
+	"strings"
+	"time"
+)
+
+func forwardPodcasts(d podcastData) (bool, error) {
+	for key, b := range d.Budgets {
+		if !forwardHash.MatchString(key) || !forwardDate(time.DateOnly, b.Day) || b.Attempts < 0 || b.Attempts > 4 {
+			return false, errForwardStore
+		}
+	}
+	subs := map[[2]string]bool{}
+	for _, s := range d.Subscriptions {
+		key := [2]string{s.Owner, s.ID}
+		if _, e := podcastURL(s.URL); e != nil || strings.TrimSpace(s.Owner) == "" || strings.TrimSpace(s.ID) == "" || subs[key] || s.Refreshing || s.RefreshClaim != "" || !s.RefreshLease.IsZero() || s.Failures < 0 || s.RefreshedAt.IsZero() {
+			return false, errForwardStore
+		}
+		subs[key] = true
+		episodes, urls := forwardIDs{}, forwardIDs{}
+		for _, ep := range s.Episodes {
+			if _, e := podcastURL(ep.URL); e != nil || !episodes.add(ep.ID) || !urls.add(ep.URL) || ep.Preparation != nil {
+				return false, errForwardStore
+			}
+		}
+	}
+	ids := forwardIDs{}
+	uncertain := false
+	// Index both feed identity and enclosure fallback. Distinct feed
+	// GUIDs may share audio, but an unassociated URL matches either.
+	feeds := map[[4]string]bool{}
+	type link struct{ any, direct, historical, alias bool }
+	links := map[[3]string]link{}
+	for _, row := range d.Jobs {
+		j := storedPodcast(row)
+		if !ids.add(j.ID) || strings.TrimSpace(j.Owner) == "" || !learningLanguage(j.SourceLanguage) || !learningLanguage(j.TargetLanguage) || j.SourceLanguage == j.TargetLanguage || (j.FeedID == "") != (j.EpisodeID == "") {
+			return false, errForwardStore
+		}
+		if _, e := podcastURL(j.URL); e != nil {
+			return false, errForwardStore
+		}
+		if j.SourceURL != "" {
+			if _, e := podcastURL(j.SourceURL); e != nil {
+				return false, errForwardStore
+			}
+		}
+		if row.DeletionProhibited || row.TranslationRecovery != nil || row.Coverage != nil || len(row.TranscriptUnits) > 0 {
+			return false, errForwardStore
+		}
+		if j.State != "completed" && j.State != "failed" && j.State != "canceled" || j.Claim != "" || !j.Lease.IsZero() || j.ResumePending || !j.RecoveryAt.IsZero() || j.TranslationPending {
+			return false, errForwardStore
+		}
+		if j.CreatedAt.IsZero() || j.UpdatedAt.Before(j.CreatedAt) || j.Attempts < 0 || j.Attempts > 3 || j.Progress < 0 || j.Progress > 100 || j.RecoveryPolicy < 0 || j.RecoveryPolicy > 2 || j.RecoveryAttempts < 0 || j.RecoveryAttempts > 3 {
+			return false, errForwardStore
+		}
+		if !forwardTranscript(j) || !forwardJournal(j) {
+			return false, errForwardStore
+		}
+		if j.State == "completed" && (j.Progress != 100 || j.ErrorCode != "" || j.Error != "" || !podcastSummaryCheckpointReady(j)) {
+			return false, errForwardStore
+		}
+		// The server infers an interrupted legacy dispatch even without a
+		// translation_pending field. A hash pin cannot resolve a missing outcome.
+		if j.RecoveryPolicy == 0 && len(j.Segments) > 0 && j.State != "completed" && j.ErrorCode != "provider_invalid_output" && !podcastSummaryOnlyReady(j) {
+			return false, errForwardStore
+		}
+		if j.ErrorCode == "provider_outcome_uncertain" || j.ErrorCode == "summary_outcome_unknown" {
+			return false, errForwardStore
+		}
+		u, e := forwardSummary(j)
+		if e != nil {
+			return false, e
+		}
+		uncertain = uncertain || u || j.Journal.uncertain() || j.Journal != nil && j.Journal.IncompleteHistory
+		if j.FeedID != "" {
+			key := [4]string{j.Owner, j.SourceLanguage, j.FeedID, j.EpisodeID}
+			if feeds[key] {
+				return false, errForwardStore
+			}
+			feeds[key] = true
+		}
+		for _, url := range []string{j.URL, j.SourceURL} {
+			if url == "" {
+				continue
+			}
+			key := [3]string{j.Owner, j.SourceLanguage, url}
+			prev := links[key]
+			if url == j.URL && (prev.direct || prev.any && j.FeedID == "") || prev.historical || prev.alias && forwardHistorical(j) {
+				return false, errForwardStore
+			}
+			if url == j.URL {
+				prev.any = true
+				prev.direct = j.FeedID == ""
+			}
+			prev.alias = true
+			prev.historical = forwardHistorical(j)
+			links[key] = prev
+			if j.SourceURL == j.URL {
+				break
+			}
+		}
+	}
+	return uncertain, nil
+}
+
+func forwardHistorical(j podcastJob) bool {
+	return j.RecoveryPolicy == 1 || j.Journal != nil && len(j.Journal.Historical) > 0
+}
+
+func forwardTranscript(j podcastJob) bool {
+	// A complete ASR checkpoint is immutable source evidence. Incomplete
+	// checkpoints and resume_pending are never admitted.
+	if r := j.Resume; r != nil && (!r.Complete || !forwardHash.MatchString(r.Digest) || r.Bytes <= 0 || r.Bytes > podcastMaxBytes || r.Config != "base:v1:"+j.SourceLanguage || r.End <= 0 || r.End > podcastMaxDuration || len(j.Segments) == 0) {
+		return false
+	}
+	if j.SourceVersion == "" && len(j.RawSegments) > 0 || len(j.RawSegments) > podcastMaxSegments || len(j.Segments) > podcastMaxSegments {
+		return false
+	}
+	for _, segments := range [][]podcastSegment{j.RawSegments, j.Segments} {
+		previous := 0.0
+		for _, s := range segments {
+			if s.Start < previous || s.End <= s.Start || s.End > podcastMaxDuration || j.Resume != nil && s.End > j.Resume.End || runeCount(s.Text) > podcastMaxSegmentCharacters || s.Translation != "" && strings.TrimSpace(s.Translation) == "" {
+				return false
+			}
+			if j.SourceVersion == "" && (s.CanonicalID != "" || len(s.Provenance) > 0 || strings.TrimSpace(s.Text) == "") {
+				return false
+			}
+			// Preclude overflow in provenance arithmetic before canonical validation.
+			for _, p := range s.Provenance {
+				if p.UnitFrom < 0 || p.UnitTo <= p.UnitFrom || p.UnitTo > 600 || p.From < 0 || p.To <= p.From {
+					return false
+				}
+			}
+			previous = s.Start
+		}
+	}
+	return validateCanonicalSource(j) == nil
+}
+
+func forwardJournal(j podcastJob) bool {
+	l := j.Journal
+	if l == nil {
+		return j.RecoveryPolicy != 2 || j.State != "completed"
+	}
+	if j.RecoveryPolicy != 2 || l.Queued != nil || strings.TrimSpace(l.Generation) == "" || l.Seal != l.digest(j) || len(l.Attempts) == 0 {
+		return false
+	}
+	if l.uncertain() && !podcastSummaryCheckpointReady(j) {
+		return false
+	}
+	historicalBatches := map[string]bool{}
+	if len(l.Historical) > 0 {
+		if !l.IncompleteHistory || l.HistoricalContext != historicalContext(j) || !historicalSourceValid(j) {
+			return false
+		}
+		source := append([]podcastSegment(nil), j.Segments...)
+		for i := range source {
+			source[i].Translation = ""
+		}
+		plan, e := podcastTranslationBatches(source)
+		if e != nil || len(l.Historical) >= len(plan) {
+			return false
+		}
+		for i, positions := range l.Historical {
+			historicalBatches[learningDigest(positions)] = true
+			batch := plan[len(plan)-len(l.Historical)+i]
+			if len(batch) != len(positions) {
+				return false
+			}
+			for k, p := range positions {
+				if batch[k].ID != p {
+					return false
+				}
+			}
+		}
+	} else if l.HistoricalContext != "" {
+		return false
+	}
+	saved := make([]bool, len(j.Segments))
+	for _, a := range l.Attempts {
+		if len(a.Positions) == 0 || len(a.Positions) > 64 || !forwardHash.MatchString(a.ModelHash) || a.Action != "import" && a.Action != "continue" && a.Action != "retry" {
+			return false
+		}
+		if len(historicalBatches) > 0 && (a.Action != "retry" || !historicalBatches[learningDigest(a.Positions)]) {
+			return false
+		}
+		switch a.Outcome {
+		case "saved":
+			if a.Cause != "" {
+				return false
+			}
+		case "unknown":
+			if a.Cause != "gateway" && a.Cause != "interrupted" && podcastFailureCode(a.Cause).Code != a.Cause {
+				return false
+			}
+		case "rejected":
+			if podcastFailureCode(a.Cause).Code != a.Cause || a.Cause == "provider_outcome_uncertain" {
+				return false
+			}
+		default:
+			return false
+		}
+		prev := -1
+		for _, p := range a.Positions {
+			if p <= prev || p >= len(saved) || saved[p] {
+				return false
+			}
+			if a.Outcome == "saved" {
+				if j.Segments[p].Translation == "" {
+					return false
+				}
+				saved[p] = true
+			}
+			prev = p
+		}
+	}
+	for i, s := range j.Segments {
+		// An old saved prefix predates the journal. Every translated
+		// position in the historical replacement plan still needs a receipt.
+		needsReceipt := !l.IncompleteHistory || len(l.Historical) > 0 && i >= l.Historical[0][0]
+		if s.Translation != "" && !saved[i] && needsReceipt {
+			return false
+		}
+	}
+	return true
+}
+
+func forwardSummary(j podcastJob) (bool, error) {
+	s, w := j.Summary, j.SummaryWork
+	if s == nil {
+		if w != nil {
+			return false, errForwardStore
+		}
+		return false, nil
+	}
+	if w == nil || s.TranscriptHash != podcastTranscriptHash(j) || !summaryWorkContextValid(j) {
+		return false, errForwardStore
+	}
+	planning := j
+	planning.State = "completed"
+	plan, _, e := learningPlanBounded(planning, 512)
+	if e != nil || !forwardSummaryResponses(w, plan) || !podcastSummaryStepsValid(planning, plan) {
+		return false, errForwardStore
+	}
+	switch s.State {
+	case "completed":
+		if w.Attempted || s.ErrorCode != "" || s.Result == nil || len(w.Steps) != len(plan) || len(w.Steps) == 0 || !reflect.DeepEqual(*s.Result, w.Steps[len(w.Steps)-1]) {
+			return false, errForwardStore
+		}
+	case "attention":
+		if s.Result != nil || len(w.Steps) >= len(plan) {
+			return false, errForwardStore
+		}
+		switch s.ErrorCode {
+		case "summary_invalid_output":
+			if !w.Attempted {
+				return false, errForwardStore
+			}
+		case "summary_connection_required", "summary_budget_unavailable", "summary_model_unavailable", "summary_input_rejected":
+			if w.Attempted {
+				return false, errForwardStore
+			}
+		default:
+			return false, errForwardStore
+		}
+	default:
+		return false, errForwardStore
+	}
+	// Recompute each prior authorization from the exact previous snapshot.
+	// The prior work must itself have qualified for a bounded replacement.
+	for r := w.Recovery; r != nil; r = r.PreviousWork.Recovery {
+		if r.PreviousWork == nil || r.AcceptedAt.IsZero() || r.MaxSteps != 12 || r.TranscriptHash != s.TranscriptHash || r.Token == "" {
+			return false, errForwardStore
+		}
+		planning.Summary = &r.PreviousSummary
+		planning.SummaryWork = r.PreviousWork
+		if !forwardSummaryResponses(r.PreviousWork, plan) || podcastSummaryRecoveryToken(podcastData{}, planning) != r.Token {
+			return false, errForwardStore
+		}
+	}
+	return w.Attempted || w.Recovery != nil, nil
+}
+
+// Older checkpoints predate response receipts. Where present, each receipt
+// belongs to this work's suffix of the plan, after inherited steps.
+func forwardSummaryResponses(w *podcastSummaryWork, plan []learningStep) bool {
+	base := 0
+	if r := w.Recovery; r != nil {
+		if r.PreviousWork == nil || !w.Only {
+			return false
+		}
+		base = len(r.PreviousWork.Steps)
+		if base > len(w.Steps) || !reflect.DeepEqual(w.Steps[:base], r.PreviousWork.Steps) {
+			return false
+		}
+	}
+	if len(w.Responses) == 0 {
+		return true
+	}
+	count := len(w.Steps) - base
+	if w.Attempted {
+		count++
+	}
+	if len(w.Responses) != count || base+count > len(plan) {
+		return false
+	}
+	var last time.Time
+	for i, r := range w.Responses {
+		index := base + i
+		stage := "leaf"
+		if len(plan[index].Children) > 0 {
+			stage = "reduction"
+		}
+		if r.Step != index || r.Stage != stage || r.Model == "" || r.ReceivedAt.IsZero() || r.ReceivedAt.Before(last) || !forwardHash.MatchString(r.OutputDigest) || r.OutputBytes <= 0 {
+			return false
+		}
+		last = r.ReceivedAt
+		if index < len(w.Steps) {
+			if r.Reason != "valid" || r.Citation != nil {
+				return false
+			}
+		} else {
+			switch r.Reason {
+			case "schema", "citation", "recommendations", "child_citation", "evidence_context", "phrase_evidence", "validation":
+			default:
+				return false
+			}
+		}
+	}
+	return true
+}

@@ -1,0 +1,205 @@
+"""Synthetic only: build the real base and candidate; no Docker or providers."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import subprocess as sp
+import sys
+import tempfile
+import time
+import unittest
+import urllib.request
+
+OPS = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(OPS))
+import keinemagie_lifecycle as life
+BASE = 'db1104cc12e8c148ade12b7709c6bf9beba41a72'
+
+
+class Cutover(unittest.TestCase):
+    def test_explicit_forward_only(self):
+        self.assertIn('forward', life.parser().format_help())
+
+    def test_strict_validator_entrypoint(self):
+        path = 'providers/translation-receipts/' + 'a'*64 + '/' + 'b'*64 + '.json'
+        for raw, expected in [(b'{}', 1), (b'{"digest":"' + b'c'*64 + b'"}', 0)]:
+            v = sp.run([self.new, 'forward-validate', path], input=raw, env={}, cwd=self.tmp,
+                       capture_output=True, timeout=2)
+            self.assertEqual(v.returncode, expected)
+            if expected == 0:
+                self.assertEqual(v.stdout, b'uncertain\n')
+
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.tmp = Path(temp.name)
+        cls.new = cls.tmp / 'new'
+        cls.old = cls.tmp / 'old'
+        sources = sp.check_output(['git', 'archive', BASE, 'server'], cwd=OPS.parent)
+        sp.run(['tar', 'xf', '-'], input=sources, cwd=cls.tmp, check=True)
+        for folder, target in [(cls.tmp, cls.old), (OPS.parent, cls.new)]:
+            sp.run(['go', 'build', '-o', target, '.'], check=True, cwd=folder/'server',
+                   env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off'))
+
+    def test_controller_death_and_forward_recovery(self):
+        self.exercise('death')
+
+    def test_last_moment_archive_change(self):
+        self.exercise('late')
+
+    def test_stale_ack_rejected(self):
+        self.exercise('stale')
+
+    def test_lost_fence_rejected(self):
+        self.exercise('missing')
+
+    def test_bad_archive_retains_barrier(self):
+        self.exercise('corrupt')
+
+    def test_fresh_cutover(self):
+        self.exercise('success')
+
+    def test_unapproved_uncertainty(self):
+        self.exercise('unapproved')
+
+    def exercise(self, mode):
+        import forward_cutover as fw
+        root = Path(tempfile.mkdtemp(dir=self.tmp))
+        mounts = {str(i): str(root/str(i)) for i in range(6)}
+        backup = root/'backup'
+        for path in [*map(Path, mounts.values()), backup]:
+            path.mkdir(mode=0o700)
+        state = root/'0'
+        lc = state/'lifecycle'
+        jobs = state/'podcasts/jobs.json'
+        jobs.parent.mkdir()
+        jobs.write_bytes(b'{"jobs":[],"budgets":{}}')
+        (state/'auth.json').write_text(json.dumps({'users':{'https://appleid.apple.com\x00test':'synthetic'},'sessions':{}}))
+        item = state/'providers/translation-receipts'/fw.sha(b'synthetic')/('b'*64+'.json')
+        item.parent.mkdir(parents=True)
+        item.write_bytes(b'{"digest":"'+b'c'*64+b'"}')
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = str(sock.getsockname()[1])
+        env = dict(HISTORY_PATH=str(state/'history.json'), PORT=port, HOST='127.0.0.1',
+                   PODCAST_CANONICAL_ADMISSIONS='1', PODCAST_CANONICAL_CONSENTED_OWNERS='synthetic')
+        def launch(argv, **kwargs):
+            p = sp.Popen(argv, cwd=root, **kwargs)
+            def close():
+                if p.poll() is None:
+                    p.kill()
+                p.wait(timeout=5)
+                for f in (p.stdin,p.stdout,p.stderr):
+                    if f:
+                        f.close()
+            self.addCleanup(close)
+            return p
+        def health():
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                        'http://127.0.0.1:'+port+'/health',timeout=.3) as reply:
+                    return reply.status==200
+            except OSError:
+                return False
+        old = launch([self.old], env=env)
+        life.wait_until(health, 5)
+        proc = json.loads((lc/'process.json').read_bytes())
+        lock = root/'5/writer.lock'
+        lock.touch()
+        (root/'3'/'synthetic-key').write_bytes(b'disposable')
+        args = [sys.executable,'-B',OPS/'forward_cutover.py',str(state),str(backup),
+                json.dumps(mounts),str(self.new)]
+        hand = dict(owner='synthetic',provider_key=None,expires=int(time.time())+600,attempt='f'*64, token='d'*64, generation=proc['generation'],pid=old.pid,
+                    inventory=fw.snapshot_hash(mounts,state), validator=life.file_hash(self.new),
+                    uncertain={} if mode=='unapproved' else {'0/'+str(item.relative_to(state)):life.file_hash(item)})
+        def send(command, **kw):
+            return life.helper_send(helper, dict(command=command,**kw),10)
+        # Kill a separate controller, not the helper or server. EOF must never activate.
+        bridge = """import subprocess,sys
+p=subprocess.Popen(sys.argv[1:],stdin=subprocess.PIPE)
+for line in sys.stdin.buffer:
+ p.stdin.write(line); p.stdin.flush()
+"""
+        helper = launch(([sys.executable,'-c',bridge]+args) if mode=='death' else args,
+                        stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE)
+        if mode=='stale':
+            old.send_signal(signal.SIGUSR1)
+            life.wait_until(lambda:(lc/'complete.json').exists(),5)
+            with self.assertRaises(RuntimeError):
+                send('observe',**hand)
+            self.assertTrue((lc/'maintenance.json').exists())
+            return
+        self.assertTrue(send('observe',**hand)['ready'])
+        old.send_signal(signal.SIGUSR1)
+        life.wait_until(lambda:(lc/'complete.json').exists(),5)
+        self.assertTrue(send('ack')['ack'])
+        self.assertTrue(send('confirm')['ack'])
+        old.terminate()
+        self.assertEqual(old.wait(timeout=5),0)
+        if mode=='missing':
+            (lc/'maintenance.json').unlink()
+            with self.assertRaises(RuntimeError):
+                send('backup')
+            self.assertFalse((lc/'maintenance.json').exists())
+            self.assertEqual(json.loads((lc/'process.json').read_bytes()),proc)
+            return
+        if mode=='unapproved':
+            with self.assertRaises(RuntimeError):
+                send('backup')
+            self.assertTrue((lc/'maintenance.json').exists())
+            return
+        self.assertEqual(len(send('backup')['hashes']),6)
+        with lock.open() as file, self.assertRaises(BlockingIOError):
+            fcntl.flock(file,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        self.assertTrue(send('handoff')['cleared'])
+        env[life.TOKEN_ENV]=hand['token']
+        new = launch([self.new], env=env)
+        life.wait_until(lambda:(lc/'held.json').exists(),5)
+        self.assertFalse(health())
+        self.assertEqual(hand['inventory'],fw.snapshot_hash(mounts,state))
+        if mode=='death':
+            previous = send('held')['held']
+            self.assertTrue(send('prepare',held=previous)['challenge'])
+            helper.kill()
+            helper.wait(timeout=5)
+            self.assertEqual(helper.stdout.read(),b'')
+            self.assertTrue((lc/'activation.pending').exists())
+            self.assertFalse(health())
+            self.assertFalse((lc/'activate.json').exists())
+            helper = launch(args,stdin=sp.PIPE,stdout=sp.PIPE)
+            self.assertTrue(send('recover',**hand)['ready'])
+        held = send('held')['held']
+        self.assertEqual(held['pid'],new.pid)
+        if mode=='corrupt':
+            (backup/'5.tar').write_bytes(b'changed')
+            with self.assertRaises(RuntimeError):
+                send('prepare',held=held)
+            self.assertFalse(health())
+            self.assertFalse((lc/'activate.json').exists())
+            new.terminate()
+            new.wait(timeout=5)
+            self.assertFalse((lc/'complete.json').exists())
+            self.assertNotEqual(sp.run([self.new],env=env,cwd=root,timeout=3).returncode,0)
+            return
+        challenge = send('prepare',held=held)['challenge']
+        if mode=='late':
+            (backup/'5.tar').write_bytes(b'changed')
+            with self.assertRaises(RuntimeError):
+                send('activate',challenge=challenge)
+            self.assertFalse(health())
+            self.assertFalse((lc/'activate.json').exists())
+            return
+        self.assertTrue(send('activate',challenge=challenge)['published'])
+        self.assertEqual(helper.wait(timeout=5),0)
+        life.wait_until(health,5)
+        self.assertTrue((lc/'admitted.json').exists())
+        self.assertEqual(life.file_hash(item),next(iter(hand['uncertain'].values())))
+        new.send_signal(signal.SIGUSR1)
+        life.wait_until(lambda:(lc/'complete.json').exists(),5)
+        new.terminate()
+        self.assertEqual(new.wait(timeout=5),0)
+        self.assertEqual(life.positive_ack_generation(state),held['generation'])

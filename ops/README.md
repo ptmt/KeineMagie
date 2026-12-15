@@ -1,5 +1,9 @@
 # KeineMagie lifecycle owner
 
+For an already-activated canonical owner, see [Forward v2](FORWARD.md).
+The ordinary deploy/bootstrap paths are not canonical ON upgrade paths.
+The candidate requires separate artifact acceptance, review and authorization.
+
 `keinemagie_lifecycle.py` is the host CLI for the `keinemagie` managedCompose
 exception. It uses the existing `tinyserve` project, original `BASE`, complete
 `OVERRIDE`, and a durable `compose.lifecycle.yml` layer in the deployment directory.

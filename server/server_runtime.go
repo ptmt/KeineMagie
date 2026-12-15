@@ -12,11 +12,14 @@ import (
 )
 
 func runServer(cfg *serverConfig, signals <-chan os.Signal) error {
-	p, err := openDrainProtocol(filepath.Join(filepath.Dir(cfg.historyPath), "lifecycle"))
+	p, err := startDrainProtocol(filepath.Join(filepath.Dir(cfg.historyPath), "lifecycle"), cfg.canonicalAdmissions, signals)
 	if err != nil {
 		return err
 	}
 	defer p.close()
+	if cfg.canonicalAdmissions {
+		cfg.spokenPaid = spokenLoadConfig(os.Getenv)
+	}
 	cfg.lifecycle = newAdmissionLifecycle()
 	cfg.lifecycle.bindSignals(signals)
 	if release, ok := cfg.lifecycle.admit(); ok {

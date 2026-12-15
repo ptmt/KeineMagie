@@ -1,0 +1,381 @@
+"""Canonical ON → ON only. Invoked under the managed runner lifecycle lock."""
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import time
+import keinemagie_lifecycle as l
+from keinemagie_lifecycle import (require, strict_json, input_snapshot, digest, exact_fields,
+                                  run, decoded, save, file_hash, backend, inspect_all)
+from forward_cutover import compact, sha
+
+SOURCES = (*l.SOURCE_PATHS, 'ops/forward_host.py', 'ops/forward_cutover.py',
+           'server/forward_barrier.go', 'server/server_runtime.go', 'server/main.go')
+ATTEMPT = 'canonical-forward-attempt.json'
+
+
+@dataclass(frozen=True)
+class Policy:
+    owner: str
+
+    def environment(self):
+        return {l.CANONICAL_FLAG:'1', l.CANONICAL_OWNERS:self.owner}
+
+    def check(self, env):
+        require(all(env.get(k)==v for k,v in self.environment().items()), 'canonical ON owner mismatch')
+
+
+def inputs(args, deployment):
+    snaps = {}
+    def capture(path, hash_value=None):
+        path = Path(path).absolute()
+        snap = input_snapshot(path,private=True)
+        require(hash_value is None or sha(snap[1])==hash_value, 'forward evidence mismatch')
+        snaps[str(path)] = snap
+        return snap[1]
+    doc = strict_json(capture(args.forward_approval))
+    exact_fields(doc, 'version subject review consent')
+    sub = doc['subject']
+    exact_fields(sub, 'sha image image_id owner old_id old_started generation old_token_sha256 '
+                 'ci_run ci_attempt markers inventory uncertain validator guard artifact helper_image '
+                 'compose volumes expires runner_sha256')
+    require(type(doc['version']) is int and doc['version']==2 and args.sha==sub['sha'] and
+            args.image==sub['image'] and args.sha!=l.CANONICAL_SOURCE and args.image!=l.CANONICAL_IMAGE and
+            type(sub['ci_run']) is int and str(sub['ci_run'])==args.ci_run and
+            type(sub['ci_attempt']) is int and sub['ci_attempt']>0 and
+            type(sub['expires']) is int and time.time()<sub['expires'] and
+            re.fullmatch('[A-Za-z0-9][A-Za-z0-9_-]{0,127}',sub['owner']) and
+            re.fullmatch('sha256:[0-9a-f]{64}',sub['image_id']) and
+            re.fullmatch('python@sha256:[0-9a-f]{64}',sub['helper_image']) and
+            all(digest(sub[k]) for k in ('old_id','inventory','old_token_sha256','validator','guard','artifact','volumes','compose'))
+            and isinstance(sub['uncertain'],dict) and all(map(digest,sub['uncertain'].values())), 'bad forward approval')
+    exact_fields(sub['markers'],'canonical-activation-attempt.json compose.canonical-recovery.yml')
+    for name,value in sub['markers'].items():
+        require(digest(value), 'unbound activation marker')
+        capture(deployment/name,value)
+    marker = strict_json(snaps[str(deployment/'canonical-activation-attempt.json')][1])
+    exact_fields(marker, 'runner_sha image_source_sha image receipt forward_only recovery_layer_sha256')
+    require(marker['forward_only'] is True and marker['image_source_sha']==l.CANONICAL_SOURCE and
+            marker['image']==l.CANONICAL_IMAGE and marker['recovery_layer_sha256']==sub['markers']['compose.canonical-recovery.yml'],
+            'activation provenance missing')
+    require(file_hash(args.guard_installation)==sub['guard'] and file_hash(args.artifact_evidence)==sub['artifact'], 'artifact drift')
+    require(set(sub['runner_sha256'])==set(SOURCES), 'missing runner pins')
+    for relative in SOURCES:
+        require(file_hash(Path(__file__).resolve().parents[1]/relative)==sub['runner_sha256'][relative], 'runner drift')
+    # Trusted supervisor issues separate private review and maintenance documents.
+    for key in ('review','consent'):
+        require(Path(doc[key]).is_absolute(), 'absolute evidence required')
+        evidence = strict_json(capture(doc[key]))
+        exact_fields(evidence, 'subject_sha256 '+('authorized_maintenance' if key=='consent' else
+                     'independent_codex_approved report report_sha256'))
+        require(evidence['subject_sha256']==sha(compact(sub)), 'different authority subject')
+        if key=='consent':
+            require(evidence['authorized_maintenance'] is True, 'maintenance not authorized')
+        else:
+            require(evidence['independent_codex_approved'] is True and digest(evidence['report_sha256']) and
+                    capture(evidence['report'],evidence['report_sha256']).strip(), 'independent review required')
+    return sub, snaps
+
+
+def environment(c):
+    values=c['Config']['Env']
+    env=dict(v.split('=',1) for v in values)
+    require(len(env)==len(values), 'duplicate environment')
+    return env
+
+
+def check_old(old, sub):
+    env=environment(old)
+    Policy(sub['owner']).check(env)
+    require(old['Id']==sub['old_id'] and old['State']['StartedAt']==sub['old_started'] and
+            old['Image']==l.CANONICAL_IMAGE_ID and old['Config']['Labels']['org.opencontainers.image.revision']==l.CANONICAL_SOURCE and
+            old['Config']['Entrypoint']==['/app/server'] and not old['HostConfig'].get('Init') and
+            old['HostConfig']['RestartPolicy']['Name']=='no' and env.get('HISTORY_PATH')=='/app/data/history.json' and
+            digest(env.get(l.TOKEN_ENV)) and sha(env[l.TOKEN_ENV].encode())==sub['old_token_sha256'] and
+            sha(compact(old['Mounts']))==sub['volumes'], 'old process provenance mismatch')
+    mounts=old['Mounts']
+    require({m['Destination'] for m in mounts}=={'/app/data','/app/cache','/run/keinemagie-dictation',
+            '/run/keinemagie-worker','/run/keinemagie-secrets','/run/keinemagie-apple'} and
+            len({m['Source'] for m in mounts})==6 and all(m['Source'].startswith('/') for m in mounts), 'unexpected mounts')
+
+
+def helper_command(mounts, receipt, sub):
+    command=['docker','run','--rm','-i','--network=none','--name','km-forward-'+receipt.name]
+    for src,dst in [(Path(__file__).with_name(k),'/'+k) for k in ('keinemagie_lifecycle.py','forward_cutover.py')]:
+        command+=['--mount',f'type=bind,src={src.resolve()},dst={dst},readonly']
+    roots={}
+    for m in mounts:
+        n=m['Name']
+        require(re.fullmatch('[a-zA-Z0-9_-]+',n), 'bad volume name')
+        dst='/state' if m['Destination']=='/app/data' else '/volumes/'+n
+        roots[n]=dst
+        command+=['--mount',f'type=volume,src={n},dst={dst},volume-nocopy'+('' if dst=='/state' else ',readonly')]
+    return command+['--mount',f'type=bind,src={receipt},dst=/backup',sub['helper_image'],'python','-Bu',
+                    '/forward_cutover.py','/state','/backup',compact(roots).decode(),'/backup/validator']
+
+
+def prepare_validator(receipt,sub):
+    cid=run(['docker','create','--network=none',sub['image_id']]).decode().strip()
+    require(digest(cid),'invalid image container')
+    try:
+        run(['docker','cp',cid+':/app/server',receipt/'validator'])
+    finally:
+        run(['docker','rm',cid])
+    require(file_hash(receipt/'validator')==sub['validator'], 'binary differs from reviewed artifact')
+    (receipt/'validator').chmod(0o700)
+    l.sync_dir(receipt)
+
+
+def exclusive(containers,mounts,allowed):
+    # Stopped peers are writers too: an automatic restart would defeat a scan.
+    names={m['Name']:m['Source'] for m in mounts}
+    candidates=[]
+    for c in containers:
+        if c['Id'] in allowed:
+            continue
+        for m in c.get('Mounts',[]):
+            if m.get('RW',True) and m.get('Type')=='volume':
+                names[m['Name']]=m['Source']
+            if m.get('RW',True) and m.get('Type')=='bind':
+                require(Path(m['Source']).is_absolute() and '..' not in Path(m['Source']).parts,'unknown bind identity')
+        candidates.append(dict(c,State={'Running':True}))
+    volumes=decoded(['docker','volume','inspect',*sorted(names)])
+    require(len(volumes)==len(names) and {v['Name']:v['Mountpoint'] for v in volumes}==names and
+            all(v['Driver']=='local' and not v['Options'] for v in volumes), 'volume alias or driver cannot be excluded')
+    l.no_writers(candidates,mounts)
+
+
+def check_private(c, mounts, helper_id):
+    all_now=inspect_all()
+    latest=backend(all_now)
+    require(latest['Id']==c['Id'] and latest['State']['StartedAt']==c['State']['StartedAt'], 'runtime changed')
+    c=latest
+    require(set(c['NetworkSettings']['Networks'])=={l.PRIVATE} and c['State']['Running'] and
+            c['HostConfig']['RestartPolicy']['Name']=='no','not fenced')
+    net=decoded(['docker','network','inspect',l.PRIVATE])[0]
+    require(net['Internal'] is True and sorted(v['Name'] for v in net['Containers'].values())==sorted([l.NAME,l.WORKER]),
+            'private network changed')
+    require(any(x['Id']==helper_id and x['State']['Running'] for x in all_now),'helper disappeared')
+    exclusive(all_now,mounts,{c['Id'],helper_id})
+    l.worker_idle()
+
+
+def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage, recovery=None):
+    deployment = Path(args.deployment).resolve()
+    marker = deployment/ATTEMPT
+    mounts = old['Mounts']
+    policy = Policy(sub['owner'])
+    if recovery is None:
+        prepare_validator(receipt,sub)
+        exclusive(inspect_all(),mounts,{old['Id']})
+        attempt = secrets.token_hex(32)
+        require(token!=environment(old)[l.TOKEN_ENV], 'launch key not rotated')
+        recheck()
+        save(marker,dict(attempt=attempt,receipt=str(receipt),subject=sha(compact(sub)),
+                         prior=file_hash(receipt/'containers.before.json'),layer=sha(l.layer_bytes(args.image,token,policy))),exclusive=True)
+        l.sync_dir(receipt.parent)
+    else:
+        attempt = recovery['attempt']
+    initial = input_snapshot(marker, private=True)
+    def check():
+        recheck()
+        require(input_snapshot(marker,private=True)==initial and time.time()<sub['expires'] and
+                file_hash(receipt/'validator')==sub['validator'], 'authority expired or changed')
+        for path, value in sub['runner_sha256'].items():
+            require(file_hash(Path(__file__).resolve().parents[1]/path)==value, 'runner changed')
+    check()
+    if recovery is None:
+        stage('forward-fencing')
+        check_old(backend(inspect_all()),sub)
+        run(['docker','network','disconnect',l.EDGE,old['Id']])
+    key=environment(old).get('PROVIDER_KEY_FILE')
+    provider_key=None
+    if key:
+        matches=[m for m in mounts if m['Destination']==str(Path(key).parent) and m['Destination'].startswith('/run/')]
+        require(len(matches)==1 and str(Path(key))==key, 'provider key not on a dedicated volume')
+        provider_key=matches[0]['Name']+'/'+Path(key).name
+    auth=dict(owner=sub['owner'],provider_key=provider_key,expires=sub['expires'],token=token,attempt=attempt,generation=sub['generation'],pid=1,
+              inventory=sub['inventory'],uncertain=sub['uncertain'],validator=sub['validator'])
+    with (receipt/('recover.stderr' if recovery else 'forward.stderr')).open('xb') as err:
+        helper=subprocess.Popen(helper_command(mounts,receipt,sub),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err)
+        def send(command,**extra):
+            return l.helper_send(helper,dict(command=command,**extra),args.wait_seconds)
+        try:
+            require(send('recover' if recovery else 'observe',**auth)=={'ready':True}, 'helper not ready')
+            hid=decoded(['docker','inspect','km-forward-'+receipt.name])[0]['Id']
+            if recovery is None:
+                live=backend(inspect_all())
+                check_old(live,sub)
+                check_private(live,mounts,hid)
+                check()
+                stage('forward-drain')
+                run(['docker','kill','--signal=USR1',old['Id']])
+                require(send('ack')=={'ack':True},'fresh drain evidence missing')
+                check()
+                live=backend(inspect_all())
+                check_old(live,sub)
+                check_private(live,mounts,hid)
+                require(send('confirm')=={'ack':True},'drain evidence lost')
+                run(['docker','kill','--signal=TERM',old['Id']])
+                l.wait_until(lambda:not backend(inspect_all())['State']['Running'],args.wait_seconds)
+                def stopped():
+                    check()
+                    containers=inspect_all()
+                    prior=backend(containers)
+                    check_old(prior,sub)
+                    require(prior['State']['Status']=='exited' and prior['State']['ExitCode']==0 and
+                            not prior['State']['OOMKilled'], 'unclean stop')
+                    exclusive(containers,mounts,{hid})
+                    l.worker_idle()
+                stopped()
+                stage('forward-locked')
+                require(len(send('backup')['hashes'])==6,'six backups required')
+                stopped()
+                require(send('handoff')=={'cleared':True}, 'handoff failed')
+                stage('forward-intent')
+                stopped()
+                publish_layer()
+                check()
+                l.compose(args,'up','-d','--no-deps','--pull','never',l.SERVICE,layer=layer)
+            current=backend(inspect_all())
+            def private():
+                check()
+                c=backend(inspect_all())
+                require(c['Id']==current['Id']!=old['Id'] and c['State']['StartedAt']==current['State']['StartedAt'],
+                        'replacement identity changed')
+                policy.check(environment(c))
+                l.compare_container(old,c,sub['image_id'],args.sha,token,policy)
+                check_private(c,mounts,hid)
+                others={x['Name']:x['Id'] for x in strict_json((receipt/'containers.before.json').read_bytes()) if x['Id']!=old['Id']}
+                require({x['Name']:x['Id'] for x in inspect_all() if x['Name'] in others}==others,'unrelated container changed')
+            private()
+            held=send('held')['held']
+            require(held['pid']==1 and held['generation']!=sub['generation'],'not a fresh PID 1')
+            if recovery:
+                require(current['Id']==recovery['id'] and current['State']['StartedAt']==recovery['started'] and
+                        held['generation']==recovery['generation'], 'recovery identity changed')
+            stage('forward-held')
+            private()
+            save(receipt/('recovery-decision.json' if recovery else 'decision.json'),
+                 dict(held=held,id=current['Id'],started=current['State']['StartedAt'],attempt=attempt),exclusive=True)
+            # This is the irreversible application admission boundary, not the subsequent edge probe.
+            challenge=send('prepare',held=held)['challenge']
+            require(digest(challenge),'invalid activation challenge')
+            private()
+            stage('forward-activating')
+            require(send('activate',challenge=challenge)=={'published':True},'activation uncertain')
+            require(helper.wait(timeout=args.wait_seconds)==0,'helper exit unknown')
+        finally:
+            helper.stdin.close()
+            helper.stdout.close()
+            try:
+                helper.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                pass  # Never kill a lock holder or infer an ACK.
+    def probe():
+        try:
+            result=decoded(['docker','run','--rm','--network',l.PRIVATE,'--mount',
+                'type=bind,src='+str(Path(l.__file__).resolve())+',dst=/runner.py,readonly',
+                sub['helper_image'],'python','/runner.py','probe'])
+        except RuntimeError:
+            return False
+        return result=={'health':200,'private':401}
+    l.wait_until(probe,args.wait_seconds)
+    check()
+    containers=inspect_all()
+    c=backend(containers)
+    require(c['Id']==current['Id'] and c['State']['StartedAt']==current['State']['StartedAt'],'lost admitted process')
+    l.compare_container(old,c,sub['image_id'],args.sha,token,policy)
+    exclusive(containers,mounts,{c['Id']})
+    l.worker_idle()
+    stage('forward-edge')
+    restore_edge(current, sub['helper_image'])
+    record_monitored(stage, receipt, dict(source_sha=args.sha,image=args.image,container_id=current['Id'],
+                     generation=held['generation'],no_rollback=True,attempt=attempt))
+
+
+class AdmittedReceiptFailure(RuntimeError):
+    """Public probes passed. No retry, stop, rollback or ingress mutation."""
+
+
+def record_monitored(stage, receipt, result):
+    try:
+        stage('forward-monitored')
+        save(receipt/'verified.json',result,exclusive=True)
+    except Exception as exc:
+        raise AdmittedReceiptFailure('admitted but bookkeeping incomplete') from exc
+
+
+def restore_edge(current, helper_image):
+    try:
+        run(['docker','network','connect',l.EDGE,current['Id']])
+        live=backend(inspect_all())
+        require(live['Id']==current['Id'] and set(live['NetworkSettings']['Networks'])=={l.EDGE,l.PRIVATE}, 'edge mismatch')
+        l.edge_probe(helper_image)
+        for path,status in (('/health',b'200'),('/v1/history',b'401')):
+            require(run(['curl','--silent','--show-error','--max-time','20','-o','/dev/null','-w','%{http_code}',
+                         'https://keinemagie.tinyserve.org'+path]).strip()==status,'public health/auth failed')
+    except BaseException:
+        live=backend(inspect_all())
+        require(live['Id']==current['Id'], 'edge identity lost; fence unconfirmed')
+        if l.EDGE in live['NetworkSettings']['Networks']:
+            run(['docker','network','disconnect',l.EDGE,current['Id']])
+        live=backend(inspect_all())
+        require(live['Id']==current['Id'] and set(live['NetworkSettings']['Networks'])=={l.PRIVATE},
+                'edge fence unconfirmed')
+        raise
+
+
+def recover(args,sub,check_inputs):
+    """Only a separately approved, still-running private held process can continue."""
+    deployment=Path(args.deployment).resolve()
+    marker=deployment/ATTEMPT
+    layer=deployment/'compose.lifecycle.yml'
+    request=input_snapshot(args.recover_held,private=True)
+    auth=strict_json(request[1])
+    exact_fields(auth, 'subject attempt id started generation approved_held_only forward_proof report report_sha256')
+    require(auth['approved_held_only'] is True and auth['subject']==sha(compact(sub)) and
+            digest(auth['id']) and digest(auth['attempt']) and digest(auth['report_sha256']) and
+            digest(auth['forward_proof']), 'recovery not approved')
+    snapshots={str(path):input_snapshot(path,private=True) for path in (marker,layer,auth['report'])}
+    require(sha(snapshots[auth['report']][1])==auth['report_sha256'] and snapshots[auth['report']][1].strip(),
+            'missing incident review')
+    attempt=strict_json(snapshots[str(marker)][1])
+    exact_fields(attempt,'attempt receipt subject prior layer')
+    require(auth['attempt']==attempt['attempt'] and attempt['subject']==auth['subject'], 'wrong attempt')
+    receipt=Path(attempt['receipt'])
+    require(receipt.parent==Path(args.receipts).resolve() and receipt==receipt.resolve(), 'receipt path changed')
+    prior=receipt/'containers.before.json'
+    original=strict_json(input_snapshot(prior,private=True)[1])
+    old=backend(original)
+    check_old(old,sub)
+    token=environment(backend(inspect_all()))[l.TOKEN_ENV]
+    require(digest(token) and token!=environment(old)[l.TOKEN_ENV] and snapshots[str(layer)][1]==
+            l.layer_bytes(args.image,token,Policy(sub['owner'])) and sha(snapshots[str(layer)][1])==attempt['layer'],
+            'different launch layer')
+    expected=strict_json((receipt/'effective.before.json').read_bytes())
+    require(sha(compact(expected))==sub['compose'],'different baseline')
+    svc=expected['services'][l.SERVICE]
+    svc.update(image=args.image,restart='no',networks={'podcast_private':{}})
+    svc['environment'][l.TOKEN_ENV]=token
+    def check():
+        check_inputs()
+        l.guard(args)
+        require(effective_equal(args,layer,expected) and file_hash(prior)==attempt['prior'] and
+                file_hash(receipt/'forward-proof.json')==auth['forward_proof'] and
+                request==input_snapshot(args.recover_held,private=True) and
+                all(input_snapshot(k,private=True)==v for k,v in snapshots.items()),'recovery drift')
+        c=backend(inspect_all())
+        require(c['Id']==auth['id'] and c['State']['StartedAt']==auth['started'],'wrong recovery container')
+        l.compare_container(old,c,sub['image_id'],args.sha,token,Policy(sub['owner']))
+    check()
+    save(deployment/'canonical-held-recovery.json',auth,exclusive=True)
+    def stage(value):
+        save(receipt/'recovery-progress.json',dict(stage=value))
+    return cutover(args,sub,receipt,old,layer,token,check,None,stage,auth)
+
+
+def effective_equal(args,layer,expected):
+    return compact(l.effective(args,layer))==compact(expected)
