@@ -95,6 +95,11 @@ def environment(c):
     return env
 
 
+def server_uid(container):
+    require(container['Config']['User'] in ('nonroot:nonroot','65532:65532','65532'), 'unverified server user')
+    return 65532
+
+
 def server_pid(container):
     # The record contains the container-namespace PID, not Docker's host PID.
     require(container['Config']['Entrypoint']==['/app/server'] and
@@ -120,6 +125,7 @@ def check_old(old, sub):
     Policy(sub['owner']).check(env)
     check_auth(env,old['Config'].get('WorkingDir'))
     server_pid(old)
+    server_uid(old)
     require(old['Id']==sub['old_id'] and old['State']['StartedAt']==sub['old_started'] and
             old['Image']==l.CANONICAL_IMAGE_ID and old['Config']['Labels']['org.opencontainers.image.revision']==l.CANONICAL_SOURCE and
             old['Config']['Entrypoint']==['/app/server'] and not old['HostConfig'].get('Init') and
@@ -226,6 +232,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 file_hash(receipt/'validator')==sub['validator'], 'authority expired or changed')
         for path, value in sub['runner_sha256'].items():
             require(file_hash(Path(__file__).resolve().parents[1]/path)==value, 'runner changed')
+        require(time.time()<sub['expires'],'expired authority')
     if recovery:
         check()
     key=environment(old).get('PROVIDER_KEY_FILE')
@@ -234,7 +241,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
         matches=[m for m in mounts if m['Destination']==str(Path(key).parent) and m['Destination'].startswith('/run/')]
         require(len(matches)==1 and str(Path(key))==key, 'provider key not on a dedicated volume')
         provider_key=matches[0]['Name']+'/'+Path(key).name
-    auth=dict(owner=sub['owner'],provider_key=provider_key,expires=sub['expires'],token=token,attempt=attempt,generation=sub['generation'],pid=server_pid(old),
+    auth=dict(owner=sub['owner'],uid=server_uid(old),provider_key=provider_key,expires=sub['expires'],token=token,attempt=attempt,generation=sub['generation'],pid=server_pid(old),
               inventory=sub['inventory'],uncertain=sub['uncertain'],validator=sub['validator'])
     with (receipt/('recover.stderr' if recovery else 'forward.stderr')).open('xb') as err:
         helper=subprocess.Popen(helper_command(mounts,receipt,sub),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err)
@@ -267,6 +274,10 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 check_old(live,sub)
                 check_private(live,mounts,hid)
                 require(send('confirm')=={'ack':True},'drain evidence lost')
+                live=backend(inspect_all())
+                check_old(live,sub)
+                check_private(live,mounts,hid)
+                check()
                 run(['docker','kill','--signal=TERM',old['Id']])
                 l.wait_until(lambda:not backend(inspect_all())['State']['Running'],args.wait_seconds)
                 def stopped():
@@ -280,7 +291,11 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 stage('forward-locked')
                 require(len(send('backup')['hashes'])==6,'six backups required')
                 stopped()
-                require(send('handoff')=={'cleared':True}, 'handoff failed')
+                intent=send('handoff')['intent']
+                require(digest(intent),'invalid handoff challenge')
+                stopped()
+                check()
+                require(send('publish-intent',intent=intent)=={'cleared':True}, 'handoff failed')
                 stage('forward-intent')
                 stopped()
                 publish_layer()

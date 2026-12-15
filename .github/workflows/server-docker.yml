@@ -24,6 +24,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Offline cutover tests archive the pinned prior canonical writer.
+          fetch-depth: 0
+
+      - name: Prime checksummed modules before offline lifecycle builds
+        working-directory: server
+        run: go mod download
 
       - name: Validate lifecycle operator tools
         run: python3 -m unittest discover -s ops/tests -v

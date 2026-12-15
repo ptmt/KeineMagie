@@ -326,13 +326,30 @@ def helper(state, backup, mounts, validator):
     require(stat.S_ISDIR(root.lstat().st_mode), 'lifecycle missing')
     owner = root.stat().st_uid, root.stat().st_gid
     auth = strict_json(sys.stdin.readline())
-    exact_fields(auth, 'owner provider_key expires command attempt token generation pid inventory uncertain validator')
+    exact_fields(auth, 'owner uid provider_key expires command attempt token generation pid inventory uncertain validator')
     require(type(auth['expires']) is int and time.time()<auth['expires'], 'expired authority')
     action = auth.pop('command')
     require(action in ('observe','recover') and all(digest(auth[k]) for k in ('token','attempt','inventory','validator'))
             and isinstance(auth['uncertain'],dict) and all(map(digest,auth['uncertain'].values())), 'bad authority')
+    # Mirror the candidate's privateForwardNode checks. The old writer
+    # accepts existing permissive locks; never chmod or repair them here.
+    def permissions():
+        for path,mode in ((root,stat.S_IFDIR|0o700),(root/'process.lock',stat.S_IFREG|0o600),
+                          (root/'process.json',stat.S_IFREG|0o600)):
+            info=path.lstat()
+            require(type(auth['uid']) is int and info.st_uid==auth['uid'] and info.st_mode==mode and
+                    (path==root or info.st_nlink==1), 'lifecycle permissions')
+    permissions()
     proof = backup/'forward-proof.json'
     with ExitStack() as stack:
+        def identities(include_proof=True):
+            paths=[p for p in backup.iterdir() if p.name.endswith('.tar')] + ([proof] if include_proof else [])+[backup/'volume-inventory.json',backup/'backup-complete.json']
+            paths.extend(p for root_path in mounts.values() for p in files(root_path) if p!=root/'activation.pending')
+            result={}
+            for path in paths:
+                info=path.lstat()
+                result[path]=(info.st_dev,info.st_ino,info.st_ctime_ns,info.st_mtime_ns,info.st_size,info.st_mode,info.st_nlink)
+            return result
         if action=='observe':
             request = before_request(root, auth['pid'], auth['generation'])
             require(set(p.name for p in root.iterdir())=={'process.lock','process.json'}, 'unexpected lifecycle records')
@@ -342,6 +359,7 @@ def helper(state, backup, mounts, validator):
             preview = validate(mounts,state,validator,auth)
             require(preview==inventory(mounts,state) and request==before_request(root,auth['pid'],auth['generation']),
                     'unstable live preflight')
+            permissions()
             emit({'ready':True})
             message('ack')
             life.wait_until(lambda: (root/'complete.json').exists(), 600)
@@ -360,6 +378,7 @@ def helper(state, backup, mounts, validator):
             emit({'ack':True})
             message('backup')
             with ack.locked() as verify:
+                permissions()
                 writers = lock_writers(stack,mounts,state)
                 require(writers()==original, "writer replaced during stop")
                 data = validate(mounts,state,validator,auth)
@@ -368,15 +387,26 @@ def helper(state, backup, mounts, validator):
                 require(expected=={n:life.manifest(p) for n,p in mounts.items()}, 'inventory mismatch')
                 emit({'hashes': hashes})
                 message('handoff')
+                stable=identities(False)
                 verify_archives(backup,mounts,hashes,expected)
                 require(data==inventory(mounts,state), 'pre-handoff drift')
                 payload = dict(hashes=hashes, inventory=sha(compact(expected)), inode=request.inode,writers=original,
                                authority=sha(compact(auth)), ack=[sha(v) for v in ack.records])
-                life.save(proof,dict(payload=payload,mac=mac(auth,compact(payload).decode())),exclusive=True)
+                record=dict(payload=payload,mac=mac(auth,compact(payload).decode()))
+                life.save(proof,record,exclusive=True)
+                require(time.time()<auth['expires'], 'expired before handoff')
+                intent=secrets.token_hex(32)
+                deadline=time.monotonic()+60
+                emit({'intent':intent})
+                require(message('publish-intent','intent')['intent']==intent,'wrong intent challenge')
                 writers()
                 verify()
+                permissions()
                 require(set(p.name for p in root.iterdir())=={'process.lock',*_NAMES}, 'unexpected lifecycle records')
                 # Process record never disappears. No legacy writer understands this intent.
+                require(stable==identities(False) and strict_json(proof.read_bytes())==strict_json(compact(record)),
+                        'handoff evidence changed')
+                require(time.monotonic()<deadline and time.time()<auth['expires'], 'handoff expired')
                 life.atomic(root/'process.json',signed(auth,'forward'),owner=owner)
                 (root/'complete.json').unlink()
                 (root/'maintenance.json').unlink()
@@ -397,6 +427,7 @@ def helper(state, backup, mounts, validator):
             verify_archives(backup,mounts,hashes,expected)
             emit({'ready':True})
         def held():
+            permissions()
             names = {p.name for p in root.iterdir()}
             if 'activation.pending' in names:
                 names.remove('activation.pending')
@@ -412,14 +443,6 @@ def helper(state, backup, mounts, validator):
         new = held()
         emit({'held':new})
         require(compact(message('prepare','held')['held'])==compact(new), 'generation substitution')
-        def identities():
-            paths=[p for p in backup.iterdir() if p.name.endswith('.tar')] + [proof, backup/'volume-inventory.json',backup/'backup-complete.json']
-            paths.extend(p for root_path in mounts.values() for p in files(root_path) if p!=root/'activation.pending')
-            result={}
-            for path in paths:
-                info=path.lstat()
-                result[path]=(info.st_dev,info.st_ino,info.st_ctime_ns,info.st_mtime_ns,info.st_size,info.st_mode,info.st_nlink)
-            return result
         pinned=identities()
         verify_archives(backup,mounts,hashes,expected)
         require(data==validate(mounts,state,validator,auth)==inventory(mounts,state), 'pre-activation drift')

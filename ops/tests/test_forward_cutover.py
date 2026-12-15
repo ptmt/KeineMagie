@@ -48,6 +48,18 @@ class Cutover(unittest.TestCase):
         sp.run(['go','test','-count=1','-run','^TestForwardInert$','.'],cwd=OPS.parent/'server', check=True,
                env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off',KM_SYNTHETIC_FORWARD_DIR=str(cls.tmp)))
 
+    def test_expired_after_confirm_no_term(self):
+        self.exercise('expire-confirm')
+
+    def test_archive_changed_at_intent_no_handoff(self):
+        self.exercise('intent-drift')
+
+    def test_expired_after_archives_no_intent(self):
+        self.exercise('expire-proof')
+
+    def test_insecure_lock_no_outage(self):
+        self.exercise('lock-mode')
+
     def test_wrong_source_no_outage(self):
         self.exercise('wrong-source')
 
@@ -106,7 +118,7 @@ class Cutover(unittest.TestCase):
         item = state/'providers/translation-receipts'/fw.sha(b'synthetic')/('b'*64+'.json')
         item.parent.mkdir(parents=True)
         item.write_bytes(b'{"digest":"'+b'c'*64+b'"}')
-        blocked=mode in ('blocked','wrong-source','missing-writer')
+        blocked=mode in ('blocked','wrong-source','missing-writer','lock-mode')
         if blocked or mode in ('host','death'):
             jobs.write_bytes((self.tmp/'fixture.json').read_bytes())
         if mode=='wrong-source':
@@ -165,16 +177,18 @@ class Cutover(unittest.TestCase):
                      state/'podcasts/jobs.json.worker',state/'podcasts/jobs.json.feed-worker'):
             path.touch(mode=0o600,exist_ok=True)
         (root/'3'/'synthetic-key').write_bytes(b'disposable')
+        if mode=='lock-mode':
+            (lc/'process.lock').chmod(0o644)
         if mode=='missing-writer':
             (item.parent/'admission.lock').unlink()
         args = [sys.executable,'-B',OPS/'forward_cutover.py',str(state),str(backup),
                 json.dumps(mounts),str(self.new)]
-        hand: dict = dict(owner='synthetic',provider_key=None,expires=int(time.time())+600,attempt='f'*64, token='d'*64, generation=proc['generation'],pid=old.pid,
+        hand: dict = dict(owner='synthetic',uid=os.geteuid(),provider_key=None,expires=int(time.time())+600,attempt='f'*64, token='d'*64, generation=proc['generation'],pid=old.pid,
                     inventory=fw.snapshot_hash(mounts,state), validator=life.file_hash(self.new),
                     uncertain={} if mode=='unapproved' else {'0/'+str(item.relative_to(state)):life.file_hash(item)})
-        if mode in ('host','death','wrong-source','missing-writer'):
+        if mode in ('host','death','wrong-source','missing-writer','lock-mode'):
             hand['uncertain']['0/podcasts/jobs.json']=life.file_hash(jobs)
-        if blocked or mode in ('host','no-worker'):
+        if blocked or mode in ('host','no-worker','expire-confirm'):
             # Substitute only container/namespace transport; neither records nor
             # signals nor the subprocess protocol are mocked.
             from types import SimpleNamespace
@@ -251,10 +265,23 @@ class Cutover(unittest.TestCase):
                 stages.append(label)
                 if label in ('forward-held','forward-activating'):
                     self.assertFalse(health())
+            exchange=life.helper_send
+            def delayed(helper,request,timeout):
+                result=exchange(helper,request,timeout)
+                if mode=='expire-confirm' and request['command']=='confirm':
+                    sub['expires']=0
+                return result
             with patch.multiple(host, inspect_all=lambda:[deepcopy(live),lockholder],run=run_local,
                                 decoded=read_local,prepare_validator=lambda *a:None,helper_command=lambda *a:args,
-                                server_pid=lambda c:children[0 if c['Id']=='old' else 1].pid), \
-                    patch.multiple(host.l,compose=compose,worker_idle=lambda:None,edge_probe=lambda image:None):
+                                server_uid=lambda c:os.geteuid(),server_pid=lambda c:children[0 if c['Id']=='old' else 1].pid), \
+                    patch.multiple(host.l,helper_send=delayed,compose=compose,worker_idle=lambda:None,edge_probe=lambda image:None):
+                if mode=='expire-confirm':
+                    with self.assertRaises(RuntimeError):
+                        host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+                    self.assertIsNone(old.poll())
+                    self.assertTrue((lc/'complete.json').exists())
+                    self.assertEqual(stages[-1],'forward-drain')
+                    return
                 if mode=='no-worker':
                     ctl.wait_seconds=3
                     with self.assertRaises(RuntimeError):
@@ -267,7 +294,7 @@ class Cutover(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
                     reason={'blocked':'unapproved historical source','wrong-source':'unsupported or invalid store',
-                            'missing-writer':'missing writer sidecar'}[mode]
+                            'missing-writer':'missing writer sidecar','lock-mode':'lifecycle permissions'}[mode]
                     self.assertIn(reason,(backup/'forward.stderr').read_text())
                     self.assertEqual(stages,[])
                     self.assertIsNone(old.poll())
@@ -297,6 +324,19 @@ p=subprocess.Popen(sys.argv[1:],stdin=subprocess.PIPE)
 for line in sys.stdin.buffer:
  p.stdin.write(line); p.stdin.flush()
 """
+        if mode=='expire-proof':
+            clock="""import sys,pathlib,time
+sys.path.insert(0,str(pathlib.Path(sys.argv[1]).parent))
+import forward_cutover as fw
+save=fw.life.save
+def delayed(path,*a,**kw):
+    save(path,*a,**kw)
+    if path.name=='forward-proof.json':
+        time.time=lambda:10**10
+fw.life.save=delayed
+fw.helper(pathlib.Path(sys.argv[2]),pathlib.Path(sys.argv[3]),fw.strict_json(sys.argv[4]),sys.argv[5])
+"""
+            args[2:2]=['-c',clock]
         helper = launch(([sys.executable,'-c',bridge]+args) if mode in ('death','replaced') else args,
                         stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE)
         if mode=='unapproved':
@@ -337,7 +377,22 @@ for line in sys.stdin.buffer:
         self.assertEqual(len(send('backup')['hashes']),6)
         with lock.open() as file, self.assertRaises(BlockingIOError):
             fcntl.flock(file,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        self.assertTrue(send('handoff')['cleared'])
+        if mode=='expire-proof':
+            with self.assertRaises(RuntimeError):
+                send('handoff')
+            self.assertEqual(json.loads((lc/'process.json').read_bytes()),proc)
+            self.assertTrue((lc/'complete.json').exists())
+            self.assertTrue((lc/'maintenance.json').exists())
+            return
+        intent=send('handoff')['intent']
+        if mode=='intent-drift':
+            (backup/'5.tar').write_bytes(b'changed')
+            with self.assertRaises(RuntimeError):
+                send('publish-intent',intent=intent)
+            self.assertEqual(json.loads((lc/'process.json').read_bytes()),proc)
+            self.assertTrue((lc/'complete.json').exists())
+            return
+        self.assertTrue(send('publish-intent',intent=intent)['cleared'])
         env[life.TOKEN_ENV]=hand['token']
         new = launch([self.new], env=env)
         life.wait_until(lambda:(lc/'held.json').exists(),5)
