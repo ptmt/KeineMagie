@@ -242,7 +242,11 @@ func (p *providerService) translatePodcastBatch(ctx context.Context, token, mode
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
-	resp, err := p.client.Do(req)
+	// Streaming includes the entire response body. Keep the shared auth and
+	// catalog timeout unchanged; the request context still wins if earlier.
+	client := *p.client
+	client.Timeout = 3 * time.Minute
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
 	}

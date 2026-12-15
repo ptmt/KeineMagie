@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"reflect"
+	"strings"
 	"time"
 )
 
@@ -17,6 +19,10 @@ type translationAttempt struct {
 	ModelHash string `json:"model_hash"`
 }
 type translationJournal struct {
+	HistoricalContext string `json:"historical_context,omitempty"`
+	// Historical is a prospective plan, NOT a record of past sends. Retain all
+	// original positions even when later replacements have been saved.
+	Historical        [][]int               `json:"historical,omitempty"`
 	Attempts          []translationAttempt  `json:"attempts"`
 	IncompleteHistory bool                  `json:"incomplete_history"`
 	Generation        string                `json:"generation"`
@@ -47,9 +53,10 @@ type translationBlock struct {
 	Cause     string `json:"cause"`
 }
 type translationView struct {
-	Token           string             `json:"token"`
-	ContinueBatches int                `json:"continue_batches"`
-	Blocked         []translationBlock `json:"blocked"`
+	HistoricalUncertainty bool               `json:"historical_uncertainty,omitempty"`
+	Token                 string             `json:"token"`
+	ContinueBatches       int                `json:"continue_batches"`
+	Blocked               []translationBlock `json:"blocked"`
 }
 
 const maxTranslationContinuation = 8
@@ -62,6 +69,9 @@ func (l translationJournal) digest(j podcastJob) string {
 }
 func (l *translationJournal) uncertain() bool {
 	if l != nil {
+		if len(l.Historical) > 0 {
+			return true
+		}
 		for _, a := range l.Attempts {
 			if a.Outcome == "unknown" {
 				return true
@@ -103,15 +113,28 @@ func (j *podcastJob) finishTranslation(err error) {
 	j.TranslationPending = l.uncertain() && !podcastSummaryCheckpointReady(*j)
 	l.Seal = l.digest(*j)
 }
+func historicalContext(j podcastJob) string {
+	return learningDigest([]any{j.Owner, j.ID, j.URL, j.SourceURL, j.FeedID, j.EpisodeID, j.CreatedAt, j.Attempts, j.RecoveryAttempts, j.Resume, j.Summary, j.SummaryWork})
+}
 func translationConflict(d podcastData, j podcastJob) bool {
+	if j.Journal != nil && len(j.Journal.Historical) > 0 && j.Journal.HistoricalContext != historicalContext(j) {
+		return true
+	}
+	historical := j.RecoveryPolicy == 1 || j.Journal != nil && len(j.Journal.Historical) > 0
 	matches := 0
 	for _, other := range d.Jobs {
+		if historical && other.ID == j.ID && other.Owner != j.Owner {
+			return true
+		}
 		if other.Owner != j.Owner {
 			continue
 		}
 		if other.ID == j.ID {
 			matches++
 			continue
+		}
+		if historical && other.SourceLanguage == j.SourceLanguage && (other.URL == j.URL || other.SourceURL == j.URL || j.SourceURL != "" && (other.URL == j.SourceURL || other.SourceURL == j.SourceURL)) {
+			return true
 		}
 		if podcastSameEpisode(storedPodcast(other), j) {
 			return true
@@ -120,15 +143,127 @@ func translationConflict(d podcastData, j podcastJob) bool {
 	return matches != 1 || podcastSummaryBlocksPreparation(d, j)
 }
 
-// Recovery is derived only from a new dispatch journal, never from a historical
-// pending bit. Exclude every attempted position, even definite rejections.
+// A policy-1 marker identifies no past dispatch. Build a prospective plan only
+// for a complete canonical source with a saved whole-batch prefix. The first
+// consent binds private state too; no read creates a journal or grants work.
+func historicalSourceValid(j podcastJob) bool {
+	if j.Owner == "" || j.ID == "" || j.URL == "" || (j.FeedID == "") != (j.EpisodeID == "") || j.SourceVersion == "" || validateCanonicalSource(j) != nil {
+		return false
+	}
+	if !(j.SourceLanguage == "de" && j.TargetLanguage == "ru" || j.SourceLanguage == "ru" && j.TargetLanguage == "de") {
+		return false
+	}
+	// The canonical version includes job and languages but not the owner.
+	// Require independent owner-bound summary evidence from the original job.
+	w := j.SummaryWork
+	return j.Resume != nil && j.Resume.Complete && j.Summary != nil && j.Summary.State == "completed" && j.Summary.TranscriptHash == podcastTranscriptHash(j) && w != nil && !w.Only && !w.Attempted && w.Recovery == nil && w.ContextHash != "" && summaryWorkContextValid(j)
+}
+func historicalJournal(d podcastData, j podcastJob) *translationJournal {
+	if j.RecoveryPolicy != 1 || j.Journal != nil || !j.TranslationPending || j.State != "failed" || j.ErrorCode != "provider_outcome_uncertain" {
+		return nil
+	}
+	if j.Claim == "" || j.Lease.IsZero() || j.Attempts < 1 || j.Attempts > 3 || j.ResumePending || !historicalSourceValid(j) {
+		return nil
+	}
+	found := false
+	for _, row := range d.Jobs {
+		if row.ID == j.ID {
+			if found || !reflect.DeepEqual(storedPodcast(row), j) {
+				return nil
+			}
+			found = true
+		}
+	}
+	if !found {
+		return nil
+	}
+	source := append([]podcastSegment(nil), j.Segments...)
+	prefix := 0
+	for i, s := range source {
+		if i > 0 && s.Start < source[i-1].Start {
+			return nil
+		}
+		if s.Translation != "" {
+			if i != prefix || strings.TrimSpace(s.Translation) == "" {
+				return nil
+			}
+			prefix++
+			source[i].Translation = ""
+		}
+	}
+	if prefix == 0 || prefix == len(source) {
+		return nil
+	}
+	plan, err := podcastTranslationBatches(source)
+	if err != nil {
+		return nil
+	}
+	l := &translationJournal{IncompleteHistory: true, HistoricalContext: historicalContext(j)}
+	for _, batch := range plan {
+		if batch[0].ID < prefix {
+			continue
+		}
+		var positions []int
+		for _, it := range batch {
+			positions = append(positions, it.ID)
+		}
+		l.Historical = append(l.Historical, positions)
+	}
+	if len(l.Historical) == 0 || l.Historical[0][0] != prefix {
+		return nil
+	}
+	l.Generation = learningDigest([]any{"historical-v1", j.Owner, j, j.Claim, j.Lease, j.Resume, j.SummaryWork, l.Historical})
+	return l
+}
+
+func historicalOptions(j podcastJob, l *translationJournal) *translationView {
+	v := &translationView{HistoricalUncertainty: true, Token: l.Generation, Blocked: []translationBlock{}}
+	for _, positions := range l.Historical {
+		if len(positions) == 0 || len(positions) > 64 {
+			return nil
+		}
+		missing := 0
+		for _, i := range positions {
+			if i < 0 || i >= len(j.Segments) {
+				return nil
+			}
+			if j.Segments[i].Translation == "" {
+				missing++
+			}
+		}
+		if missing == 0 {
+			continue
+		}
+		if missing != len(positions) {
+			return nil
+		}
+		v.Blocked = append(v.Blocked, translationBlock{BatchID: learningDigest([]any{l.Generation, positions}), Positions: positions, Cause: "historical_uncertainty"})
+	}
+	return v
+}
+
 func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podcastTranslationItem) {
 	l := j.Journal
-	if !j.TranslationPending || j.RecoveryPolicy != 2 || l == nil || !l.uncertain() || l.digest(j) != l.Seal || translationConflict(d, j) {
+	if !j.TranslationPending || translationConflict(d, j) {
+		return nil, nil
+	}
+	if l == nil {
+		if legacy := historicalJournal(d, j); legacy != nil {
+			return historicalOptions(j, legacy), nil
+		}
+		return nil, nil
+	}
+	if j.RecoveryPolicy != 2 || !l.uncertain() || l.digest(j) != l.Seal {
 		return nil, nil
 	}
 	if (j.Resume != nil && !j.Resume.Complete) || (j.SummaryWork != nil && j.SummaryWork.Only) || (j.SegmentationVersion != "" && j.SourceVersion == "") {
 		return nil, nil
+	}
+	if len(l.Historical) > 0 {
+		if !historicalSourceValid(j) {
+			return nil, nil
+		}
+		return historicalOptions(j, l), nil
 	}
 	remaining := append([]podcastSegment(nil), j.Segments...)
 	view := &translationView{Token: l.Generation, Blocked: []translationBlock{}}
@@ -159,9 +294,16 @@ func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podc
 		if a.Outcome == "saved" {
 			return nil, nil
 		}
-		if unknown[learningDigest(a.Positions)] {
-			view.Blocked = append(view.Blocked, translationBlock{BatchID: learningDigest([]any{l.Generation, i, a.Positions}), Positions: a.Positions, Cause: a.Cause})
+		cause := a.Cause
+		if !unknown[learningDigest(a.Positions)] {
+			if a.Outcome != "rejected" {
+				return nil, nil
+			}
+			// Not untouched and not unknown. A fresh confirmed single-batch send
+			// is still needed; otherwise a failed continuation strands this gap.
+			cause = "definite_rejection"
 		}
+		view.Blocked = append(view.Blocked, translationBlock{BatchID: learningDigest([]any{l.Generation, i, a.Positions}), Positions: a.Positions, Cause: cause})
 		for _, pos := range a.Positions {
 			remaining[pos].Translation = "excluded"
 		}
@@ -246,11 +388,18 @@ func (s *podcastStore) queueTranslation(owner, id string, in batchRecoveryReques
 			if j.ID != id || j.Owner != owner {
 				continue
 			}
-			if (j.State != "failed" && j.State != "canceled") || len(authorizedTranslation(d, storedPodcast(*j), in)) == 0 || j.Journal.Queued != nil {
+			if (j.State != "failed" && j.State != "canceled") || len(authorizedTranslation(d, storedPodcast(*j), in)) == 0 || (j.Journal != nil && j.Journal.Queued != nil) {
 				return errTranslationConflict
 			}
 			if active >= 32 {
 				return errPodcastLimit
+			}
+			if j.Journal == nil {
+				j.Journal = historicalJournal(d, storedPodcast(*j))
+				if j.Journal == nil {
+					return errTranslationConflict
+				}
+				j.RecoveryPolicy = 2
 			}
 			j.Journal.Queued = &in
 			j.State = "queued"

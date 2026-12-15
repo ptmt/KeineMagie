@@ -20,6 +20,9 @@ func batchFixture(t *testing.T, canonical bool, subsequent ...int) (*podcastServ
 }
 func batchScenario(t *testing.T, canonical, fromStart bool, subsequent ...int) (*podcastService, string, string, *[][]any) {
 	t.Helper()
+	return batchFixtureWithSetup(t, canonical, fromStart, nil, subsequent...)
+}
+func batchFixtureWithSetup(t *testing.T, canonical, fromStart bool, setup func(*testing.T, *podcastJob), subsequent ...int) (*podcastService, string, string, *[][]any) {
 	failAt := 1
 	if fromStart {
 		failAt = 15
@@ -87,34 +90,41 @@ func batchScenario(t *testing.T, canonical, fromStart bool, subsequent ...int) (
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < 1244; i++ {
-		text := fmt.Sprintf("Example %d.", i)
-		// 13 full batches, then 45 × 66 runes force a boundary at 877.
-		if i >= 832 && i <= 877 {
-			text = strings.Repeat("ü", 65) + "."
+	if setup != nil {
+		setup(t, &j)
+		failAt = 0
+	} else {
+		for i := 0; i < 1244; i++ {
+			text := fmt.Sprintf("Example %d.", i)
+			// 13 full batches, then 45 × 66 runes force a boundary at 877.
+			if i >= 832 && i <= 877 {
+				text = strings.Repeat("ü", 65) + "."
+			}
+			j.Segments = append(j.Segments, podcastSegment{Start: float64(i * 2), End: float64(i*2 + 1), Text: text})
 		}
-		j.Segments = append(j.Segments, podcastSegment{Start: float64(i * 2), End: float64(i*2 + 1), Text: text})
-	}
-	if canonical {
-		j.SegmentationVersion = canonicalVersion
-		if err := canonicalizePodcast(&j); err != nil {
-			t.Fatal(err)
+		if canonical {
+			j.SegmentationVersion = canonicalVersion
+			if err := canonicalizePodcast(&j); err != nil {
+				t.Fatal(err)
+			}
 		}
+		if len(j.Segments) != 1244 {
+			t.Fatal(len(j.Segments))
+		}
+		for i := 0; !fromStart && i < 877; i++ {
+			j.Segments[i].Translation = "saved"
+		}
+		j.Summary = &podcastSummary{State: "completed"}
+		j.Resume = &podcastResume{Complete: true}
+		j.State = "translating"
 	}
-	if len(j.Segments) != 1244 {
-		t.Fatal(len(j.Segments))
-	}
-	for i := 0; !fromStart && i < 877; i++ {
-		j.Segments[i].Translation = "saved"
-	}
-	j.Summary = &podcastSummary{State: "completed"}
-	j.Resume = &podcastResume{Complete: true}
-	j.State = "translating"
 	if err = st.update(j); err != nil {
 		t.Fatal(err)
 	}
 	p := &podcastService{cfg: cfg, store: st}
-	p.process(context.Background(), j)
+	if setup == nil {
+		p.process(context.Background(), j)
+	}
 	p.remote = &podcastRemote{endpoint: "http://worker.invalid", http: &http.Client{Transport: transportFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"version":1,"ready":true,"capacity":1}`))}, nil
 	})}}
@@ -384,9 +394,26 @@ func TestPodcastScopedRecoveryDoesNotOfferRejectedAsUncertain(t *testing.T) {
 		t.Fatal(e)
 	}
 	v := rows[0].TranslationRecovery
-	if len(*calls) != 2 || v == nil || len(v.Blocked) != 1 || v.Blocked[0].Positions[0] != 877 || v.ContinueBatches != 4 {
-		t.Fatal("definite rejection offered as uncertain or untouched")
+	if len(*calls) != 2 || v == nil || len(v.Blocked) != 2 || v.Blocked[1].Positions[0] != 877 || v.Blocked[0].Cause != "definite_rejection" || v.ContinueBatches != 4 {
+		t.Fatal("definite rejection stranded or offered as uncertain or untouched")
 	}
+	in := batchRecoveryRequest{Action: "retry", Token: v.Token, BatchID: v.Blocked[0].BatchID}
+	if _, err := st.queueTranslation(owner, j.ID, in, time.Now()); err == nil {
+		t.Fatal("unconfirmed rejection")
+	}
+	in.ConfirmDuplicate = true
+	if _, err := st.queueTranslation(owner, j.ID, in, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	c, e = st.claim(time.Now())
+	if e != nil {
+		t.Fatal(e)
+	}
+	p.process(context.Background(), c)
+	if len(*calls) != 3 || !reflect.DeepEqual((*calls)[1], (*calls)[2]) {
+		t.Fatal("wrong definitive retry")
+	}
+
 }
 func TestPodcastScopedRecoveryHTTPBoundaries(t *testing.T) {
 	p, native, owner, calls := batchFixture(t, false)

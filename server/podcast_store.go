@@ -266,6 +266,11 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 		}
 		if best >= 0 {
 			j := &d.Jobs[best]
+			// Do not enrich or replace an identity sealed by a historical consent.
+			if j.Journal != nil && len(j.Journal.Historical) > 0 {
+				job = storedPodcast(*j)
+				return nil
+			}
 			changed := false
 			if j.FeedID == "" && j.SourceURL == "" && sourceURL != "" && sourceURL != raw && j.URL == sourceURL {
 				// Only the exact same supplied page proves this historical alias.
