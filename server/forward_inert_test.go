@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -165,11 +166,35 @@ func TestForwardRecoveredLegacySummary(t *testing.T) {
 	}
 }
 
-func TestForwardInert(t *testing.T) {
+func inertFailure(t *testing.T, second bool, suffix string) podcastStoredJob {
+	t.Helper()
 	n := time.Unix(100000, 0).UTC()
 	j := podcastJob{ID: "synthetic", Owner: "synthetic", URL: "https://example.org/h", SourceLanguage: "de", TargetLanguage: "ru", CreatedAt: n, UpdatedAt: n.Add(time.Hour)}
-	historicalShape(t, &j)
-	j.Resume = &podcastResume{Digest: sessionHash("audio"), Bytes: 1000, End: 2488, Config: "base:v1:de", Complete: true}
+	j.ID += suffix
+	j.URL += suffix
+	if !second {
+		historicalShape(t, &j)
+	} else {
+		j.ID, j.URL = "second"+suffix, "https://example.org/second"+suffix
+		j.SegmentationVersion = canonicalVersion
+		for i := range 1299 {
+			size := 74
+			if i < 304 {
+				size = 78
+			}
+			j.Segments = append(j.Segments, podcastSegment{Start: float64(i * 2), End: float64(i*2 + 1), Text: strings.Repeat("B", size-1) + "."})
+		}
+		if err := canonicalizePodcast(&j); err != nil {
+			t.Fatal(err)
+		}
+		for i := range 304 {
+			j.Segments[i].Translation = "saved"
+		}
+		j.RecoveryPolicy, j.TranslationPending, j.State, j.ErrorCode = 1, true, "failed", "provider_outcome_uncertain"
+		j.Attempts, j.Progress = 1, 61
+		j.Summary = &podcastSummary{State: "completed", TranscriptHash: podcastTranscriptHash(j)}
+	}
+	j.Resume = &podcastResume{Digest: sessionHash("audio"), Bytes: 1000, End: float64(2 * len(j.Segments)), Config: "base:v1:de", Complete: true}
 	j.SummaryWork = newSummaryEvidenceWork(j)
 	planning := j
 	planning.State = "completed"
@@ -198,8 +223,13 @@ func TestForwardInert(t *testing.T) {
 	if _, err := forwardSummary(j); err != nil || !forwardTranscript(j) {
 		t.Fatal("control invalid", err, forwardTranscript(j))
 	}
-	t.Log("valid summary steps", len(plan), "historical 877/1244 canonical", len(j.Segments), "policy", j.RecoveryPolicy)
-	r := podcastStoredJob{podcastJob: j, Owner: j.Owner, Resume: j.Resume, SummaryWork: j.SummaryWork, Claim: "synthetic", Lease: n.Add(125 * time.Minute)}
+	return podcastStoredJob{podcastJob: j, Owner: j.Owner, Resume: j.Resume, SummaryWork: j.SummaryWork, Claim: "synthetic", Lease: n.Add(125 * time.Minute)}
+}
+
+func TestForwardInert(t *testing.T) {
+	r := inertFailure(t, false, "")
+	j := storedPodcast(r)
+	n := j.CreatedAt
 	encode := func(row podcastStoredJob) []byte {
 		b, e := json.Marshal(podcastData{Jobs: []podcastStoredJob{row}, Budgets: map[string]podcastBudget{}})
 		if e != nil {
@@ -217,7 +247,36 @@ func TestForwardInert(t *testing.T) {
 	if _, e := validateForward("podcasts/jobs.json", encode(missing)); e == nil {
 		t.Fatal("accepted original evidence work without response receipts")
 	}
-	combined := podcastData{Jobs: []podcastStoredJob{r, recoveredLegacySummary(t)}, Budgets: map[string]podcastBudget{sessionHash(j.Owner): {Day: "2026-01-01", Attempts: 4}}}
+	second := inertFailure(t, true, "")
+	combined := podcastData{Jobs: []podcastStoredJob{r, second, recoveredLegacySummary(t)}, Budgets: map[string]podcastBudget{sessionHash(j.Owner): {Day: "2026-01-01", Attempts: 4}}}
+	for i, want := range []int{9, 25} {
+		view, automatic := translationOptions(combined, storedPodcast(combined.Jobs[i]))
+		if view == nil || !view.HistoricalUncertainty || len(view.Blocked) != want || len(automatic) != 0 || view.ContinueBatches != 0 {
+			t.Fatalf("invalid historical fixture %d", i)
+		}
+	}
+	for _, isSecond := range []bool{false, true} {
+		twin := inertFailure(t, isSecond, "-duplicate")
+		bad := combined
+		bad.Jobs = append([]podcastStoredJob{twin}, combined.Jobs...)
+		if historicalJournal(bad, storedPodcast(twin)) == nil {
+			t.Fatal("invalid duplicate shape")
+		}
+		forwardCheck(t, "podcasts/jobs.json", bad, false, true)
+	}
+	if _, err := validateForward("podcasts/jobs.json", encode(second)); err == nil {
+		t.Fatal("second marker without first")
+	}
+	bad := second
+	bad.Segments = append([]podcastSegment(nil), second.Segments...)
+	for i := range 38 {
+		bad.Segments[303-i].Translation = ""
+	}
+	shifted := podcastData{Jobs: []podcastStoredJob{r, bad}, Budgets: map[string]podcastBudget{}}
+	if historicalJournal(shifted, storedPodcast(bad)) == nil {
+		t.Fatal("expected valid alternative boundary")
+	}
+	forwardCheck(t, "podcasts/jobs.json", shifted, false, true)
 	b, err := json.Marshal(combined)
 	if err != nil {
 		t.Fatal(err)

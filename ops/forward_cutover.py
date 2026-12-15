@@ -246,10 +246,10 @@ def validate(mounts, state, validator, auth):
                             ready.add(f"dictations/{parts[1]}/{item['id']}/{index}.wav")
                 if path=='podcasts/jobs.json':
                     pending=[row for row in obj['jobs'] if row.get('translation_pending')]
-                    # At most one failed canonical marker and one completed
-                    # summary-only legacy marker. Go verifies both shapes.
-                    states = {row['state'] for row in pending}
-                    require(not pending or (len(states)==len(pending) and states <= {'failed','completed'} and
+                    # Go pins each distinct failed checkpoint and the legacy summary.
+                    states = [row['state'] for row in pending]
+                    require(not pending or (states.count('failed') <= 2 and states.count('completed') <= 1 and
+                            set(states) <= {'failed','completed'} and
                             all(row['owner']==auth['owner'] for row in pending) and
                             auth['uncertain'].get(name+'/'+path)==meta['sha256']), 'unapproved historical source')
                     require(all(row['owner'] in owners.values() for row in obj['jobs']+obj.get('subscriptions',[]))

@@ -28,6 +28,8 @@ func forwardPodcasts(d podcastData) (bool, error) {
 	}
 	ids := forwardIDs{}
 	uncertain := false
+	var first, second, recovered bool
+	var markerOwner string
 	// Index both feed identity and enclosure fallback. Distinct feed
 	// GUIDs may share audio, but an unassociated URL matches either.
 	feeds := map[[4]string]bool{}
@@ -58,9 +60,30 @@ func forwardPodcasts(d podcastData) (bool, error) {
 			return false, errForwardStore
 		}
 		if j.TranslationPending {
-			history := historicalJournal(d, j)
-			if !forwardRecoveredSummary(j) && (len(j.Segments) != 1244 || history == nil || history.Historical[0][0] != 877) {
+			// These are pins on inert checkpoints, not proof of dispatch.
+			if markerOwner != "" && markerOwner != j.Owner {
 				return false, errForwardStore
+			}
+			markerOwner = j.Owner
+			if forwardRecoveredSummary(j) {
+				if recovered {
+					return false, errForwardStore
+				}
+				recovered = true
+			} else {
+				history := historicalJournal(d, j)
+				if history == nil || j.RecoveryAttempts != 0 {
+					return false, errForwardStore
+				}
+				prefix := history.Historical[0][0]
+				switch {
+				case !first && len(j.Segments) == 1244 && prefix == 877 && len(history.Historical) == 9 && j.Attempts == 3 && j.Progress == 84:
+					first = true
+				case !second && len(j.Segments) == 1299 && prefix == 304 && len(history.Historical) == 25 && j.Attempts == 1 && j.Progress == 61:
+					second = true
+				default:
+					return false, errForwardStore
+				}
 			}
 			uncertain = true
 		} else if j.ErrorCode == "provider_outcome_uncertain" {
@@ -115,6 +138,9 @@ func forwardPodcasts(d podcastData) (bool, error) {
 				break
 			}
 		}
+	}
+	if second && !first {
+		return false, errForwardStore
 	}
 	return uncertain, nil
 }
