@@ -132,3 +132,11 @@ test('new list omitting a grant retires it, older list cannot replace fresh deta
   assert.equal(translationRecovery(lib.state.jobs[0]),null);
   assert.equal(lib.state.jobs[0].segments.length,10);
 });
+
+test('completed invalid responses require a distinct potential repeat charge warning',()=>{
+  const blocked=[{...projection.blocked[0],cause:'provider_invalid_output'},projection.blocked[1]];
+  const plan=translationRecovery(job({blocked}));
+  assert.equal(plan.groups[0].invalid,true);
+  assert.ok(!plan.groups[0].definite);
+  assert.ok(!translationRecovery(job({blocked,historical_uncertainty:true})).groups[0].invalid);
+});

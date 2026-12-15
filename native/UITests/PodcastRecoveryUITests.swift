@@ -7,9 +7,12 @@ final class PodcastRecoveryUITests: XCTestCase {
     @MainActor func testDefiniteRejection() throws {
         try exerciseBatch(definite: true)
     }
-    @MainActor private func exerciseBatch(definite: Bool) throws {
+    @MainActor func testCompletedInvalidResponse() throws {
+        try exerciseBatch(definite: false, invalid: true)
+    }
+    @MainActor private func exerciseBatch(definite: Bool, invalid: Bool = false) throws {
         let app = XCUIApplication()
-        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = definite ? "podcast-overview-recovery-rejected" : "podcast-overview-recovery-old"
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = definite ? "podcast-overview-recovery-rejected" : invalid ? "podcast-overview-recovery-invalid" : "podcast-overview-recovery-old"
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { app.terminate() }
@@ -41,6 +44,7 @@ final class PodcastRecoveryUITests: XCTestCase {
         XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '2–3, 5'")).firstMatch.exists)
         XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'rejected this batch'")).firstMatch.exists, definite)
         XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'again'")).firstMatch.exists, !definite)
+        XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'unusable'")).firstMatch.exists, invalid)
         capture("consent")
         alert.buttons["Cancel"].tap()
         retry.tap(); alert.buttons["Retry"].tap()

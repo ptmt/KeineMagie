@@ -439,7 +439,7 @@ struct PodcastLibraryView: View {
             let count = job.coverage?.translatedSegments ?? job.segments.filter { !($0.translation ?? "").isEmpty }.count
             let saved = count > 0 && count < (job.coverage?.knownTotal ?? job.segments.count)
             if let offer = job.translationRecovery {
-                let status = offer.blocked.allSatisfy(offer.isDefinite) ? "podcast.stopped" : "podcast.unconfirmed"
+                let status = offer.blocked.allSatisfy { offer.warningKey($0) != "podcast.duplicate" } ? "podcast.stopped" : "podcast.unconfirmed"
                 return (saved ? AppL10n.text("podcast.saved") + " " : "") + AppL10n.text(status)
             }
             let key = job.translationPending == true ? "podcast.uncertain" : job.errorCode == "provider_rejected" ? "podcast.provider_rejected" : "podcast.stopped"
@@ -601,8 +601,8 @@ private struct TranslationOptions: View {
                     if offer.continueBatches > 0 {
                         Button("podcast.continue_translation") { ask(nil) }.accessibilityIdentifier("translation-continue")
                     }
-                    ForEach([false, true], id: \.self) { definite in
-                        let batches = offer.blocked.filter { offer.isDefinite($0) == definite }
+                    ForEach(["podcast.duplicate", "podcast.invalid_batch", "podcast.rejected_batch"], id: \.self) { key in
+                        let batches = offer.blocked.filter { offer.warningKey($0) == key }
                         if !batches.isEmpty {
                             Section {
                                 ForEach(batches) { batch in
@@ -612,7 +612,7 @@ private struct TranslationOptions: View {
                                     }.accessibilityIdentifier("translation-batch-" + batch.id)
                                 }
                             } header: {
-                                Text(verbatim: AppL10n.text(definite ? "podcast.rejected_batch" : "podcast.duplicate")).textCase(nil)
+                                Text(verbatim: AppL10n.text(key)).textCase(nil)
                             }
                         }
                     }
@@ -621,7 +621,7 @@ private struct TranslationOptions: View {
                 .alert(item: $confirmation) { selection in
                     let title = selection.batch.map { retryTitle($0) } ?? AppL10n.text("podcast.continue_translation")
                     let warning = selection.batch.map {
-                        AppL10n.text(selection.offer.isDefinite($0) ? "podcast.rejected_batch" : "podcast.duplicate")
+                        AppL10n.text(selection.offer.warningKey($0))
                     } ?? AppL10n.text("podcast.continue_quota", selection.offer.continueBatches)
                     return Alert(title: Text(verbatim: title), message: Text(verbatim: warning), primaryButton: .cancel(Text("podcast.cancel")),
                                  secondaryButton: .default(Text(selection.batch == nil ? "podcast.continue_translation" : "podcast.retry")) {

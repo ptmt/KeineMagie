@@ -536,6 +536,7 @@ export function translationRecovery(job) {
     finish();
     const group={id,range:ranges.join(', ')};
     if (!view.historical_uncertainty && cause==='definite_rejection') group.definite=true;
+    if (!view.historical_uncertainty && cause==='provider_invalid_output') group.invalid=true;
     groups.push(group);
   }
   const continueBatches=view.historical_uncertainty?0:view.continue_batches;

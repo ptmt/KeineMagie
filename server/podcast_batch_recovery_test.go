@@ -58,7 +58,9 @@ func batchFixtureWithSetup(t *testing.T, canonical, fromStart bool, setup func(*
 			} else if len(calls) > failAt && len(calls)-failAt <= len(subsequent) {
 				status = subsequent[len(calls)-failAt-1]
 				body = ""
-				if status == 429 {
+				if status == 200 {
+					body = accountTranslationSSE(`{"segments":[]}`, true, "response.completed")
+				} else if status == 429 {
 					body = `{"error":{"code":"rate_limit_exceeded"}}`
 				}
 			} else {

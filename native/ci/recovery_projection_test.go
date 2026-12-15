@@ -42,6 +42,14 @@ func TestExportRecoveryProjection(t *testing.T) {
 		t.Fatal("historical", err)
 	}
 	save(".historical", historical, oldToken, old[0])
+	legacy, legacyToken, legacyOwner, _ := legacyReviewFixture(t)
+	legacy.process(context.Background(), reviewGrant(t, legacy, legacyOwner, 0))
+	save(".legacy", legacy, legacyToken, reviewRow(t, legacy, legacyOwner))
+	invalid, invalidToken, invalidOwner, _ := batchFixture(t, true, 200)
+	for _, index := range []int{-1, -1, 1} {
+		invalid.process(context.Background(), reviewGrant(t, invalid, invalidOwner, index))
+	}
+	save(".invalid", invalid, invalidToken, reviewRow(t, invalid, invalidOwner))
 	for _, action := range []string{"continue", "continue", "gateway", "definite_rejection"} {
 		j := load()
 		v := j.TranslationRecovery

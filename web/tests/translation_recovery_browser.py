@@ -24,9 +24,10 @@ class RecoveryHandler(fx.Handler):
 
 
 def exercise(browser, engine, origin, mode):
-    historical = mode in ('historical', 'override')
+    historical = mode in ('historical', 'override', 'legacy')
     definite = mode == 'definite'
-    single = historical or definite
+    invalid = mode == 'invalid'
+    single = historical or definite or invalid
     suffix = '' if mode in ('modern', 'override') else '.' + mode
     job = json.loads(Path(os.environ['KM_RECOVERY_JSON'] + suffix).read_text())
     fx.JOB = {**base, **job}
@@ -52,13 +53,17 @@ def exercise(browser, engine, origin, mode):
         print('PASS', engine, mode)
         return
     projection = job['translation_recovery']
-    assert projection['continue_batches'] == (0 if mode in ('historical', 'definite') else 5)
+    assert projection['continue_batches'] == (0 if mode in ('historical', 'definite', 'invalid', 'legacy') else 5)
     batch = projection['blocked'][0]
-    start = 941 if definite else 877
-    assert batch['positions'] == list(range(start, start + 64))
-    label = '942–1005' if definite else '878–941'
-    if mode == 'historical':
-        expect(retry).to_have_count(9)
+    start = 941 if definite or invalid or mode == 'legacy' else 877
+    if mode == 'legacy':
+        assert projection['historical_uncertainty'] and len(projection['blocked']) == 8
+    if invalid:
+        assert batch['cause'] == 'provider_invalid_output'
+    assert batch['positions'] == list(range(start, start + (39 if mode == 'legacy' else 64)))
+    label = f'{start + 1}–{batch["positions"][-1] + 1}'
+    if mode in ('historical', 'legacy'):
+        expect(retry).to_have_count(9 if mode == 'historical' else 8)
         page.locator('.translation-recovery summary').click()
         retry = retry.first
     expect(retry).to_be_enabled()
@@ -78,6 +83,7 @@ def exercise(browser, engine, origin, mode):
     retry.press('Enter')
     assert label in consent[0] and 'personal quota' in consent[0]
     assert ('again' in consent[0]) != definite and ('rejected' in consent[0]) == definite
+    assert ('unusable' in consent[0]) == invalid
     expect(retry).to_be_focused()
     assert not posts
     page.once('dialog', lambda d: (consent.append(d.message), d.accept()))
@@ -105,6 +111,10 @@ def exercise(browser, engine, origin, mode):
         expect(retry).to_be_enabled()
         expect(retry).to_contain_text(label)
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        if invalid:
+            page.once('dialog', lambda d: (consent.append(d.message), d.dismiss()))
+            retry.click()
+            assert {'ru':'снова', 'de':'nochmals', 'es':'volver', 'fr':'à nouveau'}[language] in consent[-1]
         assert len(posts) == 1
     page.close()
     print('PASS', engine, mode)
@@ -117,7 +127,7 @@ if __name__ == '__main__':
         with sync_playwright() as pw:
             for engine in ['chromium', 'webkit']:
                 browser = getattr(pw, engine).launch(executable_path=os.getenv(engine.upper() + '_PATH'))
-                for old in ['modern', 'override', 'historical', 'definite', 'completed']:
+                for old in ['modern', 'override', 'historical', 'definite', 'invalid', 'legacy', 'completed']:
                     exercise(browser, engine, f'http://127.0.0.1:{server.server_port}', old)
                 browser.close()
     finally:

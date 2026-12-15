@@ -15648,6 +15648,41 @@
         }
       }
     },
+    "podcast.invalid_batch": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Antwort für dieses Paket war unbrauchbar. Sie kann dein persönliches Kontingent bereits belastet haben. Ein erneuter Versuch kann es nochmals belasten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The response for this batch was unusable. It may already have used your personal quota. Retrying may charge it again."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ответ для этого пакета оказался непригодным. Запрос мог уже израсходовать часть вашей личной квоты. Повторная отправка может снова уменьшить квоту."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La respuesta para este lote era inutilizable. Puede haber consumido parte de tu cuota personal. Reintentarlo puede volver a consumirla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La réponse pour ce lot était inutilisable. Elle a peut-être déjà entamé votre quota personnel. Réessayer peut le débiter à nouveau."
+          }
+        }
+      }
+    },
     "podcast.rejected_batch": {
       "extractionState": "manual",
       "localizations": {

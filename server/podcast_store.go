@@ -62,7 +62,10 @@ type podcastJob struct {
 	priorSeal         string
 }
 type podcastStoredJob struct {
-	Journal *translationJournal `json:"translation_journal,omitempty"`
+	// Consumed permission is never replayable. Remember its scope through
+	// checkpoints so cancel can distinguish it from ordinary active imports.
+	TranslationGrantClaimed bool                `json:"translation_grant_claimed,omitempty"`
+	Journal                 *translationJournal `json:"translation_journal,omitempty"`
 	podcastJob
 	SummaryWork   *podcastSummaryWork `json:"summary_work,omitempty"`
 	Owner         string              `json:"owner"`
@@ -130,6 +133,9 @@ func (s *podcastStore) read() (podcastData, error) {
 			}
 			if j.Journal != nil && (j.RecoveryPolicy != 2 || j.Journal.Seal != j.Journal.digest(storedPodcast(*j))) {
 				return d, errors.New("inconsistent translation journal")
+			}
+			if j.TranslationGrantClaimed && (j.State != "translating" || j.Claim == "" || j.Lease.IsZero() || j.ResumePending || !j.TranslationPending || !j.Journal.uncertain() || j.Journal.Queued != nil || j.SummaryWork != nil && j.SummaryWork.Only) {
+				return d, errors.New("inconsistent translation claim")
 			}
 			// Old writers did not persist dispatch intent. Absence cannot prove
 			// that an interrupted/failed translation request was never sent.
@@ -291,7 +297,7 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 		if best >= 0 {
 			j := &d.Jobs[best]
 			// Do not enrich or replace an identity sealed by a historical consent.
-			if j.Journal != nil && len(j.Journal.Historical) > 0 {
+			if j.Journal != nil && (len(j.Journal.Historical) > 0 || j.Journal.HistoricalContext != "") {
 				job = ownerPodcast(d, *j)
 				return nil
 			}
@@ -445,7 +451,7 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				if !podcastActive(j.State) {
 					return errors.New("job is not active")
 				}
-				if j.Journal != nil && j.Journal.Queued != nil {
+				if j.Journal != nil && (j.Journal.Queued != nil || j.TranslationGrantClaimed) {
 					failTranslationGrant(j)
 					break
 				}
@@ -518,6 +524,11 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 			if j.State != "queued" && !(podcastActive(j.State) && now.After(j.Lease)) {
 				continue
 			}
+			if j.TranslationGrantClaimed {
+				failTranslationGrant(j)
+				changed = true
+				continue
+			}
 			if j.Journal != nil && j.Journal.Queued != nil {
 				in := j.Journal.Queued
 				plan := authorizedTranslation(d, storedPodcast(*j), *in)
@@ -528,6 +539,7 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 					changed = true
 					continue
 				}
+				j.TranslationGrantClaimed = true
 				j.State, j.ResumePending = "translating", false
 				j.Claim = randomAuthToken()
 				j.Lease = now.Add(podcastLeaseDuration)
@@ -654,7 +666,7 @@ func (s *podcastStore) update(job podcastJob) error {
 				}
 				job.TranscriptUnits = nil
 				job.UpdatedAt = time.Now().UTC()
-				d.Jobs[i] = podcastStoredJob{podcastJob: job, Journal: job.Journal, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
+				d.Jobs[i] = podcastStoredJob{TranslationGrantClaimed: j.TranslationGrantClaimed && podcastActive(job.State), podcastJob: job, Journal: job.Journal, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
 				return s.write(d)
 			}
 		}

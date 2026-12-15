@@ -38,7 +38,7 @@ func (s *podcastStore) recoverInterrupted(now time.Time) error {
 			// recovery again. Leave unrelated summary-only barriers untouched.
 			poisoned := (j.State == "failed" || j.State == "canceled") && j.ResumePending &&
 				j.TranslationPending && j.Journal.uncertain() && (j.SummaryWork == nil || !j.SummaryWork.Only)
-			if poisoned || (j.Journal != nil && j.Journal.Queued != nil) {
+			if poisoned || j.TranslationGrantClaimed || (j.Journal != nil && j.Journal.Queued != nil) {
 				failTranslationGrant(j)
 				j.UpdatedAt = now.UTC()
 				changed = true

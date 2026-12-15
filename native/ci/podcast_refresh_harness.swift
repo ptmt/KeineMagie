@@ -8,12 +8,13 @@ import KeineMagieCore
     var hold = true
     var status = 200
     var recovery = false
+    var recoveryCause = "gateway"
     var release: CheckedContinuation<Void, Never>?
     let reads = PodcastReadGate()
     func send(_ request: URLRequest) async throws -> AuthResponse {
         requests.append(request)
         if recovery, request.url!.path == "/v1/podcasts" {
-            let json = #"{"items":[{"id":"synthetic-job-000000001","url":"https://audio.example/raw.mp3","source_language":"de","target_language":"ru","state":"failed","progress":50,"translation_pending":true,"translation_recovery":{"token":"a","blocked":[{"batch_id":"b","positions":[0],"cause":"gateway"}],"continue_batches":1},"segments":[{"text":"a","start":0,"end":1}]}],"worker_available":true}"#
+            let json = #"{"items":[{"id":"synthetic-job-000000001","url":"https://audio.example/raw.mp3","source_language":"de","target_language":"ru","state":"failed","progress":50,"translation_pending":true,"translation_recovery":{"token":"a","blocked":[{"batch_id":"b","positions":[0],"cause":"\#(recoveryCause)"}],"continue_batches":\#(recoveryCause == "gateway" ? 1 : 0),"historical_uncertainty":\#(recoveryCause == "historical_uncertainty")},"segments":[{"text":"a","start":0,"end":1}]}],"worker_available":true}"#
             return AuthResponse(data: Data(json.utf8), status: reads.libraryStatus)
         }
         if recovery, request.url!.path.hasSuffix("/translation-recovery") {
@@ -39,11 +40,14 @@ import KeineMagieCore
 @Test @MainActor func scopedRecoveryCoalescesAndOnlyReadsAfterUncertainty() async throws {
     for status in [409, 0, 401, 202] {
         let gate = FeedRefreshGate(); gate.recovery = true; gate.status = status
+        if status == 409 { gate.recoveryCause = "provider_invalid_output" }
+        if status == 0 { gate.recoveryCause = "historical_uncertainty" }
         let model = try await gate.model()
         await model.refreshPodcasts()
         #expect(!gate.requests.contains { $0.httpMethod == "POST" })
         let job = try #require(model.podcasts.jobs.first)
         let offer = try #require(job.translationRecovery)
+        #expect(offer.warningKey(offer.blocked[0]) == (status == 409 ? "podcast.invalid_batch" : "podcast.duplicate"))
         gate.requests = []
         let generation = model.session.generation
         let first = try #require(model.confirmTranslation(job.id, offer: offer, batchID: "b", generation: generation))

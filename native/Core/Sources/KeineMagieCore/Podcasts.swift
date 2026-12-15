@@ -93,6 +93,11 @@ public struct PodcastTranslationRecovery: Codable, Equatable, Sendable {
     public func isDefinite(_ batch: Batch) -> Bool {
         historicalUncertainty != true && batch.cause == "definite_rejection"
     }
+    public func warningKey(_ batch: Batch) -> String {
+        if isDefinite(batch) { return "podcast.rejected_batch" }
+        if historicalUncertainty != true && batch.cause == "provider_invalid_output" { return "podcast.invalid_batch" }
+        return "podcast.duplicate"
+    }
     public var continueBatches: Int { historicalUncertainty == true ? 0 : count }
     enum CodingKeys: String, CodingKey {
         case token, blocked, count = "continue_batches", historicalUncertainty = "historical_uncertainty"

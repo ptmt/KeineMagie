@@ -895,7 +895,7 @@ function mountPodcasts({api, account, unauthorized}) {
     const partial=stopped && saved>0 && saved<total;
     if(stopped && job.translation_recovery){
       const p=node('div',t(partial?'Übersetzung teilweise gespeichert.':'Übersetzung angehalten.'),'muted podcast-progress');
-      if(job.translation_recovery.historical_uncertainty || translationRecovery(job)?.groups.some(group=>!group.definite))
+      if(job.translation_recovery.historical_uncertainty || translationRecovery(job)?.groups.some(group=>!group.definite&&!group.invalid))
         p.append(' '+t('Ergebnis früherer Anfragen unklar.'));
       return p;
     }
@@ -967,14 +967,15 @@ function mountPodcasts({api, account, unauthorized}) {
       t('Bis zu {count} neue Pakete mit deinem persönlichen Kontingent übersetzen? Bereits versendete Passagen werden übersprungen.',{count}));
     if(!plan.groups.length)return;
     const rejected=t('Der Anbieter hat dieses Paket abgelehnt. Ein neuer Versuch nutzt dein persönliches Kontingent.');
-    const unknown=plan.groups.filter(g=>!g.definite);
+    const invalid=t('Die Antwort für dieses Paket war unbrauchbar. Sie kann dein persönliches Kontingent bereits belastet haben. Ein erneuter Versuch kann es nochmals belasten.');
+    const unknown=plan.groups.filter(g=>!g.definite&&!g.invalid);
     let parent=container;
     if(unknown.length>2){
       parent=node('details');
       parent.append(node('summary',t('Pakete mit unklarem Ergebnis ({count})',{count:unknown.length})));
       container.append(parent);
     }
-    for(const [groups,target,message] of [[unknown,parent,warning],[plan.groups.filter(g=>g.definite),container,rejected]]){
+    for(const [groups,target,message] of [[unknown,parent,warning],[plan.groups.filter(g=>g.invalid),container,invalid],[plan.groups.filter(g=>g.definite),container,rejected]]){
       if(!groups.length)continue;
       target.append(node('small',message,'muted'));
       for(const {id,range} of groups){

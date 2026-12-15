@@ -104,7 +104,9 @@ func (j *podcastJob) finishTranslation(err error) {
 	} else {
 		f := podcastProviderFailure(err)
 		a.Cause = f.Code
-		if f.Definite {
+		if f.Code == "provider_invalid_output" {
+			a.Outcome = "invalid"
+		} else if f.Definite {
 			a.Outcome = "rejected"
 		} else if f.Code == "provider_outcome_uncertain" {
 			a.Cause = "gateway"
@@ -117,10 +119,10 @@ func historicalContext(j podcastJob) string {
 	return learningDigest([]any{j.Owner, j.ID, j.URL, j.SourceURL, j.FeedID, j.EpisodeID, j.CreatedAt, j.Attempts, j.RecoveryAttempts, j.Resume, j.Summary, j.SummaryWork})
 }
 func translationConflict(d podcastData, j podcastJob) bool {
-	if j.Journal != nil && len(j.Journal.Historical) > 0 && j.Journal.HistoricalContext != historicalContext(j) {
+	if j.Journal != nil && (len(j.Journal.Historical) > 0 || j.Journal.HistoricalContext != "") && j.Journal.HistoricalContext != historicalContext(j) {
 		return true
 	}
-	historical := j.RecoveryPolicy == 1 || j.Journal != nil && len(j.Journal.Historical) > 0
+	historical := j.RecoveryPolicy == 1 || j.Journal != nil && (j.Journal.IncompleteHistory || len(j.Journal.Historical) > 0)
 	matches := 0
 	for _, other := range d.Jobs {
 		if historical && other.ID == j.ID && other.Owner != j.Owner {
@@ -267,12 +269,19 @@ func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podc
 	}
 	remaining := append([]podcastSegment(nil), j.Segments...)
 	view := &translationView{Token: l.Generation, Blocked: []translationBlock{}}
-	// A later rejection does not discharge an earlier unknown send. Match the
-	// exact ordered membership, not merely its first position or length.
-	unknown := map[string]bool{}
+	// Only an actual rejection with no earlier potential charge is safe to
+	// describe as rejected. Older writers also stored completed invalid output
+	// as "rejected", so consult the cause even for existing sealed journals.
+	risk := map[string]string{}
 	for _, a := range l.Attempts {
-		if a.Outcome == "unknown" {
-			unknown[learningDigest(a.Positions)] = true
+		key := learningDigest(a.Positions)
+		switch {
+		case a.Outcome == "unknown":
+			risk[key] = a.Cause
+		case a.Outcome == "invalid" || a.Outcome == "rejected" && a.Cause != "provider_rejected" && a.Cause != "provider_transient":
+			if _, exists := risk[key]; !exists {
+				risk[key] = a.Cause
+			}
 		}
 	}
 	for i := len(l.Attempts) - 1; i >= 0; i-- {
@@ -294,8 +303,8 @@ func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podc
 		if a.Outcome == "saved" {
 			return nil, nil
 		}
-		cause := a.Cause
-		if !unknown[learningDigest(a.Positions)] {
+		cause, potentialCharge := risk[learningDigest(a.Positions)]
+		if !potentialCharge {
 			if a.Outcome != "rejected" {
 				return nil, nil
 			}
@@ -313,6 +322,22 @@ func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podc
 		return nil, nil
 	}
 	if l.IncompleteHistory {
+		// The sealed attempts identify exact sends by this writer only. Every
+		// remaining gap needs its own consent, even after all known sends settle.
+		view.HistoricalUncertainty = true
+		// Previously nonpending journals have no private episode binding.
+		// Include it in consent, then seal it at admission for worker checks.
+		view.Token = learningDigest([]any{l.Generation, historicalContext(j)})
+		for i := range view.Blocked {
+			view.Blocked[i].Cause = "historical_uncertainty"
+		}
+		for _, batch := range batches {
+			positions := make([]int, len(batch))
+			for i, item := range batch {
+				positions[i] = item.ID
+			}
+			view.Blocked = append(view.Blocked, translationBlock{BatchID: learningDigest([]any{l.Generation, positions}), Positions: positions, Cause: "historical_uncertainty"})
+		}
 		batches = nil
 	}
 	batches = batches[:min(len(batches), maxTranslationContinuation)]
@@ -401,6 +426,9 @@ func (s *podcastStore) queueTranslation(owner, id string, in batchRecoveryReques
 				}
 				j.RecoveryPolicy = 2
 			}
+			if j.Journal.IncompleteHistory && j.Journal.HistoricalContext == "" {
+				j.Journal.HistoricalContext = historicalContext(storedPodcast(*j))
+			}
 			j.Journal.Queued = &in
 			j.State = "queued"
 			j.ResumePending = true
@@ -431,6 +459,7 @@ func consumeTranslationGrant(j *podcastStoredJob) {
 // Canceling recovery revokes permission for this send. The original failed
 // translation and its evidence remain, requiring fresh owner consent.
 func failTranslationGrant(j *podcastStoredJob) {
+	j.TranslationGrantClaimed = false
 	consumeTranslationGrant(j)
 	j.State, j.ErrorCode = "failed", "provider_outcome_uncertain"
 	j.Error = podcastFailureCode(j.ErrorCode).Error()
