@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"strconv"
@@ -88,6 +89,22 @@ func forwardMonthly(d dictationMonthlyLedger, month string) (bool, error) {
 		uncertain = uncertain || a.State == "prepared" || a.State == "attempted"
 	}
 	return uncertain, nil
+}
+
+// Match only the canonical mono PCM emitted by dictationRealtime. The
+// cutover also requires the exact owner/history ready set and pinned bytes.
+func forwardDictationAudio(name string, raw []byte) error {
+	index, err := strconv.Atoi(strings.TrimSuffix(name, ".wav"))
+	n := len(raw) - 44
+	if err != nil || index < 0 || index > 120 || strconv.Itoa(index)+".wav" != name || n <= 0 || n > 180*48000 || n%2 != 0 {
+		return errForwardStore
+	}
+	u32 := func(i int) uint32 { return binary.LittleEndian.Uint32(raw[i:]) }
+	u16 := func(i int) uint16 { return binary.LittleEndian.Uint16(raw[i:]) }
+	if string(raw[:4]) != "RIFF" || u32(4) != uint32(36+n) || string(raw[8:16]) != "WAVEfmt " || u32(16) != 16 || u16(20) != 1 || u16(22) != 1 || u32(24) != 24000 || u32(28) != 48000 || u16(32) != 2 || u16(34) != 16 || string(raw[36:40]) != "data" || u32(40) != uint32(n) {
+		return errForwardStore
+	}
+	return nil
 }
 
 func forwardDictations(d dictationData) (bool, error) {

@@ -86,6 +86,98 @@ import time
 import json
 
 
+class HistoricalRecovery(unittest.TestCase):
+    def test_only_exact_recovery_chain_and_writer(self):
+        from unittest.mock import patch
+        home = Path('/synthetic')
+        deployment = home/'deployment'
+        activation = home/'Projects/KeineMagie-canonical-owner-activation-20261208-receipts'
+        original = activation/'deploy-live/20261208T075825-0d00e4a5bb53'
+        offline = home/'Projects/KeineMagie-offline-20261213-receipts'
+        restore = offline/'restore-ux4eya6i'
+        policy = host.Policy('fixture')
+        old, new = [life.layer_bytes(life.CANONICAL_IMAGE, key*64, policy) for key in 'ab']
+        runner = host.sha(b'runner')
+        script = host.sha(b'recover')
+        marker = dict(runner_sha='a'*40, image_source_sha=life.CANONICAL_SOURCE,
+                      image=life.CANONICAL_IMAGE, receipt=str(original), forward_only=True,
+                      recovery_layer_sha256=host.sha(old))
+        prior = dict(runner_source_sha=marker['runner_sha'], source_sha=life.CANONICAL_SOURCE,
+                     image=life.CANONICAL_IMAGE, container_id='1'*64, generation='A'*43,
+                     no_rollback=True, runner_sha256=runner)
+        verified = dict(script=script, container_id='2'*64, generation='B'*43,
+                        canonical=True, revision=life.CANONICAL_SOURCE, image=life.CANONICAL_IMAGE)
+        attempt = 'canonical-activation-attempt.json'
+        recovery = 'compose.canonical-recovery.yml'
+        files = {
+            deployment/attempt: host.compact(marker), deployment/recovery: new,
+            original/'verified.json': host.compact(prior), original/'compose.fenced.yml': old,
+            original/'runner.py': b'runner', offline/'review/runner.py': b'runner',
+            offline/'review/recover.py': b'recover', restore/'compose.fenced.yml': new,
+            activation/'activation-approval.json': host.compact(dict(version=1, subject=dict(
+                runner_sha=marker['runner_sha'], blobs_sha256={life.SOURCE_PATHS[0]: runner}))),
+            activation/'owner-consent.json': host.compact(dict(owner=policy.owner)),
+            activation/'final-verification.json': host.compact(dict(status='ON_VERIFIED',
+                runner_sha=marker['runner_sha'], container_id=prior['container_id'])),
+            restore/'lifecycle-archive/process.json': host.compact(dict(version=1, state='running',
+                generation=prior['generation'], pid=1)),
+            restore/'release-feed.json': host.compact(dict(reason='verified-cutover', generation=prior['generation'])),
+            restore/'cutover-authorized.json': host.compact(dict(script=script, container=verified['container_id'])),
+            restore/'verified.json': host.compact(verified),
+        }
+        def inventory(generation):
+            record = host.compact(dict(version=1, state='running', generation=generation, pid=1))
+            return host.compact({'keinemagie-data': {'lifecycle/process.json': {'sha256':host.sha(record)}}})
+
+        files[restore/'volume-inventory.json'] = inventory(prior['generation'])
+        files[restore/'startup-inventory.json'] = files[restore/'before-edge-inventory.json'] = inventory(verified['generation'])
+        sub: dict = dict(owner=policy.owner, old_id=verified['container_id'], generation=verified['generation'],
+                   old_token_sha256=host.sha(b'b'*64), markers={k:host.sha(files[deployment/k]) for k in (attempt,recovery)})
+        pins = (sub['markers'][attempt], host.sha(files[original/'verified.json']))
+        seen = []
+
+        def capture(path, expected=None):
+            seen.append(path)
+            raw = files.setdefault(path, b'{}')
+            life.require(expected is None or host.sha(raw) == expected, 'subject mismatch')
+            return raw
+
+        def check(subject=sub):
+            host.activation_writer(subject, capture, deployment, {})
+
+        with patch.object(life, 'HOME', home), patch.object(host, 'ACTIVATION_PINS', pins), \
+             patch.object(host, 'RECOVERY_SCRIPT', script), \
+             patch.object(host, 'input_snapshot', side_effect=lambda path: (None,capture(path))):
+            with self.assertRaisesRegex(RuntimeError, 'historical recovery evidence changed'):
+                check()
+            chain = seen[3:]
+            self.assertIn(restore/'postcheck.json', chain)
+            self.assertIn(offline/('approval-'+script), chain)
+            self.assertIn(activation/'independent-review-receipt.json', chain)
+            def fixture_root():
+                return patch.object(host, 'RECOVERY_CHAIN', host.sha(host.compact([host.sha(files[p]) for p in chain])))
+
+            # Even internally authenticated receipts must agree across the transition.
+            with patch.dict(files, {restore/'startup-inventory.json': inventory('C'*43)}), fixture_root(), \
+                 self.assertRaisesRegex(RuntimeError, 'inventory'):
+                check()
+            with fixture_root():
+                check()
+                for path in chain:
+                    with self.subTest(path=path), patch.dict(files, {path: files[path]+b' '}), self.assertRaises(RuntimeError):
+                        check()
+                for key, value in [('generation',prior['generation']), ('old_id',prior['container_id']),
+                                   ('owner','other'), ('old_token_sha256',host.sha(b'a'*64))]:
+                    with self.subTest(key=key), self.assertRaises(RuntimeError):
+                        check(dict(sub, **{key:value}))
+                repin = host.compact(dict(marker, recovery_layer_sha256=host.sha(new)))
+                with patch.dict(files, {deployment/attempt:repin}), self.assertRaisesRegex(RuntimeError, 'marker changed'):
+                    check(dict(sub, markers={**sub['markers'], attempt:host.sha(repin)}))
+                other = life.layer_bytes(life.CANONICAL_IMAGE, 'c'*64, policy)
+                with patch.dict(files, {deployment/recovery:other}), self.assertRaisesRegex(RuntimeError, 'rotation'):
+                    check(dict(sub, markers={**sub['markers'], recovery:host.sha(other)}, old_token_sha256=host.sha(b'c'*64)))
+
+
 class ForwardPreflight(unittest.TestCase):
     setUp = base.HostTests.setUp
     write_state = base.HostTests.write_state
@@ -116,8 +208,10 @@ class ForwardPreflight(unittest.TestCase):
         layer=life.layer_bytes(life.CANONICAL_IMAGE,token,policy)
         private(self.deployment/'compose.lifecycle.yml',layer)
         private(self.deployment/'compose.canonical-recovery.yml',layer)
+        original=self.root/'Projects/KeineMagie-canonical-owner-activation-20261208-receipts/deploy-live/20261208T075825-0d00e4a5bb53'
+        original.mkdir(parents=True)
         marker=dict(runner_sha='3'*40,image_source_sha=life.CANONICAL_SOURCE,image=life.CANONICAL_IMAGE,
-                    receipt='/synthetic',forward_only=True,recovery_layer_sha256=host.sha(layer))
+                    receipt=str(original),forward_only=True,recovery_layer_sha256=host.sha(layer))
         private(self.deployment/'canonical-activation-attempt.json',host.compact(marker))
         before=self.state['compose']
         svc=before['services'][life.SERVICE]
@@ -131,7 +225,7 @@ class ForwardPreflight(unittest.TestCase):
         artifact=json.loads(self.artifact.read_bytes())
         artifact.update(forward_held=True,authenticated_activation=True,controller_death=True,server_sha256='6'*64)
         private(self.artifact,host.compact(artifact))
-        sub=dict(sha=base.SHA,image=base.DIGEST,image_id=self.state['image']['Id'],owner=policy.owner,
+        sub: dict=dict(sha=base.SHA,image=base.DIGEST,image_id=self.state['image']['Id'],owner=policy.owner,
                  old_id=old['Id'],old_started='started',generation=generation,old_token_sha256=host.sha(token.encode()),
                  ci_run=1,ci_attempt=1,expires=int(time.time())+600,compose=host.sha(host.compact(before)),
                  markers={k:life.file_hash(self.deployment/k) for k in ('canonical-activation-attempt.json','compose.canonical-recovery.yml')},
@@ -151,6 +245,12 @@ class ForwardPreflight(unittest.TestCase):
         ordered['Mounts'][0]['RW']=not ordered['Mounts'][0]['RW']
         with self.assertRaises(RuntimeError):
             host.check_old(ordered,sub)
+        verified=dict(runner_source_sha=marker['runner_sha'],source_sha=life.CANONICAL_SOURCE,
+                      image=life.CANONICAL_IMAGE,container_id=old['Id'],generation=generation,
+                      no_rollback=True,serialization_only_exceptions=[])
+        private(original/'verified.json',host.compact(verified))
+        pins=(sub['markers']['canonical-activation-attempt.json'],life.file_hash(original/'verified.json'))
+        self.fixture_pins=pins
         subject=host.sha(host.compact(sub))
         report=private(self.root/'review',b'synthetic review only')
         review=private(self.root/'review.json',host.compact(dict(subject_sha256=subject,
@@ -168,6 +268,11 @@ class ForwardPreflight(unittest.TestCase):
         self.assertEqual(list(bundle.parent.parent.glob('*.tar')),[])
         self.assertEqual(bundle.parent.name,'source-evidence')
         self.assertEqual((self.deployment/'compose.lifecycle.yml').read_bytes(),layer)
+        for change in (dict(version=True),dict(version=2),dict(pid=True)):
+            private(self.root/'data/lifecycle/process.json',host.compact(
+                dict(dict(state='running',version=1,generation=generation,pid=1),**change)))
+            self.assertNotEqual(self.run_cli('forward').returncode,0)
+            self.assertFalse(any(c[:2]==['docker','create'] for c in self.log),change)
         private(self.deployment/'canonical-activation-attempt.json',host.compact(dict(marker,forward_only=False)))
         self.assertNotEqual(self.run_cli('forward').returncode,0)
         self.assertEqual(self.log,[])

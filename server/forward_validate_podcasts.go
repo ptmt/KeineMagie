@@ -59,7 +59,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		}
 		if j.TranslationPending {
 			history := historicalJournal(d, j)
-			if len(j.Segments) != 1244 || history == nil || history.Historical[0][0] != 877 {
+			if !forwardRecoveredSummary(j) && (len(j.Segments) != 1244 || history == nil || history.Historical[0][0] != 877) {
 				return false, errForwardStore
 			}
 			uncertain = true
@@ -120,7 +120,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 }
 
 func forwardHistorical(j podcastJob) bool {
-	return j.RecoveryPolicy == 1 || j.Journal != nil && len(j.Journal.Historical) > 0
+	return j.TranslationPending || j.RecoveryPolicy == 1 || j.Journal != nil && len(j.Journal.Historical) > 0
 }
 
 func forwardTranscript(j podcastJob) bool {
@@ -241,6 +241,17 @@ func forwardJournal(j podcastJob) bool {
 	return true
 }
 
+// Summary-only replacement did not settle the old translation marker.
+// This is a candidate for offline preservation only: forwardSummary must
+// still authenticate the complete chain and the final evidence checkpoint.
+func forwardRecoveredSummary(j podcastJob) bool {
+	w := j.SummaryWork
+	return j.TranslationPending && j.RecoveryPolicy == 0 && j.Journal == nil && j.SourceVersion == "" &&
+		j.State == "completed" && j.Claim != "" && j.Resume != nil && podcastSummaryOnlyReady(j) &&
+		j.Summary.State == "completed" && w.Contract == summaryEvidenceVersion && len(w.Responses) > 0 &&
+		w.Recovery != nil && w.Recovery.PreviousWork != nil && w.Recovery.PreviousWork.Recovery != nil
+}
+
 func forwardSummary(j podcastJob) (bool, error) {
 	s, w := j.Summary, j.SummaryWork
 	if s == nil {
@@ -284,13 +295,24 @@ func forwardSummary(j podcastJob) (bool, error) {
 	}
 	// Recompute each prior authorization from the exact previous snapshot.
 	// The prior work must itself have qualified for a bounded replacement.
-	for r := w.Recovery; r != nil; r = r.PreviousWork.Recovery {
+	for next := w; next.Recovery != nil; next = next.Recovery.PreviousWork {
+		r := next.Recovery
 		if r.PreviousWork == nil || r.AcceptedAt.IsZero() || r.MaxSteps != 12 || r.TranscriptHash != s.TranscriptHash || r.Token == "" {
 			return false, errForwardStore
 		}
 		planning.Summary = &r.PreviousSummary
 		planning.SummaryWork = r.PreviousWork
-		if !forwardSummaryResponses(r.PreviousWork, plan) || podcastSummaryRecoveryToken(podcastData{}, planning) != r.Token {
+		token := podcastSummaryRecoveryToken(podcastData{}, planning)
+		if token == "" || !forwardSummaryResponses(r.PreviousWork, plan) {
+			return false, errForwardStore
+		}
+		// Pre-5a8927e replacements hashed the prior snapshot without an
+		// evidence context. Only verify nested legacy-to-legacy receipts
+		// beneath a current token; never offer or accept v1 for admission.
+		if token != r.Token && next != w && forwardRecoveredSummary(j) && next.Contract == "" && r.PreviousWork.Contract == "" && len(next.Responses) > 0 {
+			token = learningDigest([]any{"summary-recovery-v1", j.Owner, j.ID, planning.Summary, planning.SummaryWork})
+		}
+		if token != r.Token {
 			return false, errForwardStore
 		}
 	}

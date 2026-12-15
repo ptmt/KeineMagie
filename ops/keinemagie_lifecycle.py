@@ -902,17 +902,20 @@ def host_runner(args):
             'private receipts must live outside source tree')
     require(Path(args.deployment).resolve() == ROOT.resolve(), 'noncanonical deployment directory refused')
     activation, private_inputs = activation_inputs(args)
+    forward_sources = {}
     forward = None
     if args.action == 'forward':
         import forward_host as fh
         require(not activation, 'no combined operation')
-        forward, private_inputs = fh.inputs(args, ROOT.resolve())
+        forward, private_inputs = fh.inputs(args, ROOT.resolve(), forward_sources)
         args.forward_helper_image = forward['helper_image']
     early_paths = dict(zip(('guard-installation', 'artifact-evidence', 'runner-source', 'protocol-source'),
                            (args.guard_installation, args.artifact_evidence, Path(__file__).resolve(),
                             Path(__file__).resolve().parents[1] / SOURCE_PATHS[1])))
     early_inputs = {label: input_snapshot(path) for label, path in early_paths.items()}
     def check_inputs():
+        for path, snapshot in forward_sources.items():
+            check_snapshot('recovery-source', path, snapshot)
         for p, snapshot in private_inputs.items():
             label = 'activation-private-input'
             if activation:
@@ -1026,7 +1029,12 @@ def host_runner(args):
                 process = records(args, mounts).get('process.json')
                 require(isinstance(process, dict) and process.get('state') == 'running' and process.get('generation'), 'current process generation unavailable')
             layer = deployment / 'compose.lifecycle.yml'
-            layer_snapshot = input_snapshot(layer, absent=True)
+            layer_snapshot = input_snapshot(layer, private=bool(forward), absent=not forward)
+            if forward:
+                require(layer_snapshot[1] == private_inputs[str(deployment/'compose.canonical-recovery.yml')][1] and
+                        fh.compact(process) == fh.compact(dict(version=1, state='running', pid=1,
+                                                               generation=forward['generation'])),
+                        'canonical layer or process mismatch')
             inputs = [Path(args.base), Path(args.override)] + ([layer] if layer.exists() else [])
             config_snapshots = {str(p): input_snapshot(p) for p in inputs}
             config_hashes = {str(p): hashlib.sha256(config_snapshots[str(p)][1]).hexdigest() for p in inputs}

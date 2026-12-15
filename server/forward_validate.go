@@ -77,6 +77,8 @@ func validateForward(path string, raw []byte) (uncertain bool, err error) {
 		return forwardRead(raw, forwardPodcasts)
 	case path == "coach-transcription-budget.json" && len(raw) <= 32<<20:
 		return forwardRead(raw, forwardSpokenBudget)
+	case len(parts) == 4 && parts[0] == "dictations" && hash(parts[1]) && dictationID.MatchString(parts[2]):
+		return false, forwardDictationAudio(parts[3], raw)
 	case path == "dictations/paid-budget.json" && len(raw) <= 4096:
 		return forwardRead(raw, func(d dictationPaidBudget) (bool, error) {
 			if !forwardDate(time.DateOnly, d.Day) || d.Requests < 0 || d.Seconds < 0 || d.Characters < 0 {

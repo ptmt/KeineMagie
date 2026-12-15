@@ -36,13 +36,113 @@ class Policy:
         require(all(env.get(k)==v for k,v in self.environment().items()), 'canonical ON owner mismatch')
 
 
-def inputs(args, deployment):
+# Immutable historical trust roots, not values learned from a forward request.
+ACTIVATION_PINS = ('6520ffde2c63cf4998eaeaa33e1884b29552287b01bd0811e0734d932c285d7a',
+                   '3b8fae44b513d2be02e350b6439ade0b6dbe4afe2e298dea67db04fbc0c5032d')
+RECOVERY_SCRIPT = '3b874255c589a5030e75c8f16b39cf9db9235a1489e8003f45c3d99ea45a9722'
+RECOVERY_CHAIN = '4a441abcb1c04444dcbb37fea3bf7403915682342016caaf547520ebd3c24972'
+
+
+def layer_token(raw, owner):
+    match = re.search(rb': "([0-9a-f]{64})"\n', raw)
+    if match is None:
+        raise RuntimeError('missing launch key')
+    token = match[1].decode()
+    require(raw == l.layer_bytes(l.CANONICAL_IMAGE, token, Policy(owner)), 'unexpected canonical layer')
+    return token
+
+
+def recovered_writer(activation, original, prior, marker, layer, sub, capture, sources):
+    offline = l.HOME/'Projects/KeineMagie-offline-20261213-receipts'
+    restore = offline/'restore-ux4eya6i'
+    # Ordered raw-file commitments include every historical assertion (including
+    # versions, exact deltas and omitted fields), not just self-reported hashes.
+    groups = (
+        (activation, 'activation-approval.json owner-consent.json user-consent.json independent-review-receipt.json '
+                     'independent-review-report.txt final-verification.json publication-verified.json'),
+        (original, 'verified.json runner.py compose.fenced.yml effective.fenced.json volume-inventory.after.json '
+                   'backup-complete.json classification.json'),
+        (restore, 'preflight.json locked-verified.json archived-intent.json created.json started.json '
+                  'private-validation-complete.json cutover-authorized.json release-feed.json verified.json '
+                  'postcheck.json compose.fenced.yml lifecycle-archive/process.json lifecycle-archive/classification.json '
+                  'classification.json backup-complete.json volume-inventory.json startup-inventory.json '
+                  'before-edge-inventory.json startup-exceptions.json before-edge-exceptions.json'),
+        (offline, 'approval-' + RECOVERY_SCRIPT),
+    )
+    files = {base/name: capture(base/name) for base, names in groups for name in names.split()}
+    for name in ('review/recover.py', 'review/runner.py', 'postcheck.py'):
+        path = offline/name
+        snap = input_snapshot(path)
+        if snap is None:
+            raise RuntimeError('missing recovery source')
+        sources[str(path)] = snap
+        files[path] = snap[1]
+    require(sha(compact([sha(raw) for raw in files.values()])) == RECOVERY_CHAIN,
+            'historical recovery evidence changed')
+    approval = strict_json(files[activation/'activation-approval.json'])
+    consent = strict_json(files[activation/'owner-consent.json'])
+    final = strict_json(files[activation/'final-verification.json'])
+    runner = sha(files[original/'runner.py'])
+    require(approval['subject']['runner_sha'] == final['runner_sha'] == marker['runner_sha'] and
+            approval['subject']['blobs_sha256'][l.SOURCE_PATHS[0]] == prior['runner_sha256'] == runner ==
+            sha(files[offline/'review/runner.py']) and final['container_id'] == prior['container_id'] and
+            final['status'] == 'ON_VERIFIED' and consent['owner'] == sub['owner'], 'original activation mismatch')
+    old_layer = files[original/'compose.fenced.yml']
+    require(sha(old_layer) == marker['recovery_layer_sha256'] and layer == files[restore/'compose.fenced.yml'] and
+            layer_token(old_layer, sub['owner']) != layer_token(layer, sub['owner']), 'invalid launch key rotation')
+    archived = strict_json(files[restore/'lifecycle-archive/process.json'])
+    release = strict_json(files[restore/'release-feed.json'])
+    cutover = strict_json(files[restore/'cutover-authorized.json'])
+    verified = strict_json(files[restore/'verified.json'])
+    require(compact(archived) == compact(dict(version=1, state='running', pid=1, generation=prior['generation'])) and
+            release == dict(reason='verified-cutover', generation=prior['generation']) and
+            verified['script'] == cutover['script'] == sha(files[offline/'review/recover.py']) == RECOVERY_SCRIPT and
+            verified['container_id'] == cutover['container'] != prior['container_id'] and
+            verified['generation'] != prior['generation'] and verified['canonical'] is True and
+            verified['revision'] == l.CANONICAL_SOURCE and verified['image'] == l.CANONICAL_IMAGE,
+            'unverified recovery handoff')
+    # Reconstruct the one permitted inventory change without normalizing the
+    # archived Go record. No file may change again before edge restoration.
+    raw = files[restore/'lifecycle-archive/process.json']
+    inventory = strict_json(files[restore/'volume-inventory.json'])
+    process = inventory['keinemagie-data']['lifecycle/process.json']
+    require(process['sha256'] == sha(raw), 'archived process inventory mismatch')
+    process['sha256'] = sha(raw.replace(prior['generation'].encode(), verified['generation'].encode()))
+    require(all(compact(inventory) == compact(strict_json(files[restore/name]))
+                for name in ('startup-inventory.json', 'before-edge-inventory.json')),
+            'recovery inventory drift')
+    return verified
+
+
+def activation_writer(sub, capture, deployment, sources):
+    activation = l.HOME/'Projects/KeineMagie-canonical-owner-activation-20261208-receipts'
+    original = activation/'deploy-live/20261208T075825-0d00e4a5bb53'
+    name = 'canonical-activation-attempt.json'
+    raw = capture(deployment/name, sub['markers'][name])
+    require(sha(raw) == ACTIVATION_PINS[0], 'original activation marker changed')
+    marker = strict_json(raw)
+    exact_fields(marker, 'runner_sha image_source_sha image receipt forward_only recovery_layer_sha256')
+    prior = strict_json(capture(original/'verified.json', ACTIVATION_PINS[1]))
+    require(marker['forward_only'] is True and marker['receipt'] == str(original) and
+            marker['runner_sha'] == prior['runner_source_sha'] and prior['no_rollback'] is True and
+            marker['image_source_sha'] == prior['source_sha'] == l.CANONICAL_SOURCE and
+            marker['image'] == prior['image'] == l.CANONICAL_IMAGE, 'activation provenance missing')
+    name = 'compose.canonical-recovery.yml'
+    layer = capture(deployment/name, sub['markers'][name])
+    require(sha(layer_token(layer, sub['owner']).encode()) == sub['old_token_sha256'], 'wrong prior launch key')
+    if sha(layer) != marker['recovery_layer_sha256']:
+        prior = recovered_writer(activation, original, prior, marker, layer, sub, capture, sources)
+    require(prior['container_id'] == sub['old_id'] and prior['generation'] == sub['generation'],
+            'different canonical writer')
+
+
+def inputs(args, deployment, sources=None):
     snaps = {}
     def capture(path, hash_value=None):
         path = Path(path).absolute()
         snap = input_snapshot(path,private=True)
         require(hash_value is None or sha(snap[1])==hash_value, 'forward evidence mismatch')
-        snaps[str(path)] = snap
+        require(snaps.setdefault(str(path), snap) == snap, 'forward evidence changed during capture')
         return snap[1]
     doc = strict_json(capture(args.forward_approval))
     exact_fields(doc, 'version subject review consent')
@@ -61,14 +161,8 @@ def inputs(args, deployment):
             all(digest(sub[k]) for k in ('old_id','inventory','old_token_sha256','validator','guard','artifact','volumes','compose'))
             and isinstance(sub['uncertain'],dict) and all(map(digest,sub['uncertain'].values())), 'bad forward approval')
     exact_fields(sub['markers'],'canonical-activation-attempt.json compose.canonical-recovery.yml')
-    for name,value in sub['markers'].items():
-        require(digest(value), 'unbound activation marker')
-        capture(deployment/name,value)
-    marker = strict_json(snaps[str(deployment/'canonical-activation-attempt.json')][1])
-    exact_fields(marker, 'runner_sha image_source_sha image receipt forward_only recovery_layer_sha256')
-    require(marker['forward_only'] is True and marker['image_source_sha']==l.CANONICAL_SOURCE and
-            marker['image']==l.CANONICAL_IMAGE and marker['recovery_layer_sha256']==sub['markers']['compose.canonical-recovery.yml'],
-            'activation provenance missing')
+    require(all(map(digest, sub['markers'].values())), 'unbound activation marker')
+    activation_writer(sub, capture, deployment, sources if sources is not None else {})
     require(file_hash(args.guard_installation)==sub['guard'] and file_hash(args.artifact_evidence)==sub['artifact'], 'artifact drift')
     require(set(sub['runner_sha256'])==set(SOURCES), 'missing runner pins')
     for relative in SOURCES:

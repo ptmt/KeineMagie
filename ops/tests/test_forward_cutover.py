@@ -20,6 +20,72 @@ BASE = '2e132740446101887897eccc36d14d3750afd8cb'
 
 
 class Cutover(unittest.TestCase):
+    def test_dictation_cache(self):
+        import forward_cutover as fw
+        import struct
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            mounts = {'data': tmp}
+            root = state/'dictations'/fw.sha(b'synthetic')
+            asset = root/'lesson'/'0.wav'
+            asset.parent.mkdir(parents=True)
+            (state/'podcasts').mkdir()
+            (state/'podcasts/jobs.json').write_text('{"jobs":[],"budgets":{}}')
+            (state/'auth.json').write_text(json.dumps({'users': {'https://appleid.apple.com\x00test':'synthetic'}, 'sessions':{}}))
+            item = dict(id='lesson', title='Test', text='Hallo', language='de', created='2026-01-01T00:00:00Z',
+                        mode='whole', step=0, replays=0, draft='', revision=0, checked=False, assisted=False,
+                        playback=dict(revision=0, whole_starts=0, cursor=0, final_used=False),
+                        plan=[dict(kind='whole', asset=0, text='Hallo')], ready=[0])
+            (root/'history.json').write_text(json.dumps(dict(items=[item], day='', generations=0)))
+            for path in list(state.rglob('*.json')):
+                Path(str(path)+'.lock').touch()
+            for suffix in ('worker','feed-worker'):
+                (state/'podcasts'/('jobs.json.'+suffix)).touch()
+            def validate():
+                auth = dict(owner='synthetic', validator=life.file_hash(self.new), provider_key=None,
+                            uncertain={}, inventory=fw.snapshot_hash(mounts,state))
+                return fw.validate(mounts,state,self.new,auth)
+            wav = struct.pack('<4sI8sIHHIIHH4sI', b'RIFF',38,b'WAVEfmt ',16,1,1,24000,48000,2,16,b'data',2)+bytes(2)
+            asset.write_bytes(wav)
+            self.assertEqual(validate(), fw.inventory(mounts,state))
+            for bad in (wav[:-1], wav+bytes(2), bytes(len(wav)), wav[:24]+bytes(4)+wav[28:]):
+                asset.write_bytes(bad)
+                with self.assertRaises(RuntimeError):
+                    validate()
+            asset.write_bytes(wav)
+            for name in ('1.wav','00.wav','121.wav'):
+                other = asset.with_name(name)
+                other.write_bytes(wav)
+                with self.assertRaises(RuntimeError):
+                    validate()
+                other.unlink()
+            asset.unlink()
+            with self.assertRaises(RuntimeError):
+                validate()
+
+    def test_mixed_markers_require_exact_owner_and_pin(self):
+        import forward_cutover as fw
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            mounts = {'data': tmp}
+            jobs = state/'podcasts/jobs.json'
+            jobs.parent.mkdir()
+            jobs.write_bytes((self.tmp/'fixture.json').read_bytes())
+            users = {'https://appleid.apple.com\x00test':'synthetic', 'https://appleid.apple.com\x00other':'other'}
+            (state/'auth.json').write_text(json.dumps({'users':users, 'sessions':{}}))
+            for path in ('auth.json.lock','podcasts/jobs.json.lock','podcasts/jobs.json.worker','podcasts/jobs.json.feed-worker'):
+                (state/path).touch()
+            auth: dict = dict(owner='synthetic', validator=life.file_hash(self.new), provider_key=None,
+                              uncertain={}, inventory=fw.snapshot_hash(mounts,state))
+            for pin in (None, '0'*64, life.file_hash(jobs)):
+                if pin:
+                    auth['uncertain']['data/podcasts/jobs.json'] = pin
+                if pin == life.file_hash(jobs):
+                    self.assertEqual(fw.validate(mounts,state,self.new,auth),fw.inventory(mounts,state))
+                    auth['owner'] = 'other'
+                with self.assertRaises(RuntimeError):
+                    fw.validate(mounts,state,self.new,auth)
+
     def test_explicit_forward_only(self):
         self.assertIn('forward', life.parser().format_help())
 

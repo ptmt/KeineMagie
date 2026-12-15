@@ -9,6 +9,70 @@ import (
 	"time"
 )
 
+// Legacy summary-only recovery inherited a translation marker. Replay the
+// pre-5a8927e receipt formula, then the evidence-aware replacement writer.
+func recoveredLegacySummary(t *testing.T) podcastStoredJob {
+	t.Helper()
+	n := time.Unix(100000, 0).UTC()
+	j := podcastJob{ID: "recovered", Owner: "synthetic", URL: "https://example.org/recovered", SourceLanguage: "de", TargetLanguage: "ru", CreatedAt: n, UpdatedAt: n.Add(time.Hour), State: "completed", Progress: 100, Attempts: 1, TranslationPending: true,
+		Segments: []podcastSegment{{End: 1, Text: "Ein Satz.", Translation: "Saved."}}, Resume: &podcastResume{Digest: sessionHash("audio"), Bytes: 1000, End: 2, Config: "base:v1:de", Complete: true}}
+	hash := podcastTranscriptHash(j)
+	j.Summary = &podcastSummary{State: "attention", ErrorCode: "summary_invalid_output", TranscriptHash: hash}
+	j.SummaryWork = &podcastSummaryWork{Only: true, Attempted: true, Steps: []learningResult{}}
+	response := podcastSummaryResponse{Stage: "leaf", Model: "synthetic", ReceivedAt: n, OutputDigest: learningDigest("x"), OutputBytes: 1, Reason: "schema"}
+	for i := range 2 {
+		token := learningDigest([]any{"summary-recovery-v1", j.Owner, j.ID, j.Summary, j.SummaryWork})
+		if i == 1 {
+			token = podcastSummaryRecoveryToken(podcastData{}, j)
+			if token == "" {
+				t.Fatal("ineligible fixture")
+			}
+		}
+		receipt := &podcastSummaryRecovery{Token: token, AcceptedAt: n, TranscriptHash: hash, MaxSteps: 12, PreviousSummary: *j.Summary, PreviousWork: j.SummaryWork}
+		j.SummaryWork = &podcastSummaryWork{Only: true, Attempted: true, Steps: []learningResult{}, Responses: []podcastSummaryResponse{response}, Recovery: receipt}
+	}
+	w := j.SummaryWork
+	w.Contract = summaryEvidenceVersion
+	w.ContextHash = summaryEvidenceContext(j)
+	w.Attempted = false
+	w.Responses[0].Reason = "valid"
+	e := summarySegmentEvidence(j, 0)[0]
+	point := learningPoint{Text: "Example", Citations: []learningCitation{{EvidenceID: e.ID, Quote: e.Text, End: 1}}}
+	result := learningResult{Narrative: []learningPoint{point}, Topics: []learningTopic{{Title: "Topic", KeyPoints: []learningPoint{point}}}, Recommendations: []learningRecommendation{}}
+	w.Steps = []learningResult{result}
+	j.Summary = &podcastSummary{State: "completed", TranscriptHash: hash, Result: &result}
+	return podcastStoredJob{podcastJob: j, Owner: j.Owner, Resume: j.Resume, SummaryWork: w, Claim: "retained", Lease: n.Add(time.Hour)}
+}
+
+func TestForwardRecoveredLegacySummary(t *testing.T) {
+	row := recoveredLegacySummary(t)
+	if u, e := forwardSummary(storedPodcast(row)); e != nil || !u {
+		t.Fatal("rejected historical recovery chain")
+	}
+	data := podcastData{Jobs: []podcastStoredJob{row}, Budgets: map[string]podcastBudget{sessionHash(row.Owner): {Day: "2026-01-01", Attempts: 4}}}
+	forwardCheck(t, "podcasts/jobs.json", data, true, false)
+	for _, mut := range []func(*podcastStoredJob){
+		func(r *podcastStoredJob) { r.State = "queued" },
+		func(r *podcastStoredJob) { r.State = "translating" },
+		func(r *podcastStoredJob) { r.ResumePending = true },
+		func(r *podcastStoredJob) { r.TranslationGrantClaimed = true },
+		func(r *podcastStoredJob) { r.RecoveryPolicy = 1 },
+		func(r *podcastStoredJob) { r.Claim = "" },
+		func(r *podcastStoredJob) { r.Segments[0].Translation = "" },
+		func(r *podcastStoredJob) { r.SummaryWork.Recovery = nil },
+		func(r *podcastStoredJob) { r.SummaryWork.Recovery.Token = "wrong" },
+		func(r *podcastStoredJob) { r.SummaryWork.Recovery.PreviousWork.Recovery.Token = "wrong" },
+		func(r *podcastStoredJob) { r.SummaryWork.Recovery.PreviousWork.Attempted = false },
+		func(r *podcastStoredJob) { r.SummaryWork.Attempted = true },
+		func(r *podcastStoredJob) { r.Owner = "other" },
+	} {
+		bad := recoveredLegacySummary(t)
+		mut(&bad)
+		data.Jobs[0] = bad
+		forwardCheck(t, "podcasts/jobs.json", data, false, true)
+	}
+}
+
 func TestForwardInert(t *testing.T) {
 	n := time.Unix(100000, 0).UTC()
 	j := podcastJob{ID: "synthetic", Owner: "synthetic", URL: "https://example.org/h", SourceLanguage: "de", TargetLanguage: "ru", CreatedAt: n, UpdatedAt: n.Add(time.Hour)}
@@ -46,7 +110,14 @@ func TestForwardInert(t *testing.T) {
 		}
 		return b
 	}
-	b := encode(r)
+	if u, e := validateForward("podcasts/jobs.json", encode(r)); e != nil || !u {
+		t.Fatal("single historic marker rejected")
+	}
+	combined := podcastData{Jobs: []podcastStoredJob{r, recoveredLegacySummary(t)}, Budgets: map[string]podcastBudget{sessionHash(j.Owner): {Day: "2026-01-01", Attempts: 4}}}
+	b, err := json.Marshal(combined)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if u, e := validateForward("podcasts/jobs.json", b); !u || e != nil {
 		t.Fatal("inert liability not classified", u, e)
 	}

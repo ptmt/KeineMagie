@@ -208,6 +208,7 @@ def validate(mounts, state, validator, auth):
     uncertain = {}
     audio = {}
     keep = {}
+    dictation_audio, ready = set(), set()
     for name, rows in data.items():
         for path, meta in rows.items():
             if path.endswith(LOCKS):
@@ -235,11 +236,21 @@ def validate(mounts, state, validator, auth):
             if path.endswith('.enc'):
                 require(provider_key is not None,'missing encryption key')
                 raw=provider_key+owners[Path(path).stem].encode()+b'\0'+raw
+            if parts[0]=='dictations' and path.endswith('.wav'):
+                dictation_audio.add(path)
             if path.endswith('.json'):
                 obj = strict_json(raw.decode('utf-8'))
+                if parts[0]=='dictations' and parts[-1]=='history.json':
+                    for item in obj['items']:
+                        for index in item['ready']:
+                            ready.add(f"dictations/{parts[1]}/{item['id']}/{index}.wav")
                 if path=='podcasts/jobs.json':
                     pending=[row for row in obj['jobs'] if row.get('translation_pending')]
-                    require(not pending or (len(pending)==1 and pending[0]['owner']==auth['owner'] and
+                    # At most one failed canonical marker and one completed
+                    # summary-only legacy marker. Go verifies both shapes.
+                    states = {row['state'] for row in pending}
+                    require(not pending or (len(states)==len(pending) and states <= {'failed','completed'} and
+                            all(row['owner']==auth['owner'] for row in pending) and
                             auth['uncertain'].get(name+'/'+path)==meta['sha256']), 'unapproved historical source')
                     require(all(row['owner'] in owners.values() for row in obj['jobs']+obj.get('subscriptions',[]))
                             and set(obj['budgets'])<=set(owners),'unknown podcast owner')
@@ -256,6 +267,7 @@ def validate(mounts, state, validator, auth):
             require(v.returncode==0 and v.stdout in (b'valid\n', b'uncertain\n'), 'unsupported or invalid store')
             if v.stdout==b'uncertain\n':
                 uncertain[name+'/'+path]=meta['sha256']
+    require(dictation_audio==ready, 'unowned or missing dictation audio')
     require(keep==audio, 'unowned or changed spoken audio')
     require(uncertain==auth['uncertain'], 'historic uncertainty mismatch')
     return data
