@@ -90,6 +90,9 @@ public struct PodcastTranslationRecovery: Codable, Equatable, Sendable {
     public let blocked: [Batch]
     public let historicalUncertainty: Bool?
     private let count: Int
+    public func isDefinite(_ batch: Batch) -> Bool {
+        historicalUncertainty != true && batch.cause == "definite_rejection"
+    }
     public var continueBatches: Int { historicalUncertainty == true ? 0 : count }
     enum CodingKeys: String, CodingKey {
         case token, blocked, count = "continue_batches", historicalUncertainty = "historical_uncertainty"
@@ -117,6 +120,7 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     public let translationRecovery: PodcastTranslationRecovery?
     public let recoveryAt: String?
     public let translationPending: Bool?
+    public let deletionProhibited: Bool?
     public let attempts: Int?
     public let errorCode: String?
     public var recovering: Bool {
@@ -126,7 +130,7 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         let date = iso.date(from: raw) ?? ISO8601DateFormatter().date(from: raw)
         return date.map { $0.timeIntervalSince1970 > 0 } ?? false
     }
-    public var canDelete: Bool { !active && translationPending != true }
+    public var canDelete: Bool { !active && translationPending != true && deletionProhibited != true }
     public var canRetry: Bool { ["failed", "canceled"].contains(state) && translationPending != true && (attempts ?? 0) < 3 }
     public let summary: PodcastSummary?
     /// Presentation eligibility only; the server validates its private checkpoint and identity.
@@ -185,7 +189,7 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     }
     public var active: Bool { ["queued", "fetching", "downloading", "transcribing", "translating"].contains(state) }
     enum CodingKeys: String, CodingKey {
-        case translationRecovery = "translation_recovery"
+        case translationRecovery = "translation_recovery", deletionProhibited = "deletion_prohibited"
         case id, url, state, progress, error, segments, coverage, summary
         case sourceVersion = "source_version", segmentationVersion = "segmentation_version", rawSegments = "raw_segments", transcriptUnits = "transcript_units"
         case recoveryAt = "recovery_at", translationPending = "translation_pending", attempts, errorCode = "error_code"
@@ -204,6 +208,7 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         sourceLanguage = try c.decode(String.self, forKey: .sourceLanguage)
         targetLanguage = try c.decode(String.self, forKey: .targetLanguage)
         recoveryAt = try c.decodeIfPresent(String.self, forKey: .recoveryAt)
+        deletionProhibited = try c.decodeIfPresent(Bool.self, forKey: .deletionProhibited)
         let pending = try c.decodeIfPresent(Bool.self, forKey: .translationPending)
         // An unsupported offer must not fall through to ordinary retry/delete.
         translationPending = c.contains(.translationRecovery) ? true : pending

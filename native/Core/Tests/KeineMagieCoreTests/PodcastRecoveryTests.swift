@@ -11,6 +11,12 @@ final class PodcastRecoveryTests: XCTestCase {
         """#
         XCTAssertFalse(try job(fields).canRetry)
     }
+    func testRecoveredJobRetainsDeleteFence() throws {
+        let saved = try job(#""state":"completed","deletion_prohibited":true"#)
+        XCTAssertFalse(saved.canDelete)
+        XCTAssertFalse(saved.canRetry)
+        XCTAssertTrue(try job(#""state":"completed""#).canDelete)
+    }
     func testGoProjection() throws {
         guard let path = ProcessInfo.processInfo.environment["KM_RECOVERY_JSON"] else { throw XCTSkip("Run Go projection overlay first") }
         let job = try JSONDecoder().decode(PodcastJob.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
@@ -18,6 +24,22 @@ final class PodcastRecoveryTests: XCTestCase {
         XCTAssertEqual(offer.continueBatches, 5)
         XCTAssertEqual(offer.blocked.map(\.passages), ["878–941"])
         XCTAssertEqual(job.summary?.state, "completed")
+        func wire(_ suffix: String) throws -> PodcastJob {
+            try JSONDecoder().decode(PodcastJob.self, from: Data(contentsOf: URL(fileURLWithPath: path + suffix)))
+        }
+        let old = try XCTUnwrap(wire(".historical").translationRecovery)
+        XCTAssertEqual(old.continueBatches, 0)
+        XCTAssertEqual(old.blocked.count, 9)
+        XCTAssertTrue(old.blocked.allSatisfy { !old.isDefinite($0) })
+        XCTAssertEqual(old.blocked.first?.passages, "878–941")
+        let rejected = try XCTUnwrap(wire(".definite").translationRecovery)
+        XCTAssertEqual(rejected.continueBatches, 0)
+        XCTAssertEqual(rejected.blocked.map(\.passages), ["942–1005"])
+        XCTAssertTrue(rejected.blocked.allSatisfy(rejected.isDefinite))
+        let done = try wire(".completed")
+        XCTAssertEqual(done.id, job.id)
+        XCTAssertFalse(done.canDelete)
+        XCTAssertNil(done.translationRecovery)
     }
     func testHistoricalAndMalformedProjection() throws {
         let fields = #"""

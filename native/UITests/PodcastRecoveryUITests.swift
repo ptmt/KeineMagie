@@ -2,8 +2,14 @@ import XCTest
 
 final class PodcastRecoveryUITests: XCTestCase {
     @MainActor func testScopedRecovery() throws {
+        try exerciseBatch(definite: false)
+    }
+    @MainActor func testDefiniteRejection() throws {
+        try exerciseBatch(definite: true)
+    }
+    @MainActor private func exerciseBatch(definite: Bool) throws {
         let app = XCUIApplication()
-        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "podcast-overview-recovery-old"
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = definite ? "podcast-overview-recovery-rejected" : "podcast-overview-recovery-old"
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { app.terminate() }
@@ -33,6 +39,8 @@ final class PodcastRecoveryUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 3))
         XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'personal quota'")).firstMatch.exists)
         XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '2–3, 5'")).firstMatch.exists)
+        XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'rejected this batch'")).firstMatch.exists, definite)
+        XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'again'")).firstMatch.exists, !definite)
         capture("consent")
         alert.buttons["Cancel"].tap()
         retry.tap(); alert.buttons["Retry"].tap()

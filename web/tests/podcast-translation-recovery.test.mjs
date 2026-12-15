@@ -24,6 +24,17 @@ test('unsupported or conflicting evidence fails closed',()=>{
   for(const patch of [{state:'queued'},{translation_recovery:undefined},{segments:[]}])
     assert.equal(translationRecovery({...job(),...patch}),null);
 });
+test('a prior unknown survives completion without making completed translations pending',()=>{
+  const saved=podcastRecovery({state:'completed',deletion_prohibited:true});
+  assert.equal(saved.canDelete,false);
+  assert.equal(saved.uncertain,false);
+  assert.equal(podcastRecovery({state:'completed'}).canDelete,true);
+});
+test('definite rejection is per group; historical risk takes precedence',()=>{
+  const blocked=[{...projection.blocked[0],cause:'definite_rejection'},projection.blocked[1]];
+  assert.deepEqual(translationRecovery(job({blocked})).groups.map(g=>!!g.definite),[true,false]);
+  assert.equal(!!translationRecovery(job({blocked,historical_uncertainty:true})).groups[0].definite,false);
+});
 function harness(reply){
   const calls=[],lib=createPodcasts({api:{request:async(path,options)=>{
     calls.push({path,...options});

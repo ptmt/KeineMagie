@@ -15648,6 +15648,41 @@
         }
       }
     },
+    "podcast.rejected_batch": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Anbieter hat dieses Paket abgelehnt. Ein neuer Versuch nutzt dein persönliches Kontingent."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The provider rejected this batch. A new attempt uses your personal quota."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Провайдер отклонил этот пакет. Новая попытка расходует вашу личную квоту."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El proveedor rechazó este lote. Un nuevo intento consume tu cuota personal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le fournisseur a refusé ce lot. Une nouvelle tentative utilise votre quota personnel."
+          }
+        }
+      }
+    },
     "podcast.duplicate": {
       "extractionState": "manual",
       "localizations": {

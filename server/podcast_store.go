@@ -21,6 +21,7 @@ type podcastSegment struct {
 	Translation string              `json:"translation,omitempty"`
 }
 type podcastJob struct {
+	DeletionProhibited  bool                    `json:"deletion_prohibited,omitempty"`
 	SegmentationVersion string                  `json:"segmentation_version,omitempty"`
 	SourceVersion       string                  `json:"source_version,omitempty"`
 	RawSegments         []podcastSegment        `json:"raw_segments,omitempty"`
@@ -144,6 +145,10 @@ func (s *podcastStore) read() (podcastData, error) {
 	return d, e
 }
 func (s *podcastStore) write(d podcastData) error {
+	// Owner projections are derived from the entire current store.
+	for i := range d.Jobs {
+		d.Jobs[i].DeletionProhibited = false
+	}
 	b, e := marshalPreservingUnknown(s.lock.path, d)
 	if e != nil {
 		return e
@@ -188,6 +193,25 @@ func podcastUncertainIdentity(d podcastData, job podcastJob) bool {
 	}
 	return false
 }
+func podcastDeletionProhibited(d podcastData, job podcastJob) bool {
+	for _, other := range d.Jobs {
+		if other.TranslationPending || other.Journal.uncertain() ||
+			(other.SummaryWork != nil && (other.SummaryWork.Attempted || other.SummaryWork.Recovery != nil)) ||
+			(other.Summary != nil && (other.Summary.ErrorCode == "summary_outcome_unknown" || other.Summary.ErrorCode == "summary_invalid_output")) {
+			if podcastSameEpisode(storedPodcast(other), job) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func ownerPodcast(d podcastData, row podcastStoredJob) podcastJob {
+	job := storedPodcast(row)
+	job.DeletionProhibited = podcastDeletionProhibited(d, job)
+	return job
+}
+
 func podcastReserve(d *podcastData, owner string, now time.Time) error {
 	if e := podcastCheckAdmission(*d, owner, now); e != nil {
 		return e
@@ -268,7 +292,7 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 			j := &d.Jobs[best]
 			// Do not enrich or replace an identity sealed by a historical consent.
 			if j.Journal != nil && len(j.Journal.Historical) > 0 {
-				job = storedPodcast(*j)
+				job = ownerPodcast(d, *j)
 				return nil
 			}
 			changed := false
@@ -293,7 +317,7 @@ func (s *podcastStore) episode(owner, raw, source, feedID, episodeID, sourceURL 
 					return e
 				}
 			}
-			job = storedPodcast(*j)
+			job = ownerPodcast(d, *j)
 			return nil
 		}
 		if lookupOnly {
@@ -334,6 +358,7 @@ func storedPodcast(j podcastStoredJob) podcastJob {
 	if j.Journal != nil {
 		v.priorSeal = j.Journal.Seal
 	}
+	v.DeletionProhibited = false
 	v.TranslationRecovery = nil
 	v.Lease = j.Lease
 	v.Claim = j.Claim
@@ -356,9 +381,10 @@ func (s *podcastStore) listWithLimits(owner string, now time.Time) ([]podcastJob
 		}
 		for _, j := range d.Jobs {
 			if j.Owner == owner {
-				v := storedPodcast(j)
+				v := ownerPodcast(d, j)
 				if v.State == "failed" || v.State == "canceled" {
-					v.TranslationRecovery, _ = translationOptions(d, v)
+					// Historical consent compares the unprojected durable job.
+					v.TranslationRecovery, _ = translationOptions(d, storedPodcast(j))
 				}
 				jobs = append(jobs, v)
 			}
@@ -388,7 +414,7 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				}
 				for k, other := range d.Jobs {
 					if k != i && podcastSameEpisode(storedPodcast(other), storedPodcast(*j)) && (podcastActive(other.State) || other.State == "completed") {
-						job = storedPodcast(other)
+						job = ownerPodcast(d, other)
 						return nil
 					}
 				}
@@ -420,19 +446,20 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 					return errors.New("job is not active")
 				}
 				if j.Journal != nil && j.Journal.Queued != nil {
-					consumeTranslationGrant(j)
+					failTranslationGrant(j)
+					break
 				}
 				j.State = "canceled"
 				j.Claim = ""
 				j.Lease = time.Time{}
 			case "delete":
-				if j.TranslationPending || j.Journal.uncertain() || (j.SummaryWork != nil && (j.SummaryWork.Attempted || j.SummaryWork.Recovery != nil)) {
+				if podcastDeletionProhibited(d, storedPodcast(*j)) {
 					return errors.New("uncertain paid identity must be retained")
 				}
 				if podcastActive(j.State) {
 					return errors.New("cancel active jobs before deleting")
 				}
-				job = storedPodcast(*j)
+				job = ownerPodcast(d, *j)
 				d.Jobs = append(d.Jobs[:i], d.Jobs[i+1:]...)
 				if e = s.write(d); e != nil {
 					return e
@@ -471,7 +498,7 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				return errors.New("invalid action")
 			}
 			j.UpdatedAt = now.UTC()
-			job = storedPodcast(*j)
+			job = ownerPodcast(d, *j)
 			return s.write(d)
 		}
 		return errPodcastNotFound
@@ -527,7 +554,7 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 				j.State = "failed"
 				j.ErrorCode = "provider_outcome_uncertain"
 				j.Error = podcastFailureCode(j.ErrorCode).Error()
-				j.Claim, j.Lease = "", time.Time{}
+				j.Claim, j.Lease, j.ResumePending = "", time.Time{}, false
 				changed = true
 				continue
 			}

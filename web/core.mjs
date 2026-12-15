@@ -534,7 +534,9 @@ export function translationRecovery(job) {
       last=pos;
     }
     finish();
-    groups.push({id,range:ranges.join(', ')});
+    const group={id,range:ranges.join(', ')};
+    if (!view.historical_uncertainty && cause==='definite_rejection') group.definite=true;
+    groups.push(group);
   }
   const continueBatches=view.historical_uncertainty?0:view.continue_batches;
   return groups.length || continueBatches ? {token:view.token,continueBatches,groups} : null;
@@ -545,7 +547,8 @@ export function podcastRecovery(job) {
   const uncertain=!isActive(job) && (!!job.translation_pending || !!job.translation_recovery ||
     (job.error_code==='provider_outcome_uncertain' && !summaryAdmissionStopped(job)));
   const canRetry=['failed','canceled'].includes(job.state) && !uncertain && (job.attempts??0)<3;
-  return {recovering,uncertain,canRetry};
+  const canDelete=!isActive(job) && !uncertain && !job.deletion_prohibited;
+  return {recovering,uncertain,canRetry,canDelete};
 }
 export function podcastError(error) {
   if (error.status === 401) return 'Deine Sitzung ist abgelaufen. Bitte erneut anmelden.';

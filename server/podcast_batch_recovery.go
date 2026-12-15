@@ -244,7 +244,7 @@ func historicalOptions(j podcastJob, l *translationJournal) *translationView {
 
 func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podcastTranslationItem) {
 	l := j.Journal
-	if !j.TranslationPending || translationConflict(d, j) {
+	if !j.TranslationPending || (j.State != "queued" && j.ResumePending) || translationConflict(d, j) {
 		return nil, nil
 	}
 	if l == nil {
@@ -408,7 +408,7 @@ func (s *podcastStore) queueTranslation(owner, id string, in batchRecoveryReques
 			j.Lease = time.Time{}
 			j.Error, j.ErrorCode = "", ""
 			j.UpdatedAt = now.UTC()
-			job = storedPodcast(*j)
+			job = ownerPodcast(d, *j)
 			j.Journal.Seal = j.Journal.digest(job)
 			queued := *j
 			d.Jobs = append(d.Jobs[:i], d.Jobs[i+1:]...)
@@ -426,4 +426,13 @@ func consumeTranslationGrant(j *podcastStoredJob) {
 	j.Journal.Queued = nil
 	j.Journal.Generation = randomAuthToken()
 	j.Journal.Seal = j.Journal.digest(storedPodcast(*j))
+}
+
+// Canceling recovery revokes permission for this send. The original failed
+// translation and its evidence remain, requiring fresh owner consent.
+func failTranslationGrant(j *podcastStoredJob) {
+	consumeTranslationGrant(j)
+	j.State, j.ErrorCode = "failed", "provider_outcome_uncertain"
+	j.Error = podcastFailureCode(j.ErrorCode).Error()
+	j.Claim, j.Lease, j.ResumePending = "", time.Time{}, false
 }

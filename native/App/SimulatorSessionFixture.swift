@@ -351,7 +351,9 @@ actor SimulatorSessionFixture {
             podcastRefreshed = true
             return AuthResponse(data: Data(#"{"failed":0,"pending":0}"#.utf8), status: 200)
         }
-        if mode == "podcast-overview-recovery-old", request.httpMethod == "GET" {
+        let rejectedBatch = mode == "podcast-overview-recovery-rejected"
+        let batchFixture = rejectedBatch || mode == "podcast-overview-recovery-old"
+        if batchFixture, request.httpMethod == "GET" {
             switch request.url?.path {
             case "/v1/learning/episodes/synthetic-overview-job-0/analysis":
                 return AuthResponse(data: Data(#"{"state":"idle"}"#.utf8), status: 200)
@@ -360,7 +362,7 @@ actor SimulatorSessionFixture {
             default: break
             }
         }
-        if mode == "podcast-overview-recovery-old", request.url?.path == "/v1/podcasts/synthetic-overview-job-0/translation-recovery" {
+        if batchFixture, request.url?.path == "/v1/podcasts/synthetic-overview-job-0/translation-recovery" {
             guard request.httpMethod == "POST", let body = request.httpBody,
                   let value = try JSONSerialization.jsonObject(with: body) as? NSDictionary,
                   value.isEqual(to: ["action": "retry", "token": "old", "batch_id": "one", "confirm_duplicate_quota": true]),
@@ -402,7 +404,7 @@ actor SimulatorSessionFixture {
                     job["recovery_attempts"] = 3
                     job["error_code"] = "provider_invalid_output"
                     job["error"] = "personal translation returned invalid segment mapping; saved progress retained"
-                    if mode.hasSuffix("old") {
+                    if batchFixture {
                         job["coverage"] = ["recognized_segments": 5, "translated_segments": 2]
                         var segments = job["segments"] as? [[String: Any]] ?? []
                         segments.append(["start": 16, "end": 24, "text": "Third passage"])
@@ -413,8 +415,8 @@ actor SimulatorSessionFixture {
                         job.removeValue(forKey: "error")
                         job["translation_pending"] = true
                         if overviewState != "queued" {
-                            job["translation_recovery"] = ["token": "old", "continue_batches": 0, "historical_uncertainty": true,
-                                "blocked": [["batch_id": "one", "positions": [1, 2, 4], "cause": "gateway"]]] as [String: Any]
+                            job["translation_recovery"] = ["token": "old", "continue_batches": 0, "historical_uncertainty": !rejectedBatch,
+                                "blocked": [["batch_id": "one", "positions": [1, 2, 4], "cause": rejectedBatch ? "definite_rejection" : "gateway"]]] as [String: Any]
                         }
                     }
                     if mode.hasSuffix("recovering") { job["recovery_at"] = "2100-01-01T00:00:00Z"; job.removeValue(forKey: "error") }

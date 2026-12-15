@@ -895,7 +895,7 @@ function mountPodcasts({api, account, unauthorized}) {
     const partial=stopped && saved>0 && saved<total;
     if(stopped && job.translation_recovery){
       const p=node('div',t(partial?'Übersetzung teilweise gespeichert.':'Übersetzung angehalten.'),'muted podcast-progress');
-      if(job.translation_recovery.historical_uncertainty || job.translation_recovery.blocked?.length)
+      if(job.translation_recovery.historical_uncertainty || translationRecovery(job)?.groups.some(group=>!group.definite))
         p.append(' '+t('Ergebnis früherer Anfragen unklar.'));
       return p;
     }
@@ -966,17 +966,21 @@ function mountPodcasts({api, account, unauthorized}) {
     else if(count)add(container,t('Übersetzung fortsetzen · bis zu {count} Pakete',{count}),null,
       t('Bis zu {count} neue Pakete mit deinem persönlichen Kontingent übersetzen? Bereits versendete Passagen werden übersprungen.',{count}));
     if(!plan.groups.length)return;
-    const warningText=node('small',warning,'muted');
+    const rejected=t('Der Anbieter hat dieses Paket abgelehnt. Ein neuer Versuch nutzt dein persönliches Kontingent.');
+    const unknown=plan.groups.filter(g=>!g.definite);
     let parent=container;
-    if(plan.groups.length>2){
+    if(unknown.length>2){
       parent=node('details');
-      parent.append(node('summary',t('Pakete mit unklarem Ergebnis ({count})',{count:plan.groups.length})));
+      parent.append(node('summary',t('Pakete mit unklarem Ergebnis ({count})',{count:unknown.length})));
       container.append(parent);
     }
-    parent.append(warningText);
-    for(const {id,range} of plan.groups){
-      const label=t(/^\d+$/.test(range)?'Passage {range} erneut versuchen':'Passagen {range} erneut versuchen',{range});
-      add(parent,label,id,label+'?\n\n'+warning);
+    for(const [groups,target,message] of [[unknown,parent,warning],[plan.groups.filter(g=>g.definite),container,rejected]]){
+      if(!groups.length)continue;
+      target.append(node('small',message,'muted'));
+      for(const {id,range} of groups){
+        const label=t(/^\d+$/.test(range)?'Passage {range} erneut versuchen':'Passagen {range} erneut versuchen',{range});
+        add(target,label,id,label+'?\n\n'+message);
+      }
     }
   }
   function controls(job,container) {
@@ -987,7 +991,7 @@ function mountPodcasts({api, account, unauthorized}) {
     if(library.recoveryPending(job.id))return;
     if(isActive(job))container.append(action('Abbrechen',async()=>{await library.jobAction(job.id,'cancel');await library.detail(job.id);}));
     if(podcastRecovery(job).canRetry){const retry=action(job.coverage?.recognized_segments>0||job.segments?.length?'Übersetzung fortsetzen':'Vorbereitung fortsetzen',async()=>{await library.jobAction(job.id,'retry');await library.detail(job.id);},!library.state.worker);retry.classList.add('podcast-retry');container.append(retry);}
-    if(!isActive(job) && !podcastRecovery(job).uncertain){
+    if(podcastRecovery(job).canDelete){
       const remove=action('Löschen',async()=>{if(!confirm(t('Diese vorbereitete Folge und ihre Transkripte wirklich löschen?')))return;await library.jobAction(job.id,'delete');await library.load();if(library.state.route.kind==='job')location.hash='#podcasts';});remove.classList.add('destructive-action');
       container.append(overflow(t('Folgenaktionen'),[remove],`actions:${job.id}`));
     }

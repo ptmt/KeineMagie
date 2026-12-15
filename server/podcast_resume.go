@@ -33,9 +33,16 @@ func (s *podcastStore) recoverInterrupted(now time.Time) error {
 		changed := false
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
-			if j.Journal != nil && j.Journal.Queued != nil {
-				consumeTranslationGrant(j)
+			// Older workers consumed the grant but left resume_pending on the
+			// failed or canceled row. Rotate even that generation before offering
+			// recovery again. Leave unrelated summary-only barriers untouched.
+			poisoned := (j.State == "failed" || j.State == "canceled") && j.ResumePending &&
+				j.TranslationPending && j.Journal.uncertain() && (j.SummaryWork == nil || !j.SummaryWork.Only)
+			if poisoned || (j.Journal != nil && j.Journal.Queued != nil) {
+				failTranslationGrant(j)
+				j.UpdatedAt = now.UTC()
 				changed = true
+				continue
 			}
 			if podcastActive(j.State) && j.State != "queued" {
 				j.State = "queued"
