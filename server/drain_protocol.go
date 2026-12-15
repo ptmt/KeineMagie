@@ -13,6 +13,7 @@ import (
 type drainProtocol struct {
 	root, generation string
 	lock             *os.File
+	forward          *forwardBarrier
 	syncDir          func(string) error // Per-instance seam for deterministic publication faults.
 }
 type drainRecord struct {
@@ -53,10 +54,14 @@ func openDrainProtocol(root string) (*drainProtocol, error) {
 			State      string `json:"state"`
 			Generation string `json:"generation"`
 			Token      string `json:"token"`
+			// A duplicate version/state must not downgrade a v2 envelope.
+			Attempt json.RawMessage `json:"attempt"`
+			MAC     json.RawMessage `json:"mac"`
 		}
 		b, readErr := os.ReadFile(filepath.Join(root, "process.json"))
 		token := os.Getenv("KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN")
-		if readErr != nil || json.Unmarshal(b, &intent) != nil || intent.Version != 1 || intent.State != "launch-intent" || intent.Generation != "offline" || token == "" || intent.Token != token {
+		if readErr != nil || json.Unmarshal(b, &intent) != nil || intent.Attempt != nil || intent.MAC != nil ||
+			intent.Version != 1 || intent.State != "launch-intent" || intent.Generation != "offline" || token == "" || intent.Token != token {
 			return nil, errors.New("prior process record exists or cannot be inspected; explicit offline clearance required")
 		}
 	}
@@ -75,26 +80,39 @@ func (p *drainProtocol) close() {
 		p.lock = nil
 	}
 }
+func (p *drainProtocol) record(state string) []byte {
+	b, _ := json.Marshal(drainRecord{Version: 1, PID: os.Getpid(), Generation: p.generation, State: state})
+	return append(b, '\n')
+}
 func (p *drainProtocol) write(name, state string) error {
-	b, err := json.Marshal(drainRecord{Version: 1, PID: os.Getpid(), Generation: p.generation, State: state})
-	if err != nil {
-		return err
-	}
 	f, err := os.CreateTemp(p.root, ".status-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	if _, err = f.Write(append(b, '\n')); err == nil {
+	if _, err = f.Write(p.record(state)); err == nil {
 		err = f.Sync()
+	}
+	var published os.FileInfo
+	if err == nil && p.forward != nil {
+		// Pin the identity of our own publication before it becomes visible.
+		published, err = f.Stat()
 	}
 	err = errors.Join(err, f.Close())
 	if err != nil {
 		return err
 	}
+	if p.forward != nil {
+		if err := p.checkForward(name); err != nil {
+			return err
+		}
+	}
 	path := filepath.Join(p.root, name)
 	if err = os.Rename(f.Name(), path); err != nil {
 		return err
+	}
+	if p.forward != nil {
+		p.forward.records[name] = published
 	}
 	err = p.syncDir(p.root)
 	if err != nil && name == "complete.json" {

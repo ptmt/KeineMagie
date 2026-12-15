@@ -62,6 +62,26 @@ type serverConfig struct {
 }
 
 func main() {
+	// Offline only. Never load dotenv, construct stores or start services here.
+	if len(os.Args) > 1 && os.Args[1] == "forward-validate" {
+		if len(os.Args) != 3 {
+			os.Exit(1)
+		}
+		raw, err := io.ReadAll(io.LimitReader(os.Stdin, (256<<20)+1))
+		if err != nil || len(raw) > 256<<20 {
+			os.Exit(1)
+		}
+		uncertain, err := validateForward(os.Args[2], raw)
+		if err != nil {
+			os.Exit(1)
+		}
+		if uncertain {
+			fmt.Println("uncertain")
+		} else {
+			fmt.Println("valid")
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "connect" {
 		if err := runBootstrap(); err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -153,11 +173,27 @@ func loadConfig() (*serverConfig, error) {
 
 	client := &http.Client{Timeout: 60 * time.Second}
 
+	flag, owner := os.Getenv("PODCAST_CANONICAL_ADMISSIONS"), os.Getenv("PODCAST_CANONICAL_CONSENTED_OWNERS")
+	owners := canonicalOwnerConsent(owner)
+	var paid *spokenPaidConfig
+	switch flag {
+	case "1":
+		if len(owners) != 1 || !owners[owner] {
+			return nil, fmt.Errorf("canonical launch requires one exact owner")
+		}
+	case "", "0":
+		if owner != "" {
+			return nil, fmt.Errorf("ambiguous canonical policy")
+		}
+		paid = spokenLoadConfig(os.Getenv)
+	default:
+		return nil, fmt.Errorf("unknown canonical admission flag")
+	}
 	return &serverConfig{
-		canonicalAdmissions:      os.Getenv("PODCAST_CANONICAL_ADMISSIONS") == "1",
-		canonicalConsentedOwners: canonicalOwnerConsent(os.Getenv("PODCAST_CANONICAL_CONSENTED_OWNERS")),
+		canonicalAdmissions:      flag == "1",
+		canonicalConsentedOwners: owners,
 		spokenDecoder:            os.Getenv("COACH_TRANSCRIPTION_DECODER"),
-		spokenPaid:               spokenLoadConfig(os.Getenv),
+		spokenPaid:               paid,
 		authPath:                 getenv("AUTH_PATH", "data/auth.json"),
 		appleClientID:            getenv("APPLE_CLIENT_ID", "de.keinemagie.app"),
 		apiKey:                   apiKey,

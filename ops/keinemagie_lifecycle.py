@@ -736,7 +736,7 @@ def helper_command(args, mounts, action, backup=None, extra=()):
         command += ['--mount', 'type=volume,src=' + name + ',dst=' + target + readonly]
     if backup is not None:
         command += ['--mount', 'type=bind,src=' + str(backup.resolve()) + ',dst=/backup']
-    command += ['python:3.12-alpine', 'python', '-u', '/runner.py', action, '--state', '/state']
+    command += [getattr(args, 'forward_helper_image', 'python:3.12-alpine'), 'python', '-u', '/runner.py', action, '--state', '/state']
     if action == 'helper':
         command += ['--backup', '/backup']
     if action in ('helper', 'inventory'):
@@ -841,7 +841,7 @@ def compare_preservation(before, after, receipt):
     return exceptions
 
 
-def edge_probe():
+def edge_probe(helper_image='python:3.12-alpine'):
     # The container-start event triggers Traefik route rediscovery after connect.
     # Explicitly disable routing for this short-lived, read-only HTTP client.
     code = """import time,urllib.request
@@ -858,7 +858,7 @@ while time.monotonic()<end:
 if not ok:raise RuntimeError('edge route health timed out')
 """
     run(['docker', 'run', '--rm', '--network', EDGE, '--label', 'traefik.enable=false',
-         'python:3.12-alpine', 'python', '-c', code], timeout=30)
+         helper_image, 'python', '-c', code], timeout=30)
 
 
 def compare_container(prior, current, image_id, sha, token, activation=None):
@@ -902,6 +902,12 @@ def host_runner(args):
             'private receipts must live outside source tree')
     require(Path(args.deployment).resolve() == ROOT.resolve(), 'noncanonical deployment directory refused')
     activation, private_inputs = activation_inputs(args)
+    forward = None
+    if args.action == 'forward':
+        import forward_host as fh
+        require(not activation, 'no combined operation')
+        forward, private_inputs = fh.inputs(args, ROOT.resolve())
+        args.forward_helper_image = forward['helper_image']
     early_paths = dict(zip(('guard-installation', 'artifact-evidence', 'runner-source', 'protocol-source'),
                            (args.guard_installation, args.artifact_evidence, Path(__file__).resolve(),
                             Path(__file__).resolve().parents[1] / SOURCE_PATHS[1])))
@@ -919,13 +925,22 @@ def host_runner(args):
     check_inputs()
     deployment = ROOT.resolve()
     deployment.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if forward:
+        private_inputs[str(deployment/'lifecycle.lock')] = input_snapshot(deployment / 'lifecycle.lock', private=True)
     with (deployment / 'lifecycle.lock').open('a+b') as hostlock:
         fcntl.flock(hostlock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         # Everything including failure cleanup and receipt publication is under flock.
         check_inputs()
-        require(input_snapshot(deployment / 'canonical-activation-attempt.json', absent=True) is None
-                and input_snapshot(deployment / 'compose.canonical-recovery.yml', absent=True) is None,
-                'activation attempt retained; independently reviewed forward recovery required')
+        if forward:
+            require(os.path.samestat(os.fstat(hostlock.fileno()), (deployment/'lifecycle.lock').lstat()), 'host lock changed')
+            if args.recover_held:
+                return fh.recover(args, forward, check_inputs)
+            require(input_snapshot(deployment / fh.ATTEMPT, absent=True) is None, 'forward operation already consumed')
+        else:
+            require(input_snapshot(deployment / 'canonical-activation-attempt.json', absent=True) is None
+                    and input_snapshot(deployment / 'compose.canonical-recovery.yml', absent=True) is None
+                    and input_snapshot(deployment / 'canonical-forward-attempt.json', absent=True) is None,
+                    'activation attempt retained; independently reviewed forward recovery required')
         installation = guard(args)
         receipt = Path(args.receipts).resolve() / (datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + secrets.token_hex(6))
         receipt.mkdir(mode=0o700, parents=True)
@@ -964,13 +979,19 @@ def host_runner(args):
                 run(['git', '-C', args.source, 'merge-base', '--is-ancestor', ancestor, args.sha])
             if activation:
                 save(receipt / 'independent-review.json', verify_activation_source(args, activation))
-            for relative in (() if activation else SOURCE_PATHS):
+            if forward:
+                require(ci['attempt']==forward['ci_attempt'], 'CI attempt changed')
+                run(['git','-C',args.source,'merge-base','--is-ancestor',CANONICAL_SOURCE,args.sha])
+            for relative in (() if activation else (fh.SOURCES if forward else SOURCE_PATHS)):
                 require(run(['git', '-C', args.source, 'show', args.sha + ':' + relative]) ==
                         (Path(__file__).resolve().parents[1] / relative).read_bytes(), 'runner/protocol differs from reviewed source SHA')
             artifact = strict_json(Path(args.artifact_evidence).read_bytes())
             require(artifact.get('source_sha') == args.sha and artifact.get('image') == args.image
                     and all(artifact.get(k) is True for k in ('startup_maintenance_refused', 'lifecycle_ack',
                         'startup_intent_handoff', 'preservation_fixtures', 'no_paid_calls')), 'actual artifact evidence missing')
+            if forward:
+                require(all(artifact.get(k) is True for k in ('forward_held','authenticated_activation','controller_death'))
+                        and artifact.get('server_sha256')==forward['validator'], 'forward artifact not accepted')
             save(receipt / 'artifact-evidence.json', artifact)
             original = inspect_all()
             old = backend(original)
@@ -985,6 +1006,8 @@ def host_runner(args):
                 activation.baseline(dict(v.split('=', 1) for v in entries))
                 require(not (deployment / 'canonical-activation-attempt.json').exists(),
                         'activation already attempted; reviewed forward recovery required')
+            if forward:
+                fh.check_old(old,forward)
             mounts = old['Mounts']
             require(len(mounts) == 6 and all(m['Type'] == 'volume' for m in mounts)
                     and len({m['Name'] for m in mounts}) == 6
@@ -1022,12 +1045,18 @@ def host_runner(args):
             verify_live_config(baseline, old)
             if activation:
                 activation.baseline(baseline['services'][SERVICE].get('environment', {}))
+            if forward:
+                fh.Policy(forward['owner']).check(baseline['services'][SERVICE]['environment'])
+                require(fh.sha(fh.compact(baseline))==forward['compose'] and
+                        process['generation']==forward['generation'] and process['pid']==1, 'baseline mismatch')
             run(['docker', 'pull', args.image])
             image = decoded(['docker', 'image', 'inspect', args.image])[0]
             require(image.get('Architecture') == 'arm64' and image['Config']['Labels'].get('org.opencontainers.image.revision') == args.sha
                     and args.image in image.get('RepoDigests', []), 'immutable image/revision mismatch')
             if activation:
                 require(image['Id'] == old['Image'] == CANONICAL_IMAGE_ID, 'activation changes live image')
+            if forward:
+                require(image['Id']==forward['image_id']!=old['Image'], 'forward image mismatch')
             current_image = decoded(['docker', 'image', 'inspect', old['Image']])[0]
             def defaults(value):
                 return {k: v for k, v in value['Config'].items()
@@ -1047,7 +1076,7 @@ def host_runner(args):
             sync_dir(receipt)
             token = secrets.token_hex(32)
             staged = receipt / 'compose.fenced.yml'
-            validated_layer = layer_bytes(args.image, token, activation)
+            validated_layer = layer_bytes(args.image, token, fh.Policy(forward['owner']) if forward else activation)
             private_atomic(staged, validated_layer, exclusive=True)
             staged_snapshot = input_snapshot(staged, private=True)
             planned = effective(args, staged)
@@ -1078,6 +1107,14 @@ def host_runner(args):
                         and all(input_snapshot(p) == snapshot for p, snapshot in config_snapshots.items()),
                         'Compose input changed during recheck')
             recheck()
+            if forward:
+                def publish_layer():
+                    nonlocal layer_snapshot
+                    private_atomic(layer, validated_layer, exclusive=layer_snapshot is None)
+                    layer_snapshot = input_snapshot(layer, private=True)
+                    require(layer_snapshot[1]==validated_layer, 'forward layer drift')
+                    config_snapshots[str(layer)] = layer_snapshot
+                return fh.cutover(args, forward, receipt, old, layer, token, recheck, publish_layer, record_stage)
             if activation:
                 # Separate durable recovery config: never replace the live baseline early.
                 recovery = deployment / 'compose.canonical-recovery.yml'
@@ -1191,11 +1228,15 @@ def host_runner(args):
                 'container_id': current['Id'], 'generation': launched['generation'], 'no_rollback': True,
                 'serialization_only_exceptions': exceptions})
             print('Lifecycle completed. Private receipt: ' + str(receipt))
-        except BaseException:
+        except BaseException as exc:
+            if forward and isinstance(exc, fh.AdmittedReceiptFailure):
+                raise
             import traceback
-            if stage != 'preflight':
+            if stage not in ('preflight', 'forward-edge', 'forward-monitored'):
                 try:
                     failed = backend(inspect_all())
+                    if forward:
+                        require(failed['Id']==old['Id'] or failed['Image']==forward['image_id'], 'unrelated container')
                     if EDGE in failed['NetworkSettings']['Networks']:
                         run(['docker', 'network', 'disconnect', EDGE, failed['Id']])
                     fenced = backend(inspect_all())
@@ -1233,7 +1274,7 @@ def parser():
         if action in ('helper', 'inventory'):
             h.add_argument('--mounts', required=True)
     sub.add_parser('probe', help='internal read-only private-network HTTP checks')
-    for action in ('bootstrap', 'deploy'):
+    for action in ('bootstrap', 'deploy', 'forward'):
         h = sub.add_parser(action, help='host lifecycle owner; never force stops or rolls back')
         for option in ('sha', 'image', 'ci-run', 'source', 'receipts', 'guard-installation', 'artifact-evidence'):
             h.add_argument('--' + option, required=True)
@@ -1244,6 +1285,9 @@ def parser():
         h.add_argument('--deployment', default=str(ROOT))
         h.add_argument('--guard-url', required=True)
         h.add_argument('--wait-seconds', type=float, default=600)
+        if action == 'forward':
+            h.add_argument('--forward-approval', required=True)
+            h.add_argument('--recover-held', metavar='PRIVATE_RECOVERY_APPROVAL')
         h.add_argument('--activate-canonical-owner', metavar='PRIVATE_CONSENT_JSON')
         h.add_argument('--activation-approval', metavar='PRIVATE_APPROVAL_JSON')
     return p
@@ -1281,6 +1325,11 @@ def main():
         else:
             host_runner(args)
     except Exception as error:
+        if args.action=='forward':
+            import forward_host
+            if isinstance(error, forward_host.AdmittedReceiptFailure):
+                print('ADMITTED: public checks passed; receipt incomplete. Do not retry or stop.', file=sys.stderr)
+                return 2
         if isinstance(error, InputDrift):
             print('Input drift: ' + str(error), file=sys.stderr)
         # Exception strings from subprocess/JSON may contain credentials.
