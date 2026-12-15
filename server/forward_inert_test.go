@@ -44,6 +44,29 @@ func recoveredLegacySummary(t *testing.T) podcastStoredJob {
 	return podcastStoredJob{podcastJob: j, Owner: j.Owner, Resume: j.Resume, SummaryWork: w, Claim: "retained", Lease: n.Add(time.Hour)}
 }
 
+func TestForwardRejectedSnapshotWithResult(t *testing.T) {
+	for _, nested := range []bool{false, true} {
+		j := storedPodcast(recoveredLegacySummary(t))
+		outer := j.SummaryWork.Recovery
+		if nested {
+			inner := outer.PreviousWork.Recovery
+			inner.PreviousSummary.Result = j.Summary.Result
+			inner.Token = learningDigest([]any{"summary-recovery-v1", j.Owner, j.ID, &inner.PreviousSummary, inner.PreviousWork})
+		} else {
+			outer.PreviousSummary.Result = j.Summary.Result
+		}
+		prior := j
+		prior.Summary, prior.SummaryWork = &outer.PreviousSummary, outer.PreviousWork
+		outer.Token = podcastSummaryRecoveryToken(podcastData{}, prior)
+		if outer.Token == "" {
+			t.Fatal("could not recompute receipt")
+		}
+		if _, err := forwardSummary(j); err == nil {
+			t.Errorf("rejected summary with result accepted (nested=%t)", nested)
+		}
+	}
+}
+
 func TestForwardRecomputedRecovery(t *testing.T) {
 	for _, mode := range []string{"wrong-contract", "missing-response", "both", "valid-current"} {
 		t.Run(mode, func(t *testing.T) {

@@ -297,7 +297,7 @@ func forwardSummary(j podcastJob) (bool, error) {
 	// The prior work must itself have qualified for a bounded replacement.
 	for next := w; next.Recovery != nil; next = next.Recovery.PreviousWork {
 		r := next.Recovery
-		if r.PreviousWork == nil || r.AcceptedAt.IsZero() || r.MaxSteps != 12 || r.TranscriptHash != s.TranscriptHash || r.Token == "" {
+		if r.PreviousWork == nil || r.PreviousSummary.Result != nil || r.AcceptedAt.IsZero() || r.MaxSteps != 12 || r.TranscriptHash != s.TranscriptHash || r.Token == "" {
 			return false, errForwardStore
 		}
 		planning.Summary = &r.PreviousSummary
