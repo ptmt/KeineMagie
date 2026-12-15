@@ -112,6 +112,8 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let y = first.frame.minY
         let banner = app.buttons["podcast-detail-error"]
         XCTAssertTrue(banner.label.contains("Resubmission blocked"))
+        XCTAssertEqual(app.staticTexts["podcast-detail-title"].label, "Montag ist frei")
+        XCTAssertFalse(app.buttons["episode-error-indicator"].exists)
         XCTAssertLessThanOrEqual(banner.frame.maxY, app.buttons["episode-open-search"].frame.minY + 1)
         app.buttons["episode-dismiss-error"].tap()
         XCTAssertFalse(banner.exists)

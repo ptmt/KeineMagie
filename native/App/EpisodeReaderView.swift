@@ -51,12 +51,17 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
                 Text(verbatim: title).font(.headline).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityAddTraits(.isHeader).accessibilityIdentifier("podcast-detail-title")
-                Button(action: details) {
-                    Image(systemName: issue == nil ? "info.circle" : "exclamationmark.triangle")
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel(Text(issue == nil ? "episode.info" : "episode.issue"))
-                    .accessibilityIdentifier(issue == nil ? "episode-info" : "episode-error-indicator")
-            }.buttonStyle(.plain).accessibilityHidden(showBanner)
+                if showBanner {
+                    Color.clear.frame(width: 44, height: 44).accessibilityHidden(true)
+                } else {
+                    Button(action: details) {
+                        Image(systemName: issue == nil ? "info.circle" : "exclamationmark.triangle")
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }.accessibilityLabel(Text(issue == nil ? "episode.info" : "episode.issue"))
+                        .accessibilityIdentifier(issue == nil ? "episode-info" : "episode-error-indicator")
+                }
+            }.buttonStyle(.plain)
             header()
         }.padding(.horizontal)
     }
@@ -360,7 +365,7 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
     }
     private var searchButton: some View {
         Button { state.tool = .search } label: {
-            Image(systemName: "magnifyingglass").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: "magnifyingglass").font(.body).dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 44, height: 44).contentShape(Rectangle())
         }.accessibilityLabel(Text("episode.search")).accessibilityIdentifier("episode-open-search")
     }
     private var slider: some View {
