@@ -26,8 +26,13 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let tree = XCTAttachment(string: app.debugDescription); tree.name = name + "-AX"; tree.lifetime = .keepAlways; add(tree)
     }
     @MainActor func testCompactEpisodeNavigation() {
-        let app = open("episode-review-ready")
-        capture(app, "populated")
+        assertDirectNavigation(open("episode-review-ready"), name: "populated")
+    }
+    @MainActor func testNarrowEpisodeNavigation() {
+        assertDirectNavigation(open("episode-review-narrow"), name: "narrow")
+    }
+    @MainActor private func assertDirectNavigation(_ app: XCUIApplication, name: String) {
+        capture(app, name)
         let bar = app.navigationBars.firstMatch
         let keys = ["summary", "vocabulary", "recommendations", "transcript"]
         var edge = bar.buttons.element(boundBy: 0).frame.maxX

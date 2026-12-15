@@ -51,6 +51,15 @@ final class CoachReaderParityUITests: XCTestCase {
         }, evaluatedWith: nil)
         wait(for: [landscape], timeout: 5)
         capture(app, "reader-largest-landscape")
+        let bar = app.navigationBars.firstMatch
+        for name in ["Summary", "Vocabulary", "Recommendations", "Transcript"] {
+            let item = bar.buttons[name]
+            XCTAssertTrue(item.isHittable)
+            XCTAssertTrue(bar.frame.contains(item.frame))
+            XCTAssertGreaterThanOrEqual(item.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(item.frame.height, 44)
+            XCTAssertEqual(item.isSelected, name == "Transcript")
+        }
         XCTAssertLessThanOrEqual(list.frame.minY, app.navigationBars.firstMatch.frame.maxY + 16)
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
     }

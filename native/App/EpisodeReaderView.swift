@@ -43,7 +43,19 @@ struct EpisodeReaderView<Header: View>: View {
         }
         .onChange(of: section) { _, key in editing = false; visited.insert(key) }
         .navigationTitle(Text(verbatim: "")).navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .principal) { sectionSelector } }
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                #if targetEnvironment(simulator)
+                if ProcessInfo.processInfo.environment["KM_SIMULATOR_SESSION_FIXTURE"] == "episode-review-narrow" {
+                    sectionSelector.frame(width: 176)
+                } else {
+                    sectionSelector
+                }
+                #else
+                sectionSelector
+                #endif
+            }
+        }
         .sheet(isPresented: $showProfile) { LearningProfileView(initialLanguage: job.sourceLanguage) }
         .task(id: "\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadEpisodeLearning(job) }
         .background(GeometryReader { geometry in
@@ -66,31 +78,39 @@ struct EpisodeReaderView<Header: View>: View {
         }
     }
 
+    private func sectionButtons(width: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(sections, id: \.self) { key in
+                Button { state.section = key } label: {
+                    Image(systemName: symbol(for: key))
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(section == key ? Color.accentColor : .primary)
+                        .frame(width: width, height: 36)
+                        .background(section == key ? Color.accentColor.opacity(0.16) : .clear, in: Capsule())
+                        .frame(height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text(LocalizedStringKey("episode." + key)))
+                .accessibilityIdentifier("episode-section-" + key)
+                .accessibilityAddTraits(section == key ? .isSelected : [])
+            }
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+    }
+
     private var sectionSelector: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) {
-                ForEach(sections, id: \.self) { key in
-                    Button { state.section = key } label: {
-                        Image(systemName: symbol(for: key))
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(section == key ? Color.accentColor : .primary)
-                            .frame(width: 48, height: 36)
-                            .background(section == key ? Color.accentColor.opacity(0.16) : .clear, in: Capsule())
-                            .frame(height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .accessibilityLabel(Text(LocalizedStringKey("episode." + key)))
-                    .accessibilityIdentifier("episode-section-" + key)
-                    .accessibilityAddTraits(section == key ? .isSelected : [])
-                }
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
-
+            sectionButtons(width: 48)
+            sectionButtons(width: 44)
+            // Only use a checked menu when four minimum-size targets cannot fit.
             Menu {
                 Picker("podcast.episode", selection: $state.section) {
                     ForEach(sections, id: \.self) { key in
-                        Label(LocalizedStringKey("episode." + key), systemImage: symbol(for: key)).tag(key)
+                        Label(LocalizedStringKey("episode." + key), systemImage: symbol(for: key))
+                            .accessibilityIdentifier("episode-section-" + key)
+                            .accessibilityAddTraits(section == key ? .isSelected : [])
+                            .tag(key)
                     }
                 }
             } label: {
