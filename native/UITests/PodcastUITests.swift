@@ -43,8 +43,7 @@ final class PodcastUITests: XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
     @MainActor private func section(_ key: String, in app: XCUIApplication) {
-        app.buttons["episode-section-picker"].tap()
-        let button = app.collectionViews.buttons[key.prefix(1).uppercased() + key.dropFirst()]
+        let button = app.navigationBars.buttons["episode-section-" + key]
         XCTAssertTrue(button.waitForExistence(timeout: 3)); button.tap()
     }
     @MainActor func testPreparedSummaryOpensReaderWhenLibraryIsEmpty() {
@@ -103,9 +102,9 @@ final class PodcastUITests: XCTestCase {
         let app = launch("podcast-timeline")
         let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "episode-1.mp3")).firstMatch
         XCTAssertTrue(episode.waitForExistence(timeout: 8)); episode.tap()
-        XCTAssertTrue(app.buttons["episode-section-picker"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.sliders["episode-timeline"].exists)
-        XCTAssertGreaterThanOrEqual(app.buttons["episode-section-picker"].frame.height, 43.99)
+        XCTAssertGreaterThanOrEqual(app.navigationBars.buttons["episode-section-transcript"].frame.height, 43.99)
         app.sliders["episode-timeline"].adjust(toNormalizedSliderPosition: 0.5)
         XCTAssertFalse(app.staticTexts["Synthetic segment 0"].isHittable)
         screenshot(app, "synthetic-timeline-initial")

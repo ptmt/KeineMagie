@@ -12,11 +12,8 @@ final class ImportSummaryUITests: XCTestCase {
             XCTAssertTrue(tab.waitForExistence(timeout: 10)); tab.tap()
             let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
-            let picker = app.buttons["episode-section-picker"]
             let title = "Краткое Содержание"
-            reveal(picker, in: app)
-            picker.tap()
-            let option = app.collectionViews.buttons[title]
+            let option = app.navigationBars.buttons[title]
             XCTAssertTrue(option.waitForExistence(timeout: 3))
             // Cross different phases of the real three-second preparation refresh.
             RunLoop.current.run(until: Date().addingTimeInterval(Double(index % 4)))
@@ -24,13 +21,13 @@ final class ImportSummaryUITests: XCTestCase {
                 let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "native-section-selection-largest"; shot.lifetime = .keepAlways; add(shot)
             }
             option.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", title), object: picker)
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: option)
             let committed = XCTWaiter.wait(for: [changed], timeout: 5) == .completed
             if !committed {
-                let tree = XCTAttachment(string: app.debugDescription); tree.name = "menu-failed-\(index)"; tree.lifetime = .keepAlways; add(tree)
-                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "menu-failed-\(index)"; shot.lifetime = .keepAlways; add(shot)
+                let tree = XCTAttachment(string: app.debugDescription); tree.name = "selection-failed-\(index)"; tree.lifetime = .keepAlways; add(tree)
+                let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "selection-failed-\(index)"; shot.lifetime = .keepAlways; add(shot)
             }
-            XCTAssertTrue(committed, "Single menu selection must commit at iteration \(index)")
+            XCTAssertTrue(committed, "Single section selection must commit at iteration \(index)")
             if !committed { break }
         }
     }
@@ -46,16 +43,11 @@ final class ImportSummaryUITests: XCTestCase {
             XCTAssertTrue(tab.waitForExistence(timeout: 10)); tab.tap()
             let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
-            let picker = app.buttons["episode-section-picker"]
-            reveal(picker, in: app)
-            guard picker.exists else { XCTFail("Empty transcript lost section navigation"); app.terminate(); continue }
-            XCTAssertGreaterThanOrEqual(picker.frame.height, 44)
-            picker.tap()
-            let summary = app.collectionViews.buttons["Краткое Содержание"]
+            let summary = app.navigationBars.buttons["Краткое Содержание"]
             XCTAssertTrue(summary.waitForExistence(timeout: 3))
             summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-            reveal(picker, in: app)
-            XCTAssertTrue(picker.label.contains("Краткое Содержание"))
+            XCTAssertTrue(summary.isSelected)
+            XCTAssertGreaterThanOrEqual(summary.frame.height, 44)
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = mode + "-accessible-empty"; shot.lifetime = .keepAlways; add(shot)
             app.terminate()
         }
@@ -71,9 +63,7 @@ final class ImportSummaryUITests: XCTestCase {
         XCTAssertTrue(tab.waitForExistence(timeout: 10)); tab.tap()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
-        let picker = app.buttons["episode-section-picker"]
-        reveal(picker, in: app); picker.tap()
-        let summary = app.collectionViews.buttons["Краткое Содержание"]
+        let summary = app.navigationBars.buttons["Краткое Содержание"]
         XCTAssertTrue(summary.waitForExistence(timeout: 3))
         summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let create = app.buttons["episode-summary-create"]
@@ -97,23 +87,14 @@ final class ImportSummaryUITests: XCTestCase {
                 let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
                 for _ in 0..<3 { tab.tap(); if row.waitForExistence(timeout: 3) { break } }
                 XCTAssertTrue(row.exists); row.tap()
-                let picker = app.buttons["episode-section-picker"]
-                reveal(picker, in: app)
-                picker.tap()
-                let summary = app.collectionViews.buttons["Краткое Содержание"]
+                let summary = app.navigationBars.buttons["Краткое Содержание"]
                 XCTAssertTrue(summary.waitForExistence(timeout: 3))
                 summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 let expected = state == "ready" ? "Синтетическое краткое содержание (Synthetic passage 0)." : state == "running" ? "Создаётся краткое содержание…" : state == "attention" ? "Не удалось завершить краткое содержание." : "Создать краткое содержание"
                 let text = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", expected)).firstMatch
-                reveal(picker, in: app)
-                let heading = picker.staticTexts.firstMatch
-                if heading.exists {
-                    XCTAssertGreaterThanOrEqual(heading.frame.minY, picker.frame.minY)
-                    XCTAssertLessThanOrEqual(heading.frame.maxY, picker.frame.maxY)
-                    XCTAssertGreaterThanOrEqual(heading.frame.minX, picker.frame.minX)
-                    XCTAssertLessThanOrEqual(heading.frame.maxX, picker.frame.maxX)
-                }
-                XCTAssertGreaterThanOrEqual(picker.frame.height, 44)
+                XCTAssertTrue(summary.isSelected)
+                XCTAssertTrue(app.navigationBars.firstMatch.frame.contains(summary.frame))
+                XCTAssertGreaterThanOrEqual(summary.frame.height, 44)
                 reveal(text, in: app)
                 if state == "attention" || state == "running" { XCTAssertFalse(app.buttons["episode-summary-create"].exists) }
                 if state == "empty" {

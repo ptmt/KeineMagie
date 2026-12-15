@@ -22,15 +22,15 @@ final class CoachReaderParityUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
         for _ in 0..<3 { tab.tap(); if row.waitForExistence(timeout: 3) { break } }
         XCTAssertTrue(row.exists); row.tap()
-        XCTAssertTrue(app.buttons["episode-section-picker"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].waitForExistence(timeout: 8))
         return app
     }
     @MainActor func testTranscriptFillsRemainingViewport() {
         let app = open()
         let list = app.collectionViews.firstMatch
-        let picker = app.buttons["episode-section-picker"]
+        let title = app.staticTexts["podcast-detail-title"]
         capture(app, "reader-normal-initial")
-        XCTAssertLessThanOrEqual(list.frame.minY, picker.frame.maxY + 16,
+        XCTAssertLessThanOrEqual(list.frame.minY, title.frame.maxY + 16,
                                  "Transcript's native List must start just below compact header, with tools in its flow")
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
         // A genuine drag must move the controls out of the reading viewport.
@@ -68,9 +68,9 @@ extension CoachReaderParityUITests {
         let app = open(large: large, mode: "canonical-http")
         defer { app.terminate() }
         let list = app.collectionViews.firstMatch
-        let picker = app.buttons["episode-section-picker"]
+        let title = app.staticTexts["podcast-detail-title"]
         capture(app, "actual-long-\(family)-\(large ? "largest" : "normal")-initial")
-        let top = large ? app.navigationBars.firstMatch.frame.maxY : picker.frame.maxY
+        let top = large ? app.navigationBars.firstMatch.frame.maxY : title.frame.maxY
         XCTAssertLessThanOrEqual(list.frame.minY, top + 16)
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
         // Reach the tools by a real list gutter gesture at maximum text size.

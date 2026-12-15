@@ -128,8 +128,7 @@ final class PassageGroupsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Synthetic segment 2112"].isHittable)
         let beforeSection = try await control("state")["requests"] as! [[String: Any]]
         let episodeReadsBefore = beforeSection.filter { ($0["path"] as? String)?.contains("/v1/learning/episodes/") == true }.count
-        app.buttons["episode-section-picker"].tap()
-        app.buttons["Summary"].tap()
+        app.navigationBars.buttons["Summary"].tap()
         XCTAssertTrue(app.buttons["episode-citation-2012"].firstMatch.waitForExistence(timeout: 5))
         let afterSection = try await control("state")["requests"] as! [[String: Any]]
         XCTAssertEqual(afterSection.filter { ($0["path"] as? String)?.contains("/v1/learning/episodes/") == true }.count, episodeReadsBefore, "Section navigation must not issue learning requests")
@@ -154,8 +153,7 @@ final class PassageGroupsUITests: XCTestCase {
                 // Back/reentry now retains Summary instead of resetting to Transcript.
                 XCTAssertTrue(app.staticTexts["Synthetic saved summary"].exists)
                 XCTAssertFalse(app.textFields["episode-time"].exists)
-                app.buttons["episode-section-picker"].tap()
-                app.buttons["Transcript"].tap()
+                app.navigationBars.buttons["Transcript"].tap()
             }
             jump(app, 2012)
             XCTAssertEqual(app.buttons["episode-star-2012"].value as? String, "Saved")

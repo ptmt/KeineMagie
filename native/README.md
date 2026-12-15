@@ -2,6 +2,14 @@
 
 SwiftUI, iOS 17+, Swift 6; local `KeineMagieCore`, no third-party dependencies.
 
+## Episode navigation
+
+The navigation bar keeps native Back and four direct actions: Summary (document), Vocabulary (book), Recommendations (lightbulb) and Transcript (lines). The capsule and selected accessibility trait follow the reader’s section, including citation and Coach jumps. The symbols use the existing localized section names. If the bar cannot fit all four targets, a checked native menu uses the same selection.
+
+The episode name and preparation or recovery controls remain in the reader, scrolling with the content at accessibility sizes and in compact height. Switching sections does not push a route, generate learning content, retry translation or replace mounted lists. The learning profile remains in Recommendations.
+
+For synthetic Release UI checks, run `NativeEpisodeReviewUITests`, `ImportSummaryUITests`, `PodcastRecoveryUITests` and `PodcastUITests/testTimelineSearchSummaryCitationAndProfile` serially. `testCompactEpisodeNavigation` checks the four labels, selection, bounds and edge taps. See `ACTIVE-READER-VERIFICATION.md` for the separate local player fixture.
+
 ## Build
 
 ```sh

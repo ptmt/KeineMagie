@@ -25,6 +25,41 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let image = XCTAttachment(screenshot: app.screenshot()); image.name = name; image.lifetime = .keepAlways; add(image)
         let tree = XCTAttachment(string: app.debugDescription); tree.name = name + "-AX"; tree.lifetime = .keepAlways; add(tree)
     }
+    @MainActor func testCompactEpisodeNavigation() {
+        let app = open("episode-review-ready")
+        capture(app, "populated")
+        let bar = app.navigationBars.firstMatch
+        let keys = ["summary", "vocabulary", "recommendations", "transcript"]
+        var edge = bar.buttons.element(boundBy: 0).frame.maxX
+        for key in keys {
+            let item = bar.buttons["episode-section-" + key]
+            guard item.exists else { XCTFail("Missing direct section: " + key); return }
+            XCTAssertEqual(item.label, key.capitalized)
+            XCTAssertEqual(item.isSelected, key == "transcript")
+            XCTAssertTrue(item.isHittable)
+            XCTAssertGreaterThanOrEqual(item.frame.width, 44)
+            XCTAssertGreaterThanOrEqual(item.frame.height, 44)
+            XCTAssertGreaterThanOrEqual(item.frame.minX, edge)
+            XCTAssertTrue(bar.frame.contains(item.frame))
+            edge = item.frame.maxX
+        }
+        XCTAssertFalse(app.buttons["episode-section-picker"].exists)
+        for (index, key) in keys.enumerated() {
+            let item = bar.buttons["episode-section-" + key]
+            let center = item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            center.withOffset(CGVector(dx: index.isMultiple(of: 2) ? -21 : 21,
+                                       dy: index < 2 ? -21 : 21)).tap()
+            XCTAssertTrue(item.isSelected)
+            XCTAssertEqual(bar.buttons.matching(NSPredicate(format: "selected == true")).count, 1)
+        }
+    }
+    @MainActor func testPartialNavigation() {
+        let app = open("episode-review-summary-stopped")
+        capture(app, "partial")
+        XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].isSelected)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Resubmission blocked")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Retry"].exists)
+    }
     @MainActor func testDifferentialPreviewStates() {
         for large in [false, true] {
             for mode in ["episode-review", "episode-review-empty", "episode-review-ready", "episode-review-error"] {
@@ -47,7 +82,7 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         capture(app, "episode-preparing")
         XCTAssertFalse(app.textFields["episode-search"].exists)
         XCTAssertFalse(app.textFields["episode-time"].exists)
-        XCTAssertTrue(app.buttons["episode-section-picker"].exists)
+        XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].exists)
         XCTAssertTrue(app.staticTexts["No transcript yet"].exists)
         XCTAssertTrue(app.progressIndicators["podcast-detail-progress"].exists)
     }
@@ -55,29 +90,27 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let app = open(large: true)
         capture(app, "episode-preparing-largest")
         XCTAssertFalse(app.textFields["episode-search"].exists)
-        XCTAssertTrue(app.buttons["episode-section-picker"].isHittable)
+        XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].isHittable)
     }
     @MainActor func testReadyLargeText() {
         let app = open("episode-review-ready", large: true)
         capture(app, "episode-ready-largest")
-        XCTAssertTrue(app.buttons["episode-section-picker"].isHittable)
+        XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].isHittable)
         XCTAssertGreaterThan(app.collectionViews.firstMatch.frame.height, 100)
-        app.buttons["episode-section-picker"].tap()
-        capture(app, "episode-menu-largest")
         XCTAssertTrue(app.buttons["Recommendations"].isHittable)
-        app.collectionViews.buttons["Transcript"].tap()
+        XCTAssertTrue(app.navigationBars.buttons["Transcript"].isSelected)
         let passage = app.staticTexts["Synthetic passage 0"]
         for _ in 0..<20 {
-            if passage.exists && passage.frame.minY >= app.buttons["episode-section-picker"].frame.maxY && passage.frame.maxY <= app.tabBars.firstMatch.frame.minY { break }
+            if passage.exists && passage.frame.minY >= app.navigationBars.firstMatch.frame.maxY && passage.frame.maxY <= app.tabBars.firstMatch.frame.minY { break }
             let list = app.collectionViews.firstMatch
             let visiblePassages = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Synthetic passage ")).allElementsBoundByIndex
-            let passedTarget = passage.exists ? passage.frame.minY < app.buttons["episode-section-picker"].frame.maxY : visiblePassages.contains { $0.isHittable }
+            let passedTarget = passage.exists ? passage.frame.minY < app.navigationBars.firstMatch.frame.maxY : visiblePassages.contains { $0.isHittable }
             let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: passedTarget ? 0.45 : 0.7))
             let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: passedTarget ? 0.65 : 0.5))
             start.press(forDuration: 0.1, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.5)
         }
         XCTAssertTrue(passage.isHittable)
-        XCTAssertGreaterThanOrEqual(passage.frame.minY, app.buttons["episode-section-picker"].frame.maxY)
+        XCTAssertGreaterThanOrEqual(passage.frame.minY, app.navigationBars.firstMatch.frame.maxY)
         XCTAssertLessThanOrEqual(passage.frame.maxY, app.tabBars.firstMatch.frame.minY)
         capture(app, "episode-ready-largest-reading")
     }
@@ -92,8 +125,7 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Cancelled"].exists)
     }
     @MainActor private func select(_ key: String, in app: XCUIApplication) {
-        app.buttons["episode-section-picker"].tap()
-        let choice = app.collectionViews.buttons[key.prefix(1).uppercased() + key.dropFirst()]
+        let choice = app.navigationBars.buttons["episode-section-" + key]
         XCTAssertTrue(choice.waitForExistence(timeout: 3)); choice.tap()
     }
     @MainActor private func assertRetainedSearchAndSelection(_ app: XCUIApplication) {

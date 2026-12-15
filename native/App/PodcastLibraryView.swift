@@ -431,7 +431,6 @@ struct PodcastLibraryView: View {
                 if let message { Text(verbatim: message).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("podcast-detail-error") }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.top, 8)
         }, job: job, state: readerSessions.state(for: job.id, generation: model.session.generation))
-            .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
     }
     private func jobStateLabel(_ job: PodcastJob) -> String {
         if job.recovering { return AppL10n.text("podcast.recovering") }

@@ -21,7 +21,6 @@ struct EpisodeReaderView<Header: View>: View {
     private var timelineEnd: Double { job.segments.map(\.end).filter { $0.isFinite && $0 > 0 }.max() ?? 0 }
     @State private var readerWidth: CGFloat = 0
     @State private var showProfile = false
-    @State private var showSectionSelection = false
     @State private var vocabularyDraft: EpisodeVocabularyDraft?
     @State private var creatingSummary = false
     @FocusState private var editing: Bool
@@ -33,7 +32,6 @@ struct EpisodeReaderView<Header: View>: View {
         VStack(spacing: 0) {
             if !scrollsTools {
                 header()
-                sectionPicker.padding(.horizontal).padding(.vertical, 12)
             }
             ZStack {
                 // Stable visited slots retain each native list and its reading position.
@@ -44,26 +42,9 @@ struct EpisodeReaderView<Header: View>: View {
             }
         }
         .onChange(of: section) { _, key in editing = false; visited.insert(key) }
-        .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(Text(verbatim: "")).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .principal) { sectionSelector } }
         .sheet(isPresented: $showProfile) { LearningProfileView(initialLanguage: job.sourceLanguage) }
-        .navigationDestination(isPresented: $showSectionSelection) {
-            List(sections, id: \.self) { key in
-                Button {
-                    state.section = key
-                    showSectionSelection = false
-                } label: {
-                    HStack {
-                        Text(LocalizedStringKey("episode." + key))
-                            .fixedSize(horizontal: false, vertical: true)
-                        Spacer(minLength: 8)
-                        if section == key { Image(systemName: "checkmark").accessibilityHidden(true) }
-                    }.foregroundStyle(.primary).frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("episode-section-" + key)
-                .accessibilityAddTraits(section == key ? .isSelected : [])
-            }
-            .navigationTitle("podcast.episode").navigationBarTitleDisplayMode(.inline)
-        }
         .task(id: "\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadEpisodeLearning(job) }
         .background(GeometryReader { geometry in
             Color.clear.onAppear { readerWidth = geometry.size.width }
@@ -76,24 +57,51 @@ struct EpisodeReaderView<Header: View>: View {
         }
         .task(id: "passages-\(job.id)-\(model.session.generation)-\(model.session.canWrite)") { await model.loadPassageGroups(job) }
     }
-    private var sectionPicker: some View {
-            Button { showSectionSelection = true } label: {
-                HStack {
-                    Text(LocalizedStringKey("episode." + section)).font(.headline)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.forward").font(.caption.weight(.semibold))
-                }.foregroundStyle(.primary).padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .padding(.vertical, 4)
-                    .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
-            }.buttonStyle(.plain)
-                .accessibilityIdentifier("episode-section-picker")
+    private func symbol(for key: String) -> String {
+        switch key {
+        case "summary": "doc.text"
+        case "vocabulary": "book"
+        case "recommendations": "lightbulb"
+        default: "text.alignleft"
+        }
+    }
+
+    private var sectionSelector: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 0) {
+                ForEach(sections, id: \.self) { key in
+                    Button { state.section = key } label: {
+                        Image(systemName: symbol(for: key))
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(section == key ? Color.accentColor : .primary)
+                            .frame(width: 48, height: 36)
+                            .background(section == key ? Color.accentColor.opacity(0.16) : .clear, in: Capsule())
+                            .frame(height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(Text(LocalizedStringKey("episode." + key)))
+                    .accessibilityIdentifier("episode-section-" + key)
+                    .accessibilityAddTraits(section == key ? .isSelected : [])
+                }
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+
+            Menu {
+                Picker("podcast.episode", selection: $state.section) {
+                    ForEach(sections, id: \.self) { key in
+                        Label(LocalizedStringKey("episode." + key), systemImage: symbol(for: key)).tag(key)
+                    }
+                }
+            } label: {
+                Label(LocalizedStringKey("episode." + section), systemImage: "list.bullet.circle")
+                    .labelStyle(.iconOnly).frame(width: 44, height: 44)
+            }
+        }
     }
     @ViewBuilder private var scrollingHeader: some View {
         if scrollsTools {
             header().listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
-            sectionPicker.listRowSeparator(.hidden)
         }
     }
     @ViewBuilder private func panel(_ key: String) -> some View {

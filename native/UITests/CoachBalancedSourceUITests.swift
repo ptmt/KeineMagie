@@ -84,8 +84,9 @@ final class CoachBalancedSourceUITests: XCTestCase {
             capture(family + "-exact-original")
             app.navigationBars.buttons["BackButton"].tap()
         } else {
-            XCTAssertTrue(app.buttons["episode-section-picker"].waitForExistence(timeout: 10))
-            XCTAssertTrue(app.buttons["episode-section-picker"].label.contains(family == "vocabulary" ? "Vocabulary" : "Transcript"))
+            let section = app.navigationBars.buttons[family == "vocabulary" ? "Vocabulary" : "Transcript"]
+            XCTAssertTrue(section.waitForExistence(timeout: 10))
+            XCTAssertTrue(section.isSelected)
             XCTAssertTrue(app.staticTexts[family == "vocabulary" ? "Paket" : "Ich muss das Paket abholen."].waitForExistence(timeout: 8))
             capture(family + "-exact-original")
             app.navigationBars.buttons["BackButton"].tap()

@@ -10,13 +10,11 @@ class EpisodeCompositionTests(unittest.TestCase):
         self.assertIn('} else { transcript }', source)
     def test_native_selection_keeps_visited_sections_mounted(self):
         source = (ROOT / 'App/EpisodeReaderView.swift').read_text()
-        self.assertIn('.navigationDestination(isPresented: $showSectionSelection)', source,
-                      'Selection presentation must be owned outside the polling hosted lists')
-        self.assertIn('List(sections, id: \\.self)', source)
+        self.assertIn('ToolbarItem(placement: .principal)', source)
+        self.assertNotIn('showSectionSelection', source)
         self.assertIn('state.section = key', source)
-        self.assertIn('showSectionSelection = false', source)
         self.assertIn('.accessibilityAddTraits(section == key ? .isSelected : [])', source)
-        self.assertIn('episode-section-picker', source)
+        self.assertNotIn('episode-section-picker', source)
         self.assertIn('container.view.accessibilityElementsHidden = !active', source)
         self.assertIn('container.view.isUserInteractionEnabled = active', source)
         self.assertIn('container.view.accessibilityElements = active ? nil : []', source)

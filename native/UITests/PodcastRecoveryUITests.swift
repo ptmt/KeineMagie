@@ -28,7 +28,6 @@ final class PodcastRecoveryUITests: XCTestCase {
         guard open.waitForExistence(timeout: 4) else { XCTFail("Missing scoped translation options"); return }
         XCTAssertTrue(app.staticTexts["Synthetic saved passage at zero"].waitForExistence(timeout: 4))
         capture("reader")
-        app.buttons["episode-section-picker"].tap()
         app.buttons["episode-section-summary"].tap()
         XCTAssertTrue(app.staticTexts["Saved summary"].waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["Retry"].exists)

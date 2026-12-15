@@ -116,11 +116,11 @@ final class ActiveReaderPlayerUITests: XCTestCase {
         app.tabBars.buttons["Podcasts"].tap()
         let podcast = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic active reader")).firstMatch
         XCTAssertTrue(podcast.waitForExistence(timeout: 15)); podcast.tap()
-        XCTAssertTrue(app.buttons["episode-section-picker"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].waitForExistence(timeout: 10))
         try playing(app)
         let start = try elapsed(app)
         let list = app.collectionViews.firstMatch
-        let initialTop = large ? app.navigationBars.firstMatch.frame.maxY : app.buttons["episode-section-picker"].frame.maxY
+        let initialTop = large ? app.navigationBars.firstMatch.frame.maxY : app.staticTexts["podcast-detail-title"].frame.maxY
         XCTAssertLessThanOrEqual(list.frame.minY, initialTop + 16)
         XCTAssertGreaterThanOrEqual(list.frame.maxY, bottom(app) - 16, "List must fill available height above actual player")
         XCTAssertLessThanOrEqual(app.otherElements["dictation-player"].frame.height, 48.000001)
