@@ -15,12 +15,36 @@ public struct TranslationOutbox: Codable, Sendable {
         public var nextAttempt: Date?
         public var result: TranslationRecord?
     }
-    public var draft = ""
+    // Absent on legacy journals and unsubmitted edits. Identical text is not
+    // evidence that the author submitted this particular edit.
+    public enum DraftOrigin: Codable, Sendable, Equatable {
+        case submission(id: UUID)
+        case appliedProposal
+    }
+    public var draftOrigin: DraftOrigin?
+    public var draft = "" { didSet { draftOrigin = nil } }
+
+    public var hasCompletedSource: Bool {
+        switch draftOrigin {
+        case .submission(let id): items.contains { $0.id == id && $0.state == .completed }
+        case .appliedProposal: true
+        case nil: false
+        }
+    }
+
+    // The result is session-only. Project its source out of the same atomic
+    // snapshot that commits completion, without clearing the live editor.
+    fileprivate var restorable: Self {
+        var copy = self
+        if hasCompletedSource { copy.draft = "" }
+        return copy
+    }
     public var direction: TranslationDirection = .russianToGerman
     public var selectedShortcutID: String?
     public var items: [Item] = []
     public init() {}
-    @discardableResult public mutating func enqueue(direction: TranslationDirection, instructions: String?) throws -> UUID {
+    @discardableResult public mutating func enqueue(direction: TranslationDirection, instructions: String?, source: String? = nil) throws -> UUID {
+        let draft = source ?? self.draft
         guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, draft.unicodeScalars.count <= 8000 else { throw APIError.emptyText }
         // A repeated submit must not mint a fresh key for any unresolved item,
         // including a timeout whose provider outcome is unknown. Use Retry/check
@@ -64,11 +88,11 @@ public struct TranslationOutboxStore: Sendable {
             // Do not assume a killed process means an unspent provider attempt.
             value.items[i].state = .needsDecision; value.items[i].failure = .uncertain
         }
-        return value
+        return value.restorable
     }
     public func save(_ value: TranslationOutbox, origin: String, owner: String?, lease: TranslationOutboxLease, revision: Int) throws {
         beforeSave(value)
-        let data = try JSONEncoder().encode(value)
+        let data = try JSONEncoder().encode(value.restorable)
         try lease.lock.withLock {
             guard lease.active else { throw CancellationError() }
             guard revision > lease.revision else { return }
@@ -78,7 +102,7 @@ public struct TranslationOutboxStore: Sendable {
     }
     public func save(_ value: TranslationOutbox, origin: String, owner: String?) throws {
         beforeSave(value)
-        try write(JSONEncoder().encode(value), origin: origin, owner: owner)
+        try write(JSONEncoder().encode(value.restorable), origin: origin, owner: owner)
     }
     private func write(_ data: Data, origin: String, owner: String?) throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

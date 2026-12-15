@@ -77,7 +77,7 @@ import KeineMagieCore
     let transport: AuthClient.Transport = { r in try await gate.send(r) }
     let session = SessionController(serverURL: "https://followup.invalid", readToken: { "synthetic" }, saveToken: { _ in }, transport: transport)
     await session.restore()
-    let model = AppModel(session: session, client: APIClient(endpoint: try! ServerEndpoint("https://followup.invalid"), token: "synthetic", transport: transport), cache: ContentCache(root: root))
+    let model = AppModel(session: session, client: APIClient(endpoint: try! ServerEndpoint("https://followup.invalid"), token: "synthetic", transport: transport), cache: ContentCache(root: root), outboxStore: TranslationOutboxStore(root: root.appendingPathComponent("outbox")))
     await model.refreshTranslator()
     #expect(model.displayedTranslation.isEmpty, "An empty initial result must not unwrap a nil local proposal")
     model.openTranslationDiscussion(model.history[0])
@@ -149,7 +149,8 @@ import KeineMagieCore
 }
 
 @Test @MainActor func followupExplicitSendPreservesBaselineAndPairedApply() async throws {
-    let gate = FollowupGate(); let model = await followupFixture(gate)
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let gate = FollowupGate(); let model = await followupFixture(gate, root: root)
     model.followupQuestion = "контекст"
     #expect(gate.requests.isEmpty)
     let task = try #require(model.beginTranslationFollowup(locale: "ru")); await task.value
@@ -162,6 +163,10 @@ import KeineMagieCore
     #expect(model.displayedTranslation == "Ich habe einen Termin.")
     #expect(model.history.first?.text == "фрагмент")
     #expect(model.history.first?.translation == "Fragment")
+    #expect(await model.flushTranslationPersistence())
+    let cold = await followupFixture(gate, root: root); cold.loadTranslationOutbox()
+    #expect(cold.draft.isEmpty)
+    #expect(gate.requests.count == 1)
 }
 @Test @MainActor func followupRetryKeepsExactIdentityAcrossRelaunch() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

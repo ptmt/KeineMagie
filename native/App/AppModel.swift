@@ -960,7 +960,12 @@ final class AppModel {
         guard canApplyTranslationProposal(turn), let record = discussionRecord,
               let saved = record.followups.first(where: { $0.id == turn.id }), let translation = saved.revisedText else { return }
         // A proposal is always an atomic pair, including legacy translation-only turns.
-        draft = saved.proposalSource(original: record.text)
+        invalidateTranslationSelection()
+        loadTranslationOutbox()
+        composerRevision += 1
+        outbox.draft = saved.proposalSource(original: record.text)
+        outbox.draftOrigin = .appliedProposal
+        _ = saveTranslationOutbox()
         result = record
         localTranslation = (record.id, draft, translation)
         if let value = TranslationDirection.allCases.first(where: { $0.source == record.sourceLanguage && $0.target == record.targetLanguage }) { direction = value }
@@ -1041,13 +1046,30 @@ final class AppModel {
             $0.state == .sending && $0.text == draft && $0.direction == direction && $0.instructions == translationInstruction
         }
     }
+    // Fence edits between synchronous acceptance and the enqueue task, even
+    // when the user types back to the same source, direction or style.
+    private var composerRevision = 0
+    private func changedTranslationOptions() {
+        composerRevision += 1
+        if !outbox.hasCompletedSource { outbox.draftOrigin = nil }
+    }
     var draft: String {
         get { outbox.draft }
-        set { invalidateTranslationSelection(); loadTranslationOutbox(); outbox.draft = newValue; _ = saveTranslationOutbox() }
+        set {
+            invalidateTranslationSelection(); loadTranslationOutbox()
+            composerRevision += 1
+            outbox.draft = newValue
+            _ = saveTranslationOutbox()
+        }
     }
     var direction: TranslationDirection {
         get { outbox.direction }
-        set { invalidateTranslationSelection(); loadTranslationOutbox(); outbox.direction = newValue; _ = saveTranslationOutbox() }
+        set {
+            invalidateTranslationSelection(); loadTranslationOutbox()
+            if outbox.direction != newValue { changedTranslationOptions() }
+            outbox.direction = newValue
+            _ = saveTranslationOutbox()
+        }
     }
     func loadTranslationOutbox() {
         let owner = session.phase == .signedIn ? session.user?.id : nil
@@ -1164,7 +1186,12 @@ final class AppModel {
     var shortcutStorageFailed = false
     var selectedShortcutID: String? {
         get { outbox.selectedShortcutID }
-        set { loadTranslationOutbox(); outbox.selectedShortcutID = newValue; _ = saveTranslationOutbox() }
+        set {
+            loadTranslationOutbox()
+            if outbox.selectedShortcutID != newValue { changedTranslationOptions() }
+            outbox.selectedShortcutID = newValue
+            _ = saveTranslationOutbox()
+        }
     }
     var translationInstruction: String? {
         switch selectedShortcutID {
@@ -1334,16 +1361,16 @@ final class AppModel {
               draft.unicodeScalars.count <= 8000 else { return nil }
         let id = UUID(), version = session.generation, owner = session.user?.id
         let text = draft, capturedDirection = direction, instructions = translationInstruction
+        let revision = composerRevision
         translationAcceptance = id
         return Task { [self] in
             defer { if translationAcceptance == id { translationAcceptance = nil } }
             guard translationAcceptance == id, version == session.generation, owner == session.user?.id else { return }
             loadTranslationOutbox()
-            let currentDraft = outbox.draft
-            outbox.draft = text
-            do { try outbox.enqueue(direction: capturedDirection, instructions: instructions) }
-            catch { outbox.draft = currentDraft; translatorError = error.localizedDescription; return }
-            outbox.draft = currentDraft
+            do {
+                let receipt = try outbox.enqueue(direction: capturedDirection, instructions: instructions, source: text)
+                if revision == composerRevision { outbox.draftOrigin = .submission(id: receipt) }
+            } catch { translatorError = error.localizedDescription; return }
             guard await persistTranslationOutbox().value else { return }
             guard translationAcceptance == id, version == session.generation, owner == session.user?.id else { return }
             translationAcceptance = nil
@@ -1384,7 +1411,7 @@ final class AppModel {
                     guard version == session.generation, epoch == translationEpoch, session.user?.id == owner else { return }
                     closeTranslationDiscussion(); localTranslation = nil
                     result = item; historyState.insert(item); translatorError = nil
-                    if draft == snapshot.text && direction == snapshot.direction && translationInstruction == snapshot.instructions { selectedShortcutID = nil }
+                    if outbox.draftOrigin == .submission(id: snapshot.id), translationInstruction == snapshot.instructions { selectedShortcutID = nil }
                     await persistHistory()
                 } catch {
                     guard version == session.generation, epoch == translationEpoch, session.user?.id == owner else { return }

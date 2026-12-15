@@ -8,6 +8,38 @@ final class TranslationOutboxUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         return app
     }
+    func testCompletedComposerWarmAndColdReturn() throws {
+        let app = app("translation-outbox-status", namespace: UUID().uuidString)
+        app.launch()
+        let editor = app.textViews["translator-input"]
+        let copy = app.buttons["translation-copy"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap(); editor.typeText("Synthetic source")
+        app.buttons["translator-submit"].tap()
+        XCTAssertTrue(copy.waitForExistence(timeout: 8))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "Synthetic source")
+        app.tabBars.buttons.element(boundBy: 2).tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        app.tabBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(copy.waitForExistence(timeout: 5))
+        XCTAssertEqual(editor.value as? String, "Synthetic source")
+        app.terminate()
+        XCTAssertEqual(app.state, .notRunning)
+        app.launch()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertEqual(editor.value as? String, "")
+        XCTAssertFalse(copy.exists)
+        XCTAssertFalse(app.buttons["translation-pending"].exists)
+        editor.tap(); editor.typeText("Unsent")
+        XCUIDevice.shared.press(.home)
+        app.terminate(); app.launch()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        XCTAssertEqual(editor.value as? String, "Unsent")
+    }
     func testTypingAndTranslateDuringHeldVerificationAndProviderStatus() {
         let app = app("translation-outbox-status", namespace: UUID().uuidString)
         app.launch()

@@ -472,6 +472,46 @@ final class JournalProbe: @unchecked Sendable {
     await model.translate()
     #expect(gate.translationRequests.count == 2, "Stale offline state must not gate a real request")
 }
+@Test @MainActor func completedComposerCannotConsumeLaterEditsOrClear() async throws {
+    for next in ["", "Synthetic source", "New draft"] {
+        let gate = Gate(); gate.holdTranslation = true
+        let model = await fixture(gate); model.draft = "Synthetic source"
+        let accepted = try #require(model.beginTranslation())
+        // Even editing back to the same text before the task hop is a new draft.
+        if next == "Synthetic source" { model.draft = "intermediate"; model.draft = next }
+        while gate.translationRelease == nil { await Task.yield() }
+        if next != "Synthetic source" { model.draft = next }
+        gate.translationRelease?.resume(); await accepted.value
+        #expect(model.draft == next)
+        #expect(model.result != nil)
+        #expect(await model.flushTranslationPersistence())
+        let cold = await fixture(gate); cold.loadTranslationOutbox(); await cold.resumeTranslations()
+        #expect(cold.draft == next)
+        #expect(cold.result == nil)
+        #expect(gate.translationRequests.count == 1)
+    }
+}
+@Test @MainActor func completedComposerOnlyLivesWithItsResult() async throws {
+    let gate = Gate(); let model = await fixture(gate)
+    model.draft = "Synthetic source"; model.direction = .germanToRussian
+    await model.translate()
+    let result = try #require(model.result)
+    await model.session.restore(); model.loadTranslationOutbox(); await model.resumeTranslations()
+    #expect(model.draft == "Synthetic source")
+    #expect(model.result?.id == result.id)
+    model.selectedShortcutID = "friendly"
+    #expect(await model.flushTranslationPersistence())
+    let cold = await fixture(gate); cold.loadTranslationOutbox(); await cold.resumeTranslations()
+    #expect(cold.result == nil)
+    #expect(cold.draft.isEmpty)
+    #expect(cold.direction == .germanToRussian)
+    #expect(cold.selectedShortcutID == "friendly")
+    #expect(cold.outbox.items.first?.result?.id == result.id)
+    await cold.logout()
+    let reopened = await fixture(gate); reopened.loadTranslationOutbox()
+    #expect(reopened.draft.isEmpty && reopened.outbox.items.isEmpty)
+    #expect(gate.translationRequests.count == 1)
+}
 @Test @MainActor func translatorPersistsTypingAndSubmissionBeforeRequest() async throws {
     let gate = Gate(); gate.owner = "outbox-durable-\(UUID())"
     let model = await fixture(gate)
@@ -531,14 +571,18 @@ final class JournalProbe: @unchecked Sendable {
     await model.translate()
     let id = try #require(model.outbox.items.first?.id)
     #expect(model.outbox.items.first?.state == .queued)
+    #expect(await model.flushTranslationPersistence())
     let next = await fixture(gate); next.loadTranslationOutbox()
     #expect(next.outbox.items.first?.id == id)
+    #expect(next.draft == "queued exact")
     gate.translationError = nil
     await next.retryTranslation(id)
     #expect(next.outbox.items.first?.state == .completed)
     #expect(gate.translationRequests.count == 2)
     #expect(try JSONSerialization.jsonObject(with: gate.translationRequests[0].httpBody!) as? [String: String] == JSONSerialization.jsonObject(with: gate.translationRequests[1].httpBody!) as? [String: String])
     #expect(gate.translationRequests[0].value(forHTTPHeaderField: "Idempotency-Key") == gate.translationRequests[1].value(forHTTPHeaderField: "Idempotency-Key"))
+    let afterRetry = await fixture(gate); afterRetry.loadTranslationOutbox()
+    #expect(afterRetry.draft.isEmpty)
     next.draft = "timeout"; gate.translationError = URLError(.timedOut)
     await next.translate()
     #expect(next.outbox.items.last?.state == .needsDecision)
@@ -628,6 +672,9 @@ final class JournalProbe: @unchecked Sendable {
     let rows = try JSONDecoder().decode([TranslationRecord].self, from: data)
     #expect(rows.map(\.id) == model.history.map(\.id))
     #expect(rows.count == 1)
+    let cold = await fixture(gate); cold.loadTranslationOutbox(); await cold.resumeTranslations()
+    #expect(cold.draft.isEmpty)
+    #expect(gate.translationRequests.count == 1)
 }
 @Test @MainActor func recoveredAnswerSurvivesAnOlderEmptyRefreshAndCacheWrite() async throws {
     let gate = Gate(); gate.translationError = URLError(.timedOut)
@@ -709,6 +756,11 @@ final class JournalProbe: @unchecked Sendable {
         let gate = Gate(); gate.translationStatus = status
         let model = await fixture(gate); model.draft = "retry original"; await model.translate()
         let id = try #require(model.outbox.items.first?.id)
+        #expect(await model.flushTranslationPersistence())
+        let failed = await fixture(gate); failed.loadTranslationOutbox(); await failed.resumeTranslations()
+        #expect(failed.outbox.items.first?.state == .failed)
+        #expect(failed.draft == "retry original")
+        #expect(gate.translationRequests.count == 1)
         gate.translationStatus = 200
         await model.retryTranslation(id)
         #expect(model.outbox.items.count == 1)

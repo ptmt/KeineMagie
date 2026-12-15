@@ -2,6 +2,26 @@ import Foundation
 import Testing
 @testable import KeineMagieCore
 
+@Test func onlyTheLinkedCompletedReceiptSuppressesRestoration() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = TranslationOutboxStore(root: root)
+    var box = TranslationOutbox(); box.draft = "Synthetic repeat"
+    let id = try box.enqueue(direction: box.direction, instructions: nil)
+    box.items[0].state = .completed
+    try store.save(box, origin: "https://example.invalid", owner: "owner")
+    let file = try #require(FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).first)
+    var journal = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+    // Legacy journals cannot distinguish retyped drafts from completed sources.
+    for receipt in [nil, UUID(), id] {
+        journal["draftOrigin"] = receipt.map { ["submission": ["id": $0.uuidString]] }
+        try JSONSerialization.data(withJSONObject: journal).write(to: file)
+        let restored = try store.load(origin: "https://example.invalid", owner: "owner")
+        #expect(restored.draft == (receipt == id ? "" : "Synthetic repeat"))
+        #expect(restored.items.first?.id == id)
+    }
+}
+
 @Test func outboxLeaseRejectsInvalidatedAndOlderSnapshots() throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
