@@ -44,6 +44,34 @@ func recoveredLegacySummary(t *testing.T) podcastStoredJob {
 	return podcastStoredJob{podcastJob: j, Owner: j.Owner, Resume: j.Resume, SummaryWork: w, Claim: "retained", Lease: n.Add(time.Hour)}
 }
 
+func TestForwardRecomputedRecovery(t *testing.T) {
+	for _, mode := range []string{"wrong-contract", "missing-response", "both", "valid-current"} {
+		t.Run(mode, func(t *testing.T) {
+			j := storedPodcast(recoveredLegacySummary(t))
+			outer := j.SummaryWork.Recovery
+			middle := outer.PreviousWork
+			inner := middle.Recovery
+			prior := j
+			prior.Summary, prior.SummaryWork = &inner.PreviousSummary, inner.PreviousWork
+			inner.Token = podcastSummaryRecoveryToken(podcastData{}, prior)
+			if mode == "missing-response" || mode == "valid-current" {
+				middle.Contract, middle.ContextHash = summaryEvidenceVersion, summaryEvidenceContext(j)
+			}
+			if mode == "missing-response" || mode == "both" {
+				middle.Responses = nil
+			}
+			prior.Summary, prior.SummaryWork = &outer.PreviousSummary, middle
+			outer.Token = podcastSummaryRecoveryToken(podcastData{}, prior)
+			if inner.Token == "" || outer.Token == "" {
+				t.Fatal("fixture did not recompute both tokens")
+			}
+			if _, err := forwardSummary(j); (err == nil) != (mode == "valid-current") {
+				t.Fatalf("unexpected transition validation: %v", err)
+			}
+		})
+	}
+}
+
 func TestForwardRecoveredLegacySummary(t *testing.T) {
 	row := recoveredLegacySummary(t)
 	if u, e := forwardSummary(storedPodcast(row)); e != nil || !u {

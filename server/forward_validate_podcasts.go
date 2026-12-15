@@ -309,10 +309,23 @@ func forwardSummary(j podcastJob) (bool, error) {
 		// Pre-5a8927e replacements hashed the prior snapshot without an
 		// evidence context. Only verify nested legacy-to-legacy receipts
 		// beneath a current token; never offer or accept v1 for admission.
-		if token != r.Token && next != w && forwardRecoveredSummary(j) && next.Contract == "" && r.PreviousWork.Contract == "" && len(next.Responses) > 0 {
-			token = learningDigest([]any{"summary-recovery-v1", j.Owner, j.ID, planning.Summary, planning.SummaryWork})
+		if token == r.Token {
+			// The v2 writer upgrades an empty plan, otherwise it preserves
+			// every inherited checkpoint under the original contract.
+			contract := r.PreviousWork.Contract
+			if len(r.PreviousWork.Steps) == 0 {
+				contract = summaryEvidenceVersion
+			}
+			if next.Contract != contract {
+				return false, errForwardStore
+			}
+		} else if next == w || !forwardRecoveredSummary(j) || next.Contract != "" || r.PreviousWork.Contract != "" ||
+			learningDigest([]any{"summary-recovery-v1", j.Owner, j.ID, planning.Summary, planning.SummaryWork}) != r.Token {
+			return false, errForwardStore
 		}
-		if token != r.Token {
+		// Only the original pre-receipt work can lack response records
+		// for a saved step or an invalid-output attempt.
+		if len(next.Responses) == 0 && (next.Attempted || len(next.Steps) > len(r.PreviousWork.Steps)) {
 			return false, errForwardStore
 		}
 	}
