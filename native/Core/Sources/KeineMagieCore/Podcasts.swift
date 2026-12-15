@@ -68,7 +68,53 @@ public struct PodcastCoverage: Codable, Sendable {
         case studiedAt = "studied_at"
     }
 }
+public struct PodcastTranslationRecovery: Codable, Equatable, Sendable {
+    public struct Batch: Codable, Identifiable, Equatable, Sendable {
+        public let id: String
+        public let positions: [Int]
+        public let cause: String
+        enum CodingKeys: String, CodingKey { case id = "batch_id", positions, cause }
+        public var passages: String {
+            var ranges: [String] = []
+            var start = 0
+            for i in positions.indices {
+                if i + 1 < positions.count, positions[i + 1] == positions[i] + 1 { continue }
+                let first = positions[start] + 1, last = positions[i] + 1
+                ranges.append(first == last ? "\(first)" : "\(first)–\(last)")
+                start = i + 1
+            }
+            return ranges.joined(separator: ", ")
+        }
+    }
+    public let token: String
+    public let blocked: [Batch]
+    public let historicalUncertainty: Bool?
+    private let count: Int
+    public var continueBatches: Int { historicalUncertainty == true ? 0 : count }
+    enum CodingKeys: String, CodingKey {
+        case token, blocked, count = "continue_batches", historicalUncertainty = "historical_uncertainty"
+    }
+    fileprivate func valid(for segments: [PodcastSegment]) -> Bool {
+        guard !segments.isEmpty, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              (0...8).contains(count), continueBatches > 0 || !blocked.isEmpty else { return false }
+        var ids = Set<String>(), seen = Set<Int>()
+        for batch in blocked {
+            guard !batch.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !batch.cause.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  ids.insert(batch.id).inserted, (1...64).contains(batch.positions.count) else { return false }
+            var previous = -1
+            for i in batch.positions {
+                guard i > previous, segments.indices.contains(i), seen.insert(i).inserted,
+                      (segments[i].translation ?? "").isEmpty else { return false }
+                previous = i
+            }
+        }
+        return true
+    }
+}
+
 public struct PodcastJob: Codable, Sendable, Identifiable {
+    public let translationRecovery: PodcastTranslationRecovery?
     public let recoveryAt: String?
     public let translationPending: Bool?
     public let attempts: Int?
@@ -139,6 +185,7 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     }
     public var active: Bool { ["queued", "fetching", "downloading", "transcribing", "translating"].contains(state) }
     enum CodingKeys: String, CodingKey {
+        case translationRecovery = "translation_recovery"
         case id, url, state, progress, error, segments, coverage, summary
         case sourceVersion = "source_version", segmentationVersion = "segmentation_version", rawSegments = "raw_segments", transcriptUnits = "transcript_units"
         case recoveryAt = "recovery_at", translationPending = "translation_pending", attempts, errorCode = "error_code"
@@ -157,7 +204,9 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         sourceLanguage = try c.decode(String.self, forKey: .sourceLanguage)
         targetLanguage = try c.decode(String.self, forKey: .targetLanguage)
         recoveryAt = try c.decodeIfPresent(String.self, forKey: .recoveryAt)
-        translationPending = try c.decodeIfPresent(Bool.self, forKey: .translationPending)
+        let pending = try c.decodeIfPresent(Bool.self, forKey: .translationPending)
+        // An unsupported offer must not fall through to ordinary retry/delete.
+        translationPending = c.contains(.translationRecovery) ? true : pending
         attempts = try c.decodeIfPresent(Int.self, forKey: .attempts)
         errorCode = try c.decodeIfPresent(String.self, forKey: .errorCode)
         state = try c.decode(String.self, forKey: .state)
@@ -177,6 +226,11 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)
         episodeTitle = try c.decodeIfPresent(String.self, forKey: .episodeTitle)
             ?? legacy.decodeIfPresent(String.self, forKey: .episodeTitle)
+        if !preparationSummary, ["failed", "canceled"].contains(state),
+           let offer = try? c.decode(PodcastTranslationRecovery.self, forKey: .translationRecovery),
+           offer.valid(for: segments) {
+            translationRecovery = offer
+        } else { translationRecovery = nil }
         // Only the explicit nested preparation context may omit the transcript.
         // Metadata remains preserved, but never becomes reading/annotation context.
         if !preparationSummary || !segments.isEmpty { try validateTranscript() }
@@ -587,6 +641,23 @@ public struct PodcastAPI: Sendable {
     }
     public func enqueue(url: String, source: String, feedID: String? = nil, episodeID: String? = nil) async throws -> PodcastJob {
         try JSONDecoder().decode(PodcastJob.self, from: await send(importRequest(url: url, source: source, feedID: feedID, episodeID: episodeID)))
+    }
+    public func confirmTranslation(id: String, offer: PodcastTranslationRecovery, batchID: String?, owner: String) async throws {
+        guard id.range(of: "^[A-Za-z0-9_-]{20,128}$", options: .regularExpression) != nil,
+              !owner.isEmpty, !owner.contains(where: { $0.isNewline }) else { throw APIError.invalidResponse }
+        var r = try request("/" + id + "/translation-recovery", method: "POST")
+        r.setValue(owner, forHTTPHeaderField: "X-Passage-Owner")
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        if let batchID {
+            guard offer.blocked.contains(where: { $0.id == batchID }) else { throw APIError.invalidResponse }
+            r.httpBody = try JSONSerialization.data(withJSONObject: ["action": "retry", "token": offer.token,
+                "batch_id": batchID, "confirm_duplicate_quota": true])
+        } else {
+            guard offer.continueBatches > 0 else { throw APIError.invalidResponse }
+            r.httpBody = try JSONEncoder().encode(["action": "continue", "token": offer.token])
+        }
+        try Task.checkCancellation()
+        _ = try await send(r) // Admission only. Always read back the current job.
     }
     public func action(id: String, action: String) async throws {
         guard id.range(of: "^[A-Za-z0-9_-]{20,128}$", options: .regularExpression) != nil,

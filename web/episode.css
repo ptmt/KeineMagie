@@ -125,3 +125,7 @@ main:has(#podcasts:not([hidden]) .episode-reader){padding-top:24px}
 .episode-public-shell .episode-heading .episode-feed{height:44px;margin:0}
 .episode-public-shell .episode-shell-title{height:30px;margin:0 0 4px}
 .episode-public-shell .episode-heading>.episode-shell-line:last-child{height:21.4375px;margin:0}
+.episode-actions.translation-recovery{grid-column:1 / -1;min-width:0;flex-wrap:wrap;gap:4px 8px}
+.translation-recovery small,.translation-recovery details{display:block;width:100%;font-size:13px;line-height:1.5}
+.translation-recovery summary{cursor:pointer;padding:10px 0}
+.translation-recovery .small-button{max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere}

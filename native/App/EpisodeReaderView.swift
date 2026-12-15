@@ -171,8 +171,16 @@ struct EpisodeReaderView<Header: View>: View {
                     }
                 }
             }
-            if model.session.canWrite { Button("podcast.retry") { Task { await model.loadEpisodeLearning(job) } }.frame(minHeight: 44) }
+            if model.session.canWrite, model.learningErrors[job.id] != nil {
+                Button("podcast.retry") { Task { await model.loadEpisodeLearning(job) } }.frame(minHeight: 44)
+            }
         }.listStyle(.plain)
+        .refreshable { [generation = model.session.generation] in
+            await Task { @MainActor in
+                guard generation == model.session.generation, model.session.canWrite else { return }
+                await model.loadEpisodeLearning(job)
+            }.value
+        }
     }
     private func point(_ value: LearningPoint) -> some View {
         VStack(alignment: .leading, spacing: 8) {

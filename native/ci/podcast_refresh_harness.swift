@@ -7,10 +7,20 @@ import KeineMagieCore
     var requests: [URLRequest] = []
     var hold = true
     var status = 200
+    var recovery = false
     var release: CheckedContinuation<Void, Never>?
     let reads = PodcastReadGate()
     func send(_ request: URLRequest) async throws -> AuthResponse {
         requests.append(request)
+        if recovery, request.url!.path == "/v1/podcasts" {
+            let json = #"{"items":[{"id":"synthetic-job-000000001","url":"https://audio.example/raw.mp3","source_language":"de","target_language":"ru","state":"failed","progress":50,"translation_pending":true,"translation_recovery":{"token":"a","blocked":[{"batch_id":"b","positions":[0],"cause":"gateway"}],"continue_batches":1},"segments":[{"text":"a","start":0,"end":1}]}],"worker_available":true}"#
+            return AuthResponse(data: Data(json.utf8), status: reads.libraryStatus)
+        }
+        if recovery, request.url!.path.hasSuffix("/translation-recovery") {
+            await withCheckedContinuation { release = $0 }
+            if status == 0 { throw URLError(.networkConnectionLost) }
+            return AuthResponse(data: Data(), status: status)
+        }
         if request.url!.path == "/v1/podcasts/subscriptions/refresh" {
             #expect(request.httpMethod == "POST")
             if hold { await withCheckedContinuation { release = $0 } }
@@ -26,6 +36,37 @@ import KeineMagieCore
         return AppModel(session: session, client: APIClient(endpoint: endpoint, token: "synthetic", transport: transport), podcastClient: PodcastAPI(endpoint: endpoint, token: "synthetic", transport: transport))
     }
 }
+@Test @MainActor func scopedRecoveryCoalescesAndOnlyReadsAfterUncertainty() async throws {
+    for status in [409, 0, 401, 202] {
+        let gate = FeedRefreshGate(); gate.recovery = true; gate.status = status
+        let model = try await gate.model()
+        await model.refreshPodcasts()
+        #expect(!gate.requests.contains { $0.httpMethod == "POST" })
+        let job = try #require(model.podcasts.jobs.first)
+        let offer = try #require(job.translationRecovery)
+        gate.requests = []
+        let generation = model.session.generation
+        let first = try #require(model.confirmTranslation(job.id, offer: offer, batchID: "b", generation: generation))
+        #expect(model.confirmTranslation(job.id, offer: offer, batchID: nil, generation: generation) == nil)
+        for _ in 0..<1000 where gate.release == nil { await Task.yield() }
+        let release = try #require(gate.release)
+        #expect(gate.requests.count == 1)
+        let body = try JSONSerialization.jsonObject(with: #require(gate.requests.first?.httpBody)) as? NSDictionary
+        #expect(body == ["action": "retry", "token": "a", "batch_id": "b", "confirm_duplicate_quota": true] as NSDictionary)
+        if status == 202 { model.resetSessionContent() }
+        if status == 0 { gate.reads.libraryStatus = 503 }
+        release.resume(); await first.value
+        if status == 202 || status == 401 {
+            #expect(model.podcasts.jobs.isEmpty)
+            #expect(gate.requests.count == 1)
+        } else {
+            #expect(gate.requests.map { $0.httpMethod! } == ["POST", "GET", "GET"])
+            #expect(model.podcasts.jobs.first?.segments.count == 1)
+            if status == 0 { #expect(model.confirmTranslation(job.id, offer: offer, batchID: "b", generation: generation) == nil) }
+        }
+    }
+}
+
 @Test @MainActor func km002ManualRefreshPOSTBeforeGETCoalescesAndRetainsRows() async throws {
     let gate = FeedRefreshGate(); let model = try await gate.model()
     await model.refreshPodcasts(); gate.requests = []
