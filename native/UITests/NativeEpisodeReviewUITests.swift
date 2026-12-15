@@ -19,7 +19,11 @@ final class NativeEpisodeReviewUITests: XCTestCase {
             if row.waitForExistence(timeout: 3) { break }
         }
         XCTAssertTrue(row.exists); row.tap()
-        XCTAssertTrue(app.staticTexts["podcast-detail-title"].waitForExistence(timeout: 5))
+        if mode == "episode-review-summary-stopped" || mode == "episode-review-error" {
+            XCTAssertTrue(app.buttons["podcast-detail-error"].waitForExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(app.staticTexts["podcast-detail-title"].waitForExistence(timeout: 5))
+        }
         return app
     }
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {
@@ -240,6 +244,30 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         stale.isInverted = true
         wait(for: [stale], timeout: 10)
         capture(app, "episode-old-owner-cancel-discarded")
+    }
+    @MainActor func testRefreshFailureAfterCancelSurfaces() {
+        let app = open("episode-review-refresh-error")
+        app.buttons["podcast-detail-cancel"].tap()
+        let banner = app.buttons["podcast-detail-error"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        XCTAssertTrue(banner.label.contains("Could not load the library"))
+        capture(app, "refresh-failure")
+    }
+    @MainActor func testRepeatedSummaryErrorSurfaces() {
+        let app = open("episode-review-summary-empty")
+        select("summary", in: app)
+        let banner = app.buttons["podcast-detail-error"]
+        if banner.exists { app.buttons["episode-dismiss-error"].tap() }
+        var first: String?
+        for _ in 0..<2 {
+            app.buttons["episode-summary-create"].tap()
+            XCTAssertTrue(banner.waitForExistence(timeout: 5))
+            if let first { XCTAssertEqual(banner.label, first) }
+            first = banner.label
+            app.buttons["episode-dismiss-error"].tap()
+            XCTAssertFalse(banner.exists)
+        }
+        capture(app, "repeated-summary-error")
     }
     @MainActor func testCancelFailureKeepsPreparationAndShowsError() {
         let app = open("episode-review-cancel-error")

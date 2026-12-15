@@ -1,12 +1,19 @@
 import SwiftUI
 import KeineMagieCore
 
+struct EpisodeActionFailure: Equatable {
+    let id = UUID()
+    let jobID: String
+    let generation: Int
+    let message: String
+}
+
 struct EpisodeReaderView<Header: View, Recovery: View>: View {
     @ViewBuilder let header: () -> Header
     @ViewBuilder let recovery: () -> Recovery
     let title: String
     let failure: String?
-    let actionFailure: UUID?
+    let actionFailure: EpisodeActionFailure?
     @State private var dismissed: Issue?
     @State private var showingDetails = false
 
@@ -16,7 +23,9 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
         let code: String?
         let attempts: Int?
         let offer: PodcastTranslationRecovery?
-        let action: UUID?
+        let action: EpisodeActionFailure?
+        let passageEvent: UUID?
+        let learningEvent: UUID?
         let passage: String?
         let learning: String?
         let needsRead: Bool
@@ -27,7 +36,10 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
         let load = section == "transcript" ? nil : model.learningErrors[job.id]
         guard failure != nil || actionFailure != nil || passage != nil || load != nil else { return nil }
         return Issue(status: failure, detail: job.error, code: job.errorCode, attempts: job.attempts,
-                     offer: job.translationRecovery, action: actionFailure, passage: passage, learning: load,
+                     offer: job.translationRecovery, action: actionFailure,
+                     passageEvent: passage == nil ? nil : model.passageFailureEvents[job.id],
+                     learningEvent: load == nil ? nil : model.learningFailureEvents[job.id],
+                     passage: passage, learning: load,
                      needsRead: model.podcasts.recoveryNeedsRead.contains(job.id),
                      recoveryFailed: model.podcasts.recoveryErrors.contains(job.id))
     }
@@ -49,8 +61,9 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
         }.padding(.horizontal)
     }
     private var banner: some View {
-        let message = issue?.passage ?? issue?.learning ?? (actionFailure == nil ? failure : AppL10n.text("podcast.failed"))
-        let blocked = message == AppL10n.text("podcast.uncertain")
+        let message = issue?.passage ?? issue?.learning ?? actionFailure?.message ?? failure
+        let blocked = job.translationPending == true && job.translationRecovery == nil
+            && issue?.passage == nil && issue?.learning == nil && actionFailure == nil
         return HStack(spacing: 0) {
             Button(action: details) {
                 Label(blocked ? "episode.blocked" : "episode.issue", systemImage: "exclamationmark.triangle.fill")
@@ -69,7 +82,7 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
             List {
                 Text(verbatim: title).font(.headline).textSelection(.enabled)
                 if let issue {
-                    if issue.action != nil { Text("podcast.failed") }
+                    if let action = issue.action { Text(verbatim: action.message) }
                     if let status = issue.status { Text(verbatim: status) }
                     recovery()
                     if let error = issue.passage ?? issue.learning {

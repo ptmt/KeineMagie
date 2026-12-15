@@ -467,6 +467,7 @@ final class AppModel {
     }
     private var episodeContentEpoch = UUID()
     private(set) var episodeLearning: [String: EpisodeLearning] = [:]
+    private(set) var passageFailureEvents: [String: UUID] = [:]
     private(set) var passageErrors: [String: String] = [:]
     private(set) var passageWrites: [String: UUID] = [:]
     private var passageReads: [String: UUID] = [:]
@@ -491,7 +492,10 @@ final class AppModel {
                 _ = learningFailure(error); return
             }
             guard current() else { return }
-            if !learningFailure(error) { passageErrors[job.id] = AppL10n.text("episode.load.error") }
+            if !learningFailure(error) {
+                passageFailureEvents[job.id] = UUID()
+                passageErrors[job.id] = AppL10n.text("episode.load.error")
+            }
         }
     }
     private func sameEpisodeSource(_ job: PodcastJob, requirePresent: Bool = false) -> Bool {
@@ -588,7 +592,10 @@ final class AppModel {
                 _ = learningFailure(error); return
             }
             guard current() else { return }
-            if !learningFailure(error) { passageErrors[job.id] = AppL10n.text(acknowledged ? "episode.passage.refresh.error" : "episode.passage.save.error") }
+            if !learningFailure(error) {
+                passageFailureEvents[job.id] = UUID()
+                passageErrors[job.id] = AppL10n.text(acknowledged ? "episode.passage.refresh.error" : "episode.passage.save.error")
+            }
         }
     }
     private func applyPassageGroups(_ groups: PassageGroups, job: PodcastJob) {
@@ -598,6 +605,7 @@ final class AppModel {
         value.passageGroups = groups
         episodeLearning[job.id] = value
     }
+    private(set) var learningFailureEvents: [String: UUID] = [:]
     private(set) var learningErrors: [String: String] = [:]
     private(set) var learningProfiles: [String: LearningProfile] = [:]
     private var learningRequests: [String: UUID] = [:]
@@ -644,7 +652,10 @@ final class AppModel {
                 _ = learningFailure(error); return
             }
             guard current() else { return }
-            if !learningFailure(error) { learningErrors[job.id] = AppL10n.text("episode.summary.attention") }
+            if !learningFailure(error) {
+                learningFailureEvents[job.id] = UUID()
+                learningErrors[job.id] = AppL10n.text("episode.summary.attention")
+            }
         }
     }
     func loadEpisodeLearning(_ job: PodcastJob) async {
@@ -672,7 +683,10 @@ final class AppModel {
                 episodeLearning[job.id] = value
                 await persistLearning()
             case .failure(let error):
-                if !learningFailure(error) { learningErrors[job.id] = AppL10n.text("episode.load.error") }
+                if !learningFailure(error) {
+                    learningFailureEvents[job.id] = UUID()
+                    learningErrors[job.id] = AppL10n.text("episode.load.error")
+                }
             }
         }
         func loadSavedVocabulary() async {
@@ -685,7 +699,10 @@ final class AppModel {
                 episodeLearning[job.id] = value
                 await persistLearning()
             case .failure(let error):
-                if !learningFailure(error) { learningErrors[job.id] = AppL10n.text("episode.load.error") }
+                if !learningFailure(error) {
+                    learningFailureEvents[job.id] = UUID()
+                    learningErrors[job.id] = AppL10n.text("episode.load.error")
+                }
             }
         }
     }
@@ -1476,8 +1493,8 @@ final class AppModel {
         cancelChatGPT()
         learningHydratedGeneration = nil
         learningRequests = [:]; profileRequests = [:]; profileWrites = []
-        passageReads = [:]; passageWrites = [:]; passageErrors = [:]
-        episodeLearning = [:]; learningProfiles = [:]; learningErrors = [:]
+        passageReads = [:]; passageWrites = [:]; passageErrors = [:]; passageFailureEvents = [:]
+        episodeLearning = [:]; learningProfiles = [:]; learningErrors = [:]; learningFailureEvents = [:]
         podcasts.reset(); historyPhase = .idle; historyLoadError = nil
         input = ""
         result = nil

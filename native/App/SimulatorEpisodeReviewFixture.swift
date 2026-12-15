@@ -27,6 +27,7 @@ actor SimulatorEpisodeReviewFixture {
         }
         if path == "/v1/podcasts" {
             guard request.httpMethod == "GET" else { return try response([:], status: 403) }
+            if mode == "episode-review-refresh-error", canceled { return try response([:], status: 503) }
             if mode == "episode-review-owner-change", validations > 1 {
                 return try response(["items": [], "worker_available": true])
             }

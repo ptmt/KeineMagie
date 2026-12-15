@@ -39,7 +39,7 @@ struct PodcastLibraryView: View {
     private var workerAvailable: Bool { model.podcasts.workerAvailable }
     @State private var busy = false
     @State private var message: String?
-    @State private var actionFailure: (jobID: String, generation: Int, event: UUID)?
+    @State private var actionFailure: EpisodeActionFailure?
     @State private var addError: String?
     @State private var selectedShare: PodcastShareInbox.Item?
 
@@ -143,7 +143,9 @@ struct PodcastLibraryView: View {
             }
             coachSourceRoute = route
         }
-        .onChange(of: model.session.generation) { _, _ in sourceFeed = nil; coachSourceRoute = nil }
+        .onChange(of: model.session.generation) { _, _ in
+            sourceFeed = nil; coachSourceRoute = nil; actionFailure = nil; message = nil
+        }
         .overlay {
             if jobs.isEmpty && subscriptions.isEmpty && (model.podcasts.phase == .idle || model.podcasts.phase == .loading) {
                 ProgressView().accessibilityIdentifier("podcast.loading")
@@ -406,7 +408,7 @@ struct PodcastLibraryView: View {
         let generation = model.session.generation
         let failed = !job.active && (job.state == "failed" || job.translationPending == true || !(job.error ?? "").isEmpty)
         let reader = readerSessions.state(for: job.id, generation: generation)
-        let event = actionFailure?.jobID == job.id && actionFailure?.generation == generation ? actionFailure?.event : nil
+        let event = actionFailure?.jobID == job.id && actionFailure?.generation == generation ? actionFailure : nil
         return EpisodeReaderView(header: {
             if job.active {
                 ViewThatFits(in: .horizontal) {
@@ -494,8 +496,11 @@ struct PodcastLibraryView: View {
         !Task.isCancelled && model.session.phase == .signedIn && generation == model.session.generation
     }
     @MainActor private func refresh() async {
+        let generation = model.session.generation
         await model.refreshPodcasts()
+        guard isCurrent(generation) else { return }
         message = model.podcasts.message
+        if message == nil { actionFailure = nil }
     }
 
     @MainActor private func enqueue(episodeURL: String? = nil) async {
@@ -549,10 +554,14 @@ struct PodcastLibraryView: View {
             try await api().action(id: job.id, action: action)
             guard isCurrent(generation) else { return }
             await refresh()
+            if isCurrent(generation), let message {
+                actionFailure = EpisodeActionFailure(jobID: job.id, generation: generation, message: message)
+            }
         } catch {
             if isCurrent(generation) {
-                message = AppL10n.text("podcast.failed")
-                actionFailure = (job.id, generation, UUID())
+                let errorMessage = AppL10n.text("podcast.failed")
+                message = errorMessage
+                actionFailure = EpisodeActionFailure(jobID: job.id, generation: generation, message: errorMessage)
             }
         }
     }

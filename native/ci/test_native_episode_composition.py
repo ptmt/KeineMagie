@@ -36,6 +36,20 @@ class EpisodeCompositionTests(unittest.TestCase):
         self.assertIn('await action(job, "cancel")', source)
         self.assertIn('guard isCurrent(generation) else { return }', source)
 
+    def test_issue_identity_and_post_action_readback(self):
+        reader = (ROOT / 'App/EpisodeReaderView.swift').read_text()
+        model = (ROOT / 'App/AppModel.swift').read_text()
+        library = (ROOT / 'App/PodcastLibraryView.swift').read_text()
+        self.assertIn('learningFailureEvents[job.id]', reader)
+        self.assertIn('passageFailureEvents[job.id]', reader)
+        self.assertIn('learningFailureEvents[job.id] = UUID()', model)
+        self.assertIn('passageFailureEvents[job.id] = UUID()', model)
+        self.assertIn('learningFailureEvents = [:]', model)
+        self.assertIn('passageFailureEvents = [:]', model)
+        action = library.split('private func action(_ job:', 1)[1].split('} catch', 1)[0]
+        self.assertIn('actionFailure =', action.split('await refresh()', 1)[1])
+        self.assertNotIn('message == AppL10n.text("podcast.uncertain")', reader)
+
     def test_cancel_captures_owner_before_async_task(self):
         source = (ROOT / 'App/PodcastLibraryView.swift').read_text()
         cancel = source.split('private func cancelPreparation', 1)[1].split('private func stateLabel', 1)[0]
