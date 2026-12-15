@@ -86,9 +86,18 @@ def environment(c):
     return env
 
 
+def server_pid(container):
+    # The record contains the container-namespace PID, not Docker's host PID.
+    require(container['Config']['Entrypoint']==['/app/server'] and
+            not container['HostConfig'].get('Init') and
+            container['HostConfig'].get('PidMode','') in ('','private'), 'unverified PID namespace')
+    return 1
+
+
 def check_old(old, sub):
     env=environment(old)
     Policy(sub['owner']).check(env)
+    server_pid(old)
     require(old['Id']==sub['old_id'] and old['State']['StartedAt']==sub['old_started'] and
             old['Image']==l.CANONICAL_IMAGE_ID and old['Config']['Labels']['org.opencontainers.image.revision']==l.CANONICAL_SOURCE and
             old['Config']['Entrypoint']==['/app/server'] and not old['HostConfig'].get('Init') and
@@ -147,6 +156,19 @@ def exclusive(containers,mounts,allowed):
     l.no_writers(candidates,mounts)
 
 
+def stopped_exclusive(containers, mounts, helper_id, prior):
+    # The exact generation just drained remains in Docker until Compose replaces
+    # it. Exempt only that verified clean exit, never another stopped writer.
+    state = prior['State']
+    require(backend(containers) == prior and state['Running'] is False and
+            state['Status'] == 'exited' and type(state['ExitCode']) is int and
+            state['ExitCode'] == 0 and state['OOMKilled'] is False and
+            prior['HostConfig']['RestartPolicy']['Name'] == 'no' and
+            any(c['Id'] == helper_id and c['State']['Running'] for c in containers),
+            'unclean stop or missing lock holder')
+    exclusive(containers, mounts, {helper_id, prior['Id']})
+
+
 def check_private(c, mounts, helper_id):
     all_now=inspect_all()
     latest=backend(all_now)
@@ -196,7 +218,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
         matches=[m for m in mounts if m['Destination']==str(Path(key).parent) and m['Destination'].startswith('/run/')]
         require(len(matches)==1 and str(Path(key))==key, 'provider key not on a dedicated volume')
         provider_key=matches[0]['Name']+'/'+Path(key).name
-    auth=dict(owner=sub['owner'],provider_key=provider_key,expires=sub['expires'],token=token,attempt=attempt,generation=sub['generation'],pid=1,
+    auth=dict(owner=sub['owner'],provider_key=provider_key,expires=sub['expires'],token=token,attempt=attempt,generation=sub['generation'],pid=server_pid(old),
               inventory=sub['inventory'],uncertain=sub['uncertain'],validator=sub['validator'])
     with (receipt/('recover.stderr' if recovery else 'forward.stderr')).open('xb') as err:
         helper=subprocess.Popen(helper_command(mounts,receipt,sub),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=err)
@@ -225,9 +247,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                     containers=inspect_all()
                     prior=backend(containers)
                     check_old(prior,sub)
-                    require(prior['State']['Status']=='exited' and prior['State']['ExitCode']==0 and
-                            not prior['State']['OOMKilled'], 'unclean stop')
-                    exclusive(containers,mounts,{hid})
+                    stopped_exclusive(containers, mounts, hid, prior)
                     l.worker_idle()
                 stopped()
                 stage('forward-locked')
@@ -252,7 +272,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 require({x['Name']:x['Id'] for x in inspect_all() if x['Name'] in others}==others,'unrelated container changed')
             private()
             held=send('held')['held']
-            require(held['pid']==1 and held['generation']!=sub['generation'],'not a fresh PID 1')
+            require(held['pid']==server_pid(current) and held['generation']!=sub['generation'],'not a fresh PID 1')
             if recovery:
                 require(current['Id']==recovery['id'] and current['State']['StartedAt']==recovery['started'] and
                         held['generation']==recovery['generation'], 'recovery identity changed')
@@ -309,22 +329,25 @@ def record_monitored(stage, receipt, result):
 
 
 def restore_edge(current, helper_image):
+    def exact():
+        live = backend(inspect_all())
+        require(live['Id'] == current['Id'] and live['State']['Running'] is True and
+                live['State']['StartedAt'] == current['State']['StartedAt'],
+                'edge identity lost; fence unconfirmed')
+        return set(live['NetworkSettings']['Networks'])
     try:
+        require(exact() == {l.PRIVATE}, 'edge already exposed')
         run(['docker','network','connect',l.EDGE,current['Id']])
-        live=backend(inspect_all())
-        require(live['Id']==current['Id'] and set(live['NetworkSettings']['Networks'])=={l.EDGE,l.PRIVATE}, 'edge mismatch')
+        require(exact() == {l.EDGE, l.PRIVATE}, 'edge mismatch')
         l.edge_probe(helper_image)
         for path,status in (('/health',b'200'),('/v1/history',b'401')):
             require(run(['curl','--silent','--show-error','--max-time','20','-o','/dev/null','-w','%{http_code}',
                          'https://keinemagie.tinyserve.org'+path]).strip()==status,'public health/auth failed')
+        require(exact() == {l.EDGE, l.PRIVATE}, 'edge identity drift after monitoring')
     except BaseException:
-        live=backend(inspect_all())
-        require(live['Id']==current['Id'], 'edge identity lost; fence unconfirmed')
-        if l.EDGE in live['NetworkSettings']['Networks']:
+        if l.EDGE in exact():
             run(['docker','network','disconnect',l.EDGE,current['Id']])
-        live=backend(inspect_all())
-        require(live['Id']==current['Id'] and set(live['NetworkSettings']['Networks'])=={l.PRIVATE},
-                'edge fence unconfirmed')
+        require(exact() == {l.PRIVATE}, 'edge fence unconfirmed')
         raise
 
 

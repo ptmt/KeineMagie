@@ -14,6 +14,32 @@ class ForwardHost(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 host.exclusive([alias],protected,set())
 
+    def test_only_the_proven_retired_writer_is_exempt(self):
+        from unittest.mock import patch
+        mount=dict(Type='volume',Name='data',Source='/vol/data',RW=True)
+        prior=dict(Id='retired',Name='/'+life.NAME,State={'Running':False,'Status':'exited','ExitCode':0,'OOMKilled':False},
+                   HostConfig={'RestartPolicy':{'Name':'no'}},Mounts=[mount])
+        helper=dict(prior,Id='helper',Name='/helper',State={'Running':True})
+        with patch.object(host,'decoded',return_value=[dict(Name='data',Driver='local',Mountpoint='/vol/data',Options=None)]):
+            host.stopped_exclusive([prior,helper],[mount],'helper',prior)
+            with self.assertRaises(RuntimeError):
+                host.stopped_exclusive([prior,helper,dict(prior,Id='shadow',Name='/shadow')],[mount],'helper',prior)
+            prior['State']['Running']=True
+            with self.assertRaises(RuntimeError):
+                host.stopped_exclusive([prior,helper],[mount],'helper',prior)
+
+    def test_restarted_container_is_not_the_admitted_process(self):
+        from unittest.mock import patch
+        admitted=dict(Id='current',Name='/'+life.NAME,State={'StartedAt':'first','Running':True})
+        restarted=dict(admitted,State={'StartedAt':'second','Running':True},
+                       NetworkSettings={'Networks':{life.PRIVATE:{},life.EDGE:{}}})
+        with patch.object(host,'run') as command, patch.object(host,'inspect_all',return_value=[restarted]), \
+             patch.object(host.l,'edge_probe') as probe:
+            with self.assertRaisesRegex(RuntimeError,'identity'):
+                host.restore_edge(admitted,'synthetic')
+            probe.assert_not_called()
+            self.assertFalse(any('disconnect' in call.args[0] for call in command.call_args_list))
+
     def test_exact_on(self):
         import forward_host as host
         policy = host.Policy('only-owner')
@@ -37,7 +63,7 @@ class ForwardHost(unittest.TestCase):
     def test_failed_probe_refences_only_admitted_identity(self):
         from unittest.mock import patch
         import forward_host as host
-        container={'Id':'current','Name':'/'+life.NAME,'NetworkSettings':{'Networks':{life.PRIVATE:{}}}}
+        container={'Id':'current','Name':'/'+life.NAME,'State':{'StartedAt':'first','Running':True},'NetworkSettings':{'Networks':{life.PRIVATE:{}}}}
         def network(command):
             self.assertEqual(command[-1],'current')
             if command[2]=='connect':

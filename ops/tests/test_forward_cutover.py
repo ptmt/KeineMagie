@@ -60,6 +60,9 @@ class Cutover(unittest.TestCase):
     def test_bad_archive_retains_barrier(self):
         self.exercise('corrupt')
 
+    def test_real_host_controller(self):
+        self.exercise('host')
+
     def test_fresh_cutover(self):
         self.exercise('success')
 
@@ -116,6 +119,84 @@ class Cutover(unittest.TestCase):
         hand = dict(owner='synthetic',provider_key=None,expires=int(time.time())+600,attempt='f'*64, token='d'*64, generation=proc['generation'],pid=old.pid,
                     inventory=fw.snapshot_hash(mounts,state), validator=life.file_hash(self.new),
                     uncertain={} if mode=='unapproved' else {'0/'+str(item.relative_to(state)):life.file_hash(item)})
+        if mode=='host':
+            # Substitute only container/namespace transport; neither records nor
+            # signals nor the subprocess protocol are mocked.
+            from types import SimpleNamespace
+            from unittest.mock import patch
+            from copy import deepcopy
+            import forward_host as host
+            import shutil
+            destinations=['/app/data','/app/cache','/run/keinemagie-apple','/run/keinemagie-worker',
+                          '/run/keinemagie-secrets','/run/keinemagie-dictation']
+            volumes=[dict(Type='volume',Name=k,Destination=destinations[int(k)],Source=v,RW=True)
+                     for k,v in mounts.items()]
+            prior=dict(Id='old',Image=life.CANONICAL_IMAGE_ID,Name='/'+life.NAME,Mounts=volumes,
+                       State=dict(StartedAt='initial',Running=True),HostConfig={'RestartPolicy':{'Name':'no'}},
+                       Config=dict(Entrypoint=['/app/server'],Labels={'org.opencontainers.image.revision':life.CANONICAL_SOURCE},
+                                   Env=['HISTORY_PATH=/app/data/history.json',life.TOKEN_ENV+'='+'a'*64,
+                                        life.CANONICAL_FLAG+'=1',life.CANONICAL_OWNERS+'=synthetic']),
+                       NetworkSettings={'Networks':{life.PRIVATE:{},life.EDGE:{}}})
+            live=deepcopy(prior)
+            lockholder=dict(Id='helper',State=dict(Running=True),Name='/helper',Mounts=[])
+            life.save(backup/'containers.before.json',[prior])
+            shutil.copyfile(self.new,backup/'validator')
+            sub=dict(hand,old_id='old',old_started='initial',old_token_sha256=fw.sha(b'a'*64),
+                     volumes=fw.sha(fw.compact(volumes)),image_id='target',helper_image='pinned',runner_sha256={})
+            ctl=SimpleNamespace(deployment=root,sha='revision',image='candidate',wait_seconds=8)
+            stages=[]
+            children=[old]
+            def run_local(cmd):
+                if cmd[0]=='curl':
+                    self.assertTrue(health())
+                    return b'200' if cmd[-1].endswith('/health') else b'401'
+                if cmd[1]=='network':
+                    if cmd[2]=='disconnect':
+                        del live['NetworkSettings']['Networks'][life.EDGE]
+                    else:
+                        live['NetworkSettings']['Networks'][life.EDGE]={}
+                    return
+                self.assertEqual(cmd[1],'kill')
+                self.assertEqual(cmd[-1],'old')
+                if cmd[2]=='--signal=USR1':
+                    old.send_signal(signal.SIGUSR1)
+                else:
+                    self.assertEqual(cmd[2],'--signal=TERM')
+                    old.terminate()
+                    live['State'].update(Status='exited',Running=False,ExitCode=old.wait(timeout=5),OOMKilled=False)
+            def read_local(cmd):
+                if cmd[1]=='volume':
+                    return [dict(Name=k,Driver='local',Options=None,Mountpoint=v) for k,v in mounts.items()]
+                if cmd[1]=='inspect':
+                    return [lockholder]
+                if cmd[1]=='network':
+                    return [dict(Internal=True,Containers={n:dict(Name=n) for n in (life.NAME,life.WORKER)})]
+                self.assertEqual(cmd[-1],'probe')
+                lockholder['State']['Running']=False
+                return {'health':200 if health() else 0,'private':401}
+            def compose(*a,**kw):
+                self.assertFalse(health())
+                live.update(Id='new',Image='target',State=dict(Running=True,StartedAt='replacement'))
+                live['Config']['Labels']['org.opencontainers.image.revision']=ctl.sha
+                live['Config']['Env'][1]=life.TOKEN_ENV+'='+hand['token']
+                children.append(launch([self.new],env=dict(env,**{life.TOKEN_ENV:hand['token']})))
+            def stage(label):
+                stages.append(label)
+                if label in ('forward-held','forward-activating'):
+                    self.assertFalse(health())
+            with patch.multiple(host, inspect_all=lambda:[deepcopy(live),lockholder],run=run_local,
+                                decoded=read_local,prepare_validator=lambda *a:None,helper_command=lambda *a:args,
+                                server_pid=lambda c:children[0 if c['Id']=='old' else 1].pid), \
+                    patch.multiple(host.l,compose=compose,worker_idle=lambda:None,edge_probe=lambda image:None):
+                host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+            self.assertEqual(stages[-1],'forward-monitored')
+            self.assertEqual(json.loads((backup/'verified.json').read_bytes())['generation'],
+                             json.loads((lc/'held.json').read_bytes())['generation'])
+            self.assertEqual(len(list(backup.glob('*.tar'))),6)
+            self.assertTrue(health())
+            children[1].terminate()
+            self.assertEqual(children[1].wait(timeout=5),0)
+            return
         def send(command, **kw):
             return life.helper_send(helper, dict(command=command,**kw),10)
         # Kill a separate controller, not the helper or server. EOF must never activate.
