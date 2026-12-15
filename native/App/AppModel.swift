@@ -111,6 +111,15 @@ final class AppModel {
             self.session.phase == .signedIn && self.session.generation == version
         }, didChange: { await self.persistPodcasts() })
     }
+    @discardableResult func confirmTranslation(_ id: String, offer: PodcastTranslationRecovery,
+                                               batchID: String?, generation: Int) -> Task<Void, Never>? {
+        guard generation == session.generation, let owner = session.user?.id, let client = try? podcastAPI() else { return nil }
+        return podcasts.recover(id, offer: offer, batchID: batchID, client: client, owner: owner, current: {
+            self.session.generation == generation && self.session.user?.id == owner && self.session.canWrite
+        }, unauthorized: {
+            self.session.rejectUnauthorized(); self.resetSessionContent()
+        }, reload: { await self.refreshPodcasts() })
+    }
     func refreshPodcasts() async {
         guard session.canWrite else { return }
         let version = session.generation

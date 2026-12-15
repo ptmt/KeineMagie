@@ -12,6 +12,41 @@ import KeineMagieCore
     var message: String?
     private(set) var episodeErrors: [EpisodeKey: String] = [:]
     private var preparations: [EpisodeKey: Task<Void, Never>] = [:]
+    private var recoveries: [String: Task<Void, Never>] = [:]
+    private(set) var recoveryNeedsRead = Set<String>()
+    private(set) var recoveryErrors = Set<String>()
+    func recovering(_ id: String) -> Bool { recoveries[id] != nil }
+
+    func recover(_ id: String, offer: PodcastTranslationRecovery, batchID: String?, client: PodcastAPI,
+                 owner: String, current: @escaping @MainActor () -> Bool,
+                 unauthorized: @escaping @MainActor () -> Void,
+                 reload: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard current(), workerAvailable, !recovering(id), !recoveryNeedsRead.contains(id),
+              jobs.first(where: { $0.id == id })?.translationRecovery == offer else { return nil }
+        let version = epoch
+        recoveryErrors.remove(id)
+        invalidateRead()
+        let task = Task { [self] in
+            defer { if epoch == version { recoveries[id] = nil } }
+            guard version == epoch, current(), !Task.isCancelled else { return }
+            var failed = false
+            do { try await client.confirmTranslation(id: id, offer: offer, batchID: batchID, owner: owner) }
+            catch {
+                guard version == epoch, current() else { return }
+                if case APIError.http(401) = error { unauthorized(); return }
+                failed = true
+            }
+            guard version == epoch, current() else { return }
+            // Never reuse a grant from before admission, even on a lost response.
+            invalidateRead()
+            recoveryNeedsRead.insert(id)
+            await reload()
+            guard version == epoch, current() else { return }
+            if failed, jobs.first(where: { $0.id == id })?.translationRecovery == offer { recoveryErrors.insert(id) }
+        }
+        recoveries[id] = task
+        return task
+    }
     private var epoch = UUID()
     private var revision = 0
     private(set) var feedRefreshing = false
@@ -40,6 +75,8 @@ import KeineMagieCore
     }
     func reset() {
         epoch = UUID()
+        for task in recoveries.values { task.cancel() }
+        recoveries = [:]; recoveryNeedsRead = []; recoveryErrors = []
         invalidateRead()
         feedFlight?.cancel(); feedFlight = nil; feedRefreshing = false; feedRefreshMessage = nil
         for task in preparations.values { task.cancel() }
@@ -155,6 +192,10 @@ import KeineMagieCore
                 case .library(.success(let library)):
                     // A new preparation must survive an older GET snapshot.
                     jobs = revision == startRevision ? library.items : jobs + library.items.filter { item in !jobs.contains { $0.id == item.id } }
+                    if revision == startRevision {
+                        recoveryNeedsRead.removeAll()
+                        recoveryErrors.removeAll()
+                    }
                     workerAvailable = library.workerAvailable
                     stage = "library"; failure = nil
                 case .subscriptions(.success(let feeds)):

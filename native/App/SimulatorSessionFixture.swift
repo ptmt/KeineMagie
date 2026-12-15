@@ -351,6 +351,24 @@ actor SimulatorSessionFixture {
             podcastRefreshed = true
             return AuthResponse(data: Data(#"{"failed":0,"pending":0}"#.utf8), status: 200)
         }
+        if mode == "podcast-overview-recovery-old", request.httpMethod == "GET" {
+            switch request.url?.path {
+            case "/v1/learning/episodes/synthetic-overview-job-0/analysis":
+                return AuthResponse(data: Data(#"{"state":"idle"}"#.utf8), status: 200)
+            case "/v1/learning/episodes/synthetic-overview-job-0/passage-groups":
+                return AuthResponse(data: Data(#"{"version":1,"revision":1,"job_id":"synthetic-overview-job-0","groups":[],"favorite_segment_ids":[]}"#.utf8), status: 200)
+            default: break
+            }
+        }
+        if mode == "podcast-overview-recovery-old", request.url?.path == "/v1/podcasts/synthetic-overview-job-0/translation-recovery" {
+            guard request.httpMethod == "POST", let body = request.httpBody,
+                  let value = try JSONSerialization.jsonObject(with: body) as? NSDictionary,
+                  value.isEqual(to: ["action": "retry", "token": "old", "batch_id": "one", "confirm_duplicate_quota": true]),
+                  overviewState == "transcribing" else { return AuthResponse(data: Data(), status: 409) }
+            overviewState = "queued"
+            try await Task.sleep(for: .seconds(4))
+            return AuthResponse(data: Data("{}".utf8), status: 202)
+        }
         if (mode == "podcast-overview-actions" || mode == "podcast-overview-recovery-failed"), let path = request.url?.path, path.hasPrefix("/v1/podcasts/synthetic-overview-job-0/") {
             guard request.httpMethod == "POST" else { return AuthResponse(data: Data(), status: 405) }
             if path.hasSuffix("/cancel") { overviewState = "canceled" }
@@ -384,6 +402,21 @@ actor SimulatorSessionFixture {
                     job["recovery_attempts"] = 3
                     job["error_code"] = "provider_invalid_output"
                     job["error"] = "personal translation returned invalid segment mapping; saved progress retained"
+                    if mode.hasSuffix("old") {
+                        job["coverage"] = ["recognized_segments": 5, "translated_segments": 2]
+                        var segments = job["segments"] as? [[String: Any]] ?? []
+                        segments.append(["start": 16, "end": 24, "text": "Third passage"])
+                        segments.append(["start": 24, "end": 32, "text": "Fourth passage", "translation": "Четвёртый отрывок"])
+                        segments.append(["start": 32, "end": 40, "text": "Last passage"])
+                        job["segments"] = segments
+                        job["summary"] = ["state": "completed", "result": ["narrative": [["text": "Saved summary", "citations": []]], "topics": [], "recommendations": []]] as [String: Any]
+                        job.removeValue(forKey: "error")
+                        job["translation_pending"] = true
+                        if overviewState != "queued" {
+                            job["translation_recovery"] = ["token": "old", "continue_batches": 0, "historical_uncertainty": true,
+                                "blocked": [["batch_id": "one", "positions": [1, 2, 4], "cause": "gateway"]]] as [String: Any]
+                        }
+                    }
                     if mode.hasSuffix("recovering") { job["recovery_at"] = "2100-01-01T00:00:00Z"; job.removeValue(forKey: "error") }
                     if mode.hasSuffix("uncertain") { job["translation_pending"] = true; job["error_code"] = "provider_outcome_uncertain" }
                 }

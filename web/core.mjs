@@ -202,12 +202,20 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   function stop() { pollVersion++; unschedule(timer); timer = null; state.readWaiting = false; }
   function emit() { changed(state); }
   function identity(value) {
-    if (session?.user?.id !== value?.user?.id) {
+    const ownerChanged=session?.user?.id !== value?.user?.id;
+    if (ownerChanged || session?.csrf_token !== value?.csrf_token) {
       epoch++; inflight.clear(); detailCache.clear(); stop(); controllers.forEach(c => c.abort()); controllers.clear(); readControllers.clear(); loading = null; refreshFlight = null; state.refreshing = false;
       reads.clear(); readUntil = 0; readFailures = 0; readThrottle = null; readRecoveryStopped = false; state.readError = false;
-      state.feeds = []; state.jobs = []; state.pending = new Set(); actionError = ''; readMessage = ''; state.error = ''; state.refreshError = ''; state.worker = false;
-      state.limits = null;
-      state.phase = value?.user?.id ? 'idle' : 'guest'; rounds = 0;
+      state.pending = new Set(); actionError = ''; readMessage = ''; state.error = ''; state.refreshError = ''; rounds = 0;
+      if (ownerChanged) {
+        state.feeds = []; state.jobs = []; state.worker = false; state.limits = null;
+        state.phase = value?.user?.id ? 'idle' : 'guest';
+      } else {
+        // Keep mounted same-owner content across session renewal, never a grant.
+        state.jobs=state.jobs.map(job=>job.translation_recovery?withoutGrant(job):job);
+        for (const job of state.jobs) if (job.segments) detailCache.set(job.id,job);
+        if (state.phase==='loading') state.phase='idle';
+      }
     }
     session = value; emit();
   }
@@ -227,7 +235,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
         }
         options.onResponse?.(response);
       }});
-      const value = await (reading ? boundedOperation(perform,{signal:controller.signal,timeout:readTimeout}) : perform());
+      const value = await (reading || options.bounded ? boundedOperation(perform,{signal:controller.signal,timeout:readTimeout}) : perform());
       if (run !== epoch || (reading && version !== readVersion)) throw new DOMException('Stale account or preparation', 'AbortError');
       return value;
     } catch (error) {
@@ -251,7 +259,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     if (!session?.user?.id) return;
     if (loading) return loading;
     if (now() < readUntil) { poll(); emit(); return; }
-    const run = epoch, version = readVersion;
+    const run = epoch, version = readVersion, detailsAtStart=new Map(detailCache);
     readRecoveryStopped = false; state.readError = false; readMessage = '';
     state.phase = state.phase === 'loaded' ? 'loaded' : 'loading'; state.error = actionError; emit();
     const task = (async () => {
@@ -262,9 +270,27 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
         const [feeds,jobs] = results.map(r=>r.value);
         if (run !== epoch || version !== readVersion) return;
         if (!Array.isArray(feeds.items) || !Array.isArray(jobs.items)) throw new Error('Invalid library');
-        state.feeds = feeds.items; state.jobs = jobs.items.map(job=>{const prior=state.jobs.find(j=>j.id===job.id);return prior?.segments&&!job.segments?{...prior,...job,segments:prior.segments}:job;});
-        if(state.route.kind==='job'&&!state.jobs.some(j=>j.id===state.route.id)){const detailJob=detailCache.get(state.route.id);if(detailJob)state.jobs.push(detailJob);} state.worker = jobs.worker_available === true; state.phase = 'loaded';
+        state.feeds = feeds.items;
+        let refreshDetail;
+        state.jobs = jobs.items.map(job=>{
+          const prior=state.jobs.find(j=>j.id===job.id);
+          if (prior && detailCache.get(job.id)!==detailsAtStart.get(job.id)) return prior;
+          if (!prior?.segments || job.segments) return job;
+          // A list can omit the transcript, but never inherit an old grant.
+          const merged={...prior,...job,segments:prior.segments,translation_recovery:job.translation_recovery,
+            translation_pending:job.translation_pending,error:job.error,error_code:job.error_code};
+          if (state.route.kind==='job' && state.route.id===job.id && isActive(prior) && !isActive(job)) refreshDetail=job.id;
+          detailCache.set(job.id,merged);
+          return merged;
+        });
+        if (state.route.kind==='job' && !state.jobs.some(j=>j.id===state.route.id)) {
+          const detailJob=detailCache.get(state.route.id);
+          if (detailJob) state.jobs.push(detailJob.translation_recovery && detailsAtStart.get(detailJob.id)===detailJob ? withoutGrant(detailJob) : detailJob);
+        }
+        state.worker = jobs.worker_available === true; state.phase = 'loaded';
         state.limits = jobs.limits || null;
+        if (refreshDetail) await detail(refreshDetail);
+        if (run !== epoch || version !== readVersion) return;
         if (now() >= readUntil) { readUntil = 0; readFailures = 0; readThrottle = null; }
       } catch (error) { if (run === epoch && version === readVersion) {
         // Count failed library rounds once, regardless of sibling request order
@@ -381,12 +407,68 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   }
   const detailCache=new Map();
   async function detail(id) {
-    const version = readVersion;
-    const value = await request(`/v1/podcasts/${apiID(id)}`);
-    if (version !== readVersion) throw new DOMException('Stale preparation', 'AbortError');
+    const version = readVersion, run=epoch;
+    let value = await request(`/v1/podcasts/${apiID(id)}`);
+    if (run!==epoch || version !== readVersion) throw new DOMException('Stale preparation', 'AbortError');
+    if (value?.id!==id) throw new Error('Invalid episode');
+    const prior=state.jobs.find(job=>job.id===id);
+    if (prior?.segments && !Array.isArray(value.segments)) {
+      value={...value,segments:prior.segments,summary:value.summary??prior.summary};
+    }
+    if (state.route.kind==='job' && state.route.id===id) state.error=actionError||readMessage;
     detailCache.set(id,value); saveJob(value); emit(); return value;
   }
-  return {state, identity, activate, pause, load, reconcile, refreshAll, preparation, directJobs, prepare, detail,
+  function withoutGrant(job) {
+    return {...job,translation_recovery:undefined,translation_pending:true};
+  }
+  const recoveryKey=id=>`${session?.user?.id}:translation-recovery:${id}`;
+  const recoveryPending=id=>state.pending.has(recoveryKey(id));
+  async function recoverTranslation(snapshot,batchID,consent) {
+    const id=snapshot.id, run=epoch, key=recoveryKey(id);
+    const plan=translationRecovery(snapshot);
+    const allowed=()=>run===epoch && session?.user?.id && session.csrf_token && state.worker && !recoveryPending(id) &&
+      state.route.kind==='job' && state.route.id===id &&
+      JSON.stringify(translationRecovery(state.jobs.find(j=>j.id===id)))===JSON.stringify(plan);
+    if (!plan || !allowed()) return;
+    const batch=plan.groups.find(group=>group.id===batchID);
+    if (batchID===null ? !plan.continueBatches : !batch) return;
+    if (consent(plan,batch)!==true || !allowed()) return;
+    const body=batch?{action:'retry',token:plan.token,batch_id:batch.id,confirm_duplicate_quota:true}
+                    :{action:'continue',token:plan.token};
+    const path=`/v1/podcasts/${apiID(id)}/translation-recovery`;
+    invalidateReads(); stop(); state.pending.add(key); actionError=state.error=''; emit();
+    try {
+      let queued, failure;
+      try {
+        queued=await request(path,{method:'POST',body,bounded:true,passageOwner:session.user.id});
+      } catch(error) {
+        if (run!==epoch) return;
+        failure=error;
+      }
+      if (run!==epoch) return;
+      // Even a lost acknowledgement can mean admission. Retire the grant before
+      // unlocking, including when the independent GET also fails.
+      invalidateReads();
+      const prior=state.jobs.find(j=>j.id===id);
+      if (prior) {
+        const accepted=queued?.id===id && isActive(queued);
+        const retained=withoutGrant(accepted?{...prior,state:queued.state,error:undefined,error_code:undefined}:prior);
+        detailCache.set(id,retained); saveJob(retained); emit();
+      }
+      const fresh=await detail(id);
+      if (run===epoch && failure && state.route.kind==='job' && state.route.id===id &&
+          fresh.translation_recovery?.token===plan.token) {
+        state.error=[403,429,503].includes(failure.status)?podcastError(failure):'Anfrage nicht bestätigt.';
+      }
+    } catch(error) {
+      if (run===epoch && state.route.kind==='job' && state.route.id===id && error.name!=='AbortError') {
+        state.error=podcastError(error);
+      }
+    } finally {
+      if (run===epoch) { state.pending.delete(key); rounds=0; poll(); emit(); }
+    }
+  }
+  return {state, identity, activate, pause, load, recoverTranslation, recoveryPending, reconcile, refreshAll, preparation, directJobs, prepare, detail,
     importURL(url,source_language='de') { return mutation(`${session?.user?.id}:import:${url}`, '/v1/podcasts', {method:'POST',body:{url,source_language}}, saveJob); },
     subscribe(url) { return mutation(`${session?.user?.id}:subscribe`, '/v1/podcasts/subscriptions', {method:'POST',body:{url}}, value => value); },
     refresh(id) { return mutation(`${session?.user?.id}:refresh:${id}`, `/v1/podcasts/subscriptions/${apiID(id)}/refresh`, {method:'POST',body:{}}); },
@@ -423,10 +505,46 @@ export function summaryAdmissionStopped(job) {
   if(segments?.length)return segments.every(s=>typeof s.text==='string'&&!!s.text.trim()&&typeof s.translation==='string'&&!!s.translation.trim());
   return !!c;
 }
+// Only the server can authorize recovery. Segment IDs are unrelated to positions.
+export function translationRecovery(job) {
+  const view=job?.translation_recovery;
+  const validID=value=>typeof value==='string' && !!value.trim();
+  if (!view || !['failed','canceled'].includes(job.state) || !validID(view.token) ||
+      !Number.isInteger(view.continue_batches) || view.continue_batches<0 || view.continue_batches>8 ||
+      (view.historical_uncertainty!==undefined && typeof view.historical_uncertainty!=='boolean') ||
+      !Array.isArray(view.blocked)) return null;
+  const total=Array.isArray(job.segments)?job.segments.length:job.coverage?.recognized_segments;
+  if (!Number.isSafeInteger(total) || total<1) return null;
+  const ids=new Set(), seen=new Set(), groups=[];
+  for (const block of view.blocked) {
+    const {batch_id:id,positions,cause}=block||{};
+    if (!validID(id) || ids.has(id) || !validID(cause) || !Array.isArray(positions) || !positions.length || positions.length>64) return null;
+    ids.add(id);
+    const ranges=[];
+    let first, last;
+    const finish=()=>ranges.push(first===last?String(first+1):`${first+1}–${last+1}`);
+    for (const pos of positions) {
+      if (!Number.isSafeInteger(pos) || pos<0 || pos>=total || seen.has(pos) ||
+          pos<=last || job.segments?.[pos]?.translation) return null;
+      seen.add(pos);
+      if (last===undefined || pos!==last+1) {
+        if (last!==undefined) finish();
+        first=pos;
+      }
+      last=pos;
+    }
+    finish();
+    groups.push({id,range:ranges.join(', ')});
+  }
+  const continueBatches=view.historical_uncertainty?0:view.continue_batches;
+  return groups.length || continueBatches ? {token:view.token,continueBatches,groups} : null;
+}
+
 export function podcastRecovery(job) {
   const recovering=job.state==='queued' && new Date(job.recovery_at).valueOf()>0;
-  const uncertain=!isActive(job) && !!job.translation_pending;
-  const canRetry=['failed','canceled'].includes(job.state) && !job.translation_pending && (job.attempts??0)<3;
+  const uncertain=!isActive(job) && (!!job.translation_pending || !!job.translation_recovery ||
+    (job.error_code==='provider_outcome_uncertain' && !summaryAdmissionStopped(job)));
+  const canRetry=['failed','canceled'].includes(job.state) && !uncertain && (job.attempts??0)<3;
   return {recovering,uncertain,canRetry};
 }
 export function podcastError(error) {

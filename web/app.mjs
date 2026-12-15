@@ -5,7 +5,7 @@ import { createProfileSync, readLegacyProfiles } from './profile-sync.mjs';
 import { mountTranslatorFollowup } from './translator-followup.mjs';
 import { mountCoachActivity } from './coach-activity.mjs';
 import { t, interfaceCatalog, getInterfaceLanguage, setInterfaceLanguage, bindInterfaceText, unbindInterfaceText, applyInterfaceLanguage, registerStaticInterface } from './i18n.mjs';
-import { artworkSource, artworkImage, createLazySection, summaryAdmissionStopped, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
+import { artworkSource, artworkImage, createLazySection, summaryAdmissionStopped, translationRecovery, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const api = createAPI();
@@ -889,13 +889,23 @@ function mountPodcasts({api, account, unauthorized}) {
   }
   function status(job) {
     if(summaryAdmissionStopped(job))return node('div',t('Zusammenfassung gestoppt. Transkript bleibt gespeichert.'),'muted podcast-progress');
+    const stopped=['failed','canceled'].includes(job.state);
+    const total=job.coverage?.recognized_segments??job.segments?.length;
+    const saved=job.coverage?.translated_segments??job.segments?.filter(segment=>segment.translation).length;
+    const partial=stopped && saved>0 && saved<total;
+    if(stopped && job.translation_recovery){
+      const p=node('div',t(partial?'Übersetzung teilweise gespeichert.':'Übersetzung angehalten.'),'muted podcast-progress');
+      if(job.translation_recovery.historical_uncertainty || job.translation_recovery.blocked?.length)
+        p.append(' '+t('Ergebnis früherer Anfragen unklar.'));
+      return p;
+    }
     const labels={queued:'In Warteschlange',fetching:'Audio wird geladen',transcribing:'Transkription läuft',translating:'Übersetzung läuft',completed:'Bereit',failed:'Fehlgeschlagen',canceled:'Abgebrochen'};
     const recovery=podcastRecovery(job);
-    const p=node('div',t(recovery.recovering?'Wird erneut versucht …':labels[job.state]||'Unbekannter Status'),'muted podcast-progress');
+    const p=node('div',t(recovery.uncertain?'Übersetzung angehalten.':recovery.recovering?'Wird erneut versucht …':labels[job.state]||'Unbekannter Status'),'muted podcast-progress');
     if(isActive(job)){ const progress=node('progress');progress.max=100;if(Number.isFinite(job.progress))progress.value=Math.max(0,Math.min(100,job.progress));progress.setAttribute('aria-label',t('Verarbeitungsschritt, kein Audio-Fortschritt'));p.append(progress); }
+    if(partial&&!job.error)p.append(node('span',t('Übersetzung teilweise gespeichert.'),'muted'));
     if(job.error && !recovery.recovering){
-      const saved=(job.coverage?.translated_segments>0)||job.segments?.some(segment=>!!segment.translation);
-      p.append(node('span',(saved?t('Übersetzung gespeichert.')+' ':'')+t(recovery.uncertain?'Ergebnis der letzten Anfrage unklar. Kein erneutes Senden.':job.error_code==='provider_rejected'?'Anbieter hat die Anfrage abgelehnt. Konto im Profil prüfen.':'Die Verarbeitung wurde angehalten.'),'muted'));
+      p.append(node('span',(partial?t('Übersetzung teilweise gespeichert.')+' ':saved>0&&saved===total?t('Übersetzung gespeichert.')+' ':'')+t(recovery.uncertain?'Ergebnis der letzten Anfrage unklar. Kein erneutes Senden.':job.error_code==='provider_rejected'?'Anbieter hat die Anfrage abgelehnt. Konto im Profil prüfen.':'Die Verarbeitung wurde angehalten.'),'muted'));
       const detail=node('details',undefined,'podcast-error-details');detail.append(node('summary',t('Technische Details')),node('span',job.error));p.append(detail);
     }return p;
   }
@@ -933,10 +943,51 @@ function mountPodcasts({api, account, unauthorized}) {
   }
   document.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const menu=document.activeElement?.closest('.podcast-overflow[open]')||document.querySelector('.podcast-overflow[open]');if(menu){menu.open=false;menu.querySelector('summary').focus();event.preventDefault();}});
   document.addEventListener('click',event=>{document.querySelectorAll('.podcast-overflow[open]').forEach(menu=>{if(!menu.contains(event.target))menu.open=false;});});
+  function translationControls(job,container,plan) {
+    const pending=library.recoveryPending(job.id), run=ownerRun;
+    container.classList.add('translation-recovery');
+    container.setAttribute('aria-busy',String(pending));
+    const warning=t('Die vorherige Anfrage hat möglicherweise bereits dein persönliches Kontingent verbraucht. Ein erneuter Versuch für dieses Paket kann es nochmals belasten.');
+    function add(parent,label,id,message){
+      const button=node('button',label,'small-button');
+      button.type='button';
+      button.disabled=pending||checking||!session?.csrf_token||!library.state.worker;
+      button.dataset.translationAction=id===null?'continue':'retry';
+      button.onclick=event=>{
+        const target=event.currentTarget;
+        if(run!==ownerRun||checking||target.disabled||!target.isConnected||target.closest('[hidden]'))return;
+        return library.recoverTranslation(job,id,()=>confirm(message));
+      };
+      parent.append(button);
+    }
+    const count=plan.continueBatches;
+    if(count===1)add(container,t('Übersetzung fortsetzen · 1 Paket'),null,
+      t('Ein neues Paket mit deinem persönlichen Kontingent übersetzen? Bereits versendete Passagen werden übersprungen.'));
+    else if(count)add(container,t('Übersetzung fortsetzen · bis zu {count} Pakete',{count}),null,
+      t('Bis zu {count} neue Pakete mit deinem persönlichen Kontingent übersetzen? Bereits versendete Passagen werden übersprungen.',{count}));
+    if(!plan.groups.length)return;
+    const warningText=node('small',warning,'muted');
+    let parent=container;
+    if(plan.groups.length>2){
+      parent=node('details');
+      parent.append(node('summary',t('Pakete mit unklarem Ergebnis ({count})',{count:plan.groups.length})));
+      container.append(parent);
+    }
+    parent.append(warningText);
+    for(const {id,range} of plan.groups){
+      const label=t(/^\d+$/.test(range)?'Passage {range} erneut versuchen':'Passagen {range} erneut versuchen',{range});
+      add(parent,label,id,label+'?\n\n'+warning);
+    }
+  }
   function controls(job,container) {
+    if(container.classList.contains('episode-actions')){
+      const plan=translationRecovery(job);
+      if(plan)return translationControls(job,container,plan);
+    }
+    if(library.recoveryPending(job.id))return;
     if(isActive(job))container.append(action('Abbrechen',async()=>{await library.jobAction(job.id,'cancel');await library.detail(job.id);}));
     if(podcastRecovery(job).canRetry){const retry=action(job.coverage?.recognized_segments>0||job.segments?.length?'Übersetzung fortsetzen':'Vorbereitung fortsetzen',async()=>{await library.jobAction(job.id,'retry');await library.detail(job.id);},!library.state.worker);retry.classList.add('podcast-retry');container.append(retry);}
-    if(!isActive(job) && !job.translation_pending){
+    if(!isActive(job) && !podcastRecovery(job).uncertain){
       const remove=action('Löschen',async()=>{if(!confirm(t('Diese vorbereitete Folge und ihre Transkripte wirklich löschen?')))return;await library.jobAction(job.id,'delete');await library.load();if(library.state.route.kind==='job')location.hash='#podcasts';});remove.classList.add('destructive-action');
       container.append(overflow(t('Folgenaktionen'),[remove],`actions:${job.id}`));
     }
@@ -1062,7 +1113,17 @@ function mountPodcasts({api, account, unauthorized}) {
   $('podcast-close').onclick=close;$('podcast-dialog').addEventListener('cancel',close);
   $('podcast-mode').onchange=()=>{const episode=$('podcast-mode').value==='episode';$('podcast-import-language').hidden=!episode;bindInterfaceText($('podcast-submit'),episode?'Vorbereiten':'Abonnieren');bindInterfaceText($('podcast-add-help'),episode?'Öffentliche Folge mit direktem Audio. Startet Transkription und Übersetzung über dein Konto.':'Ein RSS-/Atom-Feed oder eine öffentliche Podcast-Seite. Ein Abo startet keine KI-Verarbeitung.');};
   $('podcast-form').onsubmit=async event=>{event.preventDefault();if(checking||!session?.user?.id||$('podcast-submit').disabled)return;const run=ownerRun,dialog=dialogRun; $('podcast-submit').disabled=true;try{const episode=$('podcast-mode').value==='episode';const value=await (episode?library.importURL($('podcast-url').value,$('podcast-source').value):library.subscribe($('podcast-url').value));if(run!==ownerRun)return;if(episode)await library.detail(value.id);await library.load();if(run!==ownerRun||dialog!==dialogRun)return;close();location.hash=podcastRoute(episode?'job':'feed',value.id);}catch(error){if(run===ownerRun&&dialog===dialogRun)bindInterfaceText($('podcast-add-error'),podcastError(error));}finally{if(run===ownerRun&&dialog===dialogRun)$('podcast-submit').disabled=false;}};
-  $('podcast-reload').onclick=async()=>{if(identityError)return restore();if(episodeLocation(location.pathname,location.hash)&&!resolvedPermalink)return openRoute(location.hash);if(library.state.route.kind==='job'&&resolvedPermalink){await library.detail(library.state.route.id);return;}await library.refreshAll();};
+  $('podcast-reload').onclick=async()=>{
+    if(identityError)return restore();
+    if(episodeLocation(location.pathname,location.hash)&&!resolvedPermalink)return openRoute(location.hash);
+    const route=library.state.route, run=ownerRun;
+    if(route.kind!=='job')return library.refreshAll();
+    try { await library.detail(route.id); }
+    catch(error) {
+      if(run!==ownerRun||route!==library.state.route||error.name==='AbortError')return;
+      library.state.error=podcastError(error);render();
+    }
+  };
   $('podcast-signin').onclick=openAppleSignIn;
   return {library,
     identity(value,options={}) {if(session?.user?.id!==value?.user?.id){ownerRun++;close();source='de';episodeError='';resolvedPermalink=null;resolving=null;routeFlight=null;routeKey=null;}session=value;episodeView?.identity(value);checking=!!options.checking&&!value?.user?.id;identityFailed=!!options.error;identityError=options.error||(options.checking?'Sitzung wird im Hintergrund geprüft …':'');config=options.config;library.identity(value);if(checking)library.pause();render();},
