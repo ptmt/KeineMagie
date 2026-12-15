@@ -5,6 +5,7 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = mode
         app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
+        app.launchEnvironment["KM_EPISODE_UI_APPEARANCE"] = mode == "episode-review-summary-stopped" ? "Dark" : "Light"
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         if large { app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
         app.launch()
@@ -58,11 +59,65 @@ final class NativeEpisodeReviewUITests: XCTestCase {
             XCTAssertEqual(bar.buttons.matching(NSPredicate(format: "selected == true")).count, 1)
         }
     }
+    @MainActor func testSlimReader() {
+        let app = open("episode-review-ready")
+        capture(app, "normal")
+        let first = app.staticTexts["Synthetic passage 0"]
+        XCTAssertLessThan(first.frame.minY - app.navigationBars.firstMatch.frame.maxY, 190)
+        XCTAssertFalse(app.textFields["episode-search"].exists)
+        XCTAssertFalse(app.textFields["episode-time"].exists)
+        let time = app.buttons["episode-open-time"]
+        let search = app.buttons["episode-open-search"]
+        let slider = app.sliders["episode-timeline"]
+        XCTAssertEqual(time.frame.midY, slider.frame.midY, accuracy: 2)
+        XCTAssertEqual(search.frame.midY, slider.frame.midY, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(time.frame.height, 44)
+        XCTAssertGreaterThanOrEqual(search.frame.width, 44)
+        app.buttons["episode-info"].tap()
+        XCTAssertTrue(app.staticTexts["Transcript navigation, not audio playback"].waitForExistence(timeout: 3))
+        app.buttons["episode-done"].tap()
+        search.tap()
+        let field = app.textFields["episode-search"]
+        field.tap(); field.typeText("passage 1")
+        if app.staticTexts["Speed up your typing by sliding your finger across the letters to compose a word."].exists {
+            app.buttons["Continue"].tap()
+        }
+        capture(app, "search")
+        XCTAssertTrue(app.buttons["episode-previous-match"].isEnabled)
+        app.buttons["episode-close-tools"].tap()
+        XCTAssertFalse(field.exists)
+        time.tap()
+        let entry = app.textFields["episode-time"]
+        entry.tap(); entry.typeText("0:20")
+        app.buttons["episode-jump"].tap()
+        XCTAssertTrue(app.staticTexts["Synthetic passage 2"].isHittable)
+        app.collectionViews.firstMatch.swipeDown()
+        XCTAssertEqual(time.value as? String, "0:20")
+        slider.adjust(toNormalizedSliderPosition: 0.5)
+        XCTAssertFalse(first.isHittable)
+        // Native thumb travel / AX adjustment is approximate, especially on SE.
+        let middle = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "Synthetic passage [5-7][0-9]")).firstMatch
+        XCTAssertTrue(middle.waitForExistence(timeout: 3))
+        capture(app, "slider")
+    }
     @MainActor func testPartialNavigation() {
         let app = open("episode-review-summary-stopped")
         capture(app, "partial")
         XCTAssertTrue(app.navigationBars.buttons["episode-section-transcript"].isSelected)
+        let first = app.staticTexts["Synthetic passage 0"]
+        let y = first.frame.minY
+        let banner = app.buttons["podcast-detail-error"]
+        XCTAssertTrue(banner.label.contains("Resubmission blocked"))
+        XCTAssertLessThanOrEqual(banner.frame.maxY, app.buttons["episode-open-search"].frame.minY + 1)
+        app.buttons["episode-dismiss-error"].tap()
+        XCTAssertFalse(banner.exists)
+        XCTAssertEqual(first.frame.minY, y, accuracy: 0.5)
+        capture(app, "dismissed")
+        app.buttons["episode-error-indicator"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Resubmission blocked")).firstMatch.exists)
+        capture(app, "details")
+        app.buttons["episode-done"].tap()
+        XCTAssertEqual(first.frame.minY, y, accuracy: 0.5)
         XCTAssertFalse(app.buttons["Retry"].exists)
     }
     @MainActor func testDifferentialPreviewStates() {
@@ -152,6 +207,7 @@ final class NativeEpisodeReviewUITests: XCTestCase {
     @MainActor func testReadyKeepsSearchSelectionAcrossSectionsBackAndTabs() {
         let app = open("episode-review-ready")
         let search = app.textFields["episode-search"]
+        app.buttons["episode-open-search"].tap()
         search.tap(); search.typeText("passage 75")
         app.buttons["episode-next-match"].tap()
         XCTAssertTrue(app.staticTexts["Synthetic passage 75"].waitForExistence(timeout: 5))
@@ -188,14 +244,19 @@ final class NativeEpisodeReviewUITests: XCTestCase {
     @MainActor func testCancelFailureKeepsPreparationAndShowsError() {
         let app = open("episode-review-cancel-error")
         app.buttons["podcast-detail-cancel"].tap()
-        XCTAssertTrue(app.staticTexts["podcast-detail-error"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["podcast-detail-error"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.progressIndicators["podcast-detail-progress"].exists)
         XCTAssertTrue(app.buttons["podcast-detail-cancel"].isEnabled)
         capture(app, "episode-cancel-failed")
+        app.buttons["episode-dismiss-error"].tap()
+        XCTAssertFalse(app.buttons["podcast-detail-error"].exists)
+        app.buttons["podcast-detail-cancel"].tap()
+        XCTAssertTrue(app.buttons["podcast-detail-error"].waitForExistence(timeout: 5))
     }
     @MainActor func testRepeatedCitationOverridesFreeScroll() {
         let app = open("episode-review-ready")
         let search = app.textFields["episode-search"]
+        app.buttons["episode-open-search"].tap()
         search.tap(); search.typeText("passage 75")
         app.buttons["episode-next-match"].tap()
         let passage = app.staticTexts["Synthetic passage 75"]
@@ -235,6 +296,7 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let app = open("episode-review-error")
         capture(app, "episode-failed")
         XCTAssertFalse(app.textFields["episode-search"].exists)
-        XCTAssertTrue(app.buttons["Retry"].exists)
+        app.buttons["podcast-detail-error"].tap()
+        XCTAssertTrue(app.buttons["Continue preparation"].exists)
     }
 }

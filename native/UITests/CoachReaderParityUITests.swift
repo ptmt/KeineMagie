@@ -36,7 +36,7 @@ final class CoachReaderParityUITests: XCTestCase {
         // A genuine drag must move the controls out of the reading viewport.
         list.swipeUp(velocity: .slow)
         capture(app, "reader-normal-scrolled")
-        XCTAssertFalse(app.textFields["episode-search"].isHittable,
+        XCTAssertFalse(app.buttons["episode-open-search"].isHittable,
                        "Tools must scroll with the transcript instead of reserving half the screen")
     }
     @MainActor func testLargestTextAndRotationKeepFullViewport() {
@@ -83,13 +83,13 @@ extension CoachReaderParityUITests {
         XCTAssertLessThanOrEqual(list.frame.minY, top + 16)
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
         // Reach the tools by a real list gutter gesture at maximum text size.
-        let search = app.textFields["episode-search"]
+        let search = app.buttons["episode-open-search"]
         for _ in 0..<12 {
             if search.exists && search.frame.minY >= app.navigationBars.firstMatch.frame.maxY && search.frame.maxY < app.tabBars.firstMatch.frame.minY { break }
             list.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.75))
                 .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.40)))
         }
-        XCTAssertTrue(search.isHittable); search.tap(); search.typeText("sentence 117.")
+        XCTAssertTrue(search.isHittable); search.tap(); app.textFields["episode-search"].tap(); app.textFields["episode-search"].typeText("sentence 117.")
         app.buttons["episode-next-match"].tap()
         let sentence = app.staticTexts["Synthetic reader sentence 117."]
         XCTAssertTrue(sentence.waitForExistence(timeout: 8))

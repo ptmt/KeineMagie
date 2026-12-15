@@ -34,6 +34,7 @@ final class CanonicalTranscriptUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.1)
         }
         XCTAssertGreaterThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
+        app.buttons["episode-open-time"].tap()
         let time = app.textFields["episode-time"]
         XCTAssertTrue(time.waitForExistence(timeout: 5))
         time.tap(); time.typeText("0:00"); app.buttons["episode-jump"].tap()
@@ -89,6 +90,7 @@ extension CanonicalTranscriptUITests {
         XCTAssertLessThan(firstTranslation.frame.maxY, secondSource.frame.minY, "Each legacy constituent must remain paired with its own translation")
 
         capture(app, "actual-go-legacy-mixed")
+        app.buttons["episode-open-search"].tap()
         let search = app.textFields["episode-search"]
         search.tap(); search.typeText("Echo")
         let next = app.buttons["episode-next-match"]
@@ -103,8 +105,9 @@ extension CanonicalTranscriptUITests {
         capture(app, "actual-go-search-navigation")
         _ = try await control("fail-read")
         star.tap()
-        let error = app.staticTexts["Saved. Refresh failed; retry to confirm the latest marks."]
+        let error = app.buttons["podcast-detail-error"]
         XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertEqual(error.label, "Saved. Refresh failed; retry to confirm the latest marks.")
         XCTAssertEqual(star.value as? String, "Saved")
         let state = try await control("state")
         XCTAssertEqual((state["marks"] as? [String: Any])?["favorite_segment_ids"] as? [Int], [0,1])
@@ -222,6 +225,7 @@ extension CanonicalTranscriptUITests {
             try await Task.sleep(for: .milliseconds(100))
         }
         XCTAssertGreaterThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
+        app.buttons["episode-open-time"].tap()
         let time = app.textFields["episode-time"]
         XCTAssertTrue(time.waitForExistence(timeout: 5))
         time.tap(); time.typeText("0:00"); app.buttons["episode-jump"].tap()

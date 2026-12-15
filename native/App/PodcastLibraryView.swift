@@ -39,6 +39,7 @@ struct PodcastLibraryView: View {
     private var workerAvailable: Bool { model.podcasts.workerAvailable }
     @State private var busy = false
     @State private var message: String?
+    @State private var actionFailure: (jobID: String, generation: Int, event: UUID)?
     @State private var addError: String?
     @State private var selectedShare: PodcastShareInbox.Item?
 
@@ -402,35 +403,44 @@ struct PodcastLibraryView: View {
     }
     private func jobDetail(_ original: PodcastJob) -> some View {
         let job = jobs.first { $0.id == original.id } ?? original
+        let generation = model.session.generation
+        let failed = !job.active && (job.state == "failed" || job.translationPending == true || !(job.error ?? "").isEmpty)
+        let reader = readerSessions.state(for: job.id, generation: generation)
+        let event = actionFailure?.jobID == job.id && actionFailure?.generation == generation ? actionFailure?.event : nil
         return EpisodeReaderView(header: {
-            VStack(alignment: .leading, spacing: 12) {
-                Text(model.podcasts.title(for: job))
-                    .font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("podcast-detail-title")
-                if job.active {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 16) { preparationProgress(job); cancelPreparation(job) }
-                        VStack(alignment: .leading, spacing: 8) { preparationProgress(job); cancelPreparation(job) }
-                    }
-                } else if let offer = job.translationRecovery {
-                    TranslationOptions(id: job.id, offer: offer, status: jobStateLabel(job), busy: busy)
-                } else if job.state != "completed" {
-                    HStack {
-                        Text(verbatim: jobStateLabel(job)).font(.subheadline).foregroundStyle(.secondary)
-                        Spacer()
-                        if job.canRetry {
-                            Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle()) }
-                                .buttonStyle(.bordered).frame(minHeight: 44)
-                                .disabled(busy || !model.session.canWrite || !workerAvailable)
-                        }
-                    }
+            if job.active {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { preparationProgress(job); cancelPreparation(job) }
+                    VStack(alignment: .leading, spacing: 8) { preparationProgress(job); cancelPreparation(job) }
                 }
-                if !job.active, job.translationRecovery == nil, let detail = job.error, !detail.isEmpty {
-                    DisclosureGroup("podcast.technical_details") { Text(verbatim: detail).font(.caption).foregroundStyle(.secondary) }
+            } else if model.podcasts.recovering(job.id) {
+                HStack { ProgressView(); Text("podcast.sending") }.frame(minHeight: 44)
+            } else if !failed && job.state != "completed" {
+                HStack {
+                    Text(verbatim: jobStateLabel(job)).font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    retryPreparation(job, generation: generation)
                 }
-                if let message { Text(verbatim: message).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("podcast-detail-error") }
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal).padding(.top, 8)
-        }, job: job, state: readerSessions.state(for: job.id, generation: model.session.generation))
+            }
+        }, recovery: {
+            if let offer = job.translationRecovery {
+                TranslationOptions(id: job.id, offer: offer, busy: busy)
+            } else if failed {
+                retryPreparation(job, generation: generation)
+                if let detail = job.error, !detail.isEmpty {
+                    DisclosureGroup("podcast.technical_details") { Text(verbatim: detail).font(.caption) }
+                }
+            }
+        }, title: model.podcasts.title(for: job), failure: failed ? jobStateLabel(job) : nil,
+           actionFailure: event, job: job, state: reader)
+        .id(ObjectIdentifier(reader))
+    }
+    @ViewBuilder private func retryPreparation(_ job: PodcastJob, generation: Int) -> some View {
+        if job.canRetry {
+            Button { Task { await action(job, "retry", expectedGeneration: generation) } } label: {
+                Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.bordered).disabled(busy || !model.session.canWrite || !workerAvailable)
+        }
     }
     private func jobStateLabel(_ job: PodcastJob) -> String {
         if job.recovering { return AppL10n.text("podcast.recovering") }
@@ -534,11 +544,17 @@ struct PodcastLibraryView: View {
               expectedGeneration == nil || expectedGeneration == model.session.generation else { return }
         let generation = model.session.generation
         busy = true; defer { if isCurrent(generation) { busy = false } }
+        actionFailure = nil
         do {
             try await api().action(id: job.id, action: action)
             guard isCurrent(generation) else { return }
             await refresh()
-        } catch { if isCurrent(generation) { message = AppL10n.text("podcast.failed") } }
+        } catch {
+            if isCurrent(generation) {
+                message = AppL10n.text("podcast.failed")
+                actionFailure = (job.id, generation, UUID())
+            }
+        }
     }
 }
 
@@ -556,7 +572,6 @@ private struct TranslationOptions: View {
     @Environment(AppModel.self) private var model
     let id: String
     let offer: PodcastTranslationRecovery
-    let status: String
     let busy: Bool
     @State private var showOptions = false
     @State private var confirmation: Confirmation?
@@ -581,7 +596,6 @@ private struct TranslationOptions: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: status).font(.subheadline).foregroundStyle(.secondary)
             if pending {
                 HStack { ProgressView(); Text("podcast.sending") }.frame(minHeight: 44)
             } else if model.podcasts.recoveryNeedsRead.contains(id) {

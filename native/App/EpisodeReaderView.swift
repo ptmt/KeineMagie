@@ -1,8 +1,115 @@
 import SwiftUI
 import KeineMagieCore
 
-struct EpisodeReaderView<Header: View>: View {
+struct EpisodeReaderView<Header: View, Recovery: View>: View {
     @ViewBuilder let header: () -> Header
+    @ViewBuilder let recovery: () -> Recovery
+    let title: String
+    let failure: String?
+    let actionFailure: UUID?
+    @State private var dismissed: Issue?
+    @State private var showingDetails = false
+
+    private struct Issue: Equatable {
+        let status: String?
+        let detail: String?
+        let code: String?
+        let attempts: Int?
+        let offer: PodcastTranslationRecovery?
+        let action: UUID?
+        let passage: String?
+        let learning: String?
+        let needsRead: Bool
+        let recoveryFailed: Bool
+    }
+    private var issue: Issue? {
+        let passage = section == "transcript" ? model.passageErrors[job.id] : nil
+        let load = section == "transcript" ? nil : model.learningErrors[job.id]
+        guard failure != nil || actionFailure != nil || passage != nil || load != nil else { return nil }
+        return Issue(status: failure, detail: job.error, code: job.errorCode, attempts: job.attempts,
+                     offer: job.translationRecovery, action: actionFailure, passage: passage, learning: load,
+                     needsRead: model.podcasts.recoveryNeedsRead.contains(job.id),
+                     recoveryFailed: model.podcasts.recoveryErrors.contains(job.id))
+    }
+    private var showBanner: Bool { issue != nil && issue != dismissed && !model.podcasts.recovering(job.id) }
+    private func details() { editing = false; dismissed = issue; showingDetails = true }
+    private var episodeHeader: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Text(verbatim: title).font(.headline).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("podcast-detail-title")
+                Button(action: details) {
+                    Image(systemName: issue == nil ? "info.circle" : "exclamationmark.triangle")
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel(Text(issue == nil ? "episode.info" : "episode.issue"))
+                    .accessibilityIdentifier(issue == nil ? "episode-info" : "episode-error-indicator")
+            }.buttonStyle(.plain).accessibilityHidden(showBanner)
+            header()
+        }.padding(.horizontal)
+    }
+    private var banner: some View {
+        let message = issue?.passage ?? issue?.learning ?? (actionFailure == nil ? failure : AppL10n.text("podcast.failed"))
+        let blocked = message == AppL10n.text("podcast.uncertain")
+        return HStack(spacing: 0) {
+            Button(action: details) {
+                Label(blocked ? "episode.blocked" : "episode.issue", systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline.weight(.medium)).lineLimit(1)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.leading, 14).contentShape(Rectangle())
+            }.accessibilityLabel(Text(verbatim: message ?? "")).accessibilityIdentifier("podcast-detail-error")
+            Button { dismissed = issue } label: {
+                Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel(Text("episode.close")).accessibilityIdentifier("episode-dismiss-error")
+        }.buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            .shadow(color: .black.opacity(0.12), radius: 5, y: 2).padding(.horizontal, 12)
+    }
+    private var detailSheet: some View {
+        NavigationStack {
+            List {
+                Text(verbatim: title).font(.headline).textSelection(.enabled)
+                if let issue {
+                    if issue.action != nil { Text("podcast.failed") }
+                    if let status = issue.status { Text(verbatim: status) }
+                    recovery()
+                    if let error = issue.passage ?? issue.learning {
+                        Text(verbatim: error)
+                        Button("podcast.retry") { [generation = model.session.generation] in
+                            showingDetails = false
+                            dismissed = nil
+                            Task {
+                                guard generation == model.session.generation, model.session.canWrite else { return }
+                                if issue.passage != nil { await model.loadPassageGroups(job) }
+                                else { await model.loadEpisodeLearning(job) }
+                            }
+                        }.disabled(!model.session.canWrite)
+                    }
+                }
+                if section == "transcript", job.state == "completed", !job.segments.isEmpty {
+                    let studied = learning?.passageGroups?.studiedAt != nil
+                    Button { [generation = model.session.generation] in
+                        Task {
+                            guard generation == model.session.generation else { return }
+                            await model.markEpisodeStudied(job)
+                        }
+                    } label: {
+                        Label { Text(studied ? "episode.studied" : "episode.mark.studied", tableName: "PodcastStudy") }
+                            icon: { Image(systemName: studied ? "checkmark.circle.fill" : "circle") }
+                            .frame(minHeight: 44)
+                    }.disabled(studied || !canSavePassage)
+                        .accessibilityIdentifier(studied ? "episode-studied" : "episode-mark-studied")
+                }
+                if !job.segments.isEmpty {
+                    Text("episode.transcript.only")
+                    if !job.annotationReady { Text("episode.raw.readonly") }
+                    else if !(job.sourceVersion ?? "").isEmpty { Text("episode.canonical.reading") }
+                }
+            }.navigationTitle("episode.info").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) {
+                    Button("episode.close") { showingDetails = false }.accessibilityIdentifier("episode-done")
+                } }
+        }.presentationDetents([.medium, .large])
+    }
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -31,7 +138,7 @@ struct EpisodeReaderView<Header: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             if !scrollsTools {
-                header()
+                episodeHeader
             }
             ZStack {
                 // Stable visited slots retain each native list and its reading position.
@@ -41,6 +148,15 @@ struct EpisodeReaderView<Header: View>: View {
                 panel("recommendations")
             }
         }
+        .overlay(alignment: .top) { if showBanner { banner } }
+        .sheet(isPresented: $showingDetails) { detailSheet }
+        .onChange(of: issue) { _, next in
+            if next == nil { dismissed = nil }
+        }
+        .onChange(of: model.podcasts.recovering(job.id)) { _, pending in
+            if pending { dismissed = nil }
+        }
+        .onChange(of: job.active) { _, active in if active { showingDetails = false } }
         .onChange(of: section) { _, key in editing = false; visited.insert(key) }
         .navigationTitle(Text(verbatim: "")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -121,7 +237,7 @@ struct EpisodeReaderView<Header: View>: View {
     }
     @ViewBuilder private var scrollingHeader: some View {
         if scrollsTools {
-            header().listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
+            episodeHeader.listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
         }
     }
     @ViewBuilder private func panel(_ key: String) -> some View {
@@ -148,7 +264,6 @@ struct EpisodeReaderView<Header: View>: View {
     private func learningList(_ section: String) -> some View {
         List {
             scrollingHeader
-            if let error = model.learningErrors[job.id] { Text(error).foregroundStyle(.secondary) }
             if section == "summary" {
                 if let result = learning?.analysis?.result ?? job.summary?.result {
                     ForEach(result.narrative.indices, id: \.self) { point(result.narrative[$0]) }
@@ -162,7 +277,7 @@ struct EpisodeReaderView<Header: View>: View {
                         Text("episode.summary.running").foregroundStyle(.secondary)
                     } else {
                         Text(learning?.analysis == nil ? "episode.not.loaded" : "episode.not.generated").foregroundStyle(.secondary)
-                        if job.summary?.state == "attention" {
+                        if job.summary?.state == "attention", model.learningErrors[job.id] != AppL10n.text("episode.summary.attention") {
                             Text("episode.summary.attention").foregroundStyle(.secondary)
                         }
                         if job.canCreateSummary, model.session.canWrite {
@@ -199,9 +314,6 @@ struct EpisodeReaderView<Header: View>: View {
                     }
                 }
             }
-            if model.session.canWrite, model.learningErrors[job.id] != nil {
-                Button("podcast.retry") { Task { await model.loadEpisodeLearning(job) } }.frame(minHeight: 44)
-            }
         }.listStyle(.plain)
         .refreshable { [generation = model.session.generation] in
             await Task { @MainActor in
@@ -226,61 +338,83 @@ struct EpisodeReaderView<Header: View>: View {
             }.buttonStyle(.borderless).accessibilityIdentifier("episode-citation-\(value.segmentID)")
         }
     }
-    @ViewBuilder private var transcriptTools: some View {
-            VStack(spacing: 4) {
-                Text(LocalizedStringKey(!job.annotationReady ? "episode.raw.readonly" : (job.sourceVersion ?? "").isEmpty ? "episode.legacy.reading" : "episode.canonical.reading"))
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if timelineEnd > 0 {
+    private var timeButton: some View {
+        Button { state.tool = .time } label: {
+            Text(verbatim: EpisodeNavigation.timestamp(timeline)).monospacedDigit()
+                .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }.accessibilityLabel(Text("episode.time")).accessibilityValue(Text(verbatim: EpisodeNavigation.timestamp(timeline)))
+            .accessibilityHint(Text("episode.transcript.only")).accessibilityIdentifier("episode-open-time")
+    }
+    private var searchButton: some View {
+        Button { state.tool = .search } label: {
+            Image(systemName: "magnifyingglass").font(.body).frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel(Text("episode.search")).accessibilityIdentifier("episode-open-search")
+    }
+    private var slider: some View {
+        Slider(value: $state.timeline, in: 0...timelineEnd, onEditingChanged: { changing in
+            if !changing { editing = false; selected = EpisodeNavigation.index(at: EpisodeNavigation.timestamp(timeline), segments: job.segments) }
+        }).accessibilityLabel(Text("episode.time")).accessibilityHint(Text("episode.transcript.only"))
+            .accessibilityValue(Text(verbatim: EpisodeNavigation.timestamp(timeline)))
+            .accessibilityIdentifier("episode-timeline").frame(minHeight: 44)
+    }
+    private var endTime: some View {
+        Text(verbatim: EpisodeNavigation.timestamp(timelineEnd)).monospacedDigit().foregroundStyle(.secondary)
+    }
+    private var closeTools: some View {
+        Button { editing = false; state.tool = nil } label: {
+            Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle())
+        }.accessibilityLabel(Text("episode.close")).accessibilityIdentifier("episode-close-tools")
+    }
+    private var searchField: some View {
+        TextField("episode.search", text: $state.query).focused($editing).textInputAutocapitalization(.never)
+            .accessibilityIdentifier("episode-search").frame(minHeight: 44).submitLabel(.search)
+            .onSubmit { moveMatch(1) }
+    }
+    private func jump() {
+        guard let index = EpisodeNavigation.index(at: time, segments: job.segments) else { return }
+        editing = false; state.tool = nil; selected = index
+    }
+    private var transcriptTools: some View {
+        VStack(spacing: 0) {
+            if timelineEnd > 0 {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { timeButton.fixedSize(); slider.frame(minWidth: 100); endTime.fixedSize(); searchButton }
                     VStack(spacing: 0) {
-                        HStack {
-                            Text(EpisodeNavigation.timestamp(timeline)).monospacedDigit()
-                            Spacer()
-                            Text(EpisodeNavigation.timestamp(timelineEnd)).monospacedDigit().foregroundStyle(.secondary)
-                        }.font(.caption)
-                        Slider(value: $state.timeline, in: 0...timelineEnd, onEditingChanged: { changing in
-                            if !changing { editing = false; selected = EpisodeNavigation.index(at: EpisodeNavigation.timestamp(timeline), segments: job.segments) }
-                        }).accessibilityLabel(Text("episode.time")).accessibilityIdentifier("episode-timeline").frame(minHeight: 44)
+                        HStack { timeButton; Spacer(); endTime; searchButton }
+                        slider
                     }
-                }
-                Text("episode.transcript.only").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                if job.state == "completed", !job.segments.isEmpty {
-                    let studied = learning?.passageGroups?.studiedAt != nil
-                    Button {
-                        Task { await model.markEpisodeStudied(job) }
-                    } label: {
-                        Label { Text(studied ? "episode.studied" : "episode.mark.studied", tableName: "PodcastStudy") } icon: { Image(systemName: studied ? "checkmark.circle" : "circle") }
-                            .frame(minHeight: 44)
-                    }.disabled(studied || !canSavePassage)
-                        .accessibilityIdentifier(studied ? "episode-studied" : "episode-mark-studied")
-                }
-                HStack {
-                    TextField("episode.search", text: $state.query).focused($editing).textInputAutocapitalization(.never)
-                        .accessibilityIdentifier("episode-search").accessibilityHidden(section != "transcript").frame(minHeight: 44)
+                }.font(.subheadline)
+            } else {
+                HStack { timeButton; Spacer(); searchButton }
+            }
+            switch state.tool {
+            case .search:
+                if dynamicTypeSize.isAccessibilitySize { searchField }
+                HStack(spacing: 0) {
+                    if !dynamicTypeSize.isAccessibilitySize { searchField }
                     Button { moveMatch(-1) } label: { Image(systemName: "chevron.up").frame(width: 44, height: 44) }
-                        .accessibilityLabel(Text("episode.previous.match")).disabled(matches.isEmpty)
+                        .accessibilityLabel(Text("episode.previous.match")).accessibilityIdentifier("episode-previous-match").disabled(matches.isEmpty)
                     Button { moveMatch(1) } label: { Image(systemName: "chevron.down").frame(width: 44, height: 44) }
                         .accessibilityLabel(Text("episode.next.match")).accessibilityIdentifier("episode-next-match").disabled(matches.isEmpty)
+                    closeTools
                 }
+                if !query.isEmpty { Text(matches.isEmpty ? AppL10n.text("episode.no.matches") : "\(max(0, match + 1)) / \(matches.count)").font(.caption).foregroundStyle(.secondary) }
+            case .time:
                 HStack {
                     TextField("00:00", text: $state.time).focused($editing).keyboardType(.numbersAndPunctuation)
                         .accessibilityLabel(Text("episode.time")).accessibilityIdentifier("episode-time").frame(minHeight: 44)
-                    Button("episode.jump") { editing = false; selected = EpisodeNavigation.index(at: time, segments: job.segments) }
-                        .frame(minHeight: 44).disabled(EpisodeNavigation.index(at: time, segments: job.segments) == nil).accessibilityIdentifier("episode-jump")
+                        .onSubmit(jump)
+                    Button("episode.jump", action: jump).frame(minWidth: 44, minHeight: 44)
+                        .disabled(EpisodeNavigation.index(at: time, segments: job.segments) == nil).accessibilityIdentifier("episode-jump")
+                    closeTools
                 }
-                if !query.isEmpty { Text(matches.isEmpty ? AppL10n.text("episode.no.matches") : "\(max(0, match + 1)) / \(matches.count)").font(.caption).foregroundStyle(.secondary) }
-            }.padding(.horizontal).buttonStyle(.borderless)
-
+            case nil: EmptyView()
+            }
+        }.buttonStyle(.borderless).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+            .onChange(of: state.tool) { _, value in editing = value != nil }
     }
     private var transcript: some View {
         VStack(spacing: 0) {
-            if let error = model.passageErrors[job.id] {
-                HStack {
-                    Text(verbatim: error).font(.caption).foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    Button("podcast.retry") { Task { await model.loadPassageGroups(job) } }.frame(minHeight: 44)
-                }.padding(.horizontal)
-            }
             ScrollViewReader { proxy in
                 List {
                     scrollingHeader

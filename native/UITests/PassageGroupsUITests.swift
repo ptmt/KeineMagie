@@ -24,9 +24,10 @@ final class PassageGroupsUITests: XCTestCase {
         XCTAssertTrue(tab.waitForExistence(timeout: 15)); tab.tap()
         let episode = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Synthetic passage acceptance")).firstMatch
         XCTAssertTrue(episode.waitForExistence(timeout: 10)); episode.tap()
-        XCTAssertTrue(app.textFields["episode-time"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["episode-open-time"].waitForExistence(timeout: 5))
     }
     @MainActor private func jump(_ app: XCUIApplication, _ index: Int) {
+        app.buttons["episode-open-time"].tap()
         let field = app.textFields["episode-time"]
         field.tap()
         if let value = field.value as? String, value != "00:00" { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: value.count)) }
@@ -75,6 +76,7 @@ final class PassageGroupsUITests: XCTestCase {
         _ = try await control("reset")
         let app = launch(); defer { app.terminate() }
         openEpisode(app)
+        app.buttons["episode-info"].tap()
         let study = app.buttons["episode-mark-studied"]
         XCTAssertTrue(study.waitForExistence(timeout: 5))
         guard study.exists else { return }
@@ -90,7 +92,9 @@ final class PassageGroupsUITests: XCTestCase {
         XCTAssertEqual(requests.filter { ($0["path"] as? String)?.hasSuffix("/studied") == true && $0["method"] as? String == "PUT" }.count, 1)
         capture(app, "podcast-study-saved-synthetic")
         app.terminate(); app.launch(); openEpisode(app)
+        app.buttons["episode-info"].tap()
         XCTAssertTrue(app.buttons["episode-studied"].waitForExistence(timeout: 8))
+        app.buttons["episode-done"].tap()
         app.tabBars.buttons["Coach"].tap()
         let format = DateFormatter(); format.dateFormat = "yyyy-MM-dd"
         let day = app.buttons["activity-day-" + format.string(from: Date())]
@@ -110,6 +114,7 @@ final class PassageGroupsUITests: XCTestCase {
         star(app, 2012, label: "Save"); try await assertGroups([[2012]], puts: 1)
         star(app, 2014, label: "Save"); try await assertGroups([[2012], [2014]], puts: 2)
         // Search visits visually adjacent matches, but original 2013 remains the gap.
+        app.buttons["episode-open-search"].tap()
         let search = app.textFields["episode-search"]
         search.tap(); search.typeText("needle"); app.buttons["episode-next-match"].tap()
         XCTAssertTrue(app.staticTexts["1 / 2"].exists)
@@ -188,6 +193,7 @@ final class PassageGroupsUITests: XCTestCase {
         _ = try await control("fail-next")
         star(app, 2012, label: "Unsave")
         try await assertGroups([[2012]], puts: 2)
+        app.buttons["podcast-detail-error"].tap()
         XCTAssertTrue(app.buttons["Retry"].waitForExistence(timeout: 5))
         capture(app, "passage-failed-write-retains-star")
         app.buttons["Retry"].tap()

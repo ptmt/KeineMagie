@@ -5,6 +5,8 @@ import Observation
 @MainActor @Observable final class EpisodeReaderState {
     var section = "transcript"
     var visited: Set<String> = ["transcript"]
+    enum Tool { case search, time }
+    var tool: Tool?
     var query = ""
     var time = ""
     var timeline = 0.0

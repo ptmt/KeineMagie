@@ -25,12 +25,17 @@ final class PodcastRecoveryUITests: XCTestCase {
         let row = app.buttons["podcast-overview-synthetic-feed-000000001-overview-0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
         let open = app.buttons["translation-options"]
-        guard open.waitForExistence(timeout: 4) else { XCTFail("Missing scoped translation options"); return }
+        let banner = app.buttons["podcast-detail-error"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 4))
+        banner.tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 4))
+        app.buttons["episode-done"].tap()
         XCTAssertTrue(app.staticTexts["Synthetic saved passage at zero"].waitForExistence(timeout: 4))
         capture("reader")
         app.buttons["episode-section-summary"].tap()
         XCTAssertTrue(app.staticTexts["Saved summary"].waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["Retry"].exists)
+        app.buttons["episode-error-indicator"].tap()
         open.tap()
         let retry = app.buttons["translation-batch-one"]
         XCTAssertTrue(retry.waitForExistence(timeout: 3)); XCTAssertTrue(retry.label.contains("2–3, 5"))

@@ -126,6 +126,7 @@ final class PodcastOverviewUITests: XCTestCase {
         let app = launch()
         let row = app.buttons["podcast-overview-synthetic-feed-000000001-overview-0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
+        app.buttons["episode-open-search"].tap()
         let search = app.textFields["episode-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap(); search.typeText("second")
         XCTAssertTrue(app.keyboards.firstMatch.exists)

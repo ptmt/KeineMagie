@@ -144,6 +144,8 @@ final class ActiveReaderPlayerUITests: XCTestCase {
             XCTAssertLessThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
         }
         // Timestamp-jump, quote menu and a real star mutation under active audio.
+        let openTime = app.buttons["episode-open-time"]
+        try visible(app, openTime); openTime.tap()
         let time = app.textFields["episode-time"]
         try visible(app, time); time.tap(); time.typeText("0:00")
         let jump = app.buttons["episode-jump"]; try visible(app, jump); jump.tap()
@@ -157,6 +159,8 @@ final class ActiveReaderPlayerUITests: XCTestCase {
         app.buttons["Copy original"].tap()
         XCTAssertFalse(app.buttons["Copy original"].exists)
         try playing(app)
+        let openSearch = app.buttons["episode-open-search"]
+        try visible(app, openSearch, knownAbove: true); openSearch.tap()
         let search = app.textFields["episode-search"]
         try visible(app, search, knownAbove: true); search.tap(); search.typeText("sentence 117.")
         let next = app.buttons["episode-next-match"]; try visible(app, next); next.tap()

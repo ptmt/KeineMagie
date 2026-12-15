@@ -88,7 +88,7 @@ final class PodcastUITests: XCTestCase {
         screenshot(app, "podcast-wire-recovered")
     }
     @MainActor private func readerTools(_ app: XCUIApplication, field: String) {
-        let control = app.textFields[field]
+        let control = app.buttons[field == "episode-time" ? "episode-open-time" : "episode-open-search"]
         let list = app.collectionViews.firstMatch
         for _ in 0..<30 {
             if control.exists && control.frame.minY >= list.frame.minY && control.frame.maxY <= list.frame.maxY { break }
@@ -97,6 +97,8 @@ final class PodcastUITests: XCTestCase {
         XCTAssertTrue(control.isHittable)
         XCTAssertGreaterThanOrEqual(control.frame.minY, list.frame.minY)
         XCTAssertLessThanOrEqual(control.frame.maxY, list.frame.maxY)
+        control.tap()
+        XCTAssertTrue(app.textFields[field].exists)
     }
     @MainActor func testTimelineSearchSummaryCitationAndProfile() {
         let app = launch("podcast-timeline")
@@ -113,7 +115,7 @@ final class PodcastUITests: XCTestCase {
         app.buttons["episode-citation-2012"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Synthetic segment 2012"].waitForExistence(timeout: 5))
         readerTools(app, field: "episode-search")
-        XCTAssertTrue(app.staticTexts["335:20"].exists)
+        XCTAssertEqual(app.buttons["episode-open-time"].value as? String, "335:20")
         screenshot(app, "synthetic-timeline-citation")
         section("transcript", in: app)
         let search = app.textFields["episode-search"]

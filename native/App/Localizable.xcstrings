@@ -1,6 +1,11 @@
 {
   "sourceLanguage": "de",
   "strings" : {
+  "episode.close": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Schließen"}}, "en": {"stringUnit": {"state": "translated", "value": "Close"}}, "ru": {"stringUnit": {"state": "translated", "value": "Закрыть"}}, "es": {"stringUnit": {"state": "translated", "value": "Cerrar"}}, "fr": {"stringUnit": {"state": "translated", "value": "Fermer"}}}},
+  "episode.info": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Folgendetails"}}, "en": {"stringUnit": {"state": "translated", "value": "Episode details"}}, "ru": {"stringUnit": {"state": "translated", "value": "Об эпизоде"}}, "es": {"stringUnit": {"state": "translated", "value": "Detalles del episodio"}}, "fr": {"stringUnit": {"state": "translated", "value": "Détails de l’épisode"}}}},
+  "episode.blocked": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Erneutes Senden blockiert"}}, "en": {"stringUnit": {"state": "translated", "value": "Resubmission blocked"}}, "ru": {"stringUnit": {"state": "translated", "value": "Повторная отправка заблокирована"}}, "es": {"stringUnit": {"state": "translated", "value": "Reenvío bloqueado"}}, "fr": {"stringUnit": {"state": "translated", "value": "Renvoi bloqué"}}}},
+  "episode.issue": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Problem mit der Folge"}}, "en": {"stringUnit": {"state": "translated", "value": "Episode issue"}}, "ru": {"stringUnit": {"state": "translated", "value": "Ошибка эпизода"}}, "es": {"stringUnit": {"state": "translated", "value": "Problema con el episodio"}}, "fr": {"stringUnit": {"state": "translated", "value": "Problème avec l’épisode"}}}},
+
   "podcast.latest": {
   "extractionState": "manual",
   "localizations": {
