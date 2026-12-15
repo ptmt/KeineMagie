@@ -323,11 +323,6 @@ func forwardSummary(j podcastJob) (bool, error) {
 			learningDigest([]any{"summary-recovery-v1", j.Owner, j.ID, planning.Summary, planning.SummaryWork}) != r.Token {
 			return false, errForwardStore
 		}
-		// Only the original pre-receipt work can lack response records
-		// for a saved step or an invalid-output attempt.
-		if len(next.Responses) == 0 && (next.Attempted || len(next.Steps) > len(r.PreviousWork.Steps)) {
-			return false, errForwardStore
-		}
 	}
 	return w.Attempted || w.Recovery != nil, nil
 }
@@ -345,7 +340,9 @@ func forwardSummaryResponses(w *podcastSummaryWork, plan []learningStep) bool {
 			return false
 		}
 	}
-	if len(w.Responses) == 0 {
+	// Only original legacy work can predate receipt recording. Evidence
+	// contracts and replacements must cover their full attempted suffix.
+	if len(w.Responses) == 0 && w.Contract == "" && w.Recovery == nil {
 		return true
 	}
 	count := len(w.Steps) - base

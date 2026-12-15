@@ -123,6 +123,11 @@ func TestForwardInert(t *testing.T) {
 		e := summarySegmentEvidence(j, id)[0]
 		point := learningPoint{Text: "Example", Citations: []learningCitation{{SegmentID: id, EvidenceID: e.ID, Quote: e.Text, Start: j.Segments[id].Start, End: j.Segments[id].End}}}
 		r := learningResult{Narrative: []learningPoint{point}, Topics: []learningTopic{{Title: "Topic", KeyPoints: []learningPoint{point}}}, Recommendations: []learningRecommendation{}}
+		stage := "leaf"
+		if len(step.Children) > 0 {
+			stage = "reduction"
+		}
+		j.SummaryWork.Responses = append(j.SummaryWork.Responses, podcastSummaryResponse{Step: len(j.SummaryWork.Steps), Stage: stage, Model: "synthetic", ReceivedAt: n, OutputDigest: learningDigest("x"), OutputBytes: 1, Reason: "valid"})
 		j.SummaryWork.Steps = append(j.SummaryWork.Steps, r)
 		j.Summary.Result = &r
 	}
@@ -140,6 +145,13 @@ func TestForwardInert(t *testing.T) {
 	}
 	if u, e := validateForward("podcasts/jobs.json", encode(r)); e != nil || !u {
 		t.Fatal("single historic marker rejected")
+	}
+	missing := r
+	work := *r.SummaryWork
+	work.Responses = nil
+	missing.SummaryWork = &work
+	if _, e := validateForward("podcasts/jobs.json", encode(missing)); e == nil {
+		t.Fatal("accepted original evidence work without response receipts")
 	}
 	combined := podcastData{Jobs: []podcastStoredJob{r, recoveredLegacySummary(t)}, Budgets: map[string]podcastBudget{sessionHash(j.Owner): {Day: "2026-01-01", Attempts: 4}}}
 	b, err := json.Marshal(combined)

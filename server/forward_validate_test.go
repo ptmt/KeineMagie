@@ -256,6 +256,7 @@ func TestForwardHistoricalJournal(t *testing.T) {
 	result := learningResult{Narrative: []learningPoint{point}, Topics: []learningTopic{{Title: "Topic", KeyPoints: []learningPoint{point}}}, Recommendations: []learningRecommendation{}}
 	j.SummaryWork = newSummaryEvidenceWork(j)
 	j.SummaryWork.Steps = []learningResult{result}
+	j.SummaryWork.Responses = []podcastSummaryResponse{{Stage: "leaf", Model: "synthetic", ReceivedAt: now, OutputDigest: learningDigest("x"), OutputBytes: 1, Reason: "valid"}}
 	j.Summary = &podcastSummary{State: "completed", TranscriptHash: podcastTranscriptHash(j), Result: &result}
 	l := &translationJournal{Generation: "historical", HistoricalContext: historicalContext(j), IncompleteHistory: true, Historical: [][]int{{64}},
 		Attempts: []translationAttempt{{Positions: []int{64}, Action: "retry", Outcome: "saved", ModelHash: learningDigest("model")}}}
