@@ -9,11 +9,20 @@ import time
 import keinemagie_lifecycle as l
 from keinemagie_lifecycle import (require, strict_json, input_snapshot, digest, exact_fields,
                                   run, decoded, save, file_hash, backend, inspect_all)
-from forward_cutover import compact, sha
+from forward_cutover import compact, sha, mac
+import hmac
 
 SOURCES = (*l.SOURCE_PATHS, 'ops/forward_host.py', 'ops/forward_cutover.py',
            'server/forward_barrier.go', 'server/server_runtime.go', 'server/main.go')
 ATTEMPT = 'canonical-forward-attempt.json'
+READY_CLIENT = '''import http.client,sys
+host,nonce,proof=sys.argv[1:]
+c=http.client.HTTPConnection(host,timeout=5)
+c.request('GET','/internal/forward-ready',headers={'X-Forward-Nonce':nonce,'X-Forward-Proof':proof})
+r=c.getresponse()
+if r.status==200:
+    sys.stdout.buffer.write(r.read(65))
+'''
 
 
 @dataclass(frozen=True)
@@ -94,16 +103,29 @@ def server_pid(container):
     return 1
 
 
+def mount_hash(mounts):
+    require(len(mounts)==len({m['Name'] for m in mounts})==len({m['Destination'] for m in mounts})==6,
+            'ambiguous mount identity')
+    return sha(compact(sorted(mounts,key=lambda m:m['Destination'])))
+
+
+def check_auth(env, workdir):
+    path=env.get('AUTH_PATH') or 'data/auth.json'
+    require(path=='/app/data/auth.json' or (workdir=='/app' and path=='data/auth.json'),
+            'unvalidated authentication path')
+
+
 def check_old(old, sub):
     env=environment(old)
     Policy(sub['owner']).check(env)
+    check_auth(env,old['Config'].get('WorkingDir'))
     server_pid(old)
     require(old['Id']==sub['old_id'] and old['State']['StartedAt']==sub['old_started'] and
             old['Image']==l.CANONICAL_IMAGE_ID and old['Config']['Labels']['org.opencontainers.image.revision']==l.CANONICAL_SOURCE and
             old['Config']['Entrypoint']==['/app/server'] and not old['HostConfig'].get('Init') and
             old['HostConfig']['RestartPolicy']['Name']=='no' and env.get('HISTORY_PATH')=='/app/data/history.json' and
             digest(env.get(l.TOKEN_ENV)) and sha(env[l.TOKEN_ENV].encode())==sub['old_token_sha256'] and
-            sha(compact(old['Mounts']))==sub['volumes'], 'old process provenance mismatch')
+            mount_hash(old['Mounts'])==sub['volumes'], 'old process provenance mismatch')
     mounts=old['Mounts']
     require({m['Destination'] for m in mounts}=={'/app/data','/app/cache','/run/keinemagie-dictation',
             '/run/keinemagie-worker','/run/keinemagie-secrets','/run/keinemagie-apple'} and
@@ -195,23 +217,17 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
         attempt = secrets.token_hex(32)
         require(token!=environment(old)[l.TOKEN_ENV], 'launch key not rotated')
         recheck()
-        save(marker,dict(attempt=attempt,receipt=str(receipt),subject=sha(compact(sub)),
-                         prior=file_hash(receipt/'containers.before.json'),layer=sha(l.layer_bytes(args.image,token,policy))),exclusive=True)
-        l.sync_dir(receipt.parent)
     else:
         attempt = recovery['attempt']
-    initial = input_snapshot(marker, private=True)
+    initial = input_snapshot(marker, private=True) if recovery else None
     def check():
         recheck()
         require(input_snapshot(marker,private=True)==initial and time.time()<sub['expires'] and
                 file_hash(receipt/'validator')==sub['validator'], 'authority expired or changed')
         for path, value in sub['runner_sha256'].items():
             require(file_hash(Path(__file__).resolve().parents[1]/path)==value, 'runner changed')
-    check()
-    if recovery is None:
-        stage('forward-fencing')
-        check_old(backend(inspect_all()),sub)
-        run(['docker','network','disconnect',l.EDGE,old['Id']])
+    if recovery:
+        check()
     key=environment(old).get('PROVIDER_KEY_FILE')
     provider_key=None
     if key:
@@ -228,8 +244,19 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
             require(send('recover' if recovery else 'observe',**auth)=={'ready':True}, 'helper not ready')
             hid=decoded(['docker','inspect','km-forward-'+receipt.name])[0]['Id']
             if recovery is None:
+                recheck()
                 live=backend(inspect_all())
                 check_old(live,sub)
+                require(live['State']['Running'] and time.time()<sub['expires'],'preflight expired')
+                exclusive(inspect_all(),mounts,{old['Id'],hid})
+                save(marker,dict(attempt=attempt,receipt=str(receipt),subject=sha(compact(sub)),
+                                 prior=file_hash(receipt/'containers.before.json'),layer=sha(l.layer_bytes(args.image,token,policy))),exclusive=True)
+                l.sync_dir(receipt.parent)
+                initial=input_snapshot(marker,private=True)
+                check()
+                stage('forward-fencing')
+                check_old(backend(inspect_all()),sub)
+                run(['docker','network','disconnect',l.EDGE,old['Id']])
                 check_private(live,mounts,hid)
                 check()
                 stage('forward-drain')
@@ -301,7 +328,16 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 sub['helper_image'],'python','/runner.py','probe'])
         except RuntimeError:
             return False
-        return result=={'health':200,'private':401}
+        if result!={'health':200,'private':401}:
+            return False
+        nonce=secrets.token_hex(32)
+        suffix='-v2:'+held['generation']+':'+nonce
+        try:
+            proof=run(['docker','run','--rm','--network',l.PRIVATE,sub['helper_image'],
+                       'python','-c',READY_CLIENT,l.NAME+':8787',nonce,mac({'token':token},'probe'+suffix)])
+        except RuntimeError:
+            return False
+        return hmac.compare_digest(proof,mac({'token':token},'ready'+suffix).encode())
     l.wait_until(probe,args.wait_seconds)
     check()
     containers=inspect_all()

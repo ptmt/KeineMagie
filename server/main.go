@@ -35,6 +35,7 @@ type errorResponse struct {
 }
 
 type serverConfig struct {
+	forwardGeneration        string
 	canonicalAdmissions      bool
 	canonicalConsentedOwners map[string]bool
 	lifecycle                *admissionLifecycle

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -19,6 +20,28 @@ var (
 	errForward     = errors.New("invalid or changed forward launch state")
 	errInterrupted = errors.New("forward launch interrupted")
 )
+
+// Authentication is scoped to one admitted generation and fresh nonce. Only
+// probe remote readiness, never dispatch transcription or provider work.
+func (p *podcastService) forwardReady(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	key := os.Getenv("KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN")
+	nonce := r.Header.Get("X-Forward-Nonce")
+	sign := func(direction string) string {
+		m := hmac.New(sha256.New, []byte(key))
+		fmt.Fprintf(m, "%s-v2:%s:%s", direction, p.cfg.forwardGeneration, nonce)
+		return fmt.Sprintf("%x", m.Sum(nil))
+	}
+	if r.Method != http.MethodGet || !lowerHex64.MatchString(key) || !lowerHex64.MatchString(nonce) || !hmac.Equal([]byte(r.Header.Get("X-Forward-Proof")), []byte(sign("probe"))) {
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
+	if p.ready() != nil || !p.running.Load() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	io.WriteString(w, sign("ready"))
+}
 
 type forwardBarrier struct {
 	root    os.FileInfo

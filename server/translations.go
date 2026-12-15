@@ -110,6 +110,9 @@ func newHandler(cfg *serverConfig) (http.Handler, error) {
 	mux.HandleFunc("/v1/auth/logout", auth.logout)
 	mux.HandleFunc("/v1/auth/apple/challenge", auth.challenge)
 	mux.HandleFunc("/health", withCORS(cfg.handleHealth))
+	if cfg.forwardGeneration != "" {
+		mux.HandleFunc("/internal/forward-ready", podcasts.forwardReady)
+	}
 	mux.HandleFunc("/tts", withCORS(cfg.handleTTS))
 	mux.HandleFunc("/v1/translation-followups", cfg.handleTranslationFollowups)
 	mux.HandleFunc("/v1/translation-profiles", cfg.handleTranslationProfiles)

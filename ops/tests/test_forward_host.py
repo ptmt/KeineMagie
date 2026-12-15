@@ -104,6 +104,7 @@ class ForwardPreflight(unittest.TestCase):
         private(self.deployment/'lifecycle.lock',b'')
         old=self.state['containers'][0]
         old.update(Id='1'*64,Image=life.CANONICAL_IMAGE_ID)
+        old['Config']['WorkingDir']='/app'
         old['State']['StartedAt']='started'
         old['Config']['Labels']['org.opencontainers.image.revision']=life.CANONICAL_SOURCE
         for m in old['Mounts']:
@@ -135,8 +136,21 @@ class ForwardPreflight(unittest.TestCase):
                  ci_run=1,ci_attempt=1,expires=int(time.time())+600,compose=host.sha(host.compact(before)),
                  markers={k:life.file_hash(self.deployment/k) for k in ('canonical-activation-attempt.json','compose.canonical-recovery.yml')},
                  inventory='7'*64,uncertain={},validator='6'*64,guard=life.file_hash(self.install),artifact=life.file_hash(self.artifact),
-                 helper_image='python@sha256:'+'8'*64,volumes=host.sha(host.compact(old['Mounts'])),
+                 helper_image='python@sha256:'+'8'*64,volumes=host.mount_hash(old['Mounts']),
                  runner_sha256={k:life.file_hash(base.SCRIPT.parents[1]/k) for k in host.SOURCES})
+        from copy import deepcopy
+        host.check_old(old,sub)
+        for path in ('/app/cache/authority','../data/auth.json'):
+            with self.subTest(path=path),self.assertRaises(RuntimeError):
+                alt=deepcopy(old)
+                alt['Config']['Env'].append('AUTH_PATH='+path)
+                host.check_old(alt,sub)
+        ordered=deepcopy(old)
+        ordered['Mounts'].reverse()
+        host.check_old(ordered,sub)
+        ordered['Mounts'][0]['RW']=not ordered['Mounts'][0]['RW']
+        with self.assertRaises(RuntimeError):
+            host.check_old(ordered,sub)
         subject=host.sha(host.compact(sub))
         report=private(self.root/'review',b'synthetic review only')
         review=private(self.root/'review.json',host.compact(dict(subject_sha256=subject,
@@ -150,6 +164,9 @@ class ForwardPreflight(unittest.TestCase):
         self.assertFalse(any(c[:2] in (['docker','kill'],['docker','update']) or c[:3]==['docker','network','disconnect'] for c in self.log))
         self.assertTrue(any(c[:2]==['docker','run'] and 'records' in c and sub['helper_image'] in c for c in self.log))
         self.assertFalse((self.deployment/host.ATTEMPT).exists())
+        bundle,=(self.root/'receipts').rglob('owner-source.tar')
+        self.assertEqual(list(bundle.parent.parent.glob('*.tar')),[])
+        self.assertEqual(bundle.parent.name,'source-evidence')
         self.assertEqual((self.deployment/'compose.lifecycle.yml').read_bytes(),layer)
         private(self.deployment/'canonical-activation-attempt.json',host.compact(dict(marker,forward_only=False)))
         self.assertNotEqual(self.run_cli('forward').returncode,0)

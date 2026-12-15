@@ -74,6 +74,9 @@ class HostTests(unittest.TestCase):
 
     def coach(self, before='{"a":1,"b":2}', after='{"b":2,"a":1}', **flags):
         (self.root/'data/coach.json').write_text(before)
+        # Synthetic metadata drift must differ even under the private runner umask.
+        if 'coach_mode' in flags:
+            (self.root/'data/coach.json').chmod(0o640)
         self.state.update(coach_after=after, **flags);self.write_state()
 
     def assert_fenced_failure(self, result):

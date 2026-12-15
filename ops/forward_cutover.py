@@ -154,6 +154,24 @@ def snapshot_hash(mounts, state):
     return sha(compact(inventory(mounts,state)))
 
 
+def writer_ids(mounts, state):
+    return {str(path):list(_identity(path)) for root in mounts.values() for path in files(root)
+            if path.name.endswith(LOCKS) and path != state/'lifecycle/process.lock'}
+
+
+def require_sidecars(rows):
+    required={'auth.json.lock','podcasts/jobs.json.lock','podcasts/jobs.json.worker',
+              'podcasts/jobs.json.feed-worker'}
+    for path in rows:
+        if path.startswith('providers/translation-receipts/') and path.endswith('.json'):
+            required.add(str(Path(path).parent/'admission.lock'))
+        elif path.endswith('.json') or path=='providers/host':
+            required.add(path+'.lock')
+            if path.startswith('providers/quotas/'):
+                required.add(path+'.active')
+    require(required<=rows.keys(), 'missing writer sidecar')
+
+
 def lock_writers(stack, mounts, state):
     held = {}
     for root in mounts.values():
@@ -165,6 +183,7 @@ def lock_writers(stack, mounts, state):
         require(held == {path:_identity(path) for root in mounts.values() for path in files(root)
                          if path.name.endswith(LOCKS) and path != state/'lifecycle/process.lock'},
                 'writer lock set changed')
+        return {str(path):list(identity) for path,identity in held.items()}
     return verify
 
 
@@ -172,6 +191,7 @@ def validate(mounts, state, validator, auth):
     require(life.file_hash(validator)==auth['validator'], 'wrong validator')
     data = inventory(mounts,state)
     require(sha(compact(data))==auth['inventory'], 'unapproved durable snapshot')
+    require_sidecars(next(data[n] for n,p in mounts.items() if Path(p)==state))
     require((state/'podcasts/jobs.json').is_file(), 'missing podcast store')
     users = strict_json((state/'auth.json').read_bytes())['users']
     owners = {sha(v.encode()):v for v in users.values()}
@@ -218,6 +238,9 @@ def validate(mounts, state, validator, auth):
             if path.endswith('.json'):
                 obj = strict_json(raw.decode('utf-8'))
                 if path=='podcasts/jobs.json':
+                    pending=[row for row in obj['jobs'] if row.get('translation_pending')]
+                    require(not pending or (len(pending)==1 and pending[0]['owner']==auth['owner'] and
+                            auth['uncertain'].get(name+'/'+path)==meta['sha256']), 'unapproved historical source')
                     require(all(row['owner'] in owners.values() for row in obj['jobs']+obj.get('subscriptions',[]))
                             and set(obj['budgets'])<=set(owners),'unknown podcast owner')
                 if path.startswith('coach/'):
@@ -313,12 +336,19 @@ def helper(state, backup, mounts, validator):
         if action=='observe':
             request = before_request(root, auth['pid'], auth['generation'])
             require(set(p.name for p in root.iterdir())=={'process.lock','process.json'}, 'unexpected lifecycle records')
+            # No durable attempt, signal or ingress change until the exact
+            # approved bytes pass the same validator used under writer locks.
+            original = writer_ids(mounts,state)
+            preview = validate(mounts,state,validator,auth)
+            require(preview==inventory(mounts,state) and request==before_request(root,auth['pid'],auth['generation']),
+                    'unstable live preflight')
             emit({'ready':True})
             message('ack')
             life.wait_until(lambda: (root/'complete.json').exists(), 600)
             ack = request.observe()
             emit({'ack':True})
             message('confirm')
+            require(original==writer_ids(mounts,state) and preview==validate(mounts,state,validator,auth), 'drain changed approved stores')
             with _open(root/'process.lock') as (stream, _):
                 try:
                     fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -331,6 +361,7 @@ def helper(state, backup, mounts, validator):
             message('backup')
             with ack.locked() as verify:
                 writers = lock_writers(stack,mounts,state)
+                require(writers()==original, "writer replaced during stop")
                 data = validate(mounts,state,validator,auth)
                 hashes = life.stable_backup(mounts,backup)
                 expected = strict_json((backup/'volume-inventory.json').read_bytes())
@@ -339,7 +370,7 @@ def helper(state, backup, mounts, validator):
                 message('handoff')
                 verify_archives(backup,mounts,hashes,expected)
                 require(data==inventory(mounts,state), 'pre-handoff drift')
-                payload = dict(hashes=hashes, inventory=sha(compact(expected)), inode=request.inode,
+                payload = dict(hashes=hashes, inventory=sha(compact(expected)), inode=request.inode,writers=original,
                                authority=sha(compact(auth)), ack=[sha(v) for v in ack.records])
                 life.save(proof,dict(payload=payload,mac=mac(auth,compact(payload).decode())),exclusive=True)
                 writers()
@@ -358,6 +389,7 @@ def helper(state, backup, mounts, validator):
             payload = record['payload']
             require(hmac.compare_digest(record['mac'],mac(auth,compact(payload).decode())) and
                     payload['authority']==sha(compact(auth)), 'invalid recovery proof')
+            require(payload['writers']==writers(), 'recovery writer identity changed')
             hashes = payload['hashes']
             expected = strict_json((backup/'volume-inventory.json').read_bytes())
             require(sha(compact(expected))==payload['inventory'], 'recovery inventory drift')

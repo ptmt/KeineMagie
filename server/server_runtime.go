@@ -18,6 +18,7 @@ func runServer(cfg *serverConfig, signals <-chan os.Signal) error {
 	}
 	defer p.close()
 	if cfg.canonicalAdmissions {
+		cfg.forwardGeneration = p.generation
 		cfg.spokenPaid = spokenLoadConfig(os.Getenv)
 	}
 	cfg.lifecycle = newAdmissionLifecycle()

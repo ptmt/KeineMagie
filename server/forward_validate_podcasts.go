@@ -46,10 +46,24 @@ func forwardPodcasts(d podcastData) (bool, error) {
 				return false, errForwardStore
 			}
 		}
-		if row.DeletionProhibited || row.TranslationRecovery != nil || row.Coverage != nil || len(row.TranscriptUnits) > 0 {
+		if row.TranslationGrantClaimed || row.DeletionProhibited || row.TranslationRecovery != nil || row.Coverage != nil || len(row.TranscriptUnits) > 0 {
 			return false, errForwardStore
 		}
-		if j.State != "completed" && j.State != "failed" && j.State != "canceled" || j.Claim != "" || !j.Lease.IsZero() || j.ResumePending || !j.RecoveryAt.IsZero() || j.TranslationPending {
+		if j.State != "completed" && j.State != "failed" && j.State != "canceled" || podcastActive(j.State) || j.ResumePending || !j.RecoveryAt.IsZero() {
+			return false, errForwardStore
+		}
+		// Both canonical writers gate claim and restart on active state. A
+		// retained pair is evidence, not a grant. Never repair it here.
+		if (j.Claim == "") != j.Lease.IsZero() || j.Claim != "" && (strings.TrimSpace(j.Claim) == "" || j.Attempts < 1 || j.State == "canceled" || j.Lease.Before(j.CreatedAt)) {
+			return false, errForwardStore
+		}
+		if j.TranslationPending {
+			history := historicalJournal(d, j)
+			if len(j.Segments) != 1244 || history == nil || history.Historical[0][0] != 877 {
+				return false, errForwardStore
+			}
+			uncertain = true
+		} else if j.ErrorCode == "provider_outcome_uncertain" {
 			return false, errForwardStore
 		}
 		if j.CreatedAt.IsZero() || j.UpdatedAt.Before(j.CreatedAt) || j.Attempts < 0 || j.Attempts > 3 || j.Progress < 0 || j.Progress > 100 || j.RecoveryPolicy < 0 || j.RecoveryPolicy > 2 || j.RecoveryAttempts < 0 || j.RecoveryAttempts > 3 {
@@ -66,7 +80,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		if j.RecoveryPolicy == 0 && len(j.Segments) > 0 && j.State != "completed" && j.ErrorCode != "provider_invalid_output" && !podcastSummaryOnlyReady(j) {
 			return false, errForwardStore
 		}
-		if j.ErrorCode == "provider_outcome_uncertain" || j.ErrorCode == "summary_outcome_unknown" {
+		if j.ErrorCode == "summary_outcome_unknown" {
 			return false, errForwardStore
 		}
 		u, e := forwardSummary(j)

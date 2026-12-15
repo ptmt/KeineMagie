@@ -16,7 +16,7 @@ import urllib.request
 OPS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(OPS))
 import keinemagie_lifecycle as life
-BASE = 'db1104cc12e8c148ade12b7709c6bf9beba41a72'
+BASE = '2e132740446101887897eccc36d14d3750afd8cb'
 
 
 class Cutover(unittest.TestCase):
@@ -45,8 +45,26 @@ class Cutover(unittest.TestCase):
             sp.run(['go', 'build', '-o', target, '.'], check=True, cwd=folder/'server',
                    env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off'))
 
+        sp.run(['go','test','-count=1','-run','^TestForwardInert$','.'],cwd=OPS.parent/'server', check=True,
+               env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off',KM_SYNTHETIC_FORWARD_DIR=str(cls.tmp)))
+
+    def test_wrong_source_no_outage(self):
+        self.exercise('wrong-source')
+
+    def test_missing_writer_no_outage(self):
+        self.exercise('missing-writer')
+
+    def test_locked_drift_no_handoff(self):
+        self.exercise('locked-drift')
+
+    def test_incompatible_no_outage(self):
+        self.exercise('blocked')
+
     def test_controller_death_and_forward_recovery(self):
         self.exercise('death')
+
+    def test_recovery_replaced_writer(self):
+        self.exercise('replaced')
 
     def test_last_moment_archive_change(self):
         self.exercise('late')
@@ -59,6 +77,9 @@ class Cutover(unittest.TestCase):
 
     def test_bad_archive_retains_barrier(self):
         self.exercise('corrupt')
+
+    def test_no_worker_no_edge(self):
+        self.exercise('no-worker')
 
     def test_real_host_controller(self):
         self.exercise('host')
@@ -85,6 +106,14 @@ class Cutover(unittest.TestCase):
         item = state/'providers/translation-receipts'/fw.sha(b'synthetic')/('b'*64+'.json')
         item.parent.mkdir(parents=True)
         item.write_bytes(b'{"digest":"'+b'c'*64+b'"}')
+        blocked=mode in ('blocked','wrong-source','missing-writer')
+        if blocked or mode in ('host','death'):
+            jobs.write_bytes((self.tmp/'fixture.json').read_bytes())
+        if mode=='wrong-source':
+            bad=json.loads(jobs.read_bytes())
+            bad['jobs'][0]['summary_work']['context_hash']='0'*64
+            jobs.write_text(json.dumps(bad))
+        initial_jobs=jobs.read_bytes()
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = str(sock.getsockname()[1])
@@ -108,18 +137,44 @@ class Cutover(unittest.TestCase):
                     return reply.status==200
             except OSError:
                 return False
+        calls=[]
+        if mode in ('host','blocked'):
+            import http.server, threading
+            class Ready(http.server.BaseHTTPRequestHandler):
+                def do_GET(handler):
+                    calls.append((handler.path,handler.headers.get('X-Podcast-Version'),
+                                  handler.headers.get('Authorization')=='Bearer '+'e'*64))
+                    handler.send_response(200)
+                    handler.end_headers()
+                    handler.wfile.write(b'{"version":1,"ready":true,"capacity":1}')
+            worker=http.server.HTTPServer(('127.0.0.1',0),Ready)
+            self.addCleanup(worker.server_close)
+            threading.Thread(target=worker.serve_forever,daemon=True).start()
+            self.addCleanup(worker.shutdown)
+            stub=root/'stub'
+            stub.write_text('e'*64)
+            stub.chmod(0o600)
+            env.update(PODCAST_WORKER_URL='http://127.0.0.1:'+str(worker.server_port),
+                       PODCAST_WORKER_TOKEN_FILE=str(stub))
         old = launch([self.old], env=env)
         life.wait_until(health, 5)
         proc = json.loads((lc/'process.json').read_bytes())
         lock = root/'5/writer.lock'
-        lock.touch()
+        lock.touch(mode=0o600)
+        for path in (item.parent/'admission.lock', state/'auth.json.lock',
+                     state/'podcasts/jobs.json.worker',state/'podcasts/jobs.json.feed-worker'):
+            path.touch(mode=0o600,exist_ok=True)
         (root/'3'/'synthetic-key').write_bytes(b'disposable')
+        if mode=='missing-writer':
+            (item.parent/'admission.lock').unlink()
         args = [sys.executable,'-B',OPS/'forward_cutover.py',str(state),str(backup),
                 json.dumps(mounts),str(self.new)]
-        hand = dict(owner='synthetic',provider_key=None,expires=int(time.time())+600,attempt='f'*64, token='d'*64, generation=proc['generation'],pid=old.pid,
+        hand: dict = dict(owner='synthetic',provider_key=None,expires=int(time.time())+600,attempt='f'*64, token='d'*64, generation=proc['generation'],pid=old.pid,
                     inventory=fw.snapshot_hash(mounts,state), validator=life.file_hash(self.new),
                     uncertain={} if mode=='unapproved' else {'0/'+str(item.relative_to(state)):life.file_hash(item)})
-        if mode=='host':
+        if mode in ('host','death','wrong-source','missing-writer'):
+            hand['uncertain']['0/podcasts/jobs.json']=life.file_hash(jobs)
+        if blocked or mode in ('host','no-worker'):
             # Substitute only container/namespace transport; neither records nor
             # signals nor the subprocess protocol are mocked.
             from types import SimpleNamespace
@@ -133,20 +188,32 @@ class Cutover(unittest.TestCase):
                      for k,v in mounts.items()]
             prior=dict(Id='old',Image=life.CANONICAL_IMAGE_ID,Name='/'+life.NAME,Mounts=volumes,
                        State=dict(StartedAt='initial',Running=True),HostConfig={'RestartPolicy':{'Name':'no'}},
-                       Config=dict(Entrypoint=['/app/server'],Labels={'org.opencontainers.image.revision':life.CANONICAL_SOURCE},
+                       Config=dict(WorkingDir='/app',Entrypoint=['/app/server'],Labels={'org.opencontainers.image.revision':life.CANONICAL_SOURCE},
                                    Env=['HISTORY_PATH=/app/data/history.json',life.TOKEN_ENV+'='+'a'*64,
                                         life.CANONICAL_FLAG+'=1',life.CANONICAL_OWNERS+'=synthetic']),
                        NetworkSettings={'Networks':{life.PRIVATE:{},life.EDGE:{}}})
-            live=deepcopy(prior)
+            live: dict=deepcopy(prior)
             lockholder=dict(Id='helper',State=dict(Running=True),Name='/helper',Mounts=[])
             life.save(backup/'containers.before.json',[prior])
             shutil.copyfile(self.new,backup/'validator')
             sub=dict(hand,old_id='old',old_started='initial',old_token_sha256=fw.sha(b'a'*64),
-                     volumes=fw.sha(fw.compact(volumes)),image_id='target',helper_image='pinned',runner_sha256={})
+                     volumes=host.mount_hash(volumes),image_id='target',helper_image='pinned',runner_sha256={})
             ctl=SimpleNamespace(deployment=root,sha='revision',image='candidate',wait_seconds=8)
             stages=[]
             children=[old]
             def run_local(cmd):
+                if cmd[1]=='run':
+                    probe=[sys.executable,*cmd[cmd.index('-c'):]]
+                    probe[-3]='127.0.0.1:'+port
+                    if mode=='host':
+                        wrong=fw.mac(hand,'probe-v2:'+proc['generation']+':'+probe[-2])
+                        count=len(calls)
+                        self.assertEqual(sp.check_output([*probe[:-1],wrong],env={},timeout=6),b'')
+                        self.assertEqual(len(calls),count)
+                    reply=sp.run(probe,env={},capture_output=True,timeout=6)
+                    if reply.returncode:
+                        raise RuntimeError('not ready')
+                    return reply.stdout
                 if cmd[0]=='curl':
                     self.assertTrue(health())
                     return b'200' if cmd[-1].endswith('/health') else b'401'
@@ -188,7 +255,32 @@ class Cutover(unittest.TestCase):
                                 decoded=read_local,prepare_validator=lambda *a:None,helper_command=lambda *a:args,
                                 server_pid=lambda c:children[0 if c['Id']=='old' else 1].pid), \
                     patch.multiple(host.l,compose=compose,worker_idle=lambda:None,edge_probe=lambda image:None):
+                if mode=='no-worker':
+                    ctl.wait_seconds=3
+                    with self.assertRaises(RuntimeError):
+                        host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+                    self.assertTrue(health())
+                    self.assertNotIn(life.EDGE,live['NetworkSettings']['Networks'])
+                    self.assertFalse((backup/'verified.json').exists())
+                    return
+                if blocked:
+                    with self.assertRaises(RuntimeError):
+                        host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+                    reason={'blocked':'unapproved historical source','wrong-source':'unsupported or invalid store',
+                            'missing-writer':'missing writer sidecar'}[mode]
+                    self.assertIn(reason,(backup/'forward.stderr').read_text())
+                    self.assertEqual(stages,[])
+                    self.assertIsNone(old.poll())
+                    self.assertTrue(health())
+                    self.assertIn(life.EDGE,live['NetworkSettings']['Networks'])
+                    self.assertFalse((root/host.ATTEMPT).exists())
+                    self.assertEqual(set(p.name for p in lc.iterdir()),{'process.lock','process.json'})
+                    self.assertEqual(jobs.read_bytes(),initial_jobs)
+                    return
                 host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+            self.assertEqual(jobs.read_bytes(),(self.tmp/'fixture.json').read_bytes())
+            self.assertGreaterEqual(len(calls),2) # prior drain plus admitted backend
+            self.assertEqual(set(calls),{('/internal/podcast/ready','1',True)})
             self.assertEqual(stages[-1],'forward-monitored')
             self.assertEqual(json.loads((backup/'verified.json').read_bytes())['generation'],
                              json.loads((lc/'held.json').read_bytes())['generation'])
@@ -205,8 +297,13 @@ p=subprocess.Popen(sys.argv[1:],stdin=subprocess.PIPE)
 for line in sys.stdin.buffer:
  p.stdin.write(line); p.stdin.flush()
 """
-        helper = launch(([sys.executable,'-c',bridge]+args) if mode=='death' else args,
+        helper = launch(([sys.executable,'-c',bridge]+args) if mode in ('death','replaced') else args,
                         stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE)
+        if mode=='unapproved':
+            with self.assertRaises(RuntimeError):
+                send('observe',**hand)
+            self.assertTrue(health())
+            return
         if mode=='stale':
             old.send_signal(signal.SIGUSR1)
             life.wait_until(lambda:(lc/'complete.json').exists(),5)
@@ -221,17 +318,21 @@ for line in sys.stdin.buffer:
         self.assertTrue(send('confirm')['ack'])
         old.terminate()
         self.assertEqual(old.wait(timeout=5),0)
+        if mode=='locked-drift':
+            jobs.write_bytes(initial_jobs+b' ')
+            with self.assertRaises(RuntimeError):
+                send('backup')
+            self.assertEqual(json.loads((lc/'process.json').read_bytes()),proc)
+            self.assertTrue((lc/'maintenance.json').exists())
+            self.assertTrue((lc/'complete.json').exists())
+            self.assertFalse((backup/'forward-proof.json').exists())
+            return
         if mode=='missing':
             (lc/'maintenance.json').unlink()
             with self.assertRaises(RuntimeError):
                 send('backup')
             self.assertFalse((lc/'maintenance.json').exists())
             self.assertEqual(json.loads((lc/'process.json').read_bytes()),proc)
-            return
-        if mode=='unapproved':
-            with self.assertRaises(RuntimeError):
-                send('backup')
-            self.assertTrue((lc/'maintenance.json').exists())
             return
         self.assertEqual(len(send('backup')['hashes']),6)
         with lock.open() as file, self.assertRaises(BlockingIOError):
@@ -242,7 +343,7 @@ for line in sys.stdin.buffer:
         life.wait_until(lambda:(lc/'held.json').exists(),5)
         self.assertFalse(health())
         self.assertEqual(hand['inventory'],fw.snapshot_hash(mounts,state))
-        if mode=='death':
+        if mode in ('death','replaced'):
             previous = send('held')['held']
             self.assertTrue(send('prepare',held=previous)['challenge'])
             helper.kill()
@@ -251,7 +352,19 @@ for line in sys.stdin.buffer:
             self.assertTrue((lc/'activation.pending').exists())
             self.assertFalse(health())
             self.assertFalse((lc/'activate.json').exists())
-            helper = launch(args,stdin=sp.PIPE,stdout=sp.PIPE)
+            helper = launch(args,stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE)
+            if mode=='replaced':
+                with lock.open('rb') as original:
+                    fcntl.flock(original,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                    tmp=lock.with_name('temp')
+                    tmp.touch(mode=lock.stat().st_mode&0o777)
+                    tmp.replace(lock)
+                    self.assertEqual(fw.snapshot_hash(mounts,state),hand['inventory'])
+                    with self.assertRaises(RuntimeError):
+                        send('recover',**hand)
+                    self.assertIn(b'recovery writer identity changed',helper.stderr.read())
+                    self.assertFalse(health())
+                    return
             self.assertTrue(send('recover',**hand)['ready'])
         held = send('held')['held']
         self.assertEqual(held['pid'],new.pid)

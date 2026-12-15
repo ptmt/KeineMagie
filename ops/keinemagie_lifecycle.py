@@ -1046,7 +1046,9 @@ def host_runner(args):
             if activation:
                 activation.baseline(baseline['services'][SERVICE].get('environment', {}))
             if forward:
-                fh.Policy(forward['owner']).check(baseline['services'][SERVICE]['environment'])
+                service=baseline['services'][SERVICE]
+                fh.Policy(forward['owner']).check(service['environment'])
+                fh.check_auth(service['environment'],service.get('working_dir',old['Config'].get('WorkingDir')))
                 require(fh.sha(fh.compact(baseline))==forward['compose'] and
                         process['generation']==forward['generation'] and process['pid']==1, 'baseline mismatch')
             run(['docker', 'pull', args.image])
@@ -1069,10 +1071,17 @@ def host_runner(args):
             # Owner/source dirt remains untouched; bundle actual bytes and status.
             atomic(receipt / 'owner-status.porcelain', run(['git', '-C', args.source, 'status', '--porcelain=v1', '-z', '--untracked-files=all']))
             atomic(receipt / 'owner-diff.patch', run(['git', '-C', args.source, 'diff', '--binary', 'HEAD']))
-            with tarfile.open(receipt / 'owner-source.tar', 'w') as tar:
+            # Forward proof admits exactly the six volume archives at receipt root.
+            source_dir=receipt
+            if forward:
+                source_dir=receipt/'source-evidence'
+                source_dir.mkdir(mode=0o700)
+            with tarfile.open(source_dir / 'owner-source.tar', 'w') as tar:
                 tar.add(args.source, arcname='source', filter=lambda info: None if '.git' in Path(info.name).parts else info)
-            with (receipt / 'owner-source.tar').open('rb') as bundle:
+            with (source_dir / 'owner-source.tar').open('rb') as bundle:
                 os.fsync(bundle.fileno())
+            if forward:
+                sync_dir(source_dir)
             sync_dir(receipt)
             token = secrets.token_hex(32)
             staged = receipt / 'compose.fenced.yml'
