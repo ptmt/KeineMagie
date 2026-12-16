@@ -50,6 +50,9 @@ proof of guard correctness. Parent integration must verify the installed binary,
 loaded service, guard paths and daemon tests. Readback is repeated at critical
 boundaries; no daemon repository changes are made here.
 
+See [automatic server delivery](TINYSERVE_DEPLOY.md) for the default-off CI client
+and the missing protected host interface. The installed v1 webhook remains denied.
+
 Normal publication must provide successful **Build server docker image** CI for
 exactly `--sha`, and an arm64 image pinned as
 `ghcr.io/ptmt/diktat-server@sha256:…` with that exact OCI revision. The SHA must

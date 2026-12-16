@@ -1,45 +1,76 @@
 name: Build server docker image
+run-name: Server from ${{ github.event.before || github.sha }}
 
 on:
   push:
     branches: ["main"]
-    paths:
-      - "server/**"
-      - "ops/**"
-      - "web/**"
-      - ".github/workflows/server-docker.yml"
+    # GitHub truncates path lists; classify the full range before expensive work.
   pull_request:
     paths:
+      - ".dockerignore"
       - "server/**"
       - "ops/**"
       - "web/**"
       - ".github/workflows/server-docker.yml"
+      - ".github/workflows/server-deploy.yml"
 
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      packages: write
+    outputs:
+      publish: ${{ steps.scope.outputs.publish }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           # Offline cutover tests archive the pinned prior canonical writer.
           fetch-depth: 0
+          persist-credentials: false
+
+      - name: Identify publication inputs across the entire push
+        id: scope
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: python3 -B ops/tinyserve_deploy.py classify >> "$GITHUB_OUTPUT"
 
       - name: Prime checksummed modules before offline lifecycle builds
+        if: github.event_name == 'pull_request' || steps.scope.outputs.validate == 'true'
         working-directory: server
         run: go mod download
 
       - name: Validate lifecycle operator tools
+        if: github.event_name == 'pull_request' || steps.scope.outputs.validate == 'true'
         run: python3 -m unittest discover -s ops/tests -v
 
+      - name: Set up Docker Buildx for validation
+        if: (github.event_name == 'pull_request' || steps.scope.outputs.validate == 'true') && steps.scope.outputs.publish != 'true'
+        uses: docker/setup-buildx-action@v3
+      - name: Validate image without registry access
+        if: (github.event_name == 'pull_request' || steps.scope.outputs.validate == 'true') && steps.scope.outputs.publish != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          platforms: linux/amd64,linux/arm64
+          context: .
+          file: ./server/Dockerfile
+          push: false
+          cache-from: type=gha
+
+  build:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.validate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -52,8 +83,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/diktat-server
           tags: |
-            type=sha,format=short
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=long
 
       - name: Build image
         id: image
@@ -62,14 +92,13 @@ jobs:
           platforms: linux/amd64,linux/arm64
           context: .
           file: ./server/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Record exact registry publication
-        if: github.event_name != 'pull_request'
         env:
           PUBLISHED_DIGEST: ${{ steps.image.outputs.digest }}
         run: |
@@ -88,7 +117,6 @@ jobs:
           PY
 
       - name: Retain registry publication receipt
-        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: server-image-receipt
