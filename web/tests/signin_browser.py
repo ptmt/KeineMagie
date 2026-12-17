@@ -54,9 +54,10 @@ def fixture(page):
 
 def ready(page):
     page.goto(origin)
-    expect(page.locator('#connection-action')).to_be_visible()
     page.locator('#account').click()
     expect(page.locator('#apple-login')).to_be_enabled()
+    expect(page.locator('#account-dialog button.apple-button:visible')).to_have_count(1, timeout=1000)
+    expect(page.locator('#pair-browser')).to_be_visible()
 
 case = sys.argv[1] if len(sys.argv) > 1 else 'all'
 try:
@@ -74,6 +75,8 @@ try:
                     expect(page.locator('#apple-login img')).to_have_attribute('src', f'/apple-sign-in-{locale}.png')
                     page.wait_for_function("() => document.querySelector('#apple-login img').complete && document.querySelector('#apple-login img').naturalWidth > 0")
                     check(f'{locale}/{width} touch target', page.locator('#apple-login').bounding_box()['height'] >= 44)
+                    if locale == 'ru' and width == 768:
+                        page.locator('#account-dialog').screenshot(path=str(ARTIFACTS/'single-apple.png'))
                     state['hold_start'] = True
                     page.locator('#apple-login').focus(); page.keyboard.press('Enter')
                     expect(page.locator('#apple-login-progress')).to_be_visible()
@@ -118,10 +121,11 @@ try:
             check('failure visible with retry', bool(page.locator('#account-error').inner_text()))
             page.close()
         if case in ('entry', 'all'):
-            for entry in ['#connection-action', '#podcast-signin']:
+            for entry in ['#apple-login', '#podcast-signin']:
                 page = browser.new_page(locale='en-US'); state = fixture(page); ready(page)
-                page.locator('#close-account').click()
-                if entry == '#podcast-signin': page.locator('a[href="#podcasts"]').click()
+                if entry == '#podcast-signin':
+                    page.locator('#close-account').click()
+                    page.locator('a[href="#podcasts"]').click()
                 state['hold_config'] = True
                 page.locator(entry).click()
                 expect(page.locator('#apple-login-progress')).to_be_visible(timeout=1000)

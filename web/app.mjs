@@ -437,11 +437,8 @@ function renderConnection() {
   setText('provider-detail', !signedIn ? '' : providerError ? providerError : !session.provider ? 'Der Status deines persönlichen ChatGPT-Kontos wird geladen.' : modelUnavailable ? catalogWarning : session?.provider?.connected === true ? 'Dein persönliches ChatGPT-Konto ist verbunden.' : config?.chatgpt_connect_available === true ? 'Verbinde dein eigenes ChatGPT-Konto für Übersetzungen.' : 'Die persönliche ChatGPT-Verbindung ist hier noch nicht verfügbar.');
   // Advisory only: background checks never insert a loading row or gate a POST.
   $('connection-notice').hidden = signedIn || (!sessionError && (checking || !identityKnown));
-  $('connection-action').hidden = checking;
-  const appleSignIn = !checking && !sessionError && !signedIn && config?.apple_available === true;
-  $('connection-action').classList.toggle('apple-button', appleSignIn);
-  $('connection-action-art').hidden = !appleSignIn;
-  $('connection-action-label').hidden = appleSignIn;
+  // The dialog already owns Apple and iPhone sign-in. Only offer a separate retry on failure.
+  $('connection-action').hidden = checking || signedIn || (!sessionError && !!(config?.apple_available || config?.pairing_available));
   $('translation-form').classList.toggle('sign-in-required', !signedIn);
   setText('connection-action-label', modelUnavailable || providerError ? 'Erneut prüfen' : signedIn ? 'Konto öffnen' : 'Anmelden');
   setText('connection-detail', modelUnavailable ? catalogWarning : '');
@@ -790,8 +787,7 @@ function renderBootstrapExpiry() { const expires=Number($('bootstrap-expiry').da
 document.querySelectorAll('[data-interface-language]').forEach(select=>select.addEventListener('change',()=>{
   if(!setInterfaceLanguage(select.value))return;
   applyInterfaceLanguage(); renderStyles(); updateInput(); renderBootstrapExpiry();
-  const appleArt=!checking&&!sessionError&&!session?.user?.id&&config?.apple_available===true;
-  $('connection-action').classList.toggle('apple-button',appleArt);$('connection-action-art').hidden=!appleArt;$('connection-action-label').hidden=appleArt;
+
   document.querySelectorAll('[data-history-date]').forEach(el=>{const date=new Date(el.dataset.historyDate);el.textContent=el.dataset.direction+(Number.isNaN(date.valueOf())?'':` · ${date.toLocaleString(getInterfaceLanguage(),{dateStyle:'medium',timeStyle:'short'})}`);});
   followup.localize(); podcasts.localize();coach.localize();dictation.localize();renderLearningProfile();
   document.title=`Keine Magie · ${document.querySelector('.section-nav [aria-current="page"]').textContent}`;

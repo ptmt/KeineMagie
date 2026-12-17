@@ -65,7 +65,7 @@ time.sleep(.2)
 check('guest controls truly disabled', locked)
 check('guest clear in-place message', "document.querySelector('#connection-title').textContent==='Melde dich an, um zu übersetzen.'")
 check('guest preset and add controls disabled', "!document.querySelector('#style-controls').hidden && [...document.querySelectorAll('#style-chips button')].every(b=>b.disabled)")
-check('official Apple image loaded in place', "document.querySelector('#connection-action-art').checkVisibility() && document.querySelector('#connection-action-art').naturalWidth===960")
+check('guest uses account rather than a redundant action', "document.querySelector('#connection-action').hidden && document.querySelector('#account').checkVisibility()")
 js("document.querySelector('#add-prompt').dispatchEvent(new MouseEvent('click'));document.querySelector('#translation-form').dispatchEvent(new Event('submit',{cancelable:true}));document.querySelector('#style-chips button:nth-child(2)').dispatchEvent(new MouseEvent('click'))")
 check('synthetic guest events rejected', "!document.querySelector('#prompt-dialog').open && !window.__calls.some(c=>c.path==='/v1/translations'&&c.method==='POST') && document.querySelector('#style-chips button').getAttribute('aria-pressed')==='true'")
 for width in [320, 390, 768, 1440]:
@@ -73,7 +73,8 @@ for width in [320, 390, 768, 1440]:
     check(f'guest no overflow {width}', 'document.documentElement.scrollWidth <= innerWidth')
     if width in [320,1440]:
         shutil.copy(capture_screenshot(), out / f'guest-{width}.png')
-js("document.querySelector('#connection-action').click()")
+js("document.querySelector('#account').click()")
+check('one official Apple image in the dialog', "document.querySelectorAll('#account-dialog img[src*=apple-sign-in]').length===1 && document.querySelector('#apple-login img').checkVisibility()")
 check('Apple in-place action opens guest dialog without ChatGPT', "document.querySelector('#account-dialog').open && document.querySelector('#account-dialog').contains(document.activeElement) && !document.querySelector('#account-dialog').innerText.includes('ChatGPT') && document.querySelector('#apple-login img').naturalWidth===960")
 cdp('Emulation.setDeviceMetricsOverride', width=320, height=900, deviceScaleFactor=1, mobile=True)
 check('guest dialog no overflow', 'document.documentElement.scrollWidth <= innerWidth')
