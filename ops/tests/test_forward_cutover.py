@@ -163,7 +163,7 @@ class Cutover(unittest.TestCase):
             sp.run(['go', 'build', '-o', target, '.'], check=True, cwd=folder/'server',
                    env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off'))
 
-        sp.run(['go','test','-count=1','-run','^TestForwardInert$','.'],cwd=OPS.parent/'server', check=True,
+        sp.run(['go','test','-count=1','-run','^TestForward(Inert|Double.*)$','.'],cwd=OPS.parent/'server', check=True,
                env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off',KM_SYNTHETIC_FORWARD_DIR=str(cls.tmp)))
 
     def test_failed_disconnect_not_retried(self):
