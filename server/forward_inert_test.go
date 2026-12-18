@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -255,28 +256,45 @@ func TestForwardInert(t *testing.T) {
 			t.Fatalf("invalid historical fixture %d", i)
 		}
 	}
-	for _, isSecond := range []bool{false, true} {
-		twin := inertFailure(t, isSecond, "-duplicate")
-		bad := combined
-		bad.Jobs = append([]podcastStoredJob{twin}, combined.Jobs...)
-		if historicalJournal(bad, storedPodcast(twin)) == nil {
-			t.Fatal("invalid duplicate shape")
+	// Distinct jobs may share a shape. A different whole-batch boundary
+	// is also valid when the writer's progress matches it.
+	third := inertFailure(t, true, "-shifted")
+	for i := range 38 {
+		third.Segments[303-i].Translation = ""
+	}
+	third.Progress = 50 + 266*49/len(third.Segments)
+	third.Attempts = 2
+	fourth := inertFailure(t, false, "-same-shape")
+	combined.Jobs = []podcastStoredJob{second, r, third, fourth, recoveredLegacySummary(t)}
+	for count := range len(combined.Jobs) {
+		t.Run(strconv.Itoa(count), func(t *testing.T) {
+			subset := combined
+			subset.Jobs = combined.Jobs[:count]
+			forwardCheck(t, "podcasts/jobs.json", subset, count > 0, false)
+		})
+	}
+	reset := fourth
+	reset.Progress = 50 // Reclaimed before saving another batch.
+	forwardCheck(t, "podcasts/jobs.json", podcastData{Jobs: []podcastStoredJob{reset}, Budgets: combined.Budgets}, true, false)
+	for _, row := range combined.Jobs[:4] {
+		view, automatic := translationOptions(combined, storedPodcast(row))
+		if view == nil || !view.HistoricalUncertainty || len(view.Blocked) == 0 || len(automatic) != 0 || view.ContinueBatches != 0 {
+			t.Fatal("expected blocked-only historical batches")
 		}
+	}
+	for _, mutate := range []func(*podcastStoredJob){
+		func(v *podcastStoredJob) { v.ID = r.ID },
+		func(v *podcastStoredJob) { v.URL = r.URL },
+		func(v *podcastStoredJob) { v.SourceURL = r.URL },
+		func(v *podcastStoredJob) { v.Progress++ },
+		func(v *podcastStoredJob) { v.RecoveryAttempts++ },
+		func(v *podcastStoredJob) { v.State = "unknown" },
+	} {
+		bad := combined
+		bad.Jobs = append([]podcastStoredJob(nil), combined.Jobs...)
+		mutate(&bad.Jobs[3])
 		forwardCheck(t, "podcasts/jobs.json", bad, false, true)
 	}
-	if _, err := validateForward("podcasts/jobs.json", encode(second)); err == nil {
-		t.Fatal("second marker without first")
-	}
-	bad := second
-	bad.Segments = append([]podcastSegment(nil), second.Segments...)
-	for i := range 38 {
-		bad.Segments[303-i].Translation = ""
-	}
-	shifted := podcastData{Jobs: []podcastStoredJob{r, bad}, Budgets: map[string]podcastBudget{}}
-	if historicalJournal(shifted, storedPodcast(bad)) == nil {
-		t.Fatal("expected valid alternative boundary")
-	}
-	forwardCheck(t, "podcasts/jobs.json", shifted, false, true)
 	b, err := json.Marshal(combined)
 	if err != nil {
 		t.Fatal(err)

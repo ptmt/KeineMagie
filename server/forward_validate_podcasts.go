@@ -28,7 +28,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 	}
 	ids := forwardIDs{}
 	uncertain := false
-	var first, second, recovered bool
+	var recovered bool
 	var markerOwner string
 	// Index both feed identity and enclosure fallback. Distinct feed
 	// GUIDs may share audio, but an unassociated URL matches either.
@@ -76,12 +76,9 @@ func forwardPodcasts(d podcastData) (bool, error) {
 					return false, errForwardStore
 				}
 				prefix := history.Historical[0][0]
-				switch {
-				case !first && len(j.Segments) == 1244 && prefix == 877 && len(history.Historical) == 9 && j.Attempts == 3 && j.Progress == 84:
-					first = true
-				case !second && len(j.Segments) == 1299 && prefix == 304 && len(history.Historical) == 25 && j.Attempts == 1 && j.Progress == 61:
-					second = true
-				default:
+				// Saving a batch advances progress; a subsequent claim resets it
+				// to the translation baseline until another batch is saved.
+				if j.Progress != 50+prefix*49/len(j.Segments) && !(j.Attempts > 1 && j.Progress == 50) {
 					return false, errForwardStore
 				}
 			}
@@ -138,9 +135,6 @@ func forwardPodcasts(d podcastData) (bool, error) {
 				break
 			}
 		}
-	}
-	if second && !first {
-		return false, errForwardStore
 	}
 	return uncertain, nil
 }

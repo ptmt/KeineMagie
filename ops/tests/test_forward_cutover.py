@@ -86,6 +86,41 @@ class Cutover(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     fw.validate(mounts,state,self.new,auth)
 
+    def test_failed_checkpoint_sets(self):
+        import forward_cutover as fw
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp)
+            mounts = {'data': tmp}
+            jobs = state/'podcasts/jobs.json'
+            jobs.parent.mkdir()
+            users = {'https://appleid.apple.com\x00test':'synthetic', 'https://appleid.apple.com\x00other':'other'}
+            (state/'auth.json').write_text(json.dumps({'users':users, 'sessions':{}}))
+            for path in ('auth.json.lock','podcasts/jobs.json.lock','podcasts/jobs.json.worker','podcasts/jobs.json.feed-worker'):
+                (state/path).touch()
+            data = json.loads((self.tmp/'fixture.json').read_bytes())
+            failed = [row for row in data['jobs'] if row['state']=='failed']
+            self.assertGreaterEqual(len(failed), 4)
+            key = 'data/podcasts/jobs.json'
+            def approve(rows):
+                jobs.write_text(json.dumps(dict(data, jobs=rows)))
+                return dict(owner='synthetic', validator=life.file_hash(self.new), provider_key=None,
+                            uncertain={key:life.file_hash(jobs)} if rows else {}, inventory=fw.snapshot_hash(mounts,state))
+            for count in range(len(failed)+1):
+                with self.subTest(count=count):
+                    auth = approve(failed[:count])
+                    self.assertEqual(fw.validate(mounts,state,self.new,auth),fw.inventory(mounts,state))
+            # Even a valid permutation needs a fresh raw-file commitment.
+            stale = approve(failed)
+            fresh = approve(failed[::-1])
+            with self.assertRaises(RuntimeError):
+                fw.validate(mounts,state,self.new,dict(fresh, uncertain=stale['uncertain']))
+            for change in (dict(id=failed[0]['id']), dict(url=failed[0]['url']), dict(owner='other'),
+                           dict(state='queued'), dict(state='unknown'), dict(resume_pending=True),
+                           dict(summary_work=dict(failed[-1]['summary_work'], context_hash='0'*64))):
+                auth = approve(failed[:-1]+[dict(failed[-1], **change)])
+                with self.assertRaises(RuntimeError):
+                    fw.validate(mounts,state,self.new,auth)
+
     def test_explicit_forward_only(self):
         self.assertIn('forward', life.parser().format_help())
 

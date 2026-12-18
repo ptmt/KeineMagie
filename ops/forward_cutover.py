@@ -246,9 +246,9 @@ def validate(mounts, state, validator, auth):
                             ready.add(f"dictations/{parts[1]}/{item['id']}/{index}.wav")
                 if path=='podcasts/jobs.json':
                     pending=[row for row in obj['jobs'] if row.get('translation_pending')]
-                    # Go pins each distinct failed checkpoint and the legacy summary.
+                    # Go validates each checkpoint, its source evidence and identity uniqueness.
                     states = [row['state'] for row in pending]
-                    require(not pending or (states.count('failed') <= 2 and states.count('completed') <= 1 and
+                    require(not pending or (states.count('completed') <= 1 and
                             set(states) <= {'failed','completed'} and
                             all(row['owner']==auth['owner'] for row in pending) and
                             auth['uncertain'].get(name+'/'+path)==meta['sha256']), 'unapproved historical source')
