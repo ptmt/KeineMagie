@@ -109,6 +109,23 @@ class Cutover(unittest.TestCase):
                 with self.subTest(count=count):
                     auth = approve(failed[:count])
                     self.assertEqual(fw.validate(mounts,state,self.new,auth),fw.inventory(mounts,state))
+            # Two ordinary prefixes + a translation marker and a lost summary reduction.
+            double, = [r for r in failed if r['summary'].get('error_code')=='summary_outcome_unknown']
+            prefixes = [r for r in failed if r['summary']['state']=='completed'][:2]
+            self.assertEqual(len(prefixes), 2)
+            mixed = prefixes + [double] + [r for r in data['jobs'] if r['state']=='completed']
+            auth = approve(mixed)
+            before = jobs.read_bytes()
+            self.assertEqual(fw.validate(mounts,state,self.new,auth),fw.inventory(mounts,state))
+            self.assertEqual(jobs.read_bytes(), before)
+            work = double['summary_work']
+            for change in (dict(attempted=False), dict(responses=work['responses'][:-1]),
+                           dict(responses=work['responses']+[work['responses'][0]]),
+                           dict(context_hash='0'*64)):
+                bad = dict(double, summary_work=dict(work, **change))
+                auth = approve(prefixes + [bad] + mixed[3:])
+                with self.assertRaisesRegex(RuntimeError,'unsupported or invalid store'):
+                    fw.validate(mounts,state,self.new,auth)
             # Even a valid permutation needs a fresh raw-file commitment.
             stale = approve(failed)
             fresh = approve(failed[::-1])

@@ -59,6 +59,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		if (j.Claim == "") != j.Lease.IsZero() || j.Claim != "" && (strings.TrimSpace(j.Claim) == "" || j.Attempts < 1 || j.State == "canceled" || j.Lease.Before(j.CreatedAt)) {
 			return false, errForwardStore
 		}
+		doubleUnknown := j.TranslationPending && j.Summary != nil && j.Summary.ErrorCode == "summary_outcome_unknown"
 		if j.TranslationPending {
 			// These are pins on inert checkpoints, not proof of dispatch.
 			if markerOwner != "" && markerOwner != j.Owner {
@@ -70,7 +71,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 					return false, errForwardStore
 				}
 				recovered = true
-			} else {
+			} else if !doubleUnknown {
 				history := historicalJournal(d, j)
 				if history == nil || j.RecoveryAttempts != 0 {
 					return false, errForwardStore
@@ -103,11 +104,17 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		if j.ErrorCode == "summary_outcome_unknown" {
 			return false, errForwardStore
 		}
-		u, e := forwardSummary(j)
-		if e != nil {
-			return false, e
+		if doubleUnknown {
+			if !forwardDoubleUnknown(j) {
+				return false, errForwardStore
+			}
+		} else {
+			u, e := forwardSummary(j)
+			if e != nil {
+				return false, e
+			}
+			uncertain = uncertain || u || j.Journal.uncertain() || j.Journal != nil && j.Journal.IncompleteHistory
 		}
-		uncertain = uncertain || u || j.Journal.uncertain() || j.Journal != nil && j.Journal.IncompleteHistory
 		if j.FeedID != "" {
 			key := [4]string{j.Owner, j.SourceLanguage, j.FeedID, j.EpisodeID}
 			if feeds[key] {
@@ -272,6 +279,35 @@ func forwardRecoveredSummary(j podcastJob) bool {
 		w.Recovery != nil && w.Recovery.PreviousWork != nil && w.Recovery.PreviousWork.Recovery != nil
 }
 
+// Offline preservation only. Neither a missing reduction receipt nor an
+// empty translation prefix identifies a safe retry. Never synthesize a journal.
+func forwardDoubleUnknown(j podcastJob) bool {
+	s, w := j.Summary, j.SummaryWork
+	if j.State != "failed" || j.ErrorCode != "provider_outcome_uncertain" || !j.TranslationPending ||
+		j.RecoveryPolicy != 1 || j.RecoveryAttempts != 0 || j.Journal != nil || j.Attempts != 1 || j.Progress != 50 ||
+		j.Claim == "" || j.Lease.IsZero() || j.SourceVersion == "" || j.Resume == nil || !j.Resume.Complete ||
+		s == nil || s.State != "attention" || s.ErrorCode != "summary_outcome_unknown" || s.Result != nil ||
+		s.TranscriptHash != podcastTranscriptHash(j) || w == nil || !w.Attempted || w.Only || w.Recovery != nil ||
+		!summaryEvidenceContract(w.Contract) || !summaryWorkContextValid(j) {
+		return false
+	}
+	for _, segments := range [][]podcastSegment{j.RawSegments, j.Segments} {
+		for _, segment := range segments {
+			if segment.Translation != "" {
+				return false
+			}
+		}
+	}
+	if batches, err := podcastTranslationBatches(j.Segments); err != nil || len(batches) == 0 {
+		return false
+	}
+	j.State = "translating" // Reconstruct the original import plan on a copy.
+	plan, _, err := learningPlanBounded(j, 512)
+	next := len(w.Steps)
+	return err == nil && next > 0 && next < len(plan) && len(plan[next].Children) > 0 &&
+		len(w.Responses) == next && forwardReceiptSequence(w, plan, 0) && podcastSummaryStepsValid(j, plan)
+}
+
 func forwardSummary(j podcastJob) (bool, error) {
 	s, w := j.Summary, j.SummaryWork
 	if s == nil {
@@ -369,7 +405,11 @@ func forwardSummaryResponses(w *podcastSummaryWork, plan []learningStep) bool {
 	if w.Attempted {
 		count++
 	}
-	if len(w.Responses) != count || base+count > len(plan) {
+	return len(w.Responses) == count && forwardReceiptSequence(w, plan, base)
+}
+
+func forwardReceiptSequence(w *podcastSummaryWork, plan []learningStep, base int) bool {
+	if base+len(w.Responses) > len(plan) {
 		return false
 	}
 	var last time.Time

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -195,6 +196,12 @@ func inertFailure(t *testing.T, second bool, suffix string) podcastStoredJob {
 		j.Attempts, j.Progress = 1, 61
 		j.Summary = &podcastSummary{State: "completed", TranscriptHash: podcastTranscriptHash(j)}
 	}
+	return inertWithSummary(t, j)
+}
+
+func inertWithSummary(t *testing.T, j podcastJob) podcastStoredJob {
+	t.Helper()
+	n := j.CreatedAt
 	j.Resume = &podcastResume{Digest: sessionHash("audio"), Bytes: 1000, End: float64(2 * len(j.Segments)), Config: "base:v1:de", Complete: true}
 	j.SummaryWork = newSummaryEvidenceWork(j)
 	planning := j
@@ -225,6 +232,188 @@ func inertFailure(t *testing.T, second bool, suffix string) podcastStoredJob {
 		t.Fatal("control invalid", err, forwardTranscript(j))
 	}
 	return podcastStoredJob{podcastJob: j, Owner: j.Owner, Resume: j.Resume, SummaryWork: j.SummaryWork, Claim: "synthetic", Lease: n.Add(125 * time.Minute)}
+}
+
+func doubleUnknown(t *testing.T, owner string, count int) podcastStoredJob {
+	t.Helper()
+	n := time.Unix(100000, 0).UTC()
+	j := podcastJob{ID: "double", Owner: owner, URL: "https://example.org/double", SourceLanguage: "de", TargetLanguage: "ru", CreatedAt: n, UpdatedAt: n.Add(time.Hour), SegmentationVersion: canonicalVersion}
+	for i := range count {
+		j.Segments = append(j.Segments, podcastSegment{Start: float64(i * 2), End: float64(i*2 + 1), Text: strings.Repeat("B", 29) + "."})
+	}
+	if err := canonicalizePodcast(&j); err != nil {
+		t.Fatal(err)
+	}
+	j.RecoveryPolicy, j.TranslationPending, j.State, j.ErrorCode = 1, true, "failed", "provider_outcome_uncertain"
+	j.Attempts, j.Progress = 1, 50
+	j.Summary = &podcastSummary{State: "completed", TranscriptHash: podcastTranscriptHash(j)}
+	row := inertWithSummary(t, j)
+	w := row.SummaryWork
+	last := len(w.Steps) - 1
+	if w.Responses[last].Stage != "reduction" {
+		t.Fatal("expected reduction")
+	}
+	w.Steps, w.Responses, w.Attempted = w.Steps[:last], w.Responses[:last], true
+	row.Summary.State, row.Summary.ErrorCode, row.Summary.Result = "attention", "summary_outcome_unknown", nil
+	return row
+}
+
+func TestForwardDoubleUnknown(t *testing.T) {
+	for _, count := range []int{1009, 650} {
+		row := doubleUnknown(t, "synthetic", count)
+		batches, err := podcastTranslationBatches(row.Segments)
+		if err != nil || len(row.Segments) != count || count == 1009 && (len(batches) != 16 || len(row.SummaryWork.Steps) != 3 || len(row.SummaryWork.Responses) != 3) {
+			t.Fatal("fixture", len(row.Segments), len(batches), len(row.SummaryWork.Steps))
+		}
+		d := podcastData{Jobs: []podcastStoredJob{row}, Budgets: map[string]podcastBudget{}}
+		j := storedPodcast(row)
+		if view, auto := translationOptions(d, j); view != nil || len(auto) != 0 || historicalJournal(d, j) != nil || podcastSummaryRecoveryToken(d, j) != "" || podcastSummaryRejectedImport(j) {
+			t.Fatal("offered recovery")
+		}
+		forwardCheck(t, "podcasts/jobs.json", d, true, false)
+	}
+}
+
+func TestForwardDoubleGuards(t *testing.T) {
+	for name, mutate := range map[string]func(*podcastStoredJob){
+		"missing receipt": func(r *podcastStoredJob) { r.SummaryWork.Responses = r.SummaryWork.Responses[:2] },
+		"extra receipt":   func(r *podcastStoredJob) { w := r.SummaryWork; w.Responses = append(w.Responses, w.Responses[0]) },
+		"next leaf":       func(r *podcastStoredJob) { w := r.SummaryWork; w.Steps = w.Steps[:2]; w.Responses = w.Responses[:2] },
+		"receipt stage":   func(r *podcastStoredJob) { r.SummaryWork.Responses[0].Stage = "reduction" },
+		"citation":        func(r *podcastStoredJob) { r.SummaryWork.Steps[0].Narrative[0].Citations[0].Quote = "wrong" },
+		"context":         func(r *podcastStoredJob) { r.SummaryWork.ContextHash = sessionHash("other") },
+		"owner":           func(r *podcastStoredJob) { r.Owner = "other" },
+		"source":          func(r *podcastStoredJob) { r.SourceVersion = "wrong" },
+		"raw translation": func(r *podcastStoredJob) {
+			r.RawSegments[0].Translation = "bad"
+			r.SourceVersion = canonicalRawVersion(storedPodcast(*r), r.RawSegments)
+			for i := range r.Segments {
+				r.Segments[i].CanonicalID = r.SourceVersion + ".u" + strconv.Itoa(i)
+			}
+			for _, step := range r.SummaryWork.Steps {
+				for _, c := range []*learningCitation{&step.Narrative[0].Citations[0], &step.Topics[0].KeyPoints[0].Citations[0]} {
+					c.EvidenceID = summarySegmentEvidence(storedPodcast(*r), c.SegmentID)[0].ID
+				}
+			}
+		},
+		"translated": func(r *podcastStoredJob) { r.Segments[0].Translation = "saved" },
+		"no attempt": func(r *podcastStoredJob) { r.SummaryWork.Attempted = false },
+		"only":       func(r *podcastStoredJob) { r.SummaryWork.Only = true },
+		"rejected":   func(r *podcastStoredJob) { r.Summary.ErrorCode = "summary_invalid_output" },
+		"unmarked":   func(r *podcastStoredJob) { r.TranslationPending = false },
+		"journal":    func(r *podcastStoredJob) { r.Journal = &translationJournal{} },
+		"resume":     func(r *podcastStoredJob) { r.Resume.Complete = false },
+		"queued":     func(r *podcastStoredJob) { r.State = "queued" },
+		"grant":      func(r *podcastStoredJob) { r.TranslationGrantClaimed = true },
+		"claim":      func(r *podcastStoredJob) { r.Claim = ""; r.Lease = time.Time{} },
+		"policy":     func(r *podcastStoredJob) { r.RecoveryPolicy = 2 },
+		"retry":      func(r *podcastStoredJob) { r.Attempts++ },
+		"progress":   func(r *podcastStoredJob) { r.Progress++ },
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := doubleUnknown(t, "synthetic", 1009)
+			mutate(&r)
+			forwardCheck(t, "podcasts/jobs.json", podcastData{Jobs: []podcastStoredJob{r}, Budgets: map[string]podcastBudget{}}, false, true)
+		})
+	}
+}
+
+func TestForwardDoublePublic(t *testing.T) {
+	p, token, owner, calls := batchFixtureWithSetup(t, true, false, historicalShape)
+	row := doubleUnknown(t, owner, 1009)
+	d := podcastData{Jobs: []podcastStoredJob{row}, Budgets: map[string]podcastBudget{sessionHash(owner): {Day: "2026-01-01", Attempts: 1}}}
+	for _, second := range []bool{false, true} {
+		other := inertFailure(t, second, "")
+		other.Owner = owner
+		other.SummaryWork.ContextHash = summaryEvidenceContext(storedPodcast(other))
+		d.Jobs = append(d.Jobs, other)
+	}
+	forwardCheck(t, "podcasts/jobs.json", d, true, false)
+	before, err := json.Marshal(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := p.store.lock.path
+	if err = os.WriteFile(path, before, 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Seed a durable synthetic charge; neither admission nor a denied retry
+	// may add a charge or refund an unknown outcome.
+	release, err := p.cfg.provider.beginTranslation(owner, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	release()
+	quota := filepath.Join(p.cfg.provider.dir, "quotas", sessionHash(owner)+".json")
+	charged, err := os.ReadFile(quota)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pod := "/v1/podcasts/" + row.ID
+	summary := "/v1/learning/episodes/" + row.ID + "/summary"
+	for range 2 {
+		p.store, err = openPodcastStore(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = p.store.recoverInterrupted(time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			method, path, body string
+			status             int
+		}{
+			{"GET", "/v1/podcasts", "", 200}, {"GET", pod, "", 200}, {"GET", summary, "", 200},
+			{"POST", pod + "/retry", "", 409}, {"DELETE", pod, "", 409},
+			{"POST", pod + "/translation-recovery", `{"action":"continue","token":"stale"}`, 409},
+			{"POST", pod + "/translation-recovery", `{"action":"retry","token":"stale","batch_id":"stale","confirm_duplicate_quota":true}`, 409},
+			{"POST", summary, `{}`, 409}, {"POST", summary, `{"accept_additional_usage":true,"recovery_token":"stale"}`, 409},
+		} {
+			h := http.HandlerFunc(p.handle)
+			if tc.path == summary {
+				h = p.cfg.handleLearning
+			}
+			w := authCall(h, tc.method, tc.path, tc.body, token)
+			if w.Code != tc.status {
+				t.Fatalf("%s %s: %d", tc.method, tc.path, w.Code)
+			}
+			if tc.method == "GET" && tc.path == "/v1/podcasts" {
+				var list struct{ Items []podcastJob }
+				if json.Unmarshal(w.Body.Bytes(), &list) != nil || len(list.Items) != len(d.Jobs) {
+					t.Fatal("missing jobs")
+				}
+				found := false
+				for _, item := range list.Items {
+					if item.ID == row.ID {
+						found = item.TranslationRecovery == nil && item.DeletionProhibited && item.TranslationPending
+					} else if item.TranslationRecovery == nil {
+						t.Fatal("ordinary recovery lost")
+					}
+				}
+				if !found {
+					t.Fatal("unsafe list projection")
+				}
+			}
+			if tc.method == "GET" && tc.path == pod {
+				var got podcastJob
+				if json.Unmarshal(w.Body.Bytes(), &got) != nil || got.TranslationRecovery != nil || !got.DeletionProhibited || !got.TranslationPending {
+					t.Fatal("unsafe projection")
+				}
+			}
+			if tc.method == "GET" && tc.path == summary && (strings.Contains(w.Body.String(), "recovery_token") || !strings.Contains(w.Body.String(), "summary_outcome_unknown")) {
+				t.Fatal("unsafe summary")
+			}
+		}
+		if claimed, e := p.store.claim(time.Now().Add(time.Hour)); e != nil || claimed.ID != "" {
+			t.Fatal("claimed", e)
+		}
+		if after, e := os.ReadFile(quota); e != nil || !bytes.Equal(charged, after) {
+			t.Fatal("quota changed")
+		}
+		if after, e := os.ReadFile(path); e != nil || !bytes.Equal(before, after) || len(*calls) != 0 {
+			t.Fatal("mutated or replayed")
+		}
+	}
 }
 
 func TestForwardInert(t *testing.T) {
@@ -295,6 +484,7 @@ func TestForwardInert(t *testing.T) {
 		mutate(&bad.Jobs[3])
 		forwardCheck(t, "podcasts/jobs.json", bad, false, true)
 	}
+	combined.Jobs = append(combined.Jobs, doubleUnknown(t, j.Owner, 1009))
 	b, err := json.Marshal(combined)
 	if err != nil {
 		t.Fatal(err)
