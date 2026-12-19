@@ -118,10 +118,11 @@ def recover(guard, incident, port, approve):
     """Return the admitted child. Caller owns health checks and process lifetime."""
     a = life.strict_json(fw.compact(incident))
     g = first.Guard(guard.root, life.strict_json(fw.compact(guard.hand)), guard.image)
+    require(g.installation == guard.installation, 'policy2 installation drift')
     life.exact_fields(a, 'pid generation owner expires token attempt inventory writers uncertain')
     require(type(a['pid']) is int and a['pid'] > 0 and type(a['expires']) is int and
             re.fullmatch('[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]', a['generation']) and
-            a['owner'] == g.hand['owner'] and g.hand['validator'] == first.TARGET and
+            a['owner'] == g.hand['owner'] and g.hand['validator'] == g.target and
             all(life.digest(a[k]) for k in ('token','attempt','inventory')) and
             len({a['token'],a['attempt'],g.hand['token'],g.hand['attempt']}) == 4,
             'invalid incident or reused launch authority')
@@ -140,7 +141,7 @@ def recover(guard, incident, port, approve):
         require(private(lock) == b'', 'invalid process lock')
         stale(g,a)
         writers = fw.lock_writers(stack,g.mounts,g.state)
-        exe, fds = stack.enter_context(first.sealed_server(g.image))
+        exe, fds = stack.enter_context(first.sealed_server(g.image, g.target))
 
         def verify():
             require(writers() == a['writers'] and fw._identity(lock) == inode, 'writer identity drift')
@@ -201,7 +202,7 @@ def recover(guard, incident, port, approve):
         require(offline(g,a,exe,fds,env) == classification and pinned == evidence(), 'evidence drift')
         verify()
         fw.before_request(g.lc,child.pid,generation)
-        require(child.poll() is None and life.file_hash(Path('/proc')/str(child.pid)/'exe') == first.TARGET
+        require(child.poll() is None and life.file_hash(Path('/proc')/str(child.pid)/'exe') == g.target
                 and snapshots(g.lc.iterdir()) == held_files and private(pending) == wire and
                 time.monotonic() < deadline and time.time() < a['expires'], 'activation drift')
         cleanup.pop_all()

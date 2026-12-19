@@ -17,14 +17,13 @@ import recurring_host
 import release_admission as gate
 from release_admission import life, host, sha, compact, require
 
-POLICY = first.POLICY
-IMAGE = 'ghcr.io/ptmt/diktat-server@' + POLICY['image']
 CHANGED = {'prior_reader_and_writer_compatible', 'unchanged_store_contract'}
-RECEIPT = 'sha256:29e75f63505ccd0ed7f88bb792590310b800483dc088e46fc202b576d00f4359'
-RUN = 50479153491
 
 
-def verify_archive(folder):
+def verify_archive(folder, installation):
+    pins = installation.publication
+    require(life.file_hash(folder/'fwd/prior') == installation.denied, 'different prior binary')
+
     def read(name, digest, size=None):
         raw = (folder/name).read_bytes()
         require('sha256:' + sha(raw) == digest and (size is None or size == len(raw)),
@@ -34,21 +33,21 @@ def verify_archive(folder):
     def blob(name, desc):
         return read(name, desc['digest'], desc['size'])
 
-    with zipfile.ZipFile(io.BytesIO(read('receipt.zip', RECEIPT))) as archive:
+    with zipfile.ZipFile(io.BytesIO(read('receipt.zip', pins.receipt_digest))) as archive:
         require(archive.namelist() == ['image-receipt.json'] and
                 compact(life.strict_json(archive.read('image-receipt.json'))) == compact(dict(
-                    source_sha=POLICY['source'], image=IMAGE, run_id=RUN, run_attempt=1,
+                    source_sha=pins.sha, image=pins.image, run_id=pins.ci_run, run_attempt=pins.ci_attempt,
                     repository='ptmt/KeineMagie', workflow=life.SERVER_WORKFLOW)), 'wrong publication receipt')
-    index = life.strict_json(read('index.json', POLICY['image']))
+    index = life.strict_json(read('index.json', pins.image_id))
     child, = [d for d in index['manifests'] if d['platform'] == dict(os='linux', architecture='arm64')]
     manifest = life.strict_json(blob('manifest.json', child))
     config = life.strict_json(blob('config.json', manifest['config']))
     image, = life.strict_json((folder/'inspect.json').read_bytes())
-    recurring_host.image_identity(image, dict(image=IMAGE, source_sha=POLICY['source']))
+    recurring_host.image_identity(image, dict(image=pins.image, source_sha=pins.sha))
     diffs = config['rootfs']['diff_ids']
     require(config['architecture'] == 'arm64' and config['os'] == 'linux' and
-            config['config']['Labels']['org.opencontainers.image.revision'] == POLICY['source'] and
-            image['Id'] == POLICY['image'] and image['RootFS']['Layers'] == diffs and
+            config['config']['Labels']['org.opencontainers.image.revision'] == pins.sha and
+            image['Id'] == pins.image_id and image['RootFS']['Layers'] == diffs and
             len(diffs) == len(manifest['layers']), 'wrong runtime image')
     servers = []
     for i, desc in enumerate(manifest['layers']):
@@ -64,20 +63,19 @@ def verify_archive(folder):
                     if stream is None:
                         raise RuntimeError('missing server')
                     servers.append(sha(stream.read()))
-    require(servers == [first.TARGET] and life.file_hash(folder/'published') == first.TARGET,
+    require(servers == [pins.validator] and life.file_hash(folder/'published') == pins.validator,
             'different published binary')
 
 
 def accept(pins, raw):
     # restart-1 describes the installed successor, NOT the transition policy.
     data = life.strict_json(raw)
-    require(pins.protocol == 'restart-1' and pins.sha == POLICY['source'] and
-            pins.image == IMAGE and pins.image_id == POLICY['image'] and
-            pins.validator == first.TARGET and pins.artifact == sha(raw) and
-            (pins.ci_run, pins.ci_attempt, pins.receipt_id, pins.receipt_digest) ==
-            (RUN, 1, 17306681675, RECEIPT) and
-            POLICY['predecessor'] == life.CANONICAL_SOURCE and
-            data.get('protocol') == POLICY['protocol'] and data.get('predecessor') == life.CANONICAL_SOURCE and
+    require(first.installed().publication == pins and
+            gate.Publication.parse(compact(asdict(pins))) == pins and
+            pins.image == 'ghcr.io/ptmt/diktat-server@' + pins.image_id and
+            pins.artifact == sha(raw) and
+            data.get('protocol') == 'first-policy2-restart-1' and
+            data.get('predecessor') == life.CANONICAL_SOURCE and
             data.get('source_sha') == pins.sha and data.get('image') == pins.image and
             data.get('server_sha256') == pins.validator and all(data.get(k) is False for k in CHANGED) and
             all(data.get(k) is True for k in (*recurring_host.CHECKS, 'startup_maintenance_refused',
@@ -119,11 +117,9 @@ def _dispatch(observe, handoff, incident):
 
     @contextmanager
     def hold(binding):
-        # These host-only modules are outside the published runner blob set.
-        paths = [Path(__file__).with_name(name+'.py') for name in
-                 ('policy2_admin', 'policy2_first', 'release_admission', 'release_window', 'first_host')]
-        adapter = {path.name: life.file_hash(path) for path in paths}
-        commitment = dict(service=life.SERVICE, policy=POLICY, binding=asdict(binding), adapter=adapter)
+        installation = first.installed()
+        commitment = dict(service=life.SERVICE, policy=installation.policy, binding=asdict(binding),
+                          adapter=dict(installation.adapter))
         raw = compact(commitment)
         record = dict(commitment, session=session, incident=incident)
         snapshot = life.input_snapshot(FLOOR, private=True, absent=True)
@@ -135,6 +131,7 @@ def _dispatch(observe, handoff, incident):
 
         def authorized():
             nonlocal checks, snapshot
+            require(first.installed() == installation, 'policy2 installation drift')
             checks += 1
             binding.check()
             if checks == 1:
@@ -148,7 +145,7 @@ def _dispatch(observe, handoff, incident):
             # Never release the durable exclusion on EOF, exception or success.
             require(_exchange('readback', record) is True, 'target-only custody not confirmed')
             life.check_snapshot('first commitment', FLOOR, snapshot, private=True)
-            require(all(life.file_hash(path) == adapter[path.name] for path in paths), 'adapter drift')
+            require(first.installed() == installation, 'policy2 installation drift')
             return True
         yield authorized
 
@@ -177,7 +174,7 @@ def _preview(args, sub, validator):
                         f'type=volume,src={volume},dst=/app/data,volume-nocopy,readonly',
                         '-e', 'HISTORY_PATH=/app/data/history.json', '-e', 'AUTH_PATH=/app/data/auth.json',
                         '-e', life.CANONICAL_FLAG+'=1', '-e', life.CANONICAL_OWNERS+'='+sub['owner'],
-                        IMAGE, 'recurring-check'])
+                        sub['image'], 'recurring-check'])
     require(preview == b'compatible\n', 'restart-1 preview refused')
     return current
 
@@ -189,9 +186,9 @@ def transition(config, archive):
     require(args.action == 'forward' and args.activate_canonical_owner is None and
             args.activation_approval is None and Path(args.deployment).resolve() == root,
             'only first forward or its held recovery')
-    installation = gate.installed()
-    pins, _ = installation
-    verify_archive(Path(archive))
+    installation = first.installed()
+    pins = installation.publication
+    verify_archive(Path(archive), installation)
     incident = None
     retained = {}
     if args.recover_held is not None:
@@ -214,7 +211,7 @@ def transition(config, archive):
         pins.verify_source(args.source)
         first_host.publication(pins)
         life.guard(args)
-        require(gate.installed() == installation, 'publication drift')
+        require(first.installed() == installation, 'publication drift')
 
         def raw(path):
             return private[str(Path(path).absolute())][1]
@@ -248,7 +245,7 @@ def transition(config, archive):
             life.check_snapshot('private evidence drift', path, snap, private=True)
         for path, snap in sources.items():
             life.check_snapshot('source drift', path, snap)
-        require(gate.installed() == installation, 'publication drift')
+        require(first.installed() == installation, 'publication drift')
         # Unmodified pinned runner owns flock, attempt, helper, activation and edge.
         return life.host_runner(args)
 
