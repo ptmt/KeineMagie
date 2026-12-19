@@ -64,9 +64,14 @@ class Migration(unittest.TestCase):
         self.addCleanup(cleanup)
         return child
 
-    def predecessor(self):
+    def predecessor(self, paid=False):
         self.jobs.write_bytes((BIN/'fixture.json').read_bytes())
-        self.receipt = self.state/'providers/translation-receipts'/fw.sha(b'synthetic')/('b'*64+'.json')
+        owner = 'synthetic'
+        if paid:
+            owner = json.loads((BIN/'jobs.json').read_bytes())['jobs'][0]['owner']
+            self.auth(owner)
+            self.jobs.write_bytes(b'{"jobs":[],"budgets":{}}')
+        self.receipt = self.state/'providers/translation-receipts'/fw.sha(owner.encode())/('b'*64+'.json')
         self.receipt.parent.mkdir(parents=True)
         self.receipt.write_text(json.dumps(dict(digest='c'*64)))
         self.old = self.watch(sp.Popen([OLD], env=self.env))
@@ -75,10 +80,11 @@ class Migration(unittest.TestCase):
         for path in (self.receipt.parent/'admission.lock', self.state/'auth.json.lock',
                      self.jobs.parent/'jobs.json.worker', self.jobs.parent/'jobs.json.feed-worker'):
             path.touch(mode=0o600, exist_ok=True)
-        self.hand = dict(owner='synthetic', uid=os.geteuid(), provider_key=None, expires=int(time.time())+600,
+        uncertain = (self.receipt,) if paid else (self.jobs,self.receipt)
+        self.hand = dict(owner=owner, uid=os.geteuid(), provider_key=None, expires=int(time.time())+600,
                          attempt=secrets.token_hex(32), token=secrets.token_hex(32), generation=proc['generation'],
                          pid=self.old.pid, inventory=fw.snapshot_hash(self.mounts,self.state), validator=life.file_hash(NEW),
-                         uncertain={'0/'+str(p.relative_to(self.state)):life.file_hash(p) for p in (self.jobs,self.receipt)})
+                         uncertain={'0/'+str(p.relative_to(self.state)):life.file_hash(p) for p in uncertain})
 
     def test_floor(self):
         self.predecessor()
@@ -222,8 +228,17 @@ class Migration(unittest.TestCase):
     def test_floor_loss_before_commit(self):
         self.migrate(True)
 
-    def migrate(self, break_floor):
-        self.predecessor()
+    def test_dead_admitted(self):
+        self.migrate(False, paid='admit')
+
+    def test_dead_refused_challenge(self):
+        self.migrate(False, paid='refuse')
+
+    def test_dead_evidence_drift(self):
+        self.migrate(False, paid='drift')
+
+    def migrate(self, break_floor, paid=''):
+        self.predecessor(bool(paid))
         import policy2_first as first
         before = fw.inventory(self.mounts,self.state)
         guard = first.Guard(self.root,self.hand,NEW)
@@ -310,6 +325,8 @@ for line in sys.stdin.buffer:
         self.assertEqual((self.lc/'admitted.json').read_bytes(),fw.signed(self.hand,'activate',held['generation'],child.pid))
         self.assertEqual(before,fw.inventory(self.mounts,self.state))
         guard.check()
+        if paid:
+            return self.crash(guard, child, held, paid)
         child.send_signal(signal.SIGUSR1)
         life.wait_until(lambda:(self.lc/'complete.json').exists(),5)
         child.terminate()
@@ -318,6 +335,111 @@ for line in sys.stdin.buffer:
         self.assertEqual(before,fw.inventory(self.mounts,self.state))
         with self.assertRaisesRegex(RuntimeError,'forbidden'):
             first.Guard(self.root,self.hand,OLD).launch(self.port)
+
+    def crash(self, guard, child, held, mode):
+        import fcntl
+        import policy2_recovery as recovery
+        # Simulate post-admission use with an actual Go-produced lost-ACK journal.
+        quota = self.state/'providers/quotas'/(fw.sha(self.hand['owner'].encode())+'.json')
+        quota.parent.mkdir(parents=True)
+        for suffix in ('.lock', '.active'):
+            Path(str(quota)+suffix).touch(mode=0o600)
+        life.atomic(quota, (BIN/'quota.json').read_bytes())
+        life.atomic(self.jobs, (BIN/'jobs.json').read_bytes())
+        before = fw.inventory(self.mounts,self.state)
+        incident = dict(pid=child.pid, generation=held['generation'], owner=self.hand['owner'],
+                        expires=int(time.time())+120, token=secrets.token_hex(32),
+                        attempt=secrets.token_hex(32), inventory=fw.sha(fw.compact(before)),
+                        writers=fw.writer_ids(self.mounts,self.state),
+                        uncertain={'0/'+str(p.relative_to(self.state)):life.file_hash(p)
+                                   for p in (self.jobs,self.receipt)})
+        stale = {p.name:p.read_bytes() for p in self.lc.iterdir()}
+        original = recovery.snapshots([guard.floor,guard.floor.with_name('launch-used'),
+                                       *fw.files(self.root/'backup')])
+        with self.assertRaises(BlockingIOError):
+            recovery.recover(guard,incident,self.port,self.fail)
+        self.assertTrue(self.health())
+        child.kill()
+        self.assertEqual(child.wait(timeout=5),-signal.SIGKILL)
+        self.assertFalse(self.health())
+        archive = self.root/'guard'/incident['attempt']
+        def refuse(reason, **changes):
+            with self.assertRaisesRegex(RuntimeError,reason):
+                recovery.recover(guard,dict(incident,**changes),self.port,self.fail)
+            self.assertFalse(archive.exists())
+            self.assertEqual(stale,{p.name:p.read_bytes() for p in self.lc.iterdir()})
+
+        admitted = self.lc/'admitted.json'
+        admitted.write_bytes(fw.signed(incident,'activate',held['generation'],child.pid))
+        with self.assertRaisesRegex(RuntimeError,'invalid prior admission'):
+            recovery.recover(guard,incident,self.port,self.fail)
+        admitted.write_bytes(stale['admitted.json'])
+        self.assertFalse(archive.exists())
+        refuse('expired', expires=0)
+        refuse('wrong dead generation', generation=secrets.token_urlsafe(32))
+        refuse('reused', token=self.hand['token'])
+        refuse('incident', owner='other')
+        refuse('uncertainty', uncertain=self.hand['uncertain'])
+        refuse('identity', writers={})
+        with Path(str(quota)+'.active').open('rb') as f:
+            fcntl.flock(f,fcntl.LOCK_EX | fcntl.LOCK_NB)
+            with self.assertRaises(BlockingIOError):
+                recovery.recover(guard,incident,self.port,self.fail)
+        raw = self.jobs.read_bytes()
+        obj = json.loads(raw)
+        obj['jobs'][0]['state'] = 'running'
+        self.jobs.write_bytes(fw.compact(obj))
+        refuse('quarantine', inventory=fw.snapshot_hash(self.mounts,self.state))
+        self.jobs.write_bytes(raw)
+        quota_raw = quota.read_bytes()
+        quota.unlink()
+        refuse('missing account quota', inventory=fw.snapshot_hash(self.mounts,self.state))
+        quota.write_bytes(quota_raw)
+        self.assertEqual(before,fw.inventory(self.mounts,self.state))
+        # No caller gets to silently repin an altered account mapping.
+        auth = self.state/'auth.json'
+        original_auth = auth.read_bytes()
+        self.auth('another-account')
+        refuse('preflight', inventory=fw.snapshot_hash(self.mounts,self.state))
+        auth.write_bytes(original_auth)
+        self.assertEqual(json.loads(quota.read_bytes())['attempts'],15)
+
+        def approve(challenge):
+            self.assertFalse(self.health())
+            self.assertFalse((self.lc/'admitted.json').exists())
+            self.assertTrue((self.lc/'activation.pending').exists())
+            if mode == 'drift':
+                path = archive/'incident.json'
+                life.atomic(path,path.read_bytes())
+            return 'stale' if mode == 'refuse' else challenge
+        if mode in ('drift','refuse'):
+            with self.assertRaisesRegex(RuntimeError,'evidence drift|challenge refused'):
+                recovery.recover(guard,incident,self.port,approve)
+            self.assertFalse(self.health())
+            self.assertFalse((self.lc/'admitted.json').exists())
+            self.assertFalse((self.lc/'activate.json').exists())
+            self.assertTrue((self.lc/'activation.pending').exists())
+            with self.assertRaises(ProcessLookupError):
+                os.kill(fw._read(self.lc/'held.json')[1]['pid'],0)
+            return
+        new = self.watch(recovery.recover(guard,incident,self.port,approve))
+        life.wait_until(self.health,5)
+        current = fw._read(self.lc/'process.json')[1]
+        self.assertEqual(new.pid,current['pid'])
+        self.assertNotEqual(current['generation'],held['generation'])
+        self.assertEqual((self.lc/'admitted.json').read_bytes(),
+                         fw.signed(incident,'activate',current['generation'],new.pid))
+        self.assertEqual(before,fw.inventory(self.mounts,self.state))
+        self.assertEqual(original,recovery.snapshots(original))
+        self.assertEqual(json.loads(quota.read_bytes())['attempts'],15)
+        self.assertEqual(self.jobs.read_bytes(),raw)
+        self.assertEqual(self.receipt.read_bytes(),json.dumps(dict(digest='c'*64)).encode())
+        import tarfile
+        with tarfile.open(archive/'0.tar') as tar:
+            for name,raw in stale.items():
+                member = tar.extractfile('./lifecycle/'+name)
+                assert member is not None
+                self.assertEqual(member.read(),raw)
 
     def test_paid_journal(self):
         import policy2_first as first
