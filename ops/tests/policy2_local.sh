@@ -32,7 +32,7 @@ tar -cf - -C "$tmp" server old -C "$evidence/input" mod -C "$evidence/fwd" suite
       cd old/server; go test -count=1 -run "^TestPriorWriteInert$" -v . >&2
       cd ../../server; go test -count=1 -run "^TestPolicy2Liability$" -v . >&2
       tar -C /tmp -cf - jobs.json quota.json fixture.json' | tar -xf - -C "$tmp"
-tar -cf - ops/{forward_cutover,keinemagie_lifecycle,policy2_first}.py ops/tests/policy2_local.py \
+tar -cf - ops/{forward_cutover,keinemagie_lifecycle,policy2_first,policy2_recovery}.py ops/tests/policy2_local.py \
     -C "$tmp" jobs.json quota.json fixture.json -C "$evidence" published fixtures/next -C "$evidence/fwd" prior |
   "${sandbox[@]}" --tmpfs /tmp:exec,mode=1777,size=500m python:3.12-alpine sh -ec '
     umask 077; mkdir /tmp/work; cd /tmp/work; tar -xf -; python -B ops/tests/policy2_local.py -v'
