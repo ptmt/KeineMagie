@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
 import urllib.request
 
 OPS = Path(__file__).resolve().parents[1]
@@ -96,6 +97,124 @@ class Migration(unittest.TestCase):
         guard.floor.write_bytes(b'{}')
         with self.assertRaisesRegex(RuntimeError, 'floor'):
             guard.check()
+
+    def test_host_cutover(self):
+        # Real admission dispatch, forward_host controller, helper and writers.
+        # Substitute the Docker/network boundary and independent service owner.
+        from contextlib import ExitStack
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from threading import Thread
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        import shutil
+        import policy2_first as first
+        import policy2_admin as admin
+        host, gate = admin.host, admin.gate
+        self.predecessor()
+        before = fw.inventory(self.mounts, self.state)
+        receipt = self.root/'backup'
+        args = SimpleNamespace(deployment=self.root, wait_seconds=15, image=admin.IMAGE,
+                               sha=first.POLICY['source'])
+        sub = dict(self.hand, runner_sha256={}, helper_image='synthetic', image_id=first.POLICY['image'])
+        env = host.Policy(sub['owner']).environment()
+        def container(child, token) -> dict:
+            return dict(Id=str(child.pid), Name='/'+life.NAME, Mounts=[],
+                        State=dict(Running=True, StartedAt=str(child.pid)),
+                        Config=dict(Env=[k+'='+v for k,v in dict(env, **{life.TOKEN_ENV:token}).items()]))
+        old = container(self.old, secrets.token_hex(32))
+        live = [old]
+        life.save(receipt/'containers.before.json', live)
+        stages = []
+        floor = self.root/'admin-floor'
+        key = secrets.token_hex(32)
+        worker_token = self.root/'worker-token'
+        worker_token.write_text(key)
+        requests = []
+        class Ready(BaseHTTPRequestHandler):
+            def do_GET(handler):
+                allowed = (handler.path == '/internal/podcast/ready' and
+                           handler.headers.get('Authorization') == 'Bearer '+key)
+                requests.append(allowed)
+                handler.send_response(200 if allowed else 403)
+                handler.end_headers()
+                if allowed:
+                    handler.wfile.write(b'{"version":1,"ready":true,"capacity":1}')
+        worker = HTTPServer(('127.0.0.1', 0), Ready)
+        self.addCleanup(worker.server_close)
+        self.addCleanup(worker.shutdown)
+        Thread(target=worker.serve_forever, daemon=True).start()
+
+        def command(argv):
+            if argv[1] == 'network':
+                self.assertEqual(argv[2], 'disconnect')
+                self.assertTrue(floor.exists())
+                return b''
+            if argv[1] == 'kill':
+                self.assertEqual(argv[-1], old['Id'])
+                if argv[2] == '--signal=USR1':
+                    self.old.send_signal(signal.SIGUSR1)
+                else:
+                    self.assertEqual(argv[2], '--signal=TERM')
+                    self.assertTrue((self.lc/'complete.json').exists())
+                    self.old.terminate()
+                    self.assertEqual(self.old.wait(timeout=5), 0)
+                    old['State']['Running'] = False
+                return b''
+            self.assertEqual(argv[-4], host.READY_CLIENT)
+            return sp.check_output([sys.executable,'-c',host.READY_CLIENT,'127.0.0.1:'+self.port,*argv[-2:]])
+
+        def decoded(argv):
+            if argv[1] == 'inspect':
+                return [dict(Id='helper')]
+            life.wait_until(self.health, 5)
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen('http://127.0.0.1:'+self.port+'/v1/history', timeout=2)
+            return dict(health=200, private=error.exception.code)
+
+        def launch(*args, **kwargs):
+            self.assertEqual(len(list(receipt.glob('*.tar'))), 6)
+            self.hand['attempt'] = json.loads((self.root/host.ATTEMPT).read_bytes())['attempt']
+            guard = first.Guard(self.root, self.hand, NEW)
+            env = dict(guard.environment(self.port), PODCAST_WORKER_TOKEN_FILE=str(worker_token),
+                       PODCAST_WORKER_URL='http://127.0.0.1:'+str(worker.server_port))
+            with patch.object(guard, 'environment', return_value=env):
+                child = self.watch(guard.launch(self.port))
+            live[:] = [container(child, self.hand['token'])]
+
+        with ExitStack() as stack:
+            def stub(module, name, **options):
+                return stack.enter_context(patch.object(module, name, **options))
+            stack.enter_context(patch.object(admin, 'FLOOR', floor))
+            stub(admin, '_exchange', return_value=True)
+            stub(host,'prepare_validator',side_effect=lambda folder, sub: shutil.copy(NEW, folder/'validator'))
+            stub(host,'helper_command',return_value=[sys.executable,'-B',OPS/'policy2_first.py',self.root,NEW])
+            stub(host,'inspect_all',side_effect=lambda: live)
+            stub(host,'server_pid',side_effect=lambda c: int(c['Id']))
+            stub(host,'server_uid',return_value=os.geteuid())
+            for name in ('check_old','exclusive','stopped_exclusive','check_private','restore_edge'):
+                stub(host,name)
+            stub(life,'compare_container')
+            stub(life,'worker_idle')
+            stub(life,'compose',side_effect=launch)
+            stub(host,'run',side_effect=command)
+            stub(host,'decoded',side_effect=decoded)
+            def observe():
+                pins = {k:sub[k] for k in ('owner','generation','inventory','uncertain','validator','provider_key')}
+                actual = fw.before_request
+                with patch.object(fw, 'before_request', side_effect=lambda root,pid,g: actual(root,self.old.pid,g)):
+                    current = gate.inspect_current(self.mounts,self.state,NEW,pins)
+                return gate.Binding(fw.sha(fw.compact(sub)), '1'*64, '2'*64, '3'*64, sub['expires'], current)
+            def handoff():
+                host.cutover(args,sub,receipt,old,None,self.hand['token'],lambda: self.assertTrue(floor.exists()),
+                             lambda: None, stages.append)
+            admin._dispatch(observe, handoff, None)
+            self.assertEqual(stages[-1], 'forward-monitored')
+            self.assertTrue(requests and all(requests))
+            self.assertTrue(json.loads((receipt/'verified.json').read_bytes())['no_rollback'])
+            self.assertEqual(before, fw.inventory(self.mounts, self.state))
+            self.assertTrue(self.health())
+            with self.assertRaisesRegex(RuntimeError,'forbidden'):
+                first.Guard(self.root, self.hand, OLD).launch(self.port)
 
     def test_controller_loss(self):
         self.migrate(False)
