@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +16,7 @@ import (
 func TestForwardDoubleFinalReduction(t *testing.T) {
 	for _, mode := range []string{"success", "lost", "restart", "cancel", "intent", "late"} {
 		t.Run(mode, func(t *testing.T) {
-			p, auth, owner, calls := batchFixtureWithSetup(t, true, false, historicalShape)
+			p, auth, owner, calls := batchFixtureWithSetup(t, true, false, historicalShape, 0, 503, 200)
 			row := doubleUnknown(t, owner, 1009)
 			d := podcastData{Jobs: []podcastStoredJob{row}, Budgets: map[string]podcastBudget{}}
 			if err := p.store.write(d); err != nil {
@@ -42,6 +45,7 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 			if len(*calls) != 0 {
 				t.Fatal("unexpected dispatch")
 			}
+			transport := p.cfg.provider.client.Transport
 			want := 0
 			if mode == "restart" {
 				if err := p.store.recoverInterrupted(time.Now()); err != nil {
@@ -120,6 +124,137 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 				t.Fatal("repeat grant")
 			}
 			forwardCheck(t, "podcasts/jobs.json", after, true, false)
+			p.cfg.provider.client.Transport = transport
+			if mode == "success" {
+				checkReductionTranslation(t, p, auth, got, calls)
+			} else if mode != "late" {
+				if v, _ := translationOptions(after, got); v != nil {
+					t.Fatal("offered without completed replacement")
+				}
+			}
 		})
 	}
+}
+func checkReductionTranslation(t *testing.T, p *podcastService, auth string, before podcastJob, calls *[][]any) {
+	path := "/v1/podcasts/" + before.ID
+	request := func(method, suffix, body string, want int) podcastJob {
+		t.Helper()
+		r := authCall(http.HandlerFunc(p.handle), method, path+suffix, body, auth)
+		if r.Code != want {
+			t.Fatalf("%s %s: got %d want %d", method, suffix, r.Code, want)
+		}
+		var j podcastJob
+		if method == "GET" && json.Unmarshal(r.Body.Bytes(), &j) != nil {
+			t.Fatal("invalid detail")
+		}
+		return j
+	}
+	post := func(in batchRecoveryRequest, want int) {
+		t.Helper()
+		body, _ := json.Marshal(in)
+		request("POST", "/translation-recovery", string(body), want)
+	}
+	restart := func(want int) {
+		t.Helper()
+		var err error
+		p.store, err = openPodcastStore(p.store.lock.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = p.store.recoverInterrupted(time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if c, e := p.store.claim(time.Now().Add(time.Hour)); e != nil || c.ID != "" || len(*calls) != want {
+			t.Fatal("automatic dispatch", e)
+		}
+		d, e := p.store.read()
+		if e != nil {
+			t.Fatal(e)
+		}
+		j := storedPodcast(d.Jobs[0])
+		if historicalContext(j) != historicalContext(before) || !reflect.DeepEqual(j.RawSegments, before.RawSegments) || len(d.Budgets) != 0 {
+			t.Fatal("changed evidence or import budget")
+		}
+		raw, e := os.ReadFile(filepath.Join(p.cfg.provider.dir, "quotas", sessionHash(before.Owner)+".json"))
+		var q dailyTranslationQuota
+		if e != nil || json.Unmarshal(raw, &q) != nil || q.Attempts != want {
+			t.Fatal("quota", q.Attempts, want, e)
+		}
+
+		forwardCheck(t, "podcasts/jobs.json", d, true, false)
+		if want >= 3 && (len(j.Journal.Attempts) != want-1 || j.Journal.Attempts[0].Outcome != "unknown" || j.Journal.Attempts[1].Outcome != "invalid") {
+			t.Fatal("lost prior translation evidence")
+		}
+		if want == 1 {
+			// A resealed suffix cannot stand in for the original zero-prefix plan.
+			j.Journal.Historical = j.Journal.Historical[1:]
+			j.Journal.Seal = j.Journal.digest(j)
+			forwardCheck(t, "podcasts/jobs.json", d, false, true)
+			if offer, _ := translationOptions(d, j); offer != nil {
+				t.Fatal("accepted truncated plan")
+			}
+		}
+	}
+	plan, err := podcastTranslationBatches(before.Segments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grant := func(k int) batchRecoveryRequest {
+		t.Helper()
+		j := request("GET", "", "", 200)
+		v := j.TranslationRecovery
+		if v == nil || !v.HistoricalUncertainty || v.ContinueBatches != 0 || len(v.Blocked) != len(plan)-k || v.Blocked[0].Cause != "historical_uncertainty" {
+			t.Fatal("missing historical offer", k)
+		}
+		in := batchRecoveryRequest{Action: "retry", Token: v.Token, BatchID: v.Blocked[0].BatchID}
+		if k == 0 && len(*calls) == 1 {
+			request("POST", "/retry", "", 409)
+			post(batchRecoveryRequest{Action: "continue", Token: v.Token}, 409)
+			post(in, 409)
+		}
+		in.ConfirmDuplicate = true
+		post(in, 202)
+		return in
+	}
+	claim := func() podcastJob {
+		t.Helper()
+		c, e := p.store.claim(time.Now())
+		if e != nil || c.ID != before.ID || len(c.authorizedBatches) != 1 {
+			t.Fatal("claim", e)
+		}
+		return c
+	}
+	for _, mode := range []string{"cancel", "queued restart", "claimed restart"} {
+		in := grant(0)
+		switch mode {
+		case "cancel":
+			request("POST", "/cancel", "", 200)
+		case "claimed restart":
+			claim()
+		}
+		restart(1)
+		post(in, 409)
+	}
+	// Lose the first response, then receive invalid output. Both require fresh consent.
+	for i := 0; i < len(plan)+2; i++ {
+		k := max(0, i-2)
+		in := grant(k)
+		p.process(context.Background(), claim())
+		var ids []any
+		for _, it := range plan[k] {
+			ids = append(ids, it.wireID())
+		}
+		if len(*calls) != i+2 || !reflect.DeepEqual((*calls)[i+1], ids) {
+			t.Fatal("wrong dispatch", k, len(*calls))
+		}
+		restart(i + 2)
+		if k == 0 {
+			post(in, 409)
+		}
+	}
+	done := request("GET", "", "", 200)
+	if done.State != "completed" || done.TranslationPending || !done.DeletionProhibited || done.TranslationRecovery != nil || !podcastSummaryCheckpointReady(done) {
+		t.Fatal("wrong settlement")
+	}
+	request("DELETE", "", "", 409)
 }

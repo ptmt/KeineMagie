@@ -12,7 +12,12 @@ type finalReductionConsent struct {
 	Lease time.Time `json:"original_lease"`
 }
 
+// Once translation consent creates a journal, the final reduction is
+// evidence only. Claim, cancel and startup must consume the translation grant.
 func finalReduction(j podcastJob) bool {
+	return j.Journal == nil && hasFinalReduction(j)
+}
+func hasFinalReduction(j podcastJob) bool {
 	return j.SummaryWork != nil && j.SummaryWork.Recovery != nil && j.SummaryWork.Recovery.Final != nil
 }
 func finalReductionToken(d podcastData, j podcastJob) string {
@@ -80,6 +85,34 @@ func validFinalReduction(d podcastData, j podcastJob, queued bool) bool {
 		return !w.Attempted && len(w.Responses) == 0
 	}
 	return false
+}
+
+// Structural gate for reading a consumed grant. Admission and claim also
+// verify the complete batch plan, receipts and original reduction token.
+func postReductionJournal(j podcastJob) bool {
+	l := j.Journal
+	return hasFinalReduction(j) && j.Summary != nil && j.Summary.State == "completed" && j.SummaryWork.Only && !j.SummaryWork.Attempted &&
+		j.RecoveryPolicy == 2 && l != nil && l.IncompleteHistory && len(l.Historical) > 0 && l.HistoricalContext == historicalContext(j)
+}
+
+// Revalidate the replacement against the zero-prefix checkpoint on a copy.
+// The journal independently authenticates all translations since that point.
+func validPostReductionTranslation(d podcastData, j podcastJob) bool {
+	if !hasFinalReduction(j) || j.Summary == nil || j.Summary.State != "completed" {
+		return false
+	}
+	if j.Journal != nil {
+		if !postReductionJournal(j) {
+			return false
+		}
+		j.Segments = append([]podcastSegment(nil), j.Segments...)
+		for i := range j.Segments {
+			j.Segments[i].Translation = ""
+		}
+		j.State, j.ErrorCode, j.ResumePending = "failed", "provider_outcome_uncertain", false
+		j.Progress, j.TranslationPending, j.RecoveryPolicy, j.Journal = 50, true, 1, nil
+	}
+	return validFinalReduction(d, j, false)
 }
 func stopFinalReduction(j *podcastJob) {
 	j.State, j.ErrorCode, j.ResumePending = "failed", "provider_outcome_uncertain", false

@@ -146,9 +146,9 @@ func translationConflict(d podcastData, j podcastJob) bool {
 }
 
 // A policy-1 marker identifies no past dispatch. Build a prospective plan only
-// for a complete canonical source with a saved whole-batch prefix. The first
-// consent binds private state too; no read creates a journal or grants work.
-func historicalSourceValid(j podcastJob) bool {
+// for a canonical source with a whole-batch prefix or a verified final
+// replacement. No read creates a journal or grants work.
+func historicalSourceValid(d podcastData, j podcastJob) bool {
 	if j.Owner == "" || j.ID == "" || j.URL == "" || (j.FeedID == "") != (j.EpisodeID == "") || j.SourceVersion == "" || validateCanonicalSource(j) != nil {
 		return false
 	}
@@ -158,13 +158,16 @@ func historicalSourceValid(j podcastJob) bool {
 	// The canonical version includes job and languages but not the owner.
 	// Require independent owner-bound summary evidence from the original job.
 	w := j.SummaryWork
-	return j.Resume != nil && j.Resume.Complete && j.Summary != nil && j.Summary.State == "completed" && j.Summary.TranscriptHash == podcastTranscriptHash(j) && w != nil && !w.Only && !w.Attempted && w.Recovery == nil && w.ContextHash != "" && summaryWorkContextValid(j)
+	if j.Resume == nil || !j.Resume.Complete || j.Summary == nil || j.Summary.State != "completed" || j.Summary.TranscriptHash != podcastTranscriptHash(j) || w == nil || w.Attempted || w.ContextHash == "" || !summaryWorkContextValid(j) {
+		return false
+	}
+	return (!w.Only && w.Recovery == nil) || validPostReductionTranslation(d, j)
 }
 func historicalJournal(d podcastData, j podcastJob) *translationJournal {
 	if j.RecoveryPolicy != 1 || j.Journal != nil || !j.TranslationPending || j.State != "failed" || j.ErrorCode != "provider_outcome_uncertain" {
 		return nil
 	}
-	if j.Claim == "" || j.Lease.IsZero() || j.Attempts < 1 || j.Attempts > 3 || j.ResumePending || !historicalSourceValid(j) {
+	if j.Claim == "" || j.Lease.IsZero() || j.Attempts < 1 || j.Attempts > 3 || j.ResumePending || !historicalSourceValid(d, j) {
 		return nil
 	}
 	found := false
@@ -193,7 +196,7 @@ func historicalJournal(d podcastData, j podcastJob) *translationJournal {
 			source[i].Translation = ""
 		}
 	}
-	if prefix == 0 || prefix == len(source) {
+	if (prefix == 0) != finalReduction(j) || prefix == len(source) {
 		return nil
 	}
 	plan, err := podcastTranslationBatches(source)
@@ -201,6 +204,10 @@ func historicalJournal(d podcastData, j podcastJob) *translationJournal {
 		return nil
 	}
 	l := &translationJournal{IncompleteHistory: true, HistoricalContext: historicalContext(j)}
+	if finalReduction(j) {
+		// A revoked grant can reach forward validation before any dispatch.
+		l.Attempts = []translationAttempt{}
+	}
 	for _, batch := range plan {
 		if batch[0].ID < prefix {
 			continue
@@ -258,11 +265,15 @@ func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podc
 	if j.RecoveryPolicy != 2 || !l.uncertain() || l.digest(j) != l.Seal {
 		return nil, nil
 	}
-	if (j.Resume != nil && !j.Resume.Complete) || (j.SummaryWork != nil && j.SummaryWork.Only) || (j.SegmentationVersion != "" && j.SourceVersion == "") {
+	if (j.Resume != nil && !j.Resume.Complete) || (j.SummaryWork != nil && j.SummaryWork.Only && len(l.Historical) == 0) || (j.SegmentationVersion != "" && j.SourceVersion == "") {
 		return nil, nil
 	}
 	if len(l.Historical) > 0 {
-		if !historicalSourceValid(j) {
+		if hasFinalReduction(j) {
+			if !validTranslationJournal(d, j) {
+				return nil, nil
+			}
+		} else if !historicalSourceValid(d, j) {
 			return nil, nil
 		}
 		return historicalOptions(j, l), nil

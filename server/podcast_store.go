@@ -135,7 +135,7 @@ func (s *podcastStore) read() (podcastData, error) {
 			if j.Journal != nil && (j.RecoveryPolicy != 2 || j.Journal.Seal != j.Journal.digest(storedPodcast(*j))) {
 				return d, errors.New("inconsistent translation journal")
 			}
-			if j.TranslationGrantClaimed && (j.State != "translating" || j.Claim == "" || j.Lease.IsZero() || j.ResumePending || !j.TranslationPending || !j.Journal.uncertain() || j.Journal.Queued != nil || j.SummaryWork != nil && j.SummaryWork.Only) {
+			if j.TranslationGrantClaimed && (j.State != "translating" || j.Claim == "" || j.Lease.IsZero() || j.ResumePending || !j.TranslationPending || !j.Journal.uncertain() || j.Journal.Queued != nil || j.SummaryWork != nil && j.SummaryWork.Only && !postReductionJournal(storedPodcast(*j))) {
 				return d, errors.New("inconsistent translation claim")
 			}
 			// Old writers did not persist dispatch intent. Absence cannot prove
