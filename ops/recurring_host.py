@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import re
 import secrets
+import socket
+import stat
 import sys
 import subprocess
 import tempfile
@@ -113,6 +115,33 @@ def provenance(x,current):
     elif not compatible(delta(current['source_sha'],source)):
         raise Ineligible('rejected')
     require(ci.api('/git/ref/heads/main')['object']['sha']==main,'main moved during verification')
+
+
+VERIFIER=l.HOME/'.km-verifier.sock'  # The deployment path exceeds macOS sun_path.
+
+
+def request_contract(context):
+    """Fixed local relay, not an authority. One bounded request, EOF-framed reply."""
+    endpoint=VERIFIER
+    info=endpoint.lstat()
+    require(stat.S_ISSOCK(info.st_mode) and info.st_uid==os.getuid() and
+            stat.S_IMODE(info.st_mode)==0o600,'unsafe verifier socket')
+    deadline=time.monotonic()+600
+    with socket.socket(socket.AF_UNIX,socket.SOCK_STREAM) as conn:
+        conn.settimeout(5)
+        conn.connect(str(endpoint))
+        conn.sendall(compact(context))
+        conn.shutdown(socket.SHUT_WR)
+        raw=bytearray()
+        while len(raw)<=16384:
+            remaining=deadline-time.monotonic()
+            require(remaining>0,'verifier deadline')
+            conn.settimeout(remaining)
+            chunk=conn.recv(16385-len(raw))
+            if not chunk:
+                return strict_json(raw.decode('utf-8'))
+            raw.extend(chunk)
+    raise ValueError('oversize contract')
 
 
 def private(path):
@@ -274,16 +303,19 @@ class Installation:
         for path,(private_file,snap) in self.pins.items():
             require(l.input_snapshot(path,private=private_file)==snap,'installation changed')
 
+    def context(self,x,head):
+        return dict(protocol='km-compatible-v1',publication=x,
+                    transition=sha(compact(self.subject)),pins=sha(compact(self.runner)),
+                    previous={k:head[k] for k in ('source_sha','image','image_id')})
+
     def contract(self,x,head,image_id,envelope):
         """Independent machine attestation, never authority from the webhook or image."""
         exact_fields(envelope,'proof signature')
         proof=envelope['proof']
         expires=proof['expires']
         validator=proof['validator']
-        expected=dict(protocol='km-compatible-v1',publication=x,image_id=image_id,
-                      transition=sha(compact(self.subject)),pins=sha(compact(self.runner)),
-                      previous={k:head[k] for k in ('source_sha','image','image_id')},
-                      validator=validator,expires=expires,checks={k:True for k in CHECKS})
+        expected=dict(self.context(x,head),image_id=image_id,validator=validator,
+                      expires=expires,checks={k:True for k in CHECKS})
         require(type(expires) is int and time.time()<expires and digest(validator) and
                 compact(proof)==compact(expected),'invalid compatibility evidence')
         signature=envelope['signature']
@@ -299,7 +331,7 @@ class Installation:
             require(verify.returncode==0 and verify.stdout.strip()==b'Verified OK','untrusted compatibility proof')
         return validator
 
-    def check(self,x,head):
+    def check(self,x,head,*,acquire=True):
         require(describe(Path(head['folder']),head['publication'],head['image_id'])==head,'receipt drift')
         delta(self.subject['sha'],head['source_sha'])
         if head['source_sha']!=self.subject['sha']:
@@ -311,15 +343,25 @@ class Installation:
             # pending work. During the arm recheck the same failure fences instead.
             path=self.folder/'contracts'/(sha(compact(x))+'.json')
             snapshot=l.input_snapshot(path,private=True,absent=True)
-            if snapshot is None:
-                raise Ineligible('rejected')
             try:
-                envelope=strict_json(snapshot[1])
+                envelope=strict_json(snapshot[1]) if snapshot else {}
+                refresh=snapshot is None or envelope['proof']['expires']<=time.time() or (
+                    envelope['proof']['previous']!=self.context(x,head)['previous'])
+                if refresh:
+                    require(acquire,'missing or expired evidence during recheck')
+                    envelope=request_contract(self.context(x,head))
                 claimed=envelope['proof']['image_id']
                 require(re.fullmatch('sha256:[0-9a-f]{64}',claimed),'invalid authority image id')
                 self.contract(x,head,claimed,envelope)
-            except (KeyError,ValueError,TypeError,RuntimeError) as error:
+            except (KeyError,ValueError,TypeError,RuntimeError,OSError,RecursionError) as error:
                 raise Ineligible('rejected') from error
+            if refresh:
+                # Acceptance can take minutes. Recheck currency before staging.
+                provenance(x,head)
+                self.verify()
+                require(snapshot==l.input_snapshot(path,private=True,absent=True),'contract changed')
+                l.private_atomic(path,compact(envelope),exclusive=snapshot is None)
+                require(private(path)==compact(envelope),'contract readback')
 
 
     def live(self,head):
@@ -450,7 +492,7 @@ class Installation:
             require(snapshot[1]==wire and fh.effective_equal(args,layer,expected),'layer publication drift')
 
         def commit_attempt():
-            self.check(x,head)
+            self.check(x,head,acquire=False)
             recheck()
             l.worker_idle()
             arm(folder.name)

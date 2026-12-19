@@ -1,6 +1,11 @@
 """Opt-in companion to Tinyserve TestProtectedPythonLoopback. Synthetic only."""
 import http.client
 import json
+import io
+import os
+import zipfile
+from contextlib import redirect_stdout
+from unittest.mock import patch
 from pathlib import Path
 import shutil
 import subprocess
@@ -62,8 +67,45 @@ def exercise(root, url, token, raw):
             return response.status, response.read()
         finally:
             conn.close()
-    generation = host.ci.deliver(host.receipt(expected), token, request)
-    assert generation == host.sha(b'loopback')
+    # Exercise the workflow_run entrypoint, including archive and attempt
+    # checks. Substitute only GitHub/Git data and loopback transport.
+    ci = host.ci
+    sha = expected['source_sha']
+    before = 'f'*40
+    title = 'Server from ' + before
+    repo = dict(full_name=ci.REPO)
+    run = dict(id=expected['run_id'], run_attempt=expected['run_attempt'], head_sha=sha,
+               workflow_id=230136481, path=ci.WORKFLOW_PATH, event='push', head_branch='main',
+               status='completed', conclusion='success', head_repository=repo, repository=repo,
+               name=title, display_title=title)
+    event = root/'workflow_run.json'
+    event.write_bytes(host.compact(dict(action='completed', workflow_run=run)))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w') as archive:
+        archive.writestr('image-receipt.json', host.compact(host.receipt(expected)))
+    data = buf.getvalue()
+    item = dict(id=7, name='server-image-receipt', size_in_bytes=len(data),
+                digest='sha256:'+host.sha(data), expired=False)
+    endpoint = '/actions/runs/'+str(run['id'])
+    github = {endpoint: host.compact(run), '/actions/artifacts/7/zip': data,
+              endpoint+'/artifacts?name=server-image-receipt&per_page=100':
+                  host.compact(dict(total_count=1, artifacts=[item])),
+              '/'+ci.SERVER_WORKFLOW_API: host.compact(dict(id=230136481, name=ci.WORKFLOW, path=ci.WORKFLOW_PATH)),
+              '/git/ref/heads/main': host.compact(dict(object=dict(sha=sha)))}
+    def git(*args):
+        if args == ('rev-parse', 'HEAD'):
+            return sha.encode()
+        assert args[0] in ('merge-base', 'diff')
+        return b'server/static.go\0' if before in args else b''
+    output = io.StringIO()
+    deliver = ci.deliver
+    with patch.dict(os.environ, GITHUB_EVENT_NAME='workflow_run', GITHUB_EVENT_PATH=str(event),
+                    TINYSERVE_DEPLOY_TOKEN=token), patch.object(sys, 'argv', ['ci', 'deploy']), \
+            patch.object(ci, 'git', git), patch.object(ci, 'github_bytes', github.__getitem__), \
+            patch.object(ci, 'deliver', lambda receipt, secret: deliver(receipt, secret, request)), \
+            redirect_stdout(output):
+        ci.main()
+    assert output.getvalue().split() == ['Verified', sha, expected['image'], host.sha(b'loopback')]
     route = host.ci.SUBMIT
     assert seen[0] == (route, 202) and seen[1] == (route+'/status', 202), seen
     assert all(p == route+'/status' for p, _ in seen[1:-2]), seen

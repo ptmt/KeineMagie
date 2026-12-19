@@ -42,16 +42,58 @@ class Queue(unittest.TestCase):
             controller=h.Installation.__new__(h.Installation)
             controller.folder=Path(td).resolve()
             (controller.folder/'contracts').mkdir()
+            controller.runner={}
             controller.subject={'sha':'f'*40}
-            head=dict(source_sha='f'*40,folder=td,publication=payload('f'),image_id='old')
+            head=dict(source_sha='f'*40,folder=td,publication=payload('f'),image_id='old',image='prior')
             path=controller.folder/'state.json'
             h.l.save(path,dict(head=head,armed=None,pending=payload('b')))
             before=path.read_bytes()
             with patch.object(h,'describe',return_value=head),patch.object(h,'provenance'), \
-                    patch.object(h,'delta',return_value={'server/static.go'}),patch.object(controller,'verify'):
+                    patch.object(h,'delta',return_value={'server/static.go'}),patch.object(controller,'verify'), \
+                    patch.object(h,'VERIFIER',controller.folder/'absent.sock'):
                 self.assertEqual(h.queue(path,x,controller.check,lambda *a:self.fail('dispatched')),
                                  dict(x,state='rejected'))
                 self.assertEqual(path.read_bytes(),before)
+
+    def test_receive_contract_only_after_provenance(self):
+        x=payload()
+        with tempfile.TemporaryDirectory() as td:
+            host=h.Installation.__new__(h.Installation)
+            host.folder=Path(td).resolve()
+            (host.folder/'contracts').mkdir()
+            host.subject={'sha':'f'*40,'private':'not exported'}
+            host.runner={'pins':'fixed'}
+            host.authority=b'fixture'
+            head=dict(source_sha='f'*40,folder=td,publication=payload('f'),image_id='old',image='prior')
+            context=dict(protocol='km-compatible-v1',publication=x,transition=h.sha(h.compact(host.subject)),
+                         pins=h.sha(h.compact(host.runner)),previous={k:head[k] for k in ('source_sha','image','image_id')})
+            path=host.folder/'contracts'/(h.sha(h.compact(x))+'.json')
+            proof=dict(context,validator='c'*64,image_id='sha256:'+'1'*64,
+                       expires=int(h.time.time())+600,checks={k:True for k in h.CHECKS})
+            envelope=dict(proof=proof,signature='ab'*256)
+            with patch.object(h,'describe',return_value=head),patch.object(h,'provenance') as provenance, \
+                    patch.object(h,'delta',return_value={'server/static.go'}),patch.object(host,'verify'), \
+                    patch.object(h,'request_contract') as fetch:
+                provenance.side_effect=h.Ineligible('stale')
+                with self.assertRaises(h.Ineligible): host.check(x,head)
+                fetch.assert_not_called()
+                provenance.side_effect=None
+                with self.assertRaises(h.Ineligible): host.check(x,head,acquire=False)
+                fetch.assert_not_called()
+                for invalid in (proof['checks'],dict(proof=proof),envelope):
+                    fetch.reset_mock()
+                    fetch.return_value=invalid
+                    with self.assertRaises(h.Ineligible): host.check(x,head)
+                    fetch.assert_called_once_with(context)
+                    self.assertFalse(path.exists())
+                expired=h.compact(dict(envelope,proof=dict(proof,expires=0)))
+                h.l.private_atomic(path,expired)
+                fetch.reset_mock()
+                with self.assertRaises(h.Ineligible): host.check(x,head,acquire=False)
+                fetch.assert_not_called()
+                with self.assertRaises(h.Ineligible): host.check(x,head)
+                fetch.assert_called_once_with(context)
+                self.assertEqual(h.private(path),expired)
 
     def test_deferral_supersession_and_crash(self):
         with tempfile.TemporaryDirectory() as td:

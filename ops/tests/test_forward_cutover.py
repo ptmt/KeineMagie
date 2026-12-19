@@ -9,6 +9,7 @@ import socket
 import subprocess as sp
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import urllib.request
@@ -288,7 +289,7 @@ class Cutover(unittest.TestCase):
                 return False
         calls=[]
         if mode in ('host','blocked','expire-edge'):
-            import http.server, threading
+            import http.server
             class Ready(http.server.BaseHTTPRequestHandler):
                 def do_GET(handler):
                     calls.append((handler.path,handler.headers.get('X-Podcast-Version'),
@@ -573,7 +574,20 @@ class Cutover(unittest.TestCase):
                                    validator=validator,expires=int(time.time())+600,
                                    checks={k:True for k in adapter.CHECKS})
                         sig=sp.check_output([openssl,'dgst','-sha256','-sign',key],input=fw.compact(proof))
-                        life.save(root/'contracts'/(fw.sha(fw.compact(x))+'.json'),dict(proof=proof,signature=sig.hex()))
+                        # Serve only the already signed synthetic fixture. No signing oracle.
+                        endpoint=root/('v'+str(i))
+                        listener=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+                        self.addCleanup(listener.close)
+                        listener.bind(str(endpoint))
+                        endpoint.chmod(0o600)
+                        listener.listen(1)
+                        listener.settimeout(10)
+                        requests=[]
+                        def relay():
+                            with listener, listener.accept()[0] as conn, conn.makefile('rb') as stream:
+                                requests.append(stream.read())
+                                conn.sendall(fw.compact(dict(proof=proof,signature=sig.hex())))
+                        threading.Thread(target=relay,daemon=True).start()
                         layer=root/'compose.lifecycle.yml'
                         if not i:
                             wire=life.layer_bytes(result['image'],hand['token'],host.Policy('synthetic'))
@@ -601,12 +615,13 @@ class Cutover(unittest.TestCase):
                         controller.candidate=lambda x,old:sub['image_id']
                         check=controller.check
                         with patch.object(host,'prepare_validator',extract),patch.object(life,'effective',effective), \
+                                patch.object(adapter,'VERIFIER',endpoint), \
                                 patch.object(adapter,'delta',return_value={'server/static.go'}), \
                                 patch.object(adapter,'provenance'),patch.object(adapter,'run',run_local), \
                                 patch.object(adapter.ci,'https',public):
                             if not i:
-                                def admit_owner(x,head):
-                                    check(x,head)
+                                def admit_owner(x,head,**options):
+                                    check(x,head,**options)
                                     if backup.joinpath('attempt.json').exists():
                                         with self.assertRaises(urllib.error.HTTPError) as error:
                                             urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
@@ -634,6 +649,8 @@ class Cutover(unittest.TestCase):
                                 if response!={'state':'deferred'}:
                                     break
                                 time.sleep(.1)
+                        self.assertEqual(requests,[fw.compact({k:proof[k] for k in
+                            ('protocol','publication','transition','pins','previous')})])
                         self.assertFalse(lose_seal)
                         self.assertEqual(response,dict(x,state='verified',generation_sha256=fw.sha(
                             json.loads((lc/'held.json').read_bytes())['generation'].encode())))

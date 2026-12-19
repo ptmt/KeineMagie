@@ -196,18 +196,44 @@ replay. A changed historical store still requires review.
 
 ### Independent machine contract (backend only)
 
-Before submission, a separately trusted verifier must finish real acceptance
+Before a backend swap, a separately trusted verifier must finish real acceptance
 of the exact published ARM64 image, including a reproduced build, unchanged
 schema/reader/writer contract, preservation, idle refusal, drain, held-start,
 activation, controller death and repeated upgrade tests without provider calls.
 The adapter verifies its signed result; it is **not** the issuer. No key,
-issuer, credential path, or automatic evidence delivery is installed here.
+issuer, relay or credential is installed by this repository.
 A workflow success, OCI label, signature by the publisher, or the handler's
 own test fixtures cannot replace this control. Protect the verifier from
 candidate code and keep the signer outside the acceptance sandbox.
 
-Have the independent delivery service atomically provision 0600
-`contracts/<sha256(compact(publication))>.json` under `recurring/`. Here
+**Automatic retrieval (after the one-time installation only).** In addition to
+`authority.pem` and its policy pin, provision a deployment-owner 0600 Unix
+stream socket `~/.km-verifier.sock` (account home, not a workflow setting).
+Use a separately trusted relay to an authenticated independent acceptance
+service; keep any relay credential off CI and inaccessible to candidate code.
+The service needs read access to GitHub/GHCR, its own trusted acceptance
+harness and isolated ARM64 sandbox, the reviewed transition and runner hashes,
+and prior image identity. It must independently resolve and test the publication,
+not sign requester-provided verdicts. No signing key on the deployment host.
+
+After provenance and change classification, under the lifecycle lock, the
+adapter sends one compact object with exactly `protocol`, `publication`,
+`transition`, `pins`, `previous` as defined below, then half-closes its write
+side. No checks, executable hash, commands or secrets are sent. Return one
+UTF-8 signed envelope (≤16384 bytes), then EOF within 600 seconds. The relay
+must not need the deployment lock. No polling, URL, shell hook, flag-based
+approval or new CI secret. Missing relay without a valid cached proof,
+timeout, unsigned flags or invalid reply reject before dispatch, **not** busy;
+no automatic retry of this refusal. Precompute acceptance independently on
+publication if needed to fit the deadline. CI can time out before durable host
+work finishes; inspect the queue, do not resubmit blindly.
+
+The host validates the signature and context, rechecks provenance and the
+installation, then atomically writes and reads back the private 0600 cache
+`contracts/<sha256(compact(publication))>.json` under `recurring/`. Existing
+independently delivered proofs still work. Missing, expired or prior-head
+proofs can be fetched on initial admission or a fresh busy retry, never at the
+pre-fence recheck. Actual image ID and executable checks remain mandatory. Here
 `compact` is `forward_cutover.compact` (sorted keys, compact JSON, ASCII
 escapes, no LF); all hashes except image identifiers are bare lowercase hex.
 Exactly two fields: `proof` and `signature` (lowercase hex RSA PKCS#1 v1.5
@@ -272,7 +298,10 @@ GOWORK=off GOPROXY=off GOSUMDB=off python3 -B -m unittest discover -s ops/tests 
 For the cross-repository gate, from the reviewed Tinyserve checkout run
 `KM_TEST_CHECKOUT=/absolute/path/to/KeineMagie GOPROXY=off go test -race ./internal/api -run '^TestProtectedPythonLoopback$' -count=1 -v`.
 Expect about one minute: real Go HTTP and SQLite retry, pinned copied launcher,
-Python parse/ledger and CI sender. The disposable build substitutes synthetic
-dispatch for host verification and cutover, and local health/auth endpoints.
+Python parse/ledger and CI sender from `workflow_run` through ZIP and exact
+attempt checks. The disposable build uses synthetic Git/GitHub data, substitutes
+synthetic dispatch for host verification and cutover, and local health/auth
+endpoints. Separately `test_forward_cutover` exercises the Unix relay with
+signed disposable fixtures and two real compiled replacements, not a live issuer.
 The separate TLS test uses a disposable loopback certificate and synthetic webhook;
 there is no production POST, live swap, provider call or host readiness claim.
