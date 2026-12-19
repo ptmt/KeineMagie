@@ -15,6 +15,8 @@ import urllib.request
 
 OPS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(OPS))
+from policy2_archive import PINS, fixture, patch as fixture_patch
+import policy2_first as supervisor
 import forward_cutover as fw
 import keinemagie_lifecycle as life
 
@@ -154,9 +156,9 @@ class Migration(unittest.TestCase):
         self.predecessor()
         before = fw.inventory(self.mounts, self.state)
         receipt = self.root/'backup'
-        args = SimpleNamespace(deployment=self.root, wait_seconds=15, image=admin.IMAGE,
-                               sha=first.POLICY['source'])
-        sub = dict(self.hand, runner_sha256={}, helper_image='synthetic', image_id=first.POLICY['image'])
+        args = SimpleNamespace(deployment=self.root, wait_seconds=15, image=PINS.image,
+                               sha=PINS.sha)
+        sub = dict(self.hand, runner_sha256={}, helper_image='synthetic', image_id=PINS.image_id)
         old, helper = engine('inspect')
         self.assertEqual(old['Id'], self.old_id)
         self.assertEqual(set(old['NetworkSettings']['Networks']), {life.PRIVATE,life.EDGE})
@@ -237,7 +239,7 @@ class Migration(unittest.TestCase):
             self.assertEqual(current['Id'],self.new_id)
             self.assertEqual(current['Image'],prior['Image'])  # cached Python harness
             self.assertEqual(environment(current)[life.TOKEN_ENV],token)
-            self.assertEqual(life.file_hash(Path('/proc')/str(pid(current))/'exe'),first.TARGET)
+            self.assertEqual(life.file_hash(Path('/proc')/str(pid(current))/'exe'),PINS.validator)
             mounts = lambda c: {m['Destination']:m['Name'] for m in c['Mounts'] if m['Type']=='volume'}
             self.assertEqual(mounts(prior),mounts(current))
 
@@ -248,7 +250,7 @@ class Migration(unittest.TestCase):
             stack.enter_context(patch.object(admin, 'FLOOR', floor))
             stub(admin, '_exchange', return_value=True)
             stub(host,'prepare_validator',side_effect=lambda folder, sub: shutil.copy(NEW, folder/'validator'))
-            stub(host,'helper_command',return_value=[sys.executable,'-B',OPS/'policy2_first.py',self.root,NEW])
+            stub(host,'helper_command',return_value=[sys.executable,'-B',OPS/'tests/policy2_archive.py',self.root,NEW])
             stub(host,'inspect_all',side_effect=inspect)
             stub(host,'server_pid',side_effect=pid)
             stub(host,'environment',side_effect=environment)
@@ -313,7 +315,7 @@ for line in sys.stdin.buffer:
     p.stdin.write(line); p.stdin.flush()
 """
         def controller(action):
-            c = self.watch(sp.Popen([sys.executable,'-c',bridge,sys.executable,'-B',OPS/'policy2_first.py',
+            c = self.watch(sp.Popen([sys.executable,'-c',bridge,sys.executable,'-B',OPS/'tests/policy2_archive.py',
                                     self.root,NEW],
                                    stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.PIPE))
             def send(command,**fields):
@@ -529,7 +531,7 @@ for line in sys.stdin.buffer:
         self.assertEqual(prior.returncode,1)
         self.assertIn(b'unsupported podcast recovery policy',prior.stderr)
         self.assertEqual((copy/'podcasts/jobs.json').read_bytes(),evidence[self.jobs])
-        with first.sealed_server(NEW) as (exe,fds):
+        with first.sealed_server(NEW, PINS.validator) as (exe,fds):
             with self.assertRaisesRegex(RuntimeError,'preflight'):
                 first.check_restart(exe,fds,dict(self.env,PODCAST_CANONICAL_CONSENTED_OWNERS='other'))
             first.check_restart(exe,fds,self.env)
@@ -546,7 +548,7 @@ for line in sys.stdin.buffer:
         writer.kill()
         self.assertEqual(writer.wait(timeout=5),-signal.SIGKILL)
         stale = (self.lc/'process.json').read_bytes()
-        with first.sealed_server(NEW) as (exe,fds):
+        with first.sealed_server(NEW, PINS.validator) as (exe,fds):
             first.check_restart(exe,fds,self.env)
             refused = sp.run([exe],env=env,pass_fds=fds,capture_output=True,timeout=5)
         self.assertNotEqual(refused.returncode,0)
@@ -557,6 +559,7 @@ for line in sys.stdin.buffer:
 
 if __name__ == '__main__':
     os.umask(0o077)
+    fixture_patch.object(supervisor, 'installed', fixture).start()
     if sys.argv[1:] in (['prior'], ['published']):
         writer(sys.argv[1])
     if 'Migration.test_host_cutover' in sys.argv:

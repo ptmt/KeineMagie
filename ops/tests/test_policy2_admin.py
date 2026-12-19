@@ -6,6 +6,8 @@ from dataclasses import replace
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import policy2_first as first
 import release_admission as gate
+from policy2_archive import fixture, document, PINS, ADAPTER
+from unittest.mock import patch
 
 
 class FirstOnly(unittest.TestCase):
@@ -29,6 +31,9 @@ class FirstOnly(unittest.TestCase):
         current = gate.Current(*[x*64 for x in 'abcd'])
         binding = gate.Binding('1'*64, '2'*64, '3'*64, '4'*64, int(time.time())+600, current)
         with TemporaryDirectory() as tmp:
+            installation = patch.object(first, 'installed', fixture)
+            installation.start()
+            self.addCleanup(installation.stop)
             floor = Path(tmp).resolve()/'floor'
             with patch.object(admin, 'FLOOR', floor), patch.object(admin, '_exchange') as broker:
                 def execute():
@@ -41,7 +46,7 @@ class FirstOnly(unittest.TestCase):
                 def check(op, record):
                     calls.append(op)
                     self.assertEqual(record['service'], 'keinemagie')
-                    self.assertEqual(record['policy'], first.POLICY)
+                    self.assertEqual(record['policy'], fixture().policy)
                     self.assertEqual(record['adapter']['policy2_admin.py'], gate.life.file_hash(admin.__file__))
                     self.assertEqual(record['binding']['current']['writers'], current.writers)
                     return True
@@ -62,7 +67,7 @@ class FirstOnly(unittest.TestCase):
         import policy2_admin as admin
         from tempfile import TemporaryDirectory
         from types import SimpleNamespace
-        from unittest.mock import patch, Mock
+        from unittest.mock import patch
         from contextlib import ExitStack
         import time
         life, host = gate.life, gate.host
@@ -84,9 +89,10 @@ class FirstOnly(unittest.TestCase):
             args = SimpleNamespace(action='forward', recover_held=None, activate_canonical_owner=None,
                                    activation_approval=None, deployment=root, forward_approval=envelope,
                                    artifact_evidence=evidence, guard_installation=evidence, source=root)
-            sub = dict(expires=int(time.time())+600, inventory='1'*64, validator=first.TARGET)
+            sub = dict(expires=int(time.time())+600, inventory='1'*64, **PINS.subject())
             current = gate.Current('1'*64,'2'*64,'3'*64,'4'*64)
-            mock(gate, 'installed', (Mock(), 'identity'))
+            mock(first, 'installed', fixture())
+            mock(gate.Publication, 'verify_source', None)
             mock(admin, 'verify_archive', None)
             mock(admin, 'accept', None)
             mock(admin.first_host, 'publication', None)
@@ -126,30 +132,88 @@ class FirstOnly(unittest.TestCase):
             self.assertEqual(broker.call_args_list[0].args[1]['incident'], life.file_hash(args.recover_held))
             self.assertEqual(preview.call_count, 4)
 
-    def test_not_compatible(self):
+    def test_new_publication(self):
         import policy2_admin as admin
         import recurring_host as recurring
-        p = first.POLICY
-        image = 'ghcr.io/ptmt/diktat-server@' + p['image']
+        image = 'sha256:' + '3'*64
+        pins = gate.Publication('4'*40, 77, 2, 'ghcr.io/ptmt/diktat-server@'+image, image,
+                                '5'*64, 'python@sha256:'+'1'*64, '2'*64, '6'*64, 88,
+                                'sha256:'+'7'*64, 'restart-1')
         evidence: dict = dict.fromkeys(recurring.CHECKS, True)
-        evidence.update(protocol=p['protocol'], source_sha=p['source'], image=image,
-                        server_sha256=first.TARGET, predecessor=p['predecessor'],
+        evidence.update(protocol='first-policy2-restart-1', source_sha=pins.sha, image=pins.image,
+                        server_sha256=pins.validator, predecessor=gate.life.CANONICAL_SOURCE,
                         startup_maintenance_refused=True, lifecycle_ack=True,
                         startup_intent_handoff=True, prior_reader_and_writer_compatible=False,
                         unchanged_store_contract=False, predecessor_snapshot_accepted=True,
                         prior_rejects_policy2=True, policy2_liability_preserved=True,
                         target_only_recovery=True)
         raw = gate.compact(evidence)
-        pins = gate.Publication(p['source'], 50479153491, 1, image, p['image'], first.TARGET,
-                                'python@sha256:'+'1'*64, gate.sha(raw), '2'*64, 17306681675,
-                                'sha256:29e75f63505ccd0ed7f88bb792590310b800483dc088e46fc202b576d00f4359',
-                                'restart-1')
+        pins = replace(pins, artifact=gate.sha(raw))
+        with patch.object(first, 'installed', return_value=fixture(pins)):
+            admin.accept(pins, raw)
+            for field in ('ci_run', 'ci_attempt', 'receipt_id', 'receipt_digest', 'sha', 'validator', 'image_id'):
+                with self.subTest(field=field), self.assertRaises(RuntimeError):
+                    admin.accept(replace(pins, **{field:getattr(PINS, field)}), raw)
+
+    def test_independent_policy(self):
+        from unittest.mock import patch
+        from tempfile import TemporaryDirectory
+        import policy2_admin as admin
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            with patch.object(first, 'PIN_FILE', root/'missing'), \
+                    patch.object(gate, 'PIN_FILE', root/'publication'), \
+                    patch.object(gate, 'installed', return_value=(PINS, ())), \
+                    patch.object(admin, 'FLOOR', root/'floor'), patch.object(admin, '_exchange') as broker:
+                current = gate.Current(*[x*64 for x in 'abcd'])
+                binding = gate.Binding('1'*64, '2'*64, '3'*64, '4'*64, 4000000000, current)
+                with self.assertRaises((RuntimeError, FileNotFoundError)):
+                    admin._dispatch(lambda: binding, self.fail, None)
+                broker.assert_not_called()
+                first.PIN_FILE.write_bytes(gate.compact(document()))
+                first.PIN_FILE.chmod(0o644)
+                with self.assertRaisesRegex(RuntimeError, 'unprotected'):
+                    first.installed()
+
+    def test_not_compatible(self):
+        import policy2_admin as admin
+        import recurring_host as recurring
+        p = fixture().policy
+        image = 'ghcr.io/ptmt/diktat-server@' + p['image']
+        evidence: dict = dict.fromkeys(recurring.CHECKS, True)
+        evidence.update(protocol=p['protocol'], source_sha=p['source'], image=image,
+                        server_sha256=PINS.validator, predecessor=p['predecessor'],
+                        startup_maintenance_refused=True, lifecycle_ack=True,
+                        startup_intent_handoff=True, prior_reader_and_writer_compatible=False,
+                        unchanged_store_contract=False, predecessor_snapshot_accepted=True,
+                        prior_rejects_policy2=True, policy2_liability_preserved=True,
+                        target_only_recovery=True)
+        raw = gate.compact(evidence)
+        pins = replace(PINS, artifact=gate.sha(raw))
         with self.assertRaises(RuntimeError):
             pins.accept(raw)
-        admin.accept(pins, raw)
+        with patch.object(first, 'installed', return_value=fixture(pins)):
+            admin.accept(pins, raw)
         for key, value in [('prior_reader_and_writer_compatible', True), ('protocol','restart-1'),
                            ('unchanged_store_contract', True), ('predecessor_snapshot_accepted',False),
                            ('forward_held',False), ('target_only_recovery',1), ('prior_rejects_policy2',False)]:
             altered = gate.compact(dict(evidence, **{key:value}))
-            with self.assertRaises(RuntimeError):
-                admin.accept(replace(pins, artifact=gate.sha(altered)), altered)
+            changed = replace(pins, artifact=gate.sha(altered))
+            with patch.object(first, 'installed', return_value=fixture(changed)), self.assertRaises(RuntimeError):
+                admin.accept(changed, altered)
+
+    def test_sealing_cannot_select_another_target(self):
+        with patch.object(first, 'installed', return_value=fixture()):
+            with self.assertRaisesRegex(RuntimeError, 'unapproved executable'):
+                with first.sealed_server(Path('missing'), 'f'*64):
+                    self.fail()
+
+    def test_exact_pins(self):
+        for change in (dict(denied='*'), dict(denied=PINS.validator), dict(predecessor='a'*40),
+                       dict(adapter={}), dict(adapter=dict(ADAPTER, extra='f'*64)),
+                       dict(publication_sha256='0'*64), dict(extra=True)):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                first.parse(gate.compact(dict(document(), **change)), PINS, ())
+        for name in ADAPTER:
+            with self.subTest(name=name), self.assertRaises(RuntimeError):
+                first.parse(gate.compact(dict(document(), adapter={**ADAPTER, name:'a'*64})), PINS, ())
