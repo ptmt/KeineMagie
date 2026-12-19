@@ -56,6 +56,13 @@ for(const [language,values] of Object.entries({
  es:['Reintentar resumen','¿Volver a crear el resumen? Puede suponer un coste adicional: hasta 12 solicitudes al modelo dentro de tus límites actuales. Las traducciones y los intentos anteriores se conservan. Otro fallo no iniciará un reintento automático.'],
  fr:['Réessayer le résumé','Réessayer de créer le résumé ? Cela peut entraîner un coût supplémentaire : jusqu’à 12 requêtes au modèle dans vos limites actuelles. Les traductions et les tentatives précédentes restent enregistrées. Aucun nouvel essai automatique après un autre échec.']
 }))Object.assign(episodeMessages[language],{summaryRecover:values[0],summaryRecoveryConsent:values[1]});
+for(const [language,text] of Object.entries({
+ en:'The previous result is unknown. Retry only the final summary step? One model request. You may be charged twice. Translation will not start.',
+ de:'Das vorige Ergebnis ist unbekannt. Nur den letzten Schritt der Zusammenfassung wiederholen? Eine Modellanfrage. Eine doppelte Berechnung ist möglich. Die Übersetzung startet nicht.',
+ ru:'Результат прошлой попытки неизвестен. Повторить только последний шаг создания Краткого Содержания? Один запрос к модели. Возможна повторная оплата. Перевод не запустится.',
+ es:'Se desconoce el resultado anterior. ¿Repetir solo el último paso del resumen? Una solicitud al modelo. Podrías pagar dos veces. No se iniciará la traducción.',
+ fr:'Le résultat précédent est inconnu. Réessayer uniquement la dernière étape du résumé ? Une requête au modèle. Une double facturation est possible. La traduction ne démarrera pas.'
+}))episodeMessages[language].summaryFinalConsent=text;
 for(const [language,values] of Object.entries({
  en:['The model response failed automatic format or citation checks. The transcript and translations are saved.','Another attempt is unavailable. This needs technical investigation, not a check from you.','Could not read the summary retry status. No request was sent.','Refresh status'],
  de:['Die Modellantwort hat die automatische Format- oder Zitatprüfung nicht bestanden. Transkript und Übersetzungen sind gespeichert.','Ein weiterer Versuch ist nicht verfügbar. Das erfordert eine technische Untersuchung, keine Prüfung durch dich.','Der Wiederholungsstatus konnte nicht geladen werden. Keine Anfrage wurde gesendet.','Status aktualisieren'],

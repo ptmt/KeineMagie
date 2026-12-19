@@ -164,7 +164,9 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   };return b;
  }
  const analysisURL=()=>`/v1/learning/episodes/${encodeURIComponent(job.id)}/analysis`;
- const recoveryCandidate=()=>job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_invalid_output';
+ const finalCandidate=()=>job?.state==='failed'&&job.error_code==='provider_outcome_uncertain'&&job.translation_pending===true&&job.summary?.state==='attention'&&job.summary.error_code==='summary_outcome_unknown';
+ const recoveryCandidate=()=>finalCandidate()||(job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_invalid_output');
+ const offerToken=offer=>finalCandidate()?offer.final_reduction_token:offer.recovery_token;
  const recoveryEligible=()=>recoveryCandidate()&&recoveryAvailable===true;
  async function createSummary(recovery=false){
   if(summaryCreateBlocked||!(recovery?recoveryEligible():summaryCreationEligible(job)))return;
@@ -174,10 +176,10 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
 	  if(recovery){
 	   const offer=await request('summary-recovery-offer',path);
 	   if(!sameView())return;
-	   if(!/^[a-f0-9]{64}$/.test(offer.recovery_token||'')){recoveryAvailable=false;draw();return;}
-	   if(!globalThis.confirm(t('summaryRecoveryConsent')))return;
+	   if(!/^[a-f0-9]{64}$/.test(offerToken(offer)||'')){recoveryAvailable=false;draw();return;}
+	   if(!globalThis.confirm(t(finalCandidate()?'summaryFinalConsent':'summaryRecoveryConsent')))return;
 	   if(!sameView())return;
-	   body={recovery_token:offer.recovery_token,accept_additional_usage:true};
+	   body=finalCandidate()?{final_reduction_token:offer.final_reduction_token,accept_additional_usage:true,confirm_duplicate_quota:true}:{recovery_token:offer.recovery_token,accept_additional_usage:true};
 	  }
 	  const saved=await request('summary',path,{method:'POST',body});
    if(epoch!==run||job?.id!==id)return;
@@ -207,7 +209,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   for(const key of ['analysis','profile','vocabulary'])if(learning[key]!=='loaded')learning[key]='loading';
   await Promise.all(Object.entries(paths).map(async([key,path])=>{
    if(key==='recovery'){
-    try{const offer=await request('summary-recovery-status:'+recoveryRead,path);if(epoch!==run||recoveryRead!==recoveryReadVersion)return;recoveryAvailable=/^[a-f0-9]{64}$/.test(offer.recovery_token||'');}
+    try{const offer=await request('summary-recovery-status:'+recoveryRead,path);if(epoch!==run||recoveryRead!==recoveryReadVersion)return;recoveryAvailable=/^[a-f0-9]{64}$/.test(offerToken(offer)||'');}
     catch(e){if(epoch!==run||recoveryRead!==recoveryReadVersion)return;recoveryReadFailed=true;}
     if(epoch===run)draw();return;
    }

@@ -451,6 +451,10 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				if !podcastActive(j.State) {
 					return errors.New("job is not active")
 				}
+				if finalReduction(storedPodcast(*j)) {
+					burnFinalReduction(j)
+					break
+				}
 				if j.Journal != nil && (j.Journal.Queued != nil || j.TranslationGrantClaimed) {
 					failTranslationGrant(j)
 					break
@@ -528,6 +532,17 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 				failTranslationGrant(j)
 				changed = true
 				continue
+			}
+			if finalReduction(storedPodcast(*j)) {
+				if !validFinalReduction(d, storedPodcast(*j), true) {
+					burnFinalReduction(j)
+					changed = true
+					continue
+				}
+				j.State, j.ResumePending = "translating", false
+				j.Claim, j.Lease, j.UpdatedAt = randomAuthToken(), now.Add(podcastLeaseDuration), now.UTC()
+				job = storedPodcast(*j)
+				return s.write(d)
 			}
 			if j.Journal != nil && j.Journal.Queued != nil {
 				in := j.Journal.Queued
@@ -647,6 +662,18 @@ func (s *podcastStore) update(job podcastJob) error {
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
 			if j.ID == job.ID && j.Owner == job.Owner && j.Claim == job.Claim && job.Claim != "" && podcastActive(j.State) {
+				// A replacement has exactly one pending -> generating transition.
+				// Do not let a stale worker reset intent or enter that transition twice.
+				if finalReduction(storedPodcast(*j)) {
+					if !finalReduction(job) || job.Summary == nil || j.Summary == nil || j.SummaryWork.Recovery.Token != job.SummaryWork.Recovery.Token {
+						return errPodcastClaimInvalid
+					}
+					if job.Summary.State == "pending" || job.Summary.State == "generating" {
+						if j.Summary.State != "pending" || j.SummaryWork.Attempted {
+							return errPodcastClaimInvalid
+						}
+					}
+				}
 				// Even within a claim, a stale checkpoint cannot overwrite an intent.
 				if j.Journal != nil && (job.Journal == nil || job.priorSeal != j.Journal.Seal) {
 					return errPodcastClaimInvalid

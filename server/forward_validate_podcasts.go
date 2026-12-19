@@ -71,7 +71,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 					return false, errForwardStore
 				}
 				recovered = true
-			} else if !doubleUnknown {
+			} else if !doubleUnknown && !finalReduction(j) {
 				history := historicalJournal(d, j)
 				if history == nil || j.RecoveryAttempts != 0 {
 					return false, errForwardStore
@@ -104,7 +104,11 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		if j.ErrorCode == "summary_outcome_unknown" {
 			return false, errForwardStore
 		}
-		if doubleUnknown {
+		if finalReduction(j) {
+			if !validFinalReduction(d, j, false) {
+				return false, errForwardStore
+			}
+		} else if doubleUnknown {
 			if !forwardDoubleUnknown(j) {
 				return false, errForwardStore
 			}

@@ -229,7 +229,9 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 		if code != "" {
 			return fail(code)
 		}
-		if err = ctx.Err(); err != nil {
+		// A received, validated root is terminal. Preserve it during drain;
+		// durable user cancellation still fences publication via the claim.
+		if err = ctx.Err(); err != nil && !finalReduction(*j) {
 			return err
 		}
 		work.Steps = append(work.Steps, result)
@@ -308,6 +310,8 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var in struct {
+		Final                 string `json:"final_reduction_token"`
+		Duplicate             bool   `json:"confirm_duplicate_quota"`
 		RecoveryToken         string `json:"recovery_token"`
 		AcceptAdditionalUsage bool   `json:"accept_additional_usage"`
 	}
@@ -322,7 +326,7 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var view *podcastSummary
-	recoveryToken := ""
+	recoveryToken, finalToken := "", ""
 	jobState := ""
 	code := "summary_storage_unavailable"
 	err = s.lock.locked(func() error {
@@ -338,8 +342,17 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 			view = j.Summary
 			jobState = j.State
 			if r.Method == "GET" {
+				finalToken = finalReductionToken(d, storedPodcast(*j))
 				recoveryToken = podcastSummaryRecoveryToken(d, storedPodcast(*j))
 				return nil
+			}
+			final := in.Final != "" || in.Duplicate
+			if final {
+				if in.RecoveryToken != "" || in.Final == "" || !in.AcceptAdditionalUsage || !in.Duplicate {
+					code = "summary_recovery_not_permitted"
+					return errors.New("duplicate usage consent required")
+				}
+				in.RecoveryToken = in.Final
 			}
 			// Idempotency survives terminal failure, cancellation and restart. An
 			// old consent receipt never admits a second replacement attempt.
@@ -353,6 +366,9 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 			recovery := false
 			if in.RecoveryToken != "" || in.AcceptAdditionalUsage {
 				token := podcastSummaryRecoveryToken(d, storedPodcast(*j))
+				if final {
+					token = finalReductionToken(d, storedPodcast(*j))
+				}
 				if !in.AcceptAdditionalUsage || token == "" || in.RecoveryToken != token {
 					code = "summary_recovery_not_permitted"
 					return errors.New("explicit current summary recovery consent required")
@@ -371,7 +387,7 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 				return errors.New("summary outcome needs review")
 			}
 			recoverSummary := j.State == "failed" && j.ErrorCode == "provider_outcome_uncertain" && podcastSummaryCheckpointReady(storedPodcast(*j))
-			if (j.State != "completed" && !recoverSummary) || len(j.Segments) == 0 {
+			if (j.State != "completed" && !recoverSummary && !final) || len(j.Segments) == 0 {
 				code = "summary_transcript_required"
 				return errors.New("complete transcript required")
 			}
@@ -400,6 +416,9 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 				// No saved work is silently dropped or mixed across contracts. A
 				// legacy plan with checkpoints finishes under its original contract.
 				j.SummaryWork = &podcastSummaryWork{Contract: oldWork.Contract, ContextHash: oldWork.ContextHash, Only: true, Steps: append([]learningResult{}, oldWork.Steps...), Recovery: &podcastSummaryRecovery{Token: in.RecoveryToken, AcceptedAt: time.Now().UTC(), TranscriptHash: view.TranscriptHash, MaxSteps: 12, PreviousSummary: previous, PreviousWork: oldWork}}
+				if final {
+					j.SummaryWork.Recovery.Final = &finalReductionConsent{Claim: j.Claim, Lease: j.Lease}
+				}
 				if len(oldWork.Steps) == 0 {
 					j.SummaryWork.Contract = summaryEvidenceVersion
 					j.SummaryWork.ContextHash = summaryEvidenceContext(storedPodcast(*j))
@@ -453,6 +472,7 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, status, struct {
 		*podcastSummary
 		RecoveryToken string `json:"recovery_token,omitempty"`
+		FinalToken    string `json:"final_reduction_token,omitempty"`
 		JobState      string `json:"job_state"`
-	}{view, recoveryToken, jobState})
+	}{view, recoveryToken, finalToken, jobState})
 }

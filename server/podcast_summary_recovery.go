@@ -22,12 +22,13 @@ type podcastSummaryResponse struct {
 // proof of provider billing. The rejected attempt (including Attempted) remains
 // immutable private history; only the new work owns a new dispatch marker.
 type podcastSummaryRecovery struct {
-	Token           string              `json:"token"`
-	AcceptedAt      time.Time           `json:"accepted_at"`
-	TranscriptHash  string              `json:"transcript_hash"`
-	MaxSteps        int                 `json:"max_steps"`
-	PreviousSummary podcastSummary      `json:"previous_summary"`
-	PreviousWork    *podcastSummaryWork `json:"previous_work"`
+	Final           *finalReductionConsent `json:"final_reduction,omitempty"`
+	Token           string                 `json:"token"`
+	AcceptedAt      time.Time              `json:"accepted_at"`
+	TranscriptHash  string                 `json:"transcript_hash"`
+	MaxSteps        int                    `json:"max_steps"`
+	PreviousSummary podcastSummary         `json:"previous_summary"`
+	PreviousWork    *podcastSummaryWork    `json:"previous_work"`
 }
 
 // The legacy invalid-output code is written only after a completed transport

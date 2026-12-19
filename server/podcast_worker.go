@@ -239,6 +239,13 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 			}
 		}
 	}()
+	if finalReduction(job) {
+		// This grant never enters fetch, recognition, translation or automatic resume.
+		_ = p.summarizeImport(ctx, &job)
+		stopFinalReduction(&job)
+		p.settleJob(job)
+		return
+	}
 	e := p.prepare(ctx, &job)
 	if errors.Is(e, errPodcastRecoveryScheduled) {
 		return
