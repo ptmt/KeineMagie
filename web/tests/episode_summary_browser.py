@@ -121,15 +121,25 @@ try:
     assert page.locator('#episode-summary button:enabled').count()==0,change
    before=page.evaluate('posts()')
    double={'state':'failed','error_code':'provider_outcome_uncertain','translation_pending':True,'segments':[{'text':'Hallo','start':0,'end':1}], 'summary':{'state':'attention','error_code':'summary_outcome_unknown'}}
-   mount(double)
-   assert not page.locator('#episode-summary-recover').count(),'ordinary token cannot authorize unknown outcome'
-   mount(double,{'final':True})
    action=page.locator('#episode-summary-recover')
-   assert action.count()==1,'missing explicit final reduction action'
-   dialogs=[]
-   page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
-   action.click()
-   assert page.evaluate('posts()')==before and 'charged twice' in dialogs[0]
+   summary=page.locator('#episode-summary')
+   for language in ['de','ru','es','fr','en']:
+    page.evaluate('(lang)=>setLanguage(lang)',language)
+    copy=page.evaluate('(lang)=>messages[lang]',language)
+    mount(double)
+    assert not action.count(),'ordinary token cannot authorize unknown outcome'
+    assert copy['summaryOutcomeUnknown'] in summary.inner_text()
+    mount(double,{'final':True})
+    assert action.is_enabled()
+    assert copy['summaryOutcomeUnknown'] not in summary.inner_text(),language
+    assert copy['summaryFinalAvailable'] in summary.inner_text()
+    dialogs=[]
+    page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
+    action.click()
+    assert dialogs==[copy['summaryFinalConsent']]
+    assert page.evaluate('posts()')==before and action.is_enabled()
+    assert copy['summaryFinalAvailable'] in summary.inner_text()
+   assert 'charged twice' in dialogs[0]
    page.once('dialog',lambda dialog:dialog.accept());action.click()
    assert page.evaluate('posts()')==before+1
    assert page.evaluate("calls.filter(c=>c.method==='POST').at(-1).body")=={'final_reduction_token':'f'*64,'confirm_duplicate_quota':True,'accept_additional_usage':True}

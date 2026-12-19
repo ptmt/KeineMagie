@@ -256,7 +256,11 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   else {
    const state=job.summary?.state, pending=summaryRunning(job), stopped=summaryAdmissionStopped(job);
    const status=node('p',pending?t('summaryRunning'):stopped?t('summaryStopped'):t('notGenerated'));status.setAttribute('role','status');summary.append(status);
-   if(state==='attention'){const key=summaryCreateFailureKey({code:job.summary.error_code});summary.append(node('p',t(key==='summaryCreateUnknown'?'summaryAttention':key),'error-text'));}
+   if(state==='attention'){
+    const key=finalCandidate()&&recoveryEligible()&&!summaryCreateBlocked
+     ?'summaryFinalAvailable':summaryCreateFailureKey({code:job.summary.error_code});
+    summary.append(node('p',t(key==='summaryCreateUnknown'?'summaryAttention':key),'error-text'));
+   }
    if(recoveryCandidate()&&recoveryAvailable===false)summary.append(node('p',t('summaryRecoveryUnavailable'),'muted'));
    if(recoveryCandidate()&&recoveryReadFailed)summary.append(node('p',t('summaryStatusUnavailable'),'error-text'),button(t('summaryRefreshStatus'),load));
    if(summaryCreateError)summary.append(node('p',t(summaryCreateError),'error-text'));

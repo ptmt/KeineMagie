@@ -63,6 +63,13 @@ for(const [language,text] of Object.entries({
  es:'Se desconoce el resultado anterior. ¿Repetir solo el último paso del resumen? Una solicitud al modelo. Podrías pagar dos veces. No se iniciará la traducción.',
  fr:'Le résultat précédent est inconnu. Réessayer uniquement la dernière étape du résumé ? Une requête au modèle. Une double facturation est possible. La traduction ne démarrera pas.'
 }))episodeMessages[language].summaryFinalConsent=text;
+for(const [language,text] of Object.entries({
+ en:'The previous result is unknown. With your confirmation, only the final summary step will run again. You may be charged twice. Translation stays paused.',
+ de:'Das vorige Ergebnis ist unbekannt. Nach deiner Bestätigung wird nur der letzte Schritt der Zusammenfassung wiederholt. Dafür können erneut Kosten anfallen. Die Übersetzung bleibt angehalten.',
+ ru:'Результат прошлой попытки неизвестен. После вашего подтверждения повторится только последний шаг создания Краткого Содержания. Возможна повторная оплата. Перевод не возобновится.',
+ es:'Se desconoce el resultado anterior. Si confirmas, solo se repetirá el último paso del resumen. Podrías pagar dos veces. La traducción seguirá en pausa.',
+ fr:'Le résultat précédent est inconnu. Si vous confirmez, seule la dernière étape du résumé sera répétée. Une double facturation est possible. La traduction restera en pause.'
+}))episodeMessages[language].summaryFinalAvailable=text;
 for(const [language,values] of Object.entries({
  en:['The model response failed automatic format or citation checks. The transcript and translations are saved.','Another attempt is unavailable. This needs technical investigation, not a check from you.','Could not read the summary retry status. No request was sent.','Refresh status'],
  de:['Die Modellantwort hat die automatische Format- oder Zitatprüfung nicht bestanden. Transkript und Übersetzungen sind gespeichert.','Ein weiterer Versuch ist nicht verfügbar. Das erfordert eine technische Untersuchung, keine Prüfung durch dich.','Der Wiederholungsstatus konnte nicht geladen werden. Keine Anfrage wurde gesendet.','Status aktualisieren'],
