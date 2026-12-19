@@ -121,10 +121,11 @@ closed; a failed check during execution is not a pre-dispatch refusal.
 
 ## Installation prerequisites (no bootstrap in this protocol)
 
-The [first-release gate](RELEASE_ADMISSION.md) remains pinned to `590c1eb3`.
-That artifact does not implement restart-1. Do not use its approvals, image,
-or receipt to seed this adapter. A transition to the combined revision needs
-fresh publication, exact-image review, pins, and separate authorization.
+The [first-release gate](RELEASE_ADMISSION.md) requires independently provisioned
+pins for a published integrated restart-1 revision. Transition directly from
+`2e132740`; `590c1eb3` is refused. No publication pins are shipped and no
+external exclusion provider is enabled. Require fresh exact-image acceptance,
+independent review, consent and separate authorization.
 The protected queue needs its own `TINYSERVE_KM_TOKEN_SHA256`,
 `TINYSERVE_KM_ADAPTER`, and `TINYSERVE_KM_ADAPTER_SHA256`.
 

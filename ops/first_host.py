@@ -110,6 +110,8 @@ def decision(events, challenge, digest):
 
 def transition(config, subject, validator):
     with external_control() as control, reserve() as (slot, check):
+        installation = gate.installed()
+        pins = installation[0]
         args, sub = deepcopy(config), deepcopy(subject)
         digest = sha(compact(sub))
         saved = {}
@@ -124,6 +126,7 @@ def transition(config, subject, validator):
 
         def fresh():
             check()
+            require(gate.installed() == installation, 'publication pins changed')
             require(control() is True, 'external exclusion lost')
             require(type(sub['expires']) is int and 1800 < sub['expires']-time.time() and
                     sub['expires']-start <= 5400 and abs(time.time()-start-(time.monotonic()-clock)) < 5,
@@ -133,9 +136,9 @@ def transition(config, subject, validator):
 
         console()
         fresh()
-        current = observe(args, sub, validator)
+        current = observe(pins, args, sub, validator)
         save('subject.json', compact(sub))
-        summary = dict(publication=gate.FIRST, predecessor=life.CANONICAL_SOURCE,
+        summary = dict(publication=asdict(pins), predecessor=life.CANONICAL_SOURCE,
                        subject_sha256=digest, expires=sub['expires'], current=asdict(current),
                        uncertainty_count=len(sub['uncertain']), uncertainty_sha256=sha(compact(sub['uncertain'])),
                        nonce=secrets.token_hex(32))
@@ -160,13 +163,13 @@ def transition(config, subject, validator):
         print(compact(life.strict_json(report)).decode('ascii'))
         confirm('Проверили отчёт и отсутствие оговорок?')
         fresh()
-        require(observe(args, sub, validator) == current, 'drift during review')
+        require(observe(pins, args, sub, validator) == current, 'drift during review')
         fresh()
         ready = time.monotonic()
         confirm('Разрешить остановку доступа и необратимую активацию без отката? ' + digest)
         authenticate(digest)
         fresh()
-        require(observe(args, sub, validator) == current, 'post-authentication drift')
+        require(observe(pins, args, sub, validator) == current, 'post-authentication drift')
         fresh()
         require(time.monotonic()-ready < 120, 'stale confirmation')
         review_bytes = compact(dict(subject_sha256=digest, independent_codex_approved=True,
@@ -185,7 +188,7 @@ def transition(config, subject, validator):
             def authorized():
                 nonlocal checks
                 fresh()
-                publication()
+                publication(pins)
                 life.guard(args)
                 fresh()
                 bound.check()
@@ -222,32 +225,40 @@ def read(path, private=False):
     return snap[1]
 
 
-def publication():
+def publication(pins):
     def api(path):
         return life.decoded(['gh', 'api', 'repos/ptmt/KeineMagie/' + path])
     ref = api('git/ref/heads/main')
     require(ref['ref'] == 'refs/heads/main' and ref['object']['type'] == 'commit' and
-            ref['object']['sha'] == gate.FIRST['sha'], 'main changed')
-    runs = api('actions/workflows/server-docker.yml/runs?per_page=100')
+            ref['object']['sha'] == pins.sha, 'main changed')
+    path = 'actions/workflows/server-docker.yml/runs?per_page=100'
+    runs = api(path)
     fields = 'id run_number run_attempt workflow_id head_sha head_branch event status conclusion updated_at path'
     rows = [{k: row[k] for k in fields.split()} for row in runs['workflow_runs']]
-    require(len(rows) == runs['total_count'] and sha(compact(dict(total_count=len(rows), workflow_runs=rows)))
-            == '819d29f46a939dffecdc275ce671399479beb642860e087771ffa3a060cdb752', 'workflow history changed')
+    total = runs['total_count']
+    require(type(total) is int and 0 < total <= 10000, 'invalid workflow count')
+    for offset in range(100, total, 100):
+        page = api(path + f'&page={offset//100+1}')
+        require(page['total_count'] == total, 'workflow history changed')
+        rows.extend({k: row[k] for k in fields.split()} for row in page['workflow_runs'])
+    require(len(rows) == total == len({row['id'] for row in rows}) and
+            sha(compact(dict(total_count=total, workflow_runs=rows))) == pins.history,
+            'workflow history changed')
     run = rows[0]
-    require(run['id'] == gate.FIRST['ci_run'] and run['head_sha'] == gate.FIRST['sha'] and
-            run['run_attempt'] == gate.FIRST['ci_attempt'] and run['event'] == 'push' and
+    require(run['path'] == '.github/workflows/server-docker.yml' and
+            run['id'] == pins.ci_run and run['head_sha'] == pins.sha and
+            run['run_attempt'] == pins.ci_attempt and run['event'] == 'push' and
             run['head_branch'] == 'main' and run['status'] == 'completed' and
             run['conclusion'] == 'success', 'wrong publication')
-    items = api('actions/runs/50246413590/artifacts?per_page=100')
+    items = api(f'actions/runs/{pins.ci_run}/artifacts?per_page=100')
     require(items['total_count'] == len(items['artifacts']), 'incomplete artifact list')
     item, = [a for a in items['artifacts'] if a['name'] == 'server-image-receipt']
-    require(item['id'] == 17204522045 and item['workflow_run']['id'] == run['id'] and
-            item['expired'] is False and item['digest'] ==
-            'sha256:c5679a791c15cebfac7a47dc1576a63b28f88f5665358fdeaae47424a117ccf2', 'receipt drift')
+    require(item['id'] == pins.receipt_id and item['workflow_run']['id'] == run['id'] and
+            item['expired'] is False and item['digest'] == pins.receipt_digest, 'receipt drift')
 
 
-def observe(args, sub, validator):
-    require(compact({k:sub[k] for k in gate.FIRST}) == compact(gate.FIRST), 'wrong first publication')
+def observe(pins, args, sub, validator):
+    pins.match(sub)
     require(args.action == 'forward' and args.recover_held is None and args.activation_approval is None
             and args.activate_canonical_owner is None and Path(args.deployment).resolve() == life.ROOT
             and args.sha == sub['sha'] and args.image == sub['image'] and args.ci_run == str(sub['ci_run']),
@@ -256,13 +267,13 @@ def observe(args, sub, validator):
                       'ci_run ci_attempt markers inventory uncertain validator guard artifact helper_image '
                       'compose volumes expires runner_sha256')
     require(life.input_snapshot(life.ROOT/host.ATTEMPT, absent=True) is None, 'attempt consumed')
-    require(sub['artifact'] == sha(read(args.artifact_evidence)) ==
-            'ac747cc9a1545ba7bc8da2ba6acaf12204a86d96951478ff5fdc6c522646d036' and
-            sub['guard'] == sha(read(args.guard_installation)), 'host evidence changed')
+    pins.accept(read(args.artifact_evidence))
+    pins.verify_source(args.source)
+    require(sub['guard'] == sha(read(args.guard_installation)), 'host evidence changed')
     require(sub['runner_sha256'] == {name:sha(read(Path(__file__).resolve().parents[1]/name))
                                     for name in host.SOURCES}, 'runner changed')
     life.guard(args)
-    publication()
+    publication(pins)
 
     def capture(path, expected=None):
         data = read(path, private=True)
