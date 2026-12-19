@@ -350,6 +350,25 @@ class Cutover(unittest.TestCase):
             sub: dict=dict(hand,old_id='old',old_started='initial',old_token_sha256=fw.sha(b'a'*64),
                      volumes=host.mount_hash(volumes),image_id='target',helper_image='pinned',runner_sha256={})
             ctl=SimpleNamespace(deployment=root,sha='revision',image='candidate',wait_seconds=8)
+            if mode=='host':
+                # Independently build a disposable installation policy, not from the subject.
+                import release_admission as gate
+                import recurring_host as adapter
+                from test_initial_publication import fixture
+                data=fixture()
+                data.update(sha=sp.check_output(['git','rev-parse','HEAD'],cwd=OPS.parent).decode().strip(),
+                            validator=life.file_hash(self.new))
+                raw=fw.compact(dict(source_sha=data['sha'], image=data['image'], server_sha256=data['validator'],
+                                    protocol='restart-1', **dict.fromkeys(adapter.CHECKS,True)))
+                data['artifact']=fw.sha(raw)
+                pins=gate.Publication.parse(fw.compact(data))
+                pins.accept(raw)
+                pins.verify_source(OPS.parent)
+                ctl.sha,ctl.image=pins.sha,pins.image
+                sub.update(pins.subject())
+                sub['validator']=life.file_hash(backup/'validator')
+                pins.match(sub)
+                self.assertNotEqual(life.file_hash(self.old),pins.validator)
             stages=[]
             replacement=self.new
             children=[old]

@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import first_host as h
+from test_initial_publication import fixture
 
 
 class FirstHost(unittest.TestCase):
@@ -15,6 +16,16 @@ class FirstHost(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
+        import recurring_host as recurring
+        data = fixture()
+        self.artifact = self.root/'artifact'
+        self.artifact.write_bytes(h.compact(dict(source_sha=data['sha'], image=data['image'],
+            protocol='restart-1', server_sha256=data['validator'], **dict.fromkeys(recurring.CHECKS,True))))
+        data['artifact'] = h.life.file_hash(self.artifact)
+        self.pins = h.gate.Publication.parse(h.compact(data))
+        installed = patch.object(h.gate, "installed", return_value=(self.pins, (1,)))
+        self.installed = installed.start()
+        self.addCleanup(installed.stop)
         root = patch.object(h.life, 'ROOT', self.root)
         root.start()
         self.addCleanup(root.stop)
@@ -24,7 +35,7 @@ class FirstHost(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'external exclusion'):
                 h.transition(None, None, None)
             review.assert_not_called()
-            self.assertEqual(list(self.root.iterdir()), [])
+            self.assertEqual(list(self.root.iterdir()), [self.artifact])
 
     def test_process_death_fences_second_controller(self):
         pid = os.fork()
@@ -42,7 +53,7 @@ class FirstHost(unittest.TestCase):
         from argparse import Namespace
         from contextlib import ExitStack
         self.calls = []
-        sub: dict = dict(h.gate.FIRST, inventory='1'*64, expires=int(h.time.time())+3600,
+        sub: dict = dict(self.pins.subject(), inventory='1'*64, expires=int(h.time.time())+3600,
                    uncertain={'private-path':'3'*64}, owner='private-owner')
         current = h.gate.Current(sub['inventory'], '2'*64, '3'*64, '4'*64)
 
@@ -78,7 +89,7 @@ class FirstHost(unittest.TestCase):
         with ExitStack() as stack:
             for name, fn in dict(external_control=control, observe=lambda *a:current,
                                  inspect_request=inspect, authenticate=owner,
-                                 confirm=lambda *a:None, console=lambda:None, publication=lambda:None).items():
+                                 confirm=lambda *a:None, console=lambda:None, publication=lambda pins:None).items():
                 stack.enter_context(patch.object(h, name, fn))
             stack.enter_context(patch.object(h.life, 'guard'))
             stack.enter_context(patch('builtins.print'))
@@ -87,10 +98,11 @@ class FirstHost(unittest.TestCase):
             stack.enter_context(patch.object(h.host, 'backend', return_value={'State':{'Running':True}}))
             stack.enter_context(patch.object(h.host, 'check_old'))
             seen = h.gate.Current('a'*64, 'b'*64, 'c'*64, 'd'*64) if drift else current
+            stack.enter_context(patch.object(h.gate.Publication, 'verify_source'))
             stack.enter_context(patch.object(h.gate, 'preview_linux', return_value=seen))
             stack.enter_context(patch.object(h.life, 'host_runner', run))
             args = Namespace(action='forward', recover_held=None, activate_canonical_owner=None,
-                             activation_approval=None, deployment=self.root)
+                             activation_approval=None, deployment=self.root, source=self.root, artifact_evidence=self.artifact)
             return h.transition(args, sub, self.root/'validator')
 
     def test_exact_binding(self):
@@ -128,12 +140,12 @@ class FirstHost(unittest.TestCase):
         with patch.object(h.life, 'decoded', return_value={'ref':'refs/heads/main',
                           'object':{'type':'commit','sha':'a'*40}}):
             with self.assertRaisesRegex(RuntimeError, 'main'):
-                h.publication()
+                h.publication(self.pins)
 
     def test_wrong_publication_before_preview(self):
         from argparse import Namespace
         with self.assertRaisesRegex(RuntimeError, 'publication'):
-            h.observe(Namespace(), dict(h.gate.FIRST, ci_attempt=True), self.root/'validator')
+            h.observe(self.pins, Namespace(), dict(self.pins.subject(), ci_attempt=True), self.root/'validator')
     def test_lost_control_after_auth(self):
         with self.assertRaisesRegex(RuntimeError, 'exclusion lost'):
             self.run_fixture(lost=True)
@@ -160,3 +172,9 @@ class FirstHost(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'wrong GUI'):
                 h.authenticate('a'*64)
             invoke.assert_not_called()
+    def test_replaced_pin_file_after_auth(self):
+        def replace(slot):
+            self.installed.return_value = (self.pins, (2,))
+        with self.assertRaisesRegex(RuntimeError,'publication'):
+            self.run_fixture(auth=replace)
+        self.assertNotIn('runner', self.calls)

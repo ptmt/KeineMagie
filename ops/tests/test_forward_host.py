@@ -223,7 +223,8 @@ class ForwardPreflight(unittest.TestCase):
         generation='A'*43
         private(self.root/'data/lifecycle/process.json',host.compact(dict(state='running',version=1,generation=generation,pid=1)))
         artifact=json.loads(self.artifact.read_bytes())
-        artifact.update(forward_held=True,authenticated_activation=True,controller_death=True,server_sha256='6'*64)
+        import recurring_host as recurring
+        artifact.update(dict.fromkeys(recurring.CHECKS, True),protocol='restart-1',server_sha256='6'*64)
         private(self.artifact,host.compact(artifact))
         sub: dict=dict(sha=base.SHA,image=base.DIGEST,image_id=self.state['image']['Id'],owner=policy.owner,
                  old_id=old['Id'],old_started='started',generation=generation,old_token_sha256=host.sha(token.encode()),
@@ -262,9 +263,10 @@ class ForwardPreflight(unittest.TestCase):
         from contextlib import contextmanager
         from unittest.mock import patch
         import release_admission as gate
+        from test_initial_publication import fixture
         args = Namespace(action='forward', recover_held=None, activate_canonical_owner=None,
                          activation_approval=None, deployment=self.deployment, sha=sub['sha'],
-                         image=sub['image'], ci_run='1', artifact_evidence=self.artifact,
+                         image=sub['image'], ci_run='1', artifact_evidence=self.artifact, source=self.root,
                          guard_installation=self.install, forward_approval=approval)
         seen = []
         @contextmanager
@@ -274,15 +276,20 @@ class ForwardPreflight(unittest.TestCase):
         current = gate.Current(sub['inventory'], 'a'*64, 'b'*64, 'c'*64)
         with patch.object(host, 'ACTIVATION_PINS', pins), patch.object(life, 'ROOT', self.deployment), \
              patch.object(life, 'HOME', self.root), patch.object(host, 'inspect_all', return_value=[old]), \
+             patch.object(gate, 'installed', return_value=(gate.Publication(**fixture()), (1,))) as installed, \
+             patch.object(gate.Publication, 'verify_source') as integrated, \
              patch.object(gate, 'preview_linux', return_value=current) as preview, \
              patch.object(life, 'host_runner', side_effect=host.AdmittedReceiptFailure) as runner:
             with self.assertRaisesRegex(RuntimeError, 'publication'):
                 gate.migrate_first(args, hold, self.root/'validator')
             preview.assert_not_called()
-            with patch.object(gate, 'FIRST', {key:sub[key] for key in gate.FIRST}):
+            data = fixture()
+            data.update({k:sub[k] for k in gate.Publication(**data).subject()})
+            with patch.object(installed, 'return_value', (gate.Publication.parse(host.compact(data)), (2,))):
                 with self.assertRaises(host.AdmittedReceiptFailure):
                     gate.migrate_first(args, hold, self.root/'validator')
                 self.assertEqual(preview.call_count, 2)
+                integrated.assert_called_with(self.root)
                 self.assertEqual(seen[0].consent, life.file_hash(consent))
                 self.assertEqual(seen[0].review, life.file_hash(review))
                 runner.assert_called_once()

@@ -73,13 +73,86 @@ def dispatch(observe, hold, handoff):
     raise RuntimeError('authority context suppressed a failure')
 
 
-# Trusted adapter configuration, never supplied by a publication event.
-FIRST = dict(
-    sha='590c1eb3b5eae6245520541e09097f122f1cf623', ci_run=50246413590, ci_attempt=1,
-    image_id='sha256:6e03dd016a84b05c4cbafe40b5556c069f5a2d703feef522d867a66ffb23a967',
-    image='ghcr.io/ptmt/diktat-server@sha256:6e03dd016a84b05c4cbafe40b5556c069f5a2d703feef522d867a66ffb23a967',
-    validator='c29dbad6e889d87dd6fbbb36498c20ba4fb7ade64401f544985bf7514516ddf1',
-    helper_image='python@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89')
+# Root provisions this independently after exact-image acceptance. No event,
+# subject, environment variable or parser namespace can select the trust root.
+PIN_FILE = Path('/Library/Keinemagie/first-publication.json')
+
+
+@dataclass(frozen=True)
+class Publication:
+    sha: str
+    ci_run: int
+    ci_attempt: int
+    image: str
+    image_id: str
+    validator: str
+    helper_image: str
+    artifact: str
+    history: str
+    receipt_id: int
+    receipt_digest: str
+    protocol: str
+
+    @classmethod
+    def parse(cls, raw):
+        data = life.strict_json(raw)
+        life.exact_fields(data, ' '.join(cls.__annotations__))
+        pins = cls(**data)
+        require(pins.protocol == 'restart-1' and life.digest(pins.sha, 40) and
+                pins.sha not in (life.CANONICAL_SOURCE, '590c1eb3b5eae6245520541e09097f122f1cf623') and
+                all(type(n) is int and n > 0 for n in (pins.ci_run, pins.ci_attempt, pins.receipt_id)) and
+                all(life.digest(v) for v in (pins.validator, pins.artifact, pins.history)) and
+                all(type(v) is str and re.fullmatch(re.escape(prefix)+'sha256:[0-9a-f]{64}', v)
+                    for prefix,v in (('ghcr.io/ptmt/diktat-server@', pins.image), ('', pins.image_id),
+                                     ('python@', pins.helper_image), ('', pins.receipt_digest))),
+                'invalid first publication')
+        return pins
+
+    def verify_source(self, checkout):
+        # The recurring installation must be constructible from this very commit.
+        import recurring_host
+        base = Path(__file__).resolve().parents[1]
+        for name in sorted(recurring_host.PINNED):
+            committed = life.run(['git', '--no-replace-objects', '-C', str(checkout),
+                                  'show', self.sha + ':' + name])
+            require(committed == (base/name).read_bytes(), 'wrong restart-1 source')
+
+    def accept(self, raw):
+        require(sha(raw) == self.artifact, 'wrong acceptance evidence')
+        evidence = life.strict_json(raw)
+        require(evidence.get('protocol') == self.protocol and evidence.get('source_sha') == self.sha and
+                evidence.get('image') == self.image and evidence.get('server_sha256') == self.validator and
+                all(evidence.get(k) is True for k in (
+                    'arm64_oci_and_server', 'exact_source_build', 'preservation_fixtures', 'no_paid_calls',
+                    'signed_idle_and_conditional_fence', 'generation_drain_ack', 'forward_held',
+                    'authenticated_activation', 'controller_death', 'repeated_upgrade')),
+                'missing restart-1 acceptance')
+
+    def subject(self):
+        return {k: getattr(self,k) for k in
+                'sha ci_run ci_attempt image image_id validator helper_image artifact'.split()}
+
+    def match(self, sub):
+        expected = self.subject()
+        require(compact({k:sub.get(k) for k in expected}) == compact(expected), 'wrong first publication')
+
+
+def installed():
+    import stat
+    for directory in PIN_FILE.parents:
+        info = directory.lstat()
+        require(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o022,
+                'unprotected publication directory')
+    snapshot = life.input_snapshot(PIN_FILE)
+    if snapshot is None:
+        raise RuntimeError('missing publication')
+    identity, raw = snapshot
+    info = PIN_FILE.lstat()
+    require(info.st_uid == 0 and stat.S_IMODE(info.st_mode) == 0o444 and info.st_nlink == 1,
+            'unprotected publication file')
+    life.check_snapshot('publication', PIN_FILE, (identity,raw))
+    return Publication.parse(raw), identity
+
 
 _OBSERVER = """
 import os, sys
@@ -93,8 +166,9 @@ sys.stdout.buffer.write(compact(vars(result)))
 
 
 def preview_linux(old, sub, validator):
-    require(life.file_hash(validator) == sub['validator'] == FIRST['validator'] and
-            sub['helper_image'] == FIRST['helper_image'], 'untrusted preview code')
+    publication, _ = installed()
+    publication.match(sub)
+    require(life.file_hash(validator) == publication.validator, 'untrusted preview code')
     command = ['docker', 'run', '--rm', '--pull=never', '-i', '--network=none', '--read-only',
                '--cap-drop=ALL', '--cap-add=DAC_READ_SEARCH', '--security-opt=no-new-privileges']
     for src, dst in ((Path(__file__).parent, '/ops'), (Path(validator), '/validator')):
@@ -129,6 +203,7 @@ def migrate_first(config, hold, validator):
     require(args.action == 'forward' and args.recover_held is None and
             args.activate_canonical_owner is None and args.activation_approval is None and
             Path(args.deployment).resolve() == root, 'initial forward only')
+    installation = installed()
     snapshots = None
 
     def observe():
@@ -136,7 +211,14 @@ def migrate_first(config, hold, validator):
         require(life.input_snapshot(root / host.ATTEMPT, absent=True) is None, 'attempt consumed')
         sources = {}
         sub, private = host.inputs(args, root, sources)
-        require(compact({k: sub[k] for k in FIRST}) == compact(FIRST), 'wrong first publication')
+        require(installed() == installation, 'publication pins changed')
+        installation[0].match(sub)
+        artifact = life.input_snapshot(args.artifact_evidence)
+        if artifact is None:
+            raise RuntimeError('missing acceptance evidence')
+        sources[Path(args.artifact_evidence).absolute()] = artifact
+        installation[0].accept(artifact[1])
+        installation[0].verify_source(args.source)
         def raw(path):
             return private[str(Path(path).absolute())][1]
         envelope = life.strict_json(raw(args.forward_approval))
@@ -160,6 +242,7 @@ def migrate_first(config, hold, validator):
             life.check_snapshot('private evidence', path, snap, private=True)
         for path, snap in sources.items():
             life.check_snapshot('source evidence', path, snap)
+        require(installed() == installation, 'publication pins changed')
         return life.host_runner(args)
 
     return dispatch(observe, hold, handoff)
