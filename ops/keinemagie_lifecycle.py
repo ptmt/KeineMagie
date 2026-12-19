@@ -649,6 +649,120 @@ def file_hash(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+FIRST_LABEL = 'dev.tinyserve.daemon'
+FIRST_BINARY = '/Library/Keinemagie/tinyserved'
+FIRST_PLIST = '/Library/LaunchDaemons/dev.tinyserve.daemon.plist'
+FIRST_SOCKET = '/Library/Keinemagie/first-authority.sock'
+
+
+def first_nodes():
+    """Check custody before reading the system job, independently of its hashes."""
+    nodes = {}
+    for path, kind, mode in [('/', stat.S_IFDIR, None), ('/Library', stat.S_IFDIR, None),
+                             ('/Library/LaunchDaemons', stat.S_IFDIR, None),
+                             ('/Library/Keinemagie', stat.S_IFDIR, 0o750),
+                             (FIRST_BINARY, stat.S_IFREG, 0o550), (FIRST_PLIST, stat.S_IFREG, 0o644),
+                             (FIRST_SOCKET, stat.S_IFSOCK, 0o666)]:
+        info = Path(path).lstat()
+        require(info.st_uid == 0 and stat.S_IFMT(info.st_mode) == kind
+                and (not info.st_mode & 0o6022 if mode is None else stat.S_IMODE(info.st_mode) == mode)
+                and (kind == stat.S_IFDIR or info.st_nlink == 1)
+                and len(run(['/bin/ls', '-lde', path], timeout=5).splitlines()) == 1,
+                'unprotected first-authority installation')
+        nodes[path] = info
+    require(nodes[FIRST_PLIST].st_gid == 0 and nodes[FIRST_BINARY].st_gid == nodes['/Library/Keinemagie'].st_gid,
+            'first-authority group mismatch')
+    return nodes[FIRST_BINARY].st_ino
+
+
+def first_job(plist):
+    import pwd
+    uid = os.getuid()
+    user = pwd.getpwuid(uid)
+    env = plist.get('EnvironmentVariables', {})
+    require(uid == os.geteuid() != 0 and plist.get('UserName') == user.pw_name
+            and env.get('HOME') == user.pw_dir and env.get('TINYSERVE_KM_FIRST_AUTHORITY') == '1'
+            and re.fullmatch(r'[1-9][0-9]*:[1-9][0-9]*:[0-9a-f]{64}', env.get('TINYSERVE_FIRST_IDENTITY', ''))
+            and env.get('PATH') == '/Library/Keinemagie/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+            and (env.get('DOCKER_CONTEXT') or env.get('DOCKER_HOST')), 'wrong first-authority account or environment')
+    expected = dict(Label=FIRST_LABEL, UserName=user.pw_name, EnvironmentVariables=env,
+                    ProgramArguments=[FIRST_BINARY, 'first-launchd'], RunAtLoad=True,
+                    KeepAlive={'SuccessfulExit': False}, ThrottleInterval=10, ProcessType='Background',
+                    Sockets={'FirstAuthority': dict(SockType='stream', SockPassive=True,
+                                                    SockPathName=FIRST_SOCKET, SockPathMode=0o666)})
+    require(json.dumps(plist, sort_keys=True) == json.dumps(expected, sort_keys=True),
+            'wrong first-authority launch job')
+
+
+def launch_job(command, target, job_type, path, launcher):
+    # Match exact indentation: launchctl also prints nested paths and states.
+    live = run([command, 'print', target], timeout=5).decode().splitlines()
+    require(live and live[0] == target+' = {' and live[-1] == '}', 'wrong launchd target')
+    for key, value in {'path': path, 'type': job_type, 'state': 'running', 'program': launcher}.items():
+        require(launch_field(live, key) == value, 'wrong loaded launchd job')
+    return live
+
+
+def launch_field(lines, key, depth=1, separator=' = '):
+    prefix = '\t'*depth + key + separator
+    values = [line[len(prefix):] for line in lines if line.startswith(prefix)]
+    require(len(values) == 1, 'missing or ambiguous launchd field')
+    return values[0]
+
+
+def first_live(plist, inode):
+    live = launch_job('/bin/launchctl', 'system/'+FIRST_LABEL, 'LaunchDaemon', FIRST_PLIST, FIRST_BINARY)
+    require(launch_field(live, 'domain') == 'system' and launch_field(live, 'username') == plist['UserName'],
+            'wrong loaded first-authority account')
+
+    def block(key):
+        require(launch_field(live, key) == '{', 'invalid launchd block')
+        start = live.index('\t'+key+' = {') + 1
+        require('\t}' in live[start:], 'incomplete launchd block')
+        return live[start:live.index('\t}', start)]
+
+    require(block('arguments') == ['\t\t'+arg for arg in plist['ProgramArguments']], 'wrong loaded arguments')
+    env = block('environment')
+    for line in env:
+        if line.startswith(('\t\tTINYSERVE_', '\t\tDOCKER_')):
+            require(line[2:].partition(' => ')[0] in plist['EnvironmentVariables'], 'unreviewed launch setting')
+    for key, value in plist['EnvironmentVariables'].items():
+        require(launch_field(env, key, 2, ' => ') == value, 'wrong loaded environment')
+    sockets = block('sockets')
+    require([line for line in sockets if line.startswith('\t\t"')] == ['\t\t"FirstAuthority" = {']
+            and all(launch_field(sockets, key, 3) == value for key, value in
+                    {'type':'stream', 'path':FIRST_SOCKET, 'mode':'666', 'active':'1', 'passive':'1'}.items()),
+            'wrong launchd authority socket')
+    pid = launch_field(live, 'pid')
+    require(re.fullmatch('[1-9][0-9]*', pid) and int(pid) > 1, 'invalid daemon pid')
+    uid = str(os.getuid())
+    process = run(['/bin/ps', '-ww', '-p', pid, '-o', 'uid=,ruid=,ppid=,comm='], timeout=5)
+    require(process.decode().split() == [uid, uid, '1', FIRST_BINARY], 'wrong live daemon owner or executable')
+    lsof = ['/usr/sbin/lsof', '-nP', '-a', '-p', pid]
+    text = run(lsof + ['-d', 'txt', '-Ffin'], timeout=5).decode().splitlines()
+    require(text[:4] == ['p'+pid, 'ftxt', 'i'+str(inode), 'n'+FIRST_BINARY], 'stale daemon executable')
+    for flags, name in [(['-U'], FIRST_SOCKET), (['-iTCP:7070', '-sTCP:LISTEN'], '127.0.0.1:7070')]:
+        files = run(lsof + flags + ['-Fn'], timeout=5).decode().splitlines()
+        require(files[:1] == ['p'+pid] and 'n'+name in files, 'daemon listener ownership absent')
+    return pid
+
+
+def first_status(plist, inode):
+    # No proxy, redirects or alternate listeners. Bracket readback with the same live job.
+    from http.client import HTTPConnection
+    pid = first_live(plist, inode)
+    client = HTTPConnection('127.0.0.1', 7070, timeout=5)
+    try:
+        client.request('GET', '/status')
+        response = client.getresponse()
+        require(response.status == 200, 'daemon status unavailable')
+        status = strict_json(response.read())
+    finally:
+        client.close()
+    require(first_live(plist, inode) == pid, 'daemon restarted during status readback')
+    return status
+
+
 def guard(args):
     """Pinned durable launchd installation AND fresh daemon policy readback."""
     import plistlib
@@ -657,6 +771,17 @@ def guard(args):
     require(u.scheme == 'http' and u.hostname in ('127.0.0.1', 'localhost')
             and u.path == '/status' and not u.username and not u.query, 'local status endpoint required')
     installed = strict_json(Path(args.guard_installation).read_bytes())
+    inode = None
+    domain = installed.get('launchd_domain', 'gui')
+    require(domain in ('gui', 'system'), 'unsupported launchd domain')
+    if domain == 'system':
+        require(installed['binary'] == installed['launcher'] == FIRST_BINARY
+                and installed['plist'] == FIRST_PLIST and installed['launchd_label'] == FIRST_LABEL
+                and args.guard_url == 'http://127.0.0.1:7070/status', 'wrong system installation')
+        inode = first_nodes()
+    else:
+        require(installed['plist'] != FIRST_PLIST and FIRST_BINARY not in (installed['binary'], installed['launcher']),
+                'system installation requires explicit domain')
     require(file_hash(installed['binary']) == installed['binary_sha256'], 'installed daemon binary changed')
     launcher = installed['launcher']
     require(file_hash(launcher) == installed['launcher_sha256'], 'installed launcher changed')
@@ -666,16 +791,22 @@ def guard(args):
         import shlex
         require([shlex.split(line) for line in execs] == [[installed['binary']]] * 2,
                 'launcher daemon exec paths differ from pinned binary')
-    require(file_hash(installed['plist']) == installed['plist_sha256'], 'installed launchd configuration changed')
-    plist = plistlib.loads(Path(installed['plist']).read_bytes())
+    raw = Path(installed['plist']).read_bytes()
+    require(hashlib.sha256(raw).hexdigest() == installed['plist_sha256'], 'installed launchd configuration changed')
+    plist = plistlib.loads(raw)
     require(plist.get('Label') == installed['launchd_label']
             and plist.get('ProgramArguments', [None])[0] == launcher
             and plist.get('RunAtLoad') is True and bool(plist.get('KeepAlive')), 'durable launchd ownership absent')
-    live = run(['launchctl', 'print', 'gui/' + str(os.getuid()) + '/' + installed['launchd_label']]).decode()
-    require(launcher in live and 'state = running' in live, 'installed daemon not loaded')
-    with urllib.request.urlopen(args.guard_url, timeout=5) as response:
-        status = strict_json(response.read())
-    require(status.get('lifecycle_exception') == {
+    if domain == 'system':
+        first_job(plist)
+        status = first_status(plist, inode)
+    else:
+        target = 'gui/' + str(os.getuid()) + '/' + installed['launchd_label']
+        launch_job('launchctl', target, 'LaunchAgent', installed['plist'], launcher)
+        with urllib.request.urlopen(args.guard_url, timeout=5) as response:
+            status = strict_json(response.read())
+    policy = status.get('lifecycle_exception')
+    require(isinstance(policy, dict) and policy.get('automatic_up_excluded') is True and policy == {
         'service': SERVICE, 'mode': 'managedCompose', 'policy_version': POLICY,
         'automatic_up_excluded': True}, 'live daemon guard absent')
     return installed

@@ -66,7 +66,9 @@ if name == 'curl':
     private=a[-1].endswith('/v1/history')
     print('200' if private and s.get('public_private_failure') else '401' if private else '503' if s.get('public_health_failure') else '200');sys.exit()
 if name == 'launchctl':
-    print('state = running\nprogram = ' + s.get('launcher', str(root / 'tinyserved'))); sys.exit()
+    print(a[1] + ' = {\n\tpath = ' + str(root / 'guard.plist') + '\n\ttype = LaunchAgent\n\tstate = running')
+    print('\tprogram = ' + s.get('launcher', str(root / 'tinyserved')) + '\n}')
+    sys.exit()
 if a[:2] == ['compose', '-p']:
     files = [Path(a[i+1]) for i,v in enumerate(a) if v == '-f']
     if 'config' in a and '--hash=keinemagie' in a:

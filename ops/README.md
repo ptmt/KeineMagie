@@ -31,15 +31,33 @@ The private `--guard-installation` JSON pins the independently reviewed install:
 {
   "binary": "/absolute/path/to/installed/tinyserved",
   "binary_sha256": "<reviewed installed binary SHA-256>",
+  "launcher": "/absolute/path/to/installed/tinyserved",
+  "launcher_sha256": "<reviewed launcher SHA-256>",
   "plist": "/absolute/path/to/LaunchAgents/org.example.tinyserve.plist",
   "plist_sha256": "<reviewed plist SHA-256>",
   "launchd_label": "org.example.tinyserve"
 }
 ```
 
-The plist must name that binary in `ProgramArguments[0]`, enable `RunAtLoad` and
-`KeepAlive`, and be loaded/running in `gui/<uid>/<label>`. The local HTTP
-`--guard-url` must end in `/status`. Live readback must advertise exactly:
+Absent `launchd_domain` (or `"gui"`) selects only `gui/<uid>/<label>`. The
+LaunchAgent must name the pinned launcher in `ProgramArguments[0]`, enable
+`RunAtLoad` and `KeepAlive`, and be running from that plist. A separately
+pinned legacy wrapper must have both exec paths pointing to the pinned binary.
+The local HTTP `--guard-url` must end in `/status`.
+
+For Tinyserve `36a67bb` first authority, a **new** reviewed installation must
+explicitly include `"launchd_domain": "system"`, label `dev.tinyserve.daemon`,
+plist `/Library/LaunchDaemons/dev.tinyserve.daemon.plist`, and the same reviewed
+`/Library/Keinemagie/tinyserved` path and digest for binary and launcher. Follow
+Tinyserve's `docs/FIRST_AUTHORITY.md` and customized `first-authority.plist`.
+The guard checks protected root-owned nodes, the nonroot `first-launchd` job,
+loaded arguments, environment and socket, and the same PID, executable inode
+and listener ownership around direct `http://127.0.0.1:7070/status` readback.
+Unknown domains or missing evidence fail closed; neither path probes the other.
+This requires a new server publication and independently reviewed host evidence;
+never rewrite a prior published runner, guard file or signed subject.
+
+Live readback must advertise exactly:
 
 ```json
 {"lifecycle_exception":{"service":"keinemagie","mode":"managedCompose","policy_version":"keinemagie-managed-compose-v1","automatic_up_excluded":true}}
