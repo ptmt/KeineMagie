@@ -33,6 +33,7 @@ func newPodcasts(cfg *serverConfig) (*podcastService, error) {
 	if e != nil {
 		return nil, e
 	}
+	s.lifecycle = cfg.lifecycle
 	p := &podcastService{cfg: cfg, store: s}
 	// Recognition is isolated from this sole auth/provider authority. There is
 	// deliberately no host-executable fallback, including on invalid config.
@@ -175,7 +176,7 @@ func (p *podcastService) run(ctx context.Context) {
 // The token spans claim, processing, durable settlement and all child work.
 // Maintenance stops later batches without canceling this one's context.
 func (p *podcastService) runBatch(ctx context.Context) {
-	release, ok := p.lifecycle().admit()
+	release, ok := p.lifecycle().enter(true)
 	if !ok {
 		return
 	}
@@ -189,7 +190,7 @@ func (p *podcastService) runBatch(ctx context.Context) {
 	}
 	// Readiness can block across maintenance. It must not authorize a new
 	// durable claim after the fence; admit the claim separately.
-	claimRelease, ok := p.lifecycle().admit()
+	claimRelease, ok := p.lifecycle().enter(true)
 	if !ok {
 		return
 	}

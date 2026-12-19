@@ -1,5 +1,7 @@
 # KeineMagie lifecycle owner
 
+[Protected automatic delivery](TINYSERVE_DEPLOY.md) is disabled pending receiver acceptance.
+
 For an already-activated canonical owner, see [Forward v2](FORWARD.md).
 The ordinary deploy/bootstrap paths are not canonical ON upgrade paths.
 The candidate requires separate artifact acceptance, review and authorization.

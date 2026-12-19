@@ -214,14 +214,61 @@ def check_auth(env, workdir):
             'unvalidated authentication path')
 
 
-def check_old(old, sub):
+class Busy(RuntimeError):
+    """No fence sent or positive refusal; never infer from timeout or EOF."""
+
+
+@dataclass(frozen=True)
+class Recurring:
+    verified: dict
+    image_id: str
+    arm: object
+
+
+IDLE_CLIENT = READY_CLIENT.replace("'GET','/internal/forward-ready'", "'POST','/internal/forward-idle'").replace('read(65)','read(129)')
+
+
+def idle(sub, token, challenge=None):
+    nonce = challenge or secrets.token_hex(32)
+    def sign(op, suffix=nonce):
+        return mac({'token':token},op+'-v2:'+sub['generation']+':'+suffix)
+    prefix=str(sub['expires'])+':'
+    request=prefix+sign('fence',prefix+nonce) if challenge else sign('prepare')
+    proof=run(['docker','run','--rm','--network',l.PRIVATE,sub['helper_image'],
+               'python','-c',IDLE_CLIENT,l.NAME+':8787',nonce,request]).decode()
+    if hmac.compare_digest(proof,sign('busy')):
+        raise Busy('admission busy')
+    if challenge:
+        require(hmac.compare_digest(proof,sign('fenced')), 'unknown fence result')
+    else:
+        require(digest(proof[:64]) and hmac.compare_digest(proof[64:],sign('idle',nonce+':'+proof[:64])),
+                'no authenticated idle challenge')
+        return proof[:64]
+
+
+def conditional_fence(sub,previous,ticket):
+    if time.time()>=sub['expires']:
+        raise Busy('expired before sending fence')
+    idle(sub,previous,ticket)
+    # Already fenced: expiry now requires investigation, never disarm/retry.
+    require(time.time()<sub['expires'],'expired after conditional fence')
+
+
+def check_old(old, sub, cycle=None):
+    source,image_id=l.CANONICAL_SOURCE,l.CANONICAL_IMAGE_ID
+    if cycle:
+        result=cycle.verified
+        source,image_id=result['source_sha'],cycle.image_id
+        require(source!=l.CANONICAL_SOURCE and old['Config']['Image']==result['image'] and
+                old['Id']==result['container_id'] and sub['generation']==result['generation'] and
+                result['no_rollback'] is True, 'not a verified forward writer')
     env=environment(old)
     Policy(sub['owner']).check(env)
     check_auth(env,old['Config'].get('WorkingDir'))
     server_pid(old)
     server_uid(old)
     require(old['Id']==sub['old_id'] and old['State']['StartedAt']==sub['old_started'] and
-            old['Image']==l.CANONICAL_IMAGE_ID and old['Config']['Labels']['org.opencontainers.image.revision']==l.CANONICAL_SOURCE and
+            old['Image']==image_id and old['Config']['Labels']['org.opencontainers.image.revision']==source and
             old['Config']['Entrypoint']==['/app/server'] and not old['HostConfig'].get('Init') and
             old['HostConfig']['RestartPolicy']['Name']=='no' and env.get('HISTORY_PATH')=='/app/data/history.json' and
             digest(env.get(l.TOKEN_ENV)) and sha(env[l.TOKEN_ENV].encode())==sub['old_token_sha256'] and
@@ -254,8 +301,16 @@ def prepare_validator(receipt,sub):
         run(['docker','cp',cid+':/app/server',receipt/'validator'])
     finally:
         run(['docker','rm',cid])
-    require(file_hash(receipt/'validator')==sub['validator'], 'binary differs from reviewed artifact')
-    (receipt/'validator').chmod(0o700)
+    path=receipt/'validator'
+    # Never follow an image-controlled link or chmod another host file.
+    snapshot=input_snapshot(path)
+    require(snapshot is not None and sha(snapshot[1])==sub['validator'], 'binary differs from reviewed artifact')
+    with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as binary:
+        info=os.fstat(binary.fileno())
+        require(info.st_nlink==1 and info.st_uid==os.getuid() and sha(binary.read())==sub['validator'],
+                'unsafe or replaced validator')
+        os.fchmod(binary.fileno(),0o700)
+        os.fsync(binary.fileno())
     l.sync_dir(receipt)
 
 
@@ -306,9 +361,12 @@ def check_private(c, mounts, helper_id):
     l.worker_idle()
 
 
-def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage, recovery=None):
+def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage, recovery=None, *, cycle=None):
+    require(not (cycle and recovery), 'no automatic recovery')
     deployment = Path(args.deployment).resolve()
-    marker = deployment/ATTEMPT
+    marker = receipt/'attempt.json' if cycle else deployment/ATTEMPT
+    def verify_old(c):
+        check_old(c,sub,cycle)
     mounts = old['Mounts']
     policy = Policy(sub['owner'])
     if recovery is None:
@@ -342,12 +400,28 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
         def send(command,**extra):
             return l.helper_send(helper,dict(command=command,**extra),args.wait_seconds)
         try:
-            require(send('recover' if recovery else 'observe',**auth)=={'ready':True}, 'helper not ready')
+            if cycle:
+                previous=environment(old)[l.TOKEN_ENV]
+                ticket=idle(sub,previous)
+                volume, = [m['Name'] for m in mounts if m['Destination']=='/app/data']
+                preview=run(['docker','run','--rm','--pull=never','--network=none','--read-only',
+                             '--user',str(auth['uid'])+':'+str(auth['uid']),
+                             '--mount',f'type=volume,src={volume},dst=/app/data,volume-nocopy,readonly',
+                             '-e','HISTORY_PATH=/app/data/history.json','-e','AUTH_PATH=/app/data/auth.json',
+                             '-e',l.CANONICAL_FLAG+'=1','-e',l.CANONICAL_OWNERS+'='+auth['owner'],
+                             sub['image_id'],'recurring-check'])
+                require(preview==b'compatible\n','candidate restart preview refused')
+                reply=send('recurring',prior=dict(token=previous,attempt=cycle.verified['attempt'],ticket=ticket),**auth)
+                if reply=={'busy':True}:
+                    raise Busy('durable work')
+            else:
+                reply=send('recover' if recovery else 'observe',**auth)
+            require(reply=={'ready':True}, 'helper not ready')
             hid=decoded(['docker','inspect','km-forward-'+receipt.name])[0]['Id']
             if recovery is None:
                 recheck()
                 live=backend(inspect_all())
-                check_old(live,sub)
+                verify_old(live)
                 require(live['State']['Running'] and time.time()<sub['expires'],'preflight expired')
                 exclusive(inspect_all(),mounts,{old['Id'],hid})
                 record=dict(attempt=attempt,receipt=str(receipt),subject=sha(compact(sub)),
@@ -358,11 +432,14 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 l.sync_dir(receipt.parent)
                 initial=input_snapshot(marker,private=True)
                 check()
-                check_old(backend(inspect_all()),sub)
+                verify_old(backend(inspect_all()))
                 # Remain in read-only preflight until the exact fence is
                 # confirmed. A failed command can have succeeded remotely;
                 # reconcile once without retrying either network operation.
                 require(time.time()<sub['expires'],'expired before disconnect')
+                if cycle:
+                    cycle.arm()
+                    conditional_fence(sub,previous,ticket)
                 try:
                     run(['docker','network','disconnect',l.EDGE,old['Id']])
                     check_private(live,mounts,hid)
@@ -370,7 +447,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                     observation='unconfirmed'
                     try:
                         observed=backend(inspect_all())
-                        check_old(observed,sub)
+                        verify_old(observed)
                         networks=set(observed['NetworkSettings']['Networks'])
                         if networks=={l.PRIVATE,l.EDGE}:
                             observation='connected'
@@ -384,15 +461,16 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                 check()
                 stage('forward-drain')
                 require(time.time()<sub['expires'],'expired before USR1')
-                run(['docker','kill','--signal=USR1',old['Id']])
+                if not cycle:
+                    run(['docker','kill','--signal=USR1',old['Id']])
                 require(send('ack')=={'ack':True},'fresh drain evidence missing')
                 check()
                 live=backend(inspect_all())
-                check_old(live,sub)
+                verify_old(live)
                 check_private(live,mounts,hid)
                 require(send('confirm')=={'ack':True},'drain evidence lost')
                 live=backend(inspect_all())
-                check_old(live,sub)
+                verify_old(live)
                 check_private(live,mounts,hid)
                 check()
                 run(['docker','kill','--signal=TERM',old['Id']])
@@ -401,7 +479,7 @@ def cutover(args, sub, receipt, old, layer, token, recheck, publish_layer, stage
                     check()
                     containers=inspect_all()
                     prior=backend(containers)
-                    check_old(prior,sub)
+                    verify_old(prior)
                     stopped_exclusive(containers, mounts, hid, prior)
                     l.worker_idle()
                 stopped()

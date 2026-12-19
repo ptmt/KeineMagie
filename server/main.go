@@ -64,6 +64,20 @@ type serverConfig struct {
 
 func main() {
 	// Offline only. Never load dotenv, construct stores or start services here.
+	if len(os.Args) > 1 && os.Args[1] == "recurring-check" {
+		if len(os.Args) != 2 || recurringCheck() != nil {
+			os.Exit(1)
+		}
+		fmt.Println("compatible")
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "recurring-handoff" {
+		if len(os.Args) != 2 || recurringHandoff(os.Stdin) != nil {
+			os.Exit(1)
+		}
+		fmt.Println("held-start-required")
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "forward-validate" {
 		if len(os.Args) != 3 {
 			os.Exit(1)

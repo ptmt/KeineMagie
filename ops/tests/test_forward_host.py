@@ -257,6 +257,58 @@ class ForwardPreflight(unittest.TestCase):
                        independent_codex_approved=True,report=report,report_sha256=life.file_hash(report))))
         consent=private(self.root/'consent.json',host.compact(dict(subject_sha256=subject,authorized_maintenance=True)))
         approval=private(self.root/'approval.json',host.compact(dict(version=2,subject=sub,review=review,consent=consent)))
+        # Same private fixtures through the protected service entry point, not the CLI.
+        from argparse import Namespace
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        import release_admission as gate
+        args = Namespace(action='forward', recover_held=None, activate_canonical_owner=None,
+                         activation_approval=None, deployment=self.deployment, sha=sub['sha'],
+                         image=sub['image'], ci_run='1', artifact_evidence=self.artifact,
+                         guard_installation=self.install, forward_approval=approval)
+        seen = []
+        @contextmanager
+        def hold(binding):
+            seen.append(binding)
+            yield lambda: binding.subject == subject and binding.report == life.file_hash(report)
+        current = gate.Current(sub['inventory'], 'a'*64, 'b'*64, 'c'*64)
+        with patch.object(host, 'ACTIVATION_PINS', pins), patch.object(life, 'ROOT', self.deployment), \
+             patch.object(life, 'HOME', self.root), patch.object(host, 'inspect_all', return_value=[old]), \
+             patch.object(gate, 'preview_linux', return_value=current) as preview, \
+             patch.object(life, 'host_runner', side_effect=host.AdmittedReceiptFailure) as runner:
+            with self.assertRaisesRegex(RuntimeError, 'publication'):
+                gate.migrate_first(args, hold, self.root/'validator')
+            preview.assert_not_called()
+            with patch.object(gate, 'FIRST', {key:sub[key] for key in gate.FIRST}):
+                with self.assertRaises(host.AdmittedReceiptFailure):
+                    gate.migrate_first(args, hold, self.root/'validator')
+                self.assertEqual(preview.call_count, 2)
+                self.assertEqual(seen[0].consent, life.file_hash(consent))
+                self.assertEqual(seen[0].review, life.file_hash(review))
+                runner.assert_called_once()
+                @contextmanager
+                def raced(binding):
+                    checks = []
+                    def authorized():
+                        if checks:
+                            private(Path(report), b'changed during final authorization')
+                        checks.append(True)
+                        return True
+                    yield authorized
+                with self.assertRaises(life.InputDrift):
+                    gate.migrate_first(args, raced, self.root/'validator')
+                private(Path(report), b'synthetic review only')
+                runner.assert_called_once()
+                for key in ('recover_held', 'activation_approval', 'activate_canonical_owner'):
+                    with self.assertRaises(RuntimeError):
+                        gate.migrate_first(Namespace(**{**vars(args), key:'unexpected'}), hold, self.root/'validator')
+                for path in (report, consent, review):
+                    original_bytes = Path(path).read_bytes()
+                    private(Path(path), b'{}')
+                    with self.assertRaises(RuntimeError):
+                        gate.migrate_first(args, hold, self.root/'validator')
+                    private(Path(path), original_bytes)
+                runner.assert_called_once()
         self.cli_extra=['--forward-approval',approval]
         result=self.run_cli('forward')
         self.assertNotEqual(result.returncode,0)

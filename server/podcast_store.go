@@ -83,7 +83,10 @@ type podcastData struct {
 	Jobs          []podcastStoredJob          `json:"jobs"`
 	Budgets       map[string]podcastBudget    `json:"budgets"`
 }
-type podcastStore struct{ lock *historyStore }
+type podcastStore struct {
+	lock      *historyStore
+	lifecycle *admissionLifecycle
+}
 
 var errPodcastClaimInvalid = errors.New("job canceled or claim expired")
 var errPodcastNotFound = errors.New("podcast not found")
@@ -121,7 +124,11 @@ func (s *podcastStore) read() (podcastData, error) {
 	if e = os.Chmod(s.lock.path, 0600); e != nil {
 		return d, e
 	}
-	e = json.Unmarshal(b, &d)
+	return decodePodcastStore(b)
+}
+func decodePodcastStore(b []byte) (podcastData, error) {
+	d := podcastData{Jobs: []podcastStoredJob{}, Budgets: map[string]podcastBudget{}}
+	e := json.Unmarshal(b, &d)
 	if e == nil {
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
@@ -151,6 +158,7 @@ func (s *podcastStore) read() (podcastData, error) {
 	return d, e
 }
 func (s *podcastStore) write(d podcastData) error {
+	s.lifecycle.invalidatePreview()
 	// Owner projections are derived from the entire current store.
 	for i := range d.Jobs {
 		d.Jobs[i].DeletionProhibited = false

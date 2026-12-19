@@ -7,6 +7,7 @@ import (
 	"os"
 	"sync"
 	"syscall"
+	"time"
 )
 
 // One gate for HTTP and scheduler batches. Parents own their nested work and
@@ -17,6 +18,12 @@ type admissionLifecycle struct {
 	checks        []func() error // Registered before the server starts; run only after join.
 	mu            sync.Mutex
 	active        int
+	loops         int
+	challenge     string
+	protocol      *drainProtocol
+	previewPin    string
+	replacement   string // set only by an authenticated conditional fence
+	deadline      time.Time
 	fenced        bool
 	err           error
 	stop          chan struct{}
@@ -26,7 +33,20 @@ type admissionLifecycle struct {
 func newAdmissionLifecycle() *admissionLifecycle {
 	return &admissionLifecycle{stop: make(chan struct{}), idle: make(chan struct{})}
 }
-func (l *admissionLifecycle) admit() (func(), bool) {
+func (l *admissionLifecycle) admit() (func(), bool) { return l.enter(false) }
+
+// A poll counts as work, but only a real store mutation invalidates
+// the challenge once it finishes. Invalidate before any write, even on error.
+func (l *admissionLifecycle) invalidatePreview() {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	l.challenge = ""
+	l.mu.Unlock()
+}
+
+func (l *admissionLifecycle) enter(poll bool) (func(), bool) {
 	if l == nil {
 		return func() {}, true
 	} // Handler-only embeds have no runtime workers.
@@ -37,6 +57,9 @@ func (l *admissionLifecycle) admit() (func(), bool) {
 	}
 	if l.fenced {
 		return nil, false
+	}
+	if !poll {
+		l.challenge = ""
 	}
 	l.active++
 	return func() {
@@ -83,7 +106,14 @@ func (l *admissionLifecycle) start(fn func()) {
 	if !ok {
 		return
 	}
-	go func() { defer release(); fn() }()
+	l.mu.Lock()
+	l.loops++
+	l.mu.Unlock()
+	go func() {
+		defer release()
+		defer func() { l.mu.Lock(); l.loops--; l.mu.Unlock() }()
+		fn()
+	}()
 }
 func (l *admissionLifecycle) result() error {
 	l.mu.Lock()
@@ -106,7 +136,7 @@ func (l *admissionLifecycle) wrap(next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		release, ok := l.admit()
+		release, ok := l.enter(r.URL.Path == "/internal/forward-idle" || r.URL.Path == "/health")
 		if !ok {
 			w.Header().Set("Cache-Control", "no-store")
 			writeError(w, http.StatusServiceUnavailable, "maintenance")

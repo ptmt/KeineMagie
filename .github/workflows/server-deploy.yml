@@ -1,0 +1,42 @@
+name: Deploy protected server
+
+# The host verifies a completed successful build run, so this must follow it.
+on:
+  workflow_run:
+    workflows: ["Build server docker image"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  deploy:
+    if: >-
+      vars.KM_PROTECTED_DEPLOY == 'true' &&
+      github.repository == 'ptmt/KeineMagie' &&
+      github.event.workflow_run.workflow_id == 230136481 &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: keinemagie-protected-deploy-${{ github.event.workflow_run.head_sha }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        run: python3 -B ops/tinyserve_deploy.py eligible >> "$GITHUB_OUTPUT"
+      - name: Require protected swap and public health/auth readback
+        if: steps.scope.outputs.runtime == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TINYSERVE_DEPLOY_TOKEN: ${{ secrets.TINYSERVE_KM_DEPLOY_TOKEN }}
+        run: python3 -B ops/tinyserve_deploy.py deploy

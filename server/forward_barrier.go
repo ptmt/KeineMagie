@@ -199,13 +199,25 @@ func checkForwardSignal(signals <-chan os.Signal) error {
 }
 
 func (p *drainProtocol) awaitForward(key string, signals <-chan os.Signal) error {
-	const prefix = `{"version":2,"state":"forward","attempt":"`
+	state, pin := "forward", ""
+	if p.requireAbsent("retired") != nil {
+		state = "replace"
+		var err error
+		pin, err = p.restartPin()
+		if err != nil {
+			return err
+		}
+	}
+	if err := p.requireAbsent("replacement.json"); err != nil {
+		return err
+	}
+	prefix := `{"version":2,"state":"` + state + `","attempt":"`
 	data, info, err := p.readForward("process.json")
 	if err != nil || len(data) < len(prefix)+64 {
 		return errForward
 	}
 	attempt := string(data[len(prefix) : len(prefix)+64])
-	if !lowerHex64.MatchString(attempt) || !hmac.Equal(data, forwardWire(key, "forward", attempt, "")) {
+	if !lowerHex64.MatchString(attempt) || !hmac.Equal(data, forwardWire(key, state, attempt, pin)) {
 		return errForward
 	}
 	p.forward.intent = data
@@ -257,6 +269,12 @@ func (p *drainProtocol) awaitForward(key string, signals <-chan os.Signal) error
 		}
 		if err = p.checkForward("done"); err != nil {
 			return err
+		}
+		if pin != "" {
+			current, err := p.restartPin()
+			if err != nil || current != pin {
+				return errForward
+			}
 		}
 		return checkForwardSignal(signals)
 	}

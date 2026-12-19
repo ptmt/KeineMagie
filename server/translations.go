@@ -112,6 +112,7 @@ func newHandler(cfg *serverConfig) (http.Handler, error) {
 	mux.HandleFunc("/health", withCORS(cfg.handleHealth))
 	if cfg.forwardGeneration != "" {
 		mux.HandleFunc("/internal/forward-ready", podcasts.forwardReady)
+		mux.HandleFunc("/internal/forward-idle", podcasts.forwardIdle)
 	}
 	mux.HandleFunc("/tts", withCORS(cfg.handleTTS))
 	mux.HandleFunc("/v1/translation-followups", cfg.handleTranslationFollowups)

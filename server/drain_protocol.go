@@ -42,6 +42,9 @@ func openDrainProtocol(root string) (*drainProtocol, error) {
 			p.close()
 		}
 	}()
+	if err = p.requireAbsent("retired", "replacement.json", "held.json", "admitted.json", "activate.json"); err != nil {
+		return nil, err
+	}
 	if _, err = os.Lstat(filepath.Join(root, "maintenance.json")); !errors.Is(err, os.ErrNotExist) {
 		return nil, errors.New("maintenance fence exists or cannot be inspected; explicit offline clearance required")
 	}
@@ -85,12 +88,15 @@ func (p *drainProtocol) record(state string) []byte {
 	return append(b, '\n')
 }
 func (p *drainProtocol) write(name, state string) error {
+	return p.publish(name, p.record(state))
+}
+func (p *drainProtocol) publish(name string, data []byte) error {
 	f, err := os.CreateTemp(p.root, ".status-")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(f.Name())
-	if _, err = f.Write(p.record(state)); err == nil {
+	if _, err = f.Write(data); err == nil {
 		err = f.Sync()
 	}
 	var published os.FileInfo
@@ -136,6 +142,11 @@ func (p *drainProtocol) complete(l *admissionLifecycle) error {
 	for _, check := range l.checks {
 		if err := check(); err != nil {
 			l.fail(err)
+			return err
+		}
+	}
+	if l.replacement != "" {
+		if err := p.sealReplacement(l.replacement, l.previewPin); err != nil {
 			return err
 		}
 	}

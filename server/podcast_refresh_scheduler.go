@@ -55,7 +55,7 @@ func (p *podcastService) runFeedScheduler(ctx context.Context) {
 	}
 }
 func (p *podcastService) refreshDue(ctx context.Context, now time.Time) error {
-	release, ok := p.lifecycle().admit()
+	release, ok := p.lifecycle().enter(true)
 	if !ok {
 		return nil
 	}

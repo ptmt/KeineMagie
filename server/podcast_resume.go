@@ -143,6 +143,7 @@ func (s *podcastStore) cleanupMedia(now time.Time) error {
 		}
 		for _, entry := range entries {
 			if !keep[entry.Name()] {
+				s.lifecycle.invalidatePreview()
 				if e = os.RemoveAll(filepath.Join(s.mediaRoot(), entry.Name())); e != nil {
 					return e
 				}

@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 import urllib.request
+import urllib.error
 
 OPS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(OPS))
@@ -224,6 +225,9 @@ class Cutover(unittest.TestCase):
     def test_no_worker_no_edge(self):
         self.exercise('no-worker')
 
+    def test_lost_replacement_seal_never_stops_writer(self):
+        self.exercise('host', lose_seal=True)
+
     def test_real_host_controller(self):
         self.exercise('host')
 
@@ -233,7 +237,7 @@ class Cutover(unittest.TestCase):
     def test_unapproved_uncertainty(self):
         self.exercise('unapproved')
 
-    def exercise(self, mode):
+    def exercise(self, mode, lose_seal=False):
         import forward_cutover as fw
         root = Path(tempfile.mkdtemp(dir=self.tmp))
         mounts = {str(i): str(root/str(i)) for i in range(6)}
@@ -256,11 +260,13 @@ class Cutover(unittest.TestCase):
             bad=json.loads(jobs.read_bytes())
             bad['jobs'][0]['summary_work']['context_hash']='0'*64
             jobs.write_text(json.dumps(bad))
+        for path in (jobs,state/'auth.json'):
+            path.chmod(0o600)
         initial_jobs=jobs.read_bytes()
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             port = str(sock.getsockname()[1])
-        env = dict(HISTORY_PATH=str(state/'history.json'), PORT=port, HOST='127.0.0.1',
+        env = dict(AUTH_PATH=str(state/'auth.json'), HISTORY_PATH=str(state/'history.json'), PORT=port, HOST='127.0.0.1',
                    PODCAST_CANONICAL_ADMISSIONS='1', PODCAST_CANONICAL_CONSENTED_OWNERS='synthetic')
         def launch(argv, **kwargs):
             p = sp.Popen(argv, cwd=root, **kwargs)
@@ -338,20 +344,27 @@ class Cutover(unittest.TestCase):
                                         life.CANONICAL_FLAG+'=1',life.CANONICAL_OWNERS+'=synthetic']),
                        NetworkSettings={'Networks':{life.PRIVATE:{},life.EDGE:{}}})
             live: dict=deepcopy(prior)
-            lockholder=dict(Id='helper',State=dict(Running=True),Name='/helper',Mounts=[])
+            lockholder: dict=dict(Id='helper',State=dict(Running=True),Name='/helper',Mounts=[])
             life.save(backup/'containers.before.json',[prior])
             shutil.copyfile(self.new,backup/'validator')
             sub: dict=dict(hand,old_id='old',old_started='initial',old_token_sha256=fw.sha(b'a'*64),
                      volumes=host.mount_hash(volumes),image_id='target',helper_image='pinned',runner_sha256={})
             ctl=SimpleNamespace(deployment=root,sha='revision',image='candidate',wait_seconds=8)
             stages=[]
+            replacement=self.new
             children=[old]
             disconnects=[]
             def run_local(cmd):
+                if cmd[1]=='run' and cmd[-1]=='recurring-check':
+                    self.assertIn('--network=none',cmd)
+                    self.assertIn('--read-only',cmd)
+                    self.assertTrue(cmd[cmd.index('--mount')+1].endswith(',readonly'))
+                    self.assertEqual(cmd[-2],sub['image_id'])
+                    return sp.check_output([replacement,'recurring-check'],env=env)
                 if cmd[1]=='run':
                     probe=[sys.executable,*cmd[cmd.index('-c'):]]
                     probe[-3]='127.0.0.1:'+port
-                    if mode=='host':
+                    if mode=='host' and len(children)==2 and cmd[cmd.index('-c')+1]==host.READY_CLIENT:
                         wrong=fw.mac(hand,'probe-v2:'+proc['generation']+':'+probe[-2])
                         count=len(calls)
                         self.assertEqual(sp.check_output([*probe[:-1],wrong],env={},timeout=6),b'')
@@ -377,13 +390,13 @@ class Cutover(unittest.TestCase):
                         live['NetworkSettings']['Networks'][life.EDGE]={}
                     return
                 self.assertEqual(cmd[1],'kill')
-                self.assertEqual(cmd[-1],'old')
+                self.assertEqual(cmd[-1],live['Id'])
                 if cmd[2]=='--signal=USR1':
                     old.send_signal(signal.SIGUSR1)
                 else:
                     self.assertEqual(cmd[2],'--signal=TERM')
-                    old.terminate()
-                    live['State'].update(Status='exited',Running=False,ExitCode=old.wait(timeout=5),OOMKilled=False)
+                    children[-1].terminate()
+                    live['State'].update(Status='exited',Running=False,ExitCode=children[-1].wait(timeout=5),OOMKilled=False)
             inspected=[]
             def inspect_local():
                 if mode=='expire-disconnect' and (root/host.ATTEMPT).exists():
@@ -404,10 +417,11 @@ class Cutover(unittest.TestCase):
                 return {'health':200 if health() else 0,'private':401}
             def compose(*a,**kw):
                 self.assertFalse(health())
-                live.update(Id='new',Image='target',State=dict(Running=True,StartedAt='replacement'))
+                live.update(Id='new'+str(len(children)),Image=sub['image_id'],State=dict(Running=True,StartedAt='replacement'+str(len(children))))
+                live['Config']['Image']=ctl.image
                 live['Config']['Labels']['org.opencontainers.image.revision']=ctl.sha
                 live['Config']['Env'][1]=life.TOKEN_ENV+'='+hand['token']
-                children.append(launch([self.new],env=dict(env,**{life.TOKEN_ENV:hand['token']})))
+                children.append(launch([replacement],env=dict(env,**{life.TOKEN_ENV:hand['token']})))
             def stage(label):
                 stages.append(label)
                 if (mode,label) in [('expire-usr1','forward-drain'),('expire-edge','forward-edge')]:
@@ -417,12 +431,17 @@ class Cutover(unittest.TestCase):
             exchange=life.helper_send
             def delayed(helper,request,timeout):
                 result=exchange(helper,request,timeout)
+                if len(children)>1 and request['command']=='ack' and lose_seal:
+                    (lc/'replacement.json').unlink()
+                if len(children)>2 and request['command']=='activate':
+                    self.assertTrue((lc/'admitted.json').exists())
+                    self.assertFalse((lc/'activate.json').exists())
                 if mode=='expire-confirm' and request['command']=='confirm':
                     sub['expires']=0
                 return result
             with patch.multiple(host, inspect_all=inspect_local,run=run_local,
                                 decoded=read_local,prepare_validator=lambda *a:None,helper_command=lambda *a:args,
-                                server_uid=lambda c:os.geteuid(),server_pid=lambda c:children[0 if c['Id']=='old' else 1].pid), \
+                                server_uid=lambda c:os.geteuid(),server_pid=lambda c:children[0 if c['Id']=='old' else int(c['Id'][3:])].pid), \
                     patch.multiple(host.l,helper_send=delayed,compose=compose,worker_idle=lambda:None,edge_probe=lambda image:None):
                 if mode in ('expire-failed-disconnect','expire-lost-ack'):
                     with self.assertRaises(RuntimeError):
@@ -478,6 +497,142 @@ class Cutover(unittest.TestCase):
                     self.assertEqual(jobs.read_bytes(),initial_jobs)
                     return
                 host.cutover(ctl,sub,backup,prior,root/'layer',hand['token'],lambda:None,lambda:None,stage)
+                if mode=='host':
+                    # The signing key and all evidence are disposable test fixtures.
+                    # Drive two more real process generations from the actual
+                    # held/admitted records left by the preceding cutover.
+                    seen = set()
+                    build=root/'build'
+                    build.mkdir()
+                    for src in (OPS.parent/'server').iterdir():
+                        if src.suffix=='.go' or src.name in ('go.sum','go.mod'):
+                            shutil.copyfile(src,build/src.name)
+                    key=root/'test.key'
+                    openssl='/usr/bin/openssl'
+                    sp.run([openssl,'genrsa','-out',key,'2048'],capture_output=True,check=True)
+                    (root/'contracts').mkdir()
+                    binaries={life.file_hash(self.new)}
+                    transition=dict(sub,sha=ctl.sha)
+                    def public(method,hostname,path,headers,body):
+                        self.assertEqual((method,hostname),('GET','keinemagie.tinyserve.org'))
+                        self.assertIn(path,('/health','/v1/history'))
+                        try:
+                            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                                    'http://127.0.0.1:'+port+path,timeout=2) as reply:
+                                return reply.status,reply.read()
+                        except urllib.error.HTTPError as error:
+                            with error:
+                                return error.code,error.read()
+                    for i in range(2):
+                        result=json.loads((backup/'verified.json').read_bytes())
+                        self.assertNotIn(result['generation'],seen)
+                        seen.add(result['generation'])
+                        prior=deepcopy(live)
+                        import recurring_host as adapter
+                        controller=adapter.Installation.__new__(adapter.Installation)
+                        controller.folder=root
+                        controller.args=ctl
+                        controller.subject=transition
+                        controller.runner={}
+                        lockholder['State']['Running']=True
+                        sub['image_id']='sha256:'+str(i+3)*64
+                        x=dict(service='keinemagie',protocol='managedCompose-v2',run_id=i+1,run_attempt=1,
+                               workflow=adapter.ci.WORKFLOW,repository=adapter.ci.REPO,
+                               image='ghcr.io/ptmt/diktat-server@sha256:'+str(i+1)*64,source_sha=str(i+1)*40)
+                        # Different compiled server each time, real process and volume protocol.
+                        replacement=root/('backend-'+str(i))
+                        static=(OPS.parent/'server/static.go').read_text()
+                        (build/'static.go').write_text(static.replace('web assets unavailable','assets missing '+str(i)))
+                        sp.run(['go','build','-o',replacement,'.'],cwd=build,check=True,
+                               env=dict(os.environ,GOPROXY='off',GOSUMDB='off',GOWORK='off'))
+                        validator=life.file_hash(replacement)
+                        self.assertNotIn(validator,binaries)
+                        binaries.add(validator)
+                        controller.authority=sp.check_output([openssl,'rsa','-in',key,'-pubout'],stderr=sp.DEVNULL)
+                        proof=dict(protocol='km-compatible-v1',publication=x,image_id=sub['image_id'],
+                                   transition=fw.sha(fw.compact(transition)),pins=fw.sha(fw.compact({})),
+                                   previous=dict(source_sha=result['source_sha'],image=result['image'],image_id=prior['Image']),
+                                   validator=validator,expires=int(time.time())+600,
+                                   checks={k:True for k in adapter.CHECKS})
+                        sig=sp.check_output([openssl,'dgst','-sha256','-sign',key],input=fw.compact(proof))
+                        life.save(root/'contracts'/(fw.sha(fw.compact(x))+'.json'),dict(proof=proof,signature=sig.hex()))
+                        layer=root/'compose.lifecycle.yml'
+                        if not i:
+                            wire=life.layer_bytes(result['image'],hand['token'],host.Policy('synthetic'))
+                            life.atomic(layer,wire)
+                            life.private_atomic(backup/'compose.fenced.yml',wire)
+                            life.save(backup/'effective.fenced.json',{})
+                            origin=dict(source_sha=result['source_sha'],image=result['image'])
+                            first=adapter.describe(backup,origin,prior['Image'])
+                            life.save(root/'state.json',dict(head=first,armed=None,pending=None))
+                        def effective(args,src):
+                            lines=Path(src).read_text().splitlines()
+                            return {'services':{life.SERVICE:{'image':json.loads(lines[2].split(': ',1)[1]),
+                                    'restart':'no','networks':{'podcast_private':{}},
+                                    'environment':{life.TOKEN_ENV:json.loads(lines[7].split(': ',1)[1])}}}}
+                        def extract(folder,subject):
+                            nonlocal backup
+                            backup=folder
+                            args[4]=str(backup)
+                            hand['token']=effective(ctl,backup/'compose.fenced.yml')['services'][life.SERVICE]['environment'][life.TOKEN_ENV]
+                            self.assertEqual(subject['validator'],validator)
+                            shutil.copy2(replacement,backup/'validator')
+                            args[-1]=str(backup/'validator')
+                        controller.verify=lambda:None
+                        controller.live=lambda head:([deepcopy(live)],deepcopy(live))
+                        controller.candidate=lambda x,old:sub['image_id']
+                        check=controller.check
+                        with patch.object(host,'prepare_validator',extract),patch.object(life,'effective',effective), \
+                                patch.object(adapter,'delta',return_value={'server/static.go'}), \
+                                patch.object(adapter,'provenance'),patch.object(adapter,'run',run_local), \
+                                patch.object(adapter.ci,'https',public):
+                            if not i:
+                                def admit_owner(x,head):
+                                    check(x,head)
+                                    if backup.joinpath('attempt.json').exists():
+                                        with self.assertRaises(urllib.error.HTTPError) as error:
+                                            urllib.request.build_opener(urllib.request.ProxyHandler({})).open(
+                                                'http://127.0.0.1:'+port+'/v1/history',timeout=2)
+                                        error.exception.close()
+                                        self.assertEqual(error.exception.code,401)
+                                controller.check=admit_owner
+                                self.assertEqual(adapter.queue(root/'state.json',x,admit_owner,controller.execute),
+                                                 {'state':'deferred'})
+                                self.assertEqual(len(disconnects),1)
+                                self.assertTrue(health())
+                                self.assertFalse((lc/'maintenance.json').exists())
+                                controller.check=check
+                            response=None
+                            for retry in range(8):
+                                try:
+                                    response=adapter.queue(root/'state.json',x,controller.check,controller.execute)
+                                except RuntimeError:
+                                    if not lose_seal:
+                                        raise
+                                    self.assertIn('replacement seal lost',(backup/'forward.stderr').read_text())
+                                    self.assertIsNone(children[-1].poll())
+                                    self.assertIsNotNone(json.loads((root/'state.json').read_bytes())['armed'])
+                                    return
+                                if response!={'state':'deferred'}:
+                                    break
+                                time.sleep(.1)
+                        self.assertFalse(lose_seal)
+                        self.assertEqual(response,dict(x,state='verified',generation_sha256=fw.sha(
+                            json.loads((lc/'held.json').read_bytes())['generation'].encode())))
+                        self.assertEqual(json.loads((root/'state.json').read_bytes())['head']['validator'],validator)
+                        self.assertEqual(len(list(backup.glob('*.tar'))),6)
+                        inventory=json.loads((backup/'volume-inventory.json').read_bytes())
+                        self.assertIn('lifecycle/admitted.json',inventory['0'])
+                        self.assertIn('lifecycle/held.json',inventory['0'])
+                        archive=lc/'retired'/result['attempt']
+                        self.assertEqual(len(list((lc/'retired').iterdir())),i+1)
+                        self.assertEqual({p.name for p in archive.iterdir()},
+                            {'held.json','admitted.json','replacement.json','process.json','maintenance.json','complete.json'})
+                        for entry in archive.iterdir():
+                            self.assertEqual(life.file_hash(entry),inventory['0']['lifecycle/'+entry.name]['sha256'])
+                        self.assertTrue(health())
+                    self.assertNotIn(json.loads((lc/'held.json').read_bytes())['generation'],seen)
+                    self.assertEqual(len(disconnects),3)
             self.assertEqual(jobs.read_bytes(),(self.tmp/'fixture.json').read_bytes())
             self.assertGreaterEqual(len(calls),2) # prior drain plus admitted backend
             self.assertEqual(set(calls),{('/internal/podcast/ready','1',True)})
@@ -486,8 +641,8 @@ class Cutover(unittest.TestCase):
                              json.loads((lc/'held.json').read_bytes())['generation'])
             self.assertEqual(len(list(backup.glob('*.tar'))),6)
             self.assertTrue(health())
-            children[1].terminate()
-            self.assertEqual(children[1].wait(timeout=5),0)
+            children[-1].terminate()
+            self.assertEqual(children[-1].wait(timeout=5),0)
             return
         def send(command, **kw):
             return life.helper_send(helper, dict(command=command,**kw),10)

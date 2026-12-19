@@ -9,6 +9,9 @@ import (
 )
 
 func spokenSweepData(d *coachData, directory string, now time.Time) error {
+	return sweepSpoken(d, directory, now, nil)
+}
+func sweepSpoken(d *coachData, directory string, now time.Time, lifecycle *admissionLifecycle) error {
 	keep := map[string]bool{}
 	for i := range d.Spoken {
 		v := &d.Spoken[i]
@@ -43,6 +46,7 @@ func spokenSweepData(d *coachData, directory string, now time.Time) error {
 			remove = now.Sub(info.ModTime()) > 24*time.Hour
 		}
 		if remove {
+			lifecycle.invalidatePreview()
 			if e := os.Remove(filepath.Join(directory, name)); e != nil && !errors.Is(e, os.ErrNotExist) {
 				return e
 			}
@@ -64,9 +68,9 @@ func (cfg *serverConfig) spokenSweepExpired(now time.Time) error {
 			continue
 		}
 		store := coachStore{lock: &historyStore{path: filepath.Join(root, "coach", entry.Name())}}
-		if e := store.transaction(true, func(d *coachData) error {
-			return spokenSweepData(d, filepath.Join(root, "spoken-audio", strings.TrimSuffix(entry.Name(), ".json")), now)
-		}); e != nil {
+		if e := store.transactionObserved(store.lock.locked, true, func(d *coachData) error {
+			return sweepSpoken(d, filepath.Join(root, "spoken-audio", strings.TrimSuffix(entry.Name(), ".json")), now, cfg.lifecycle)
+		}, cfg.lifecycle.invalidatePreview); e != nil {
 			return e
 		}
 	}

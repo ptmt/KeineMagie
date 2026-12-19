@@ -289,6 +289,22 @@ class HostTests(unittest.TestCase):
             if original is None:self.state['image']['Config'].pop(key)
             else:self.state['image']['Config'][key]=original
 
+    def test_workflow_receipt_consumed_by_legacy_runner(self):
+        import textwrap
+        workflow = (SCRIPT.parents[1]/'.github/workflows/server-docker.yml').read_text()
+        producer = workflow.split('Record exact registry publication', 1)[1].split("python3 - <<'PY'\n", 1)[1]
+        code = textwrap.dedent(producer.split('\n          PY', 1)[0])
+        env = dict(PUBLISHED_DIGEST=DIGEST.split('@')[1], GITHUB_SHA=SHA, GITHUB_RUN_ID='1',
+                   GITHUB_RUN_ATTEMPT='1', GITHUB_REPOSITORY='ptmt/KeineMagie',
+                   GITHUB_WORKFLOW='Build server docker image')
+        subprocess.run([sys.executable, '-I', '-B', '-c', code], cwd=self.root, env=env, check=True)
+        publication = json.loads((self.root/'image-receipt.json').read_bytes())
+        self.assertEqual(publication, self.state['publication'])
+        self.state['publication'] = publication
+        self.write_state()
+        result = self.run_cli()
+        self.assertEqual(result.returncode, 0, result.stderr+self.failure())
+
     def test_publication_must_match_exact_run_attempt_and_digest(self):
         for key,value in [('run_id',2),('run_attempt',2),('image',DIGEST[:-1]+'c'),
                           ('source_sha','c'*40),('repository','other/repo'),('workflow','other')]:

@@ -14,6 +14,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import keinemagie_lifecycle as life
 from keinemagie_lifecycle import strict_json, valid_ack, require, exact_fields, digest, emit
@@ -330,6 +331,29 @@ def message(command, fields=''):
     return obj
 
 
+def rotate(state,validator,auth,prior,owner,deadline):
+    wire='\n'.join([prior['token'],prior['attempt'],auth['generation'],prior['ticket'],
+                   auth['token'],auth['attempt'],'']).encode('ascii')
+    env=dict(HISTORY_PATH=str(state/'history.json'),AUTH_PATH=str(state/'auth.json'),
+             PODCAST_CANONICAL_ADMISSIONS='1',PODCAST_CANONICAL_CONSENTED_OWNERS=auth['owner'])
+    # The receipt directory is private to the helper. Stage the reviewed
+    # executable in a helper-local directory, not on a writer volume.
+    with tempfile.TemporaryDirectory() as tmp:
+        exe=Path(tmp)/'server'
+        with _open(Path(validator)) as (stream,_):
+            binary=stream.read()
+        require(sha(binary)==auth['validator'],'validator changed')
+        exe.write_bytes(binary)
+        exe.chmod(0o555)
+        os.chmod(tmp,0o711)
+        privileged=os.geteuid()==0
+        require(time.monotonic()<deadline and time.time()<auth['expires'],'expired before rotation')
+        result=subprocess.run([exe,'recurring-handoff'],input=wire,env=env,capture_output=True,
+                              timeout=60,user=owner[0] if privileged else None,
+                              group=owner[1] if privileged else None,extra_groups=[] if privileged else None)
+        require(result.returncode==0 and result.stdout==b'held-start-required\n','replacement refused')
+
+
 def helper(state, backup, mounts, validator):
     require(len(mounts)==6 and str(state) in mounts.values() and
             len({(Path(p).stat().st_dev,Path(p).stat().st_ino) for p in mounts.values()})==6 and
@@ -338,10 +362,17 @@ def helper(state, backup, mounts, validator):
     require(stat.S_ISDIR(root.lstat().st_mode), 'lifecycle missing')
     owner = root.stat().st_uid, root.stat().st_gid
     auth = strict_json(sys.stdin.readline())
+    prior = None
+    if auth['command']=='recurring':
+        prior = auth.pop('prior')
+        exact_fields(prior,'token attempt ticket')
+        require(all(digest(v) for v in prior.values()) and prior['token']!=auth['token'] and
+                auth['inventory'] is None, 'invalid prior generation')
+        auth['inventory']=snapshot_hash(mounts,state)
     exact_fields(auth, 'owner uid provider_key expires command attempt token generation pid inventory uncertain validator')
     require(type(auth['expires']) is int and time.time()<auth['expires'], 'expired authority')
     action = auth.pop('command')
-    require(action in ('observe','recover') and all(digest(auth[k]) for k in ('token','attempt','inventory','validator'))
+    require(action in ('observe','recover','recurring') and all(digest(auth[k]) for k in ('token','attempt','inventory','validator'))
             and isinstance(auth['uncertain'],dict) and all(map(digest,auth['uncertain'].values())), 'bad authority')
     # Mirror the candidate's privateForwardNode checks. The old writer
     # accepts existing permissive locks; never chmod or repair them here.
@@ -362,9 +393,34 @@ def helper(state, backup, mounts, validator):
                 info=path.lstat()
                 result[path]=(info.st_dev,info.st_ino,info.st_ctime_ns,info.st_mtime_ns,info.st_size,info.st_mode,info.st_nlink)
             return result
-        if action=='observe':
+        history = set()
+        if prior and not input_absent(root/'retired'):
+            info=(root/'retired').lstat()
+            require(info.st_mode==stat.S_IFDIR|0o700 and info.st_uid==auth['uid'],'invalid retirement directory')
+            history.add(root/'retired')
+        retired = {}
+        def check_retired():
+            for path, (identity, expected) in retired.items():
+                with _open(path) as (f, actual):
+                    info=os.fstat(f.fileno())
+                    require(actual==identity and info.st_uid==auth['uid'] and stat.S_IMODE(info.st_mode)==0o600
+                            and f.read(513)==expected, 'prior admission changed')
+        if action in ('observe','recurring'):
             request = before_request(root, auth['pid'], auth['generation'])
-            require(set(p.name for p in root.iterdir())=={'process.lock','process.json'}, 'unexpected lifecycle records')
+            if prior:
+                held_raw, held_record = _read(root/'held.json')
+                require(compact(held_record)==compact(dict(version=1,state='held',generation=auth['generation'],
+                                                            pid=auth['pid'])), 'wrong prior held record')
+                admission=signed(prior,'activate',auth['generation'],auth['pid'])
+                for name, wire in [('held.json',held_raw),('admitted.json',admission)]:
+                    retired[root/name]=(_identity(root/name),wire)
+                check_retired()
+                jobs=strict_json((state/'podcasts/jobs.json').read_bytes())
+                if (any(j['state'] not in ('completed','failed','canceled') or j.get('resume_pending') for j in jobs['jobs'])
+                        or any(s.get('refreshing') or s.get('refresh_claim') for s in jobs.get('subscriptions',[]))):
+                    emit({'busy':True})
+                    return
+            require(set(root.iterdir())=={root/'process.lock',root/'process.json',*retired,*history}, 'unexpected lifecycle records')
             # No durable attempt, signal or ingress change until the exact
             # approved bytes pass the same validator used under writer locks.
             original = writer_ids(mounts,state)
@@ -372,10 +428,23 @@ def helper(state, backup, mounts, validator):
             require(preview==inventory(mounts,state) and request==before_request(root,auth['pid'],auth['generation']),
                     'unstable live preflight')
             permissions()
+            check_retired()
             emit({'ready':True})
             message('ack')
             life.wait_until(lambda: (root/'complete.json').exists(), 600)
             ack = request.observe()
+            if prior:
+                # Bind the sealed ticket before TERM. Only the candidate can
+                # recompute the restart pin and authenticate the full MAC.
+                seal=root/'replacement.json'
+                with _open(seal) as (stream,identity):
+                    raw=stream.read(513)
+                    obj=strict_json(raw)
+                    require(digest(obj['mac']) and compact(obj)==compact(dict(
+                        version=2,state='drained',attempt=prior['ticket'],mac=obj['mac'])),
+                        'wrong replacement seal')
+                    retired[seal]=(identity,raw)
+                check_retired()
             emit({'ack':True})
             message('confirm')
             require(original==writer_ids(mounts,state) and preview==validate(mounts,state,validator,auth), 'drain changed approved stores')
@@ -387,6 +456,9 @@ def helper(state, backup, mounts, validator):
                 else:
                     raise RuntimeError('lost running lock before TERM')
                 require(request.observe()==ack, 'ack drift before TERM')
+                if prior:
+                    require(not input_absent(root/'replacement.json'),'replacement seal lost')
+                    check_retired()
             emit({'ack':True})
             message('backup')
             with ack.locked() as verify:
@@ -414,15 +486,23 @@ def helper(state, backup, mounts, validator):
                 writers()
                 verify()
                 permissions()
-                require(set(p.name for p in root.iterdir())=={'process.lock',*_NAMES}, 'unexpected lifecycle records')
-                # Process record never disappears. No legacy writer understands this intent.
+                check_retired()
+                names={'process.lock',*_NAMES,*(p.name for p in retired),*(p.name for p in history)}
+                require(set(p.name for p in root.iterdir())==names, 'unexpected lifecycle records')
                 require(stable==identities(False) and strict_json(proof.read_bytes())==strict_json(compact(record)),
                         'handoff evidence changed')
                 require(time.monotonic()<deadline and time.time()<auth['expires'], 'handoff expired')
-                life.atomic(root/'process.json',signed(auth,'forward'),owner=owner)
-                (root/'complete.json').unlink()
-                (root/'maintenance.json').unlink()
-                life.sync_dir(root)
+                if not prior:
+                    life.atomic(root/'process.json',signed(auth,'forward'),owner=owner)
+                    (root/'complete.json').unlink()
+                    (root/'maintenance.json').unlink()
+                    life.sync_dir(root)
+            if prior:
+                # Drop only process.lock: the candidate must acquire it itself.
+                # All writer descriptors remain locked through held activation.
+                rotate(state,validator,auth,prior,owner,deadline)
+                writers()
+                require(data==inventory(mounts,state),'handoff changed stores')
             emit({'cleared':True})
         else:
             writers = lock_writers(stack,mounts,state)
@@ -443,6 +523,8 @@ def helper(state, backup, mounts, validator):
             names = {p.name for p in root.iterdir()}
             if 'activation.pending' in names:
                 names.remove('activation.pending')
+            if prior:
+                names.remove('retired')
             require(names=={'process.lock','process.json','held.json'}, 'not privately held')
             _, obj = _read(root/'held.json')
             require(type(obj['version']) is int and obj['version']==1 and obj['state']=='held' and
@@ -480,6 +562,12 @@ def helper(state, backup, mounts, validator):
                     time.time()<auth['expires'], 'activation changed or expired')
         os.rename(pending,root/'activate.json')
         life.sync_dir(root)
+        if prior:
+            admitted=root/'admitted.json'
+            life.wait_until(lambda: not input_absent(admitted),60)
+            with _open(admitted) as (stream,actual):
+                require(actual==inode and hmac.compare_digest(stream.read(513),wire) and
+                        input_absent(root/'activate.json'),'activation readback failed')
         emit({'published':True})
 
 

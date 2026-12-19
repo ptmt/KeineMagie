@@ -896,7 +896,7 @@ def compare_container(prior, current, image_id, sha, token, activation=None):
 
 def host_runner(args):
     require(re.fullmatch('[0-9a-f]{40}', args.sha), 'full source SHA required')
-    require(re.fullmatch(r'ghcr.io/ptmt/diktat-server@sha256:[0-9a-f]{64}', args.image), 'immutable approved registry digest required')
+    require(re.fullmatch(r'ghcr\.io/ptmt/diktat-server@sha256:[0-9a-f]{64}', args.image), 'immutable approved registry digest required')
     require(args.wait_seconds > 0, 'positive wait interval required')
     require(not Path(args.receipts).resolve().is_relative_to(Path(args.source).resolve()),
             'private receipts must live outside source tree')

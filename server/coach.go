@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -125,6 +126,10 @@ func (s *coachStore) transaction(write bool, fn func(*coachData) error) error {
 }
 
 func (s *coachStore) transactionLocked(lock func(func() error) error, write bool, fn func(*coachData) error) error {
+	return s.transactionObserved(lock, write, fn, nil)
+}
+
+func (s *coachStore) transactionObserved(lock func(func() error) error, write bool, fn func(*coachData) error, onWrite func()) error {
 	return lock(func() error {
 		d := coachData{Turns: []coachTurn{}, Receipts: []coachReceipt{}}
 		var original json.RawMessage
@@ -174,6 +179,14 @@ func (s *coachStore) transactionLocked(lock func(func() error) error, write bool
 		}
 		if len(b) > limit {
 			return errors.New("coach storage headroom required")
+		}
+		// Retention ticks must not repeatedly invalidate a long-running
+		// preview on identical bytes, but every actual write must do so.
+		if onWrite != nil {
+			if bytes.Equal(original, b) {
+				return nil
+			}
+			onWrite()
 		}
 		return learningAtomicJSON(s.lock.path, json.RawMessage(b))
 	})

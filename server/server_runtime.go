@@ -22,6 +22,9 @@ func runServer(cfg *serverConfig, signals <-chan os.Signal) error {
 		cfg.spokenPaid = spokenLoadConfig(os.Getenv)
 	}
 	cfg.lifecycle = newAdmissionLifecycle()
+	if cfg.canonicalAdmissions {
+		cfg.lifecycle.protocol = p
+	}
 	cfg.lifecycle.bindSignals(signals)
 	if release, ok := cfg.lifecycle.admit(); ok {
 		err = cfg.spokenSweepExpired(time.Now())
@@ -57,14 +60,22 @@ func (cfg *serverConfig) runRetention() {
 		case <-cfg.lifecycle.stopping():
 			return
 		case now := <-ticker.C:
-			release, ok := cfg.lifecycle.admit()
-			if !ok {
+			if !cfg.retentionTick(now) {
 				return
 			}
-			cfg.lifecycle.fail(cfg.spokenSweepExpired(now))
-			release()
 		}
 	}
+}
+
+func (cfg *serverConfig) retentionTick(now time.Time) bool {
+	release, ok := cfg.lifecycle.enter(true)
+	if !ok {
+		return false
+	}
+	defer release()
+	err := cfg.spokenSweepExpired(now)
+	cfg.lifecycle.fail(err)
+	return err == nil
 }
 
 // SIGUSR1 requests maintenance; SIGTERM/INT requests an explicit stop. Signals
