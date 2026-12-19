@@ -118,14 +118,14 @@ class Publication:
             require(committed == (base/name).read_bytes(), 'wrong restart-1 source')
 
     def accept(self, raw):
+        import recurring_host
         require(sha(raw) == self.artifact, 'wrong acceptance evidence')
         evidence = life.strict_json(raw)
         require(evidence.get('protocol') == self.protocol and evidence.get('source_sha') == self.sha and
                 evidence.get('image') == self.image and evidence.get('server_sha256') == self.validator and
                 all(evidence.get(k) is True for k in (
-                    'arm64_oci_and_server', 'exact_source_build', 'preservation_fixtures', 'no_paid_calls',
-                    'signed_idle_and_conditional_fence', 'generation_drain_ack', 'forward_held',
-                    'authenticated_activation', 'controller_death', 'repeated_upgrade')),
+                    'startup_maintenance_refused', 'lifecycle_ack', 'startup_intent_handoff',
+                    'preservation_fixtures', 'no_paid_calls', *recurring_host.CHECKS)),
                 'missing restart-1 acceptance')
 
     def subject(self):

@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import first_host as h
-from test_initial_publication import fixture
+from test_initial_publication import acceptance, fixture
 
 
 class FirstHost(unittest.TestCase):
@@ -16,11 +16,9 @@ class FirstHost(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        import recurring_host as recurring
         data = fixture()
         self.artifact = self.root/'artifact'
-        self.artifact.write_bytes(h.compact(dict(source_sha=data['sha'], image=data['image'],
-            protocol='restart-1', server_sha256=data['validator'], **dict.fromkeys(recurring.CHECKS,True))))
+        self.artifact.write_bytes(h.compact(acceptance(data)))
         data['artifact'] = h.life.file_hash(self.artifact)
         self.pins = h.gate.Publication.parse(h.compact(data))
         installed = patch.object(h.gate, "installed", return_value=(self.pins, (1,)))
@@ -104,6 +102,22 @@ class FirstHost(unittest.TestCase):
             args = Namespace(action='forward', recover_held=None, activate_canonical_owner=None,
                              activation_approval=None, deployment=self.root, source=self.root, artifact_evidence=self.artifact)
             return h.transition(args, sub, self.root/'validator')
+
+    def test_incomplete_publication_before_reservation_or_review(self):
+        data = fixture()
+        evidence = acceptance(data)
+        for key in ('startup_maintenance_refused', 'lifecycle_ack', 'startup_intent_handoff'):
+            del evidence[key]
+        self.artifact.write_bytes(h.compact(evidence))
+        data['artifact'] = h.life.file_hash(self.artifact)
+        self.pins = h.gate.Publication.parse(h.compact(data))
+        self.installed.return_value = (self.pins, (1,))
+        with patch.object(h, 'reserve', wraps=h.reserve) as reserve:
+            with self.assertRaisesRegex(RuntimeError, 'missing restart-1'):
+                self.run_fixture()
+            self.assertEqual(self.calls, [])
+            reserve.assert_not_called()
+        self.assertFalse((self.root/'first-host.window').exists())
 
     def test_exact_binding(self):
         self.assertEqual(self.run_fixture(), 0)

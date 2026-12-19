@@ -15,6 +15,13 @@ def fixture() -> dict:
                 protocol='restart-1')
 
 
+def acceptance(data):
+    import recurring_host as recurring
+    return dict(source_sha=data['sha'], image=data['image'], server_sha256=data['validator'],
+                protocol='restart-1', startup_maintenance_refused=True, lifecycle_ack=True,
+                startup_intent_handoff=True, **dict.fromkeys(recurring.CHECKS, True))
+
+
 class Publication(unittest.TestCase):
     def test_exact_pins(self):
         data = fixture()
@@ -82,21 +89,20 @@ class Publication(unittest.TestCase):
 
     def test_exact_image_restart_acceptance(self):
         data = fixture()
-        import recurring_host as recurring
-        evidence = dict(source_sha=data['sha'], image=data['image'], server_sha256=data['validator'],
-                        protocol='restart-1', **dict.fromkeys(recurring.CHECKS, True))
-        def check():
+        evidence = acceptance(data)
+        def check(evidence):
             raw = h.compact(evidence)
             data['artifact'] = h.sha(raw)
             h.gate.Publication.parse(h.compact(data)).accept(raw)
-        check()
-        for name in ('signed_idle_and_conditional_fence','repeated_upgrade','controller_death',
-                     'server_sha256','source_sha','image','protocol'):
-            original = evidence[name]
-            evidence[name] = 1
-            with self.assertRaises(RuntimeError):
-                check()
-            evidence[name] = original
+        check(evidence)
+        for name in evidence:
+            incomplete = evidence.copy()
+            del incomplete[name]
+            with self.subTest(field=name, missing=True), self.assertRaisesRegex(RuntimeError, 'missing restart-1'):
+                check(incomplete)
+            for value in (False, 1, 'true'):
+                with self.subTest(field=name, value=value), self.assertRaisesRegex(RuntimeError, 'missing restart-1'):
+                    check(dict(incomplete, **{name:value}))
 
     def test_trust_root_not_request_owned(self):
         import stat

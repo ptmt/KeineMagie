@@ -1,5 +1,5 @@
 """One protected host entry, no CLI or event-selected adapters."""
-from contextlib import contextmanager, AbstractContextManager
+from contextlib import contextmanager, AbstractContextManager, ExitStack
 from copy import deepcopy
 from dataclasses import asdict
 import ctypes
@@ -109,10 +109,15 @@ def decision(events, challenge, digest):
 
 
 def transition(config, subject, validator):
-    with external_control() as control, reserve() as (slot, check):
+    with external_control() as control, ExitStack() as stack:
         installation = gate.installed()
         pins = installation[0]
         args, sub = deepcopy(config), deepcopy(subject)
+        # A reserved window cannot be reused. Reject incomplete evidence first;
+        # observe() still rechecks the artifact under the reservation.
+        pins.match(sub)
+        pins.accept(read(args.artifact_evidence))
+        slot, check = stack.enter_context(reserve())
         digest = sha(compact(sub))
         saved = {}
         start, clock = time.time(), time.monotonic()
