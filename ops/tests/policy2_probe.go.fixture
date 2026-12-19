@@ -1,0 +1,29 @@
+package main
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// Overlay only in the disposable test build. batchScenario uses a synthetic transport.
+func TestPolicy2Liability(t *testing.T) {
+	p, _, owner, calls := batchScenario(t, true, true)
+	jobs, err := p.store.list(owner)
+	if err != nil || len(jobs) != 1 || !jobs[0].TranslationPending || jobs[0].RecoveryPolicy != 2 || jobs[0].ErrorCode != "provider_outcome_uncertain" || len(*calls) != 15 {
+		t.Fatal("expected a policy-2 unknown batch")
+	}
+	quota := filepath.Join(p.cfg.provider.dir, "quotas", sessionHash(owner)+".json")
+	raw, err := os.ReadFile(quota)
+	var q dailyTranslationQuota
+	if err != nil || json.Unmarshal(raw, &q) != nil || q.Attempts != len(*calls) {
+		t.Fatal("wrong durable quota")
+	}
+	for name, path := range map[string]string{"jobs.json": p.store.lock.path, "quota.json": quota} {
+		data, err := os.ReadFile(path)
+		if err != nil || os.WriteFile(filepath.Join("/tmp", name), data, 0600) != nil {
+			t.Fatal("fixture export failed")
+		}
+	}
+}

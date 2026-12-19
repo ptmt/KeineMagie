@@ -1,0 +1,37 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"testing"
+	"time"
+)
+
+func TestPriorWriteInert(t *testing.T) {
+	path := "/tmp/fixture.json"
+	st, err := openPodcastStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := st.read()
+	if err != nil || len(data.Jobs) != 6 {
+		t.Fatal("wrong predecessor fixture", err)
+	}
+	if err := st.write(data); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	if err := st.recoverInterrupted(now); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.claim(now); err != nil || got.ID != "" {
+		t.Fatal("claimable", err)
+	}
+	if after, err := os.ReadFile(path); err != nil || !bytes.Equal(before, after) {
+		t.Fatal("prior replay changed fixture", err)
+	}
+}
