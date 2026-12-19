@@ -240,8 +240,19 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 			}
 		}
 	}()
+	if finalReduction(job) {
+		// Only this invocation can acknowledge its own write-ahead transition.
+		phase := "pending"
+		job.reductionPhase = &phase
+		if err := p.summarizeImport(ctx, &job); errors.Is(err, errPodcastClaimInvalid) {
+			return
+		}
+		stopFinalReduction(&job)
+		p.settleJob(job)
+		return
+	}
 	e := p.prepare(ctx, &job)
-	if errors.Is(e, errPodcastRecoveryScheduled) {
+	if errors.Is(e, errPodcastRecoveryScheduled) || errors.Is(e, errPodcastClaimInvalid) {
 		return
 	}
 	if parent.Err() != nil && job.authorization == nil {

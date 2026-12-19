@@ -60,6 +60,7 @@ type podcastJob struct {
 	authorization     *batchRecoveryRequest
 	authorizedBatches [][]podcastTranslationItem
 	priorSeal         string
+	reductionPhase    *string // worker-local; update takes a value copy
 }
 type podcastStoredJob struct {
 	// Consumed permission is never replayable. Remember its scope through
@@ -141,7 +142,7 @@ func decodePodcastStore(b []byte) (podcastData, error) {
 			if j.Journal != nil && (j.RecoveryPolicy != 2 || j.Journal.Seal != j.Journal.digest(storedPodcast(*j))) {
 				return d, errors.New("inconsistent translation journal")
 			}
-			if j.TranslationGrantClaimed && (j.State != "translating" || j.Claim == "" || j.Lease.IsZero() || j.ResumePending || !j.TranslationPending || !j.Journal.uncertain() || j.Journal.Queued != nil || j.SummaryWork != nil && j.SummaryWork.Only) {
+			if j.TranslationGrantClaimed && (j.State != "translating" || j.Claim == "" || j.Lease.IsZero() || j.ResumePending || !j.TranslationPending || !j.Journal.uncertain() || j.Journal.Queued != nil || j.SummaryWork != nil && j.SummaryWork.Only && !postReductionJournal(storedPodcast(*j))) {
 				return d, errors.New("inconsistent translation claim")
 			}
 			// Old writers did not persist dispatch intent. Absence cannot prove
@@ -459,6 +460,10 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				if !podcastActive(j.State) {
 					return errors.New("job is not active")
 				}
+				if finalReduction(storedPodcast(*j)) {
+					burnFinalReduction(j)
+					break
+				}
 				if j.Journal != nil && (j.Journal.Queued != nil || j.TranslationGrantClaimed) {
 					failTranslationGrant(j)
 					break
@@ -536,6 +541,17 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 				failTranslationGrant(j)
 				changed = true
 				continue
+			}
+			if finalReduction(storedPodcast(*j)) {
+				if !validFinalReduction(d, storedPodcast(*j), true) {
+					burnFinalReduction(j)
+					changed = true
+					continue
+				}
+				j.State, j.ResumePending = "translating", false
+				j.Claim, j.Lease, j.UpdatedAt = randomAuthToken(), now.Add(podcastLeaseDuration), now.UTC()
+				job = storedPodcast(*j)
+				return s.write(d)
 			}
 			if j.Journal != nil && j.Journal.Queued != nil {
 				in := j.Journal.Queued
@@ -645,6 +661,55 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 	return job, e
 }
 
+// A claim can have several snapshots. Only its winning worker may advance
+// past generating, even if a rejected intent is mapped to an unknown outcome.
+func validReductionUpdate(d podcastData, current, next podcastJob) bool {
+	if !finalReduction(next) || current.Summary == nil || next.Summary == nil || learningDigest(current.SummaryWork.Recovery) != learningDigest(next.SummaryWork.Recovery) {
+		return false
+	}
+	phase := "pending"
+	if next.reductionPhase != nil {
+		phase = *next.reductionPhase
+	}
+	if phase != current.Summary.State {
+		return false
+	}
+	// Build expected transitions without mutating the locked store snapshot.
+	summary, work := *current.Summary, *current.SummaryWork
+	current.Summary, current.SummaryWork = &summary, &work
+	sameEvidence := func() bool {
+		return learningDigest(current.Summary) == learningDigest(next.Summary) &&
+			learningDigest(current.SummaryWork) == learningDigest(next.SummaryWork)
+	}
+	if next.State == "failed" {
+		// Settlement closes the outer job, not a second chance to replace evidence.
+		stopFinalReduction(&current)
+		return sameEvidence() && validFinalReduction(d, next, false)
+	}
+	if next.State != "translating" {
+		return false
+	}
+	switch next.Summary.State {
+	case "pending", "generating":
+		if phase != "pending" || current.SummaryWork.Attempted {
+			return false
+		}
+		current.Summary.State = next.Summary.State
+		current.SummaryWork.Attempted = next.Summary.State == "generating"
+		return sameEvidence()
+	case "attention", "completed":
+		if phase != "pending" && phase != "generating" {
+			return false
+		}
+		if current.SummaryWork.Attempted != (next.SummaryWork.Attempted || next.Summary.State == "completed") {
+			return false
+		}
+		next.State = "failed"
+		return validFinalReduction(d, next, false)
+	}
+	return false
+}
+
 // Claim fencing prevents a canceled/retried/recovered worker from publishing results.
 func (s *podcastStore) update(job podcastJob) error {
 	return s.lock.locked(func() error {
@@ -655,6 +720,9 @@ func (s *podcastStore) update(job podcastJob) error {
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
 			if j.ID == job.ID && j.Owner == job.Owner && j.Claim == job.Claim && job.Claim != "" && podcastActive(j.State) {
+				if finalReduction(storedPodcast(*j)) && !validReductionUpdate(d, storedPodcast(*j), job) {
+					return errPodcastClaimInvalid
+				}
 				// Even within a claim, a stale checkpoint cannot overwrite an intent.
 				if j.Journal != nil && (job.Journal == nil || job.priorSeal != j.Journal.Seal) {
 					return errPodcastClaimInvalid
@@ -675,7 +743,13 @@ func (s *podcastStore) update(job podcastJob) error {
 				job.TranscriptUnits = nil
 				job.UpdatedAt = time.Now().UTC()
 				d.Jobs[i] = podcastStoredJob{TranslationGrantClaimed: j.TranslationGrantClaimed && podcastActive(job.State), podcastJob: job, Journal: job.Journal, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
-				return s.write(d)
+				if err := s.write(d); err != nil {
+					return err
+				}
+				if job.reductionPhase != nil {
+					*job.reductionPhase = job.Summary.State
+				}
+				return nil
 			}
 		}
 		return errPodcastClaimInvalid

@@ -71,7 +71,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 					return false, errForwardStore
 				}
 				recovered = true
-			} else if !doubleUnknown {
+			} else if !doubleUnknown && !hasFinalReduction(j) {
 				history := historicalJournal(d, j)
 				if history == nil || j.RecoveryAttempts != 0 {
 					return false, errForwardStore
@@ -90,7 +90,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		if j.CreatedAt.IsZero() || j.UpdatedAt.Before(j.CreatedAt) || j.Attempts < 0 || j.Attempts > 3 || j.Progress < 0 || j.Progress > 100 || j.RecoveryPolicy < 0 || j.RecoveryPolicy > 2 || j.RecoveryAttempts < 0 || j.RecoveryAttempts > 3 {
 			return false, errForwardStore
 		}
-		if !forwardTranscript(j) || !forwardJournal(j) {
+		if !forwardTranscript(j) || j.Journal != nil && j.Journal.Queued != nil || !validTranslationJournal(d, j) {
 			return false, errForwardStore
 		}
 		if j.State == "completed" && (j.Progress != 100 || j.ErrorCode != "" || j.Error != "" || !podcastSummaryCheckpointReady(j)) {
@@ -104,7 +104,17 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		if j.ErrorCode == "summary_outcome_unknown" {
 			return false, errForwardStore
 		}
-		if doubleUnknown {
+		if hasFinalReduction(j) && j.Journal != nil {
+			// The original uncertainty survives even after every batch is saved.
+			if j.State != "completed" && j.State != "failed" || len(j.Journal.Historical) == 0 || j.TranslationPending != (j.State == "failed") || j.TranslationPending == podcastSummaryCheckpointReady(j) {
+				return false, errForwardStore
+			}
+			uncertain = true
+		} else if finalReduction(j) {
+			if !validFinalReduction(d, j, false) {
+				return false, errForwardStore
+			}
+		} else if doubleUnknown {
 			if !forwardDoubleUnknown(j) {
 				return false, errForwardStore
 			}
@@ -180,20 +190,21 @@ func forwardTranscript(j podcastJob) bool {
 	return validateCanonicalSource(j) == nil
 }
 
-func forwardJournal(j podcastJob) bool {
+func validTranslationJournal(d podcastData, j podcastJob) bool {
 	l := j.Journal
 	if l == nil {
 		return j.RecoveryPolicy != 2 || j.State != "completed"
 	}
-	if j.RecoveryPolicy != 2 || l.Queued != nil || strings.TrimSpace(l.Generation) == "" || l.Seal != l.digest(j) || len(l.Attempts) == 0 {
+	postReduction := hasFinalReduction(j) && len(l.Historical) > 0
+	if j.RecoveryPolicy != 2 || strings.TrimSpace(l.Generation) == "" || l.Seal != l.digest(j) || len(l.Attempts) == 0 && !postReduction {
 		return false
 	}
-	if l.uncertain() && !podcastSummaryCheckpointReady(j) {
+	if l.uncertain() && !postReduction && !podcastSummaryCheckpointReady(j) {
 		return false
 	}
 	historicalBatches := map[string]bool{}
 	if len(l.Historical) > 0 {
-		if !l.IncompleteHistory || l.HistoricalContext != historicalContext(j) || !historicalSourceValid(j) {
+		if !l.IncompleteHistory || l.HistoricalContext != historicalContext(j) || !historicalSourceValid(d, j) {
 			return false
 		}
 		source := append([]podcastSegment(nil), j.Segments...)
@@ -201,7 +212,7 @@ func forwardJournal(j podcastJob) bool {
 			source[i].Translation = ""
 		}
 		plan, e := podcastTranslationBatches(source)
-		if e != nil || len(l.Historical) >= len(plan) {
+		if e != nil || len(l.Historical) > len(plan) || (len(l.Historical) == len(plan)) != postReduction {
 			return false
 		}
 		for i, positions := range l.Historical {
@@ -234,6 +245,10 @@ func forwardJournal(j podcastJob) bool {
 			}
 		case "unknown":
 			if a.Cause != "gateway" && a.Cause != "interrupted" && podcastFailureCode(a.Cause).Code != a.Cause {
+				return false
+			}
+		case "invalid":
+			if !postReduction || a.Cause != "provider_invalid_output" {
 				return false
 			}
 		case "rejected":

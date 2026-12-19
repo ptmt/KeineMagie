@@ -632,6 +632,52 @@ final class AppModel {
         guard let data = try? JSONEncoder().encode(LearningSnapshot(episodes: episodeLearning, profiles: learningProfiles)) else { return }
         await persist(data, dataset: "learning")
     }
+    @MainActor final class FinalConsent {
+        fileprivate let offer: FinalReductionOffer
+        fileprivate let job: PodcastJob
+        fileprivate let generation: Int
+        fileprivate let epoch: UUID
+        fileprivate var used = false
+        fileprivate init(_ offer: FinalReductionOffer, _ job: PodcastJob, _ generation: Int, _ epoch: UUID) {
+            self.offer = offer; self.job = job; self.generation = generation; self.epoch = epoch
+        }
+    }
+    private var finalRequests = Set<String>()
+    private func currentFinal(_ job: PodcastJob, _ generation: Int, _ epoch: UUID) -> Bool {
+        !Task.isCancelled && session.canWrite && session.generation == generation && episodeContentEpoch == epoch &&
+        job.finalReductionCandidate && podcasts.jobs.first(where: { $0.id == job.id })?.finalReductionCandidate == true &&
+        sameEpisodeSource(job, requirePresent: true)
+    }
+    func finalConsent(_ job: PodcastJob) async throws -> FinalConsent? {
+        let generation = session.generation, epoch = episodeContentEpoch
+        guard currentFinal(job, generation, epoch), !finalRequests.contains(job.id) else { return nil }
+        do {
+            guard let offer = try await podcastAPI().finalReductionOffer(id: job.id),
+                  currentFinal(job, generation, epoch), !finalRequests.contains(job.id) else { return nil }
+            return FinalConsent(offer, job, generation, epoch)
+        } catch {
+            if session.generation == generation, case APIError.http(401) = error { _ = learningFailure(error) }
+            throw error
+        }
+    }
+    func confirmFinal(_ consent: FinalConsent) async {
+        let job = consent.job
+        guard !consent.used else { return }
+        consent.used = true
+        guard currentFinal(job, consent.generation, consent.epoch), finalRequests.insert(job.id).inserted else { return }
+        defer { if episodeContentEpoch == consent.epoch { finalRequests.remove(job.id) } }
+        do {
+            try await podcastAPI().confirmFinalReduction(consent.offer)
+        } catch {
+            if session.generation == consent.generation, case APIError.http(401) = error {
+                _ = learningFailure(error); return
+            }
+        }
+        // Acceptance may have raced a lost reply. Only read durable state, never replay the POST.
+        guard session.generation == consent.generation, episodeContentEpoch == consent.epoch else { return }
+        podcasts.invalidateRead()
+        await refreshPodcasts()
+    }
     func createEpisodeSummary(_ job: PodcastJob) async {
         guard session.canWrite, learningRequests[job.id] == nil else { return }
         let version = session.generation
@@ -1506,6 +1552,7 @@ final class AppModel {
         #endif
         retainUnassignedOutbox()
         episodeContentEpoch = UUID()
+        finalRequests.removeAll()
         resetShortcuts()
         coachAnswerDrafts = [:]; coachSpokenPreviews = [:]
         closeTranslationDiscussion(); discussionID = nil; discussionDrafts = [:]

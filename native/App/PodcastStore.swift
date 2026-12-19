@@ -58,7 +58,7 @@ import KeineMagieCore
     // Deterministic harness barrier before an owned read enters the model.
     var beforeReadTaskEntry: (@MainActor () async -> Void)?
     #endif
-    private func invalidateRead() {
+    func invalidateRead() {
         readFlight?.cancel(); readFlight = nil; readFlightID = nil
         refreshID = nil; refreshing = false
     }

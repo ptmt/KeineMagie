@@ -53,6 +53,36 @@ final class ImportSummaryUITests: XCTestCase {
         }
     }
 
+    @MainActor func testFinalReduction() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "episode-review-summary-final"
+        app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
+        app.launch()
+        let tab = app.tabBars.buttons["Подкасты"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10)); tab.tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Montag ist frei")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
+        let summary = app.navigationBars.buttons["Краткое Содержание"]
+        XCTAssertTrue(summary.waitForExistence(timeout: 3))
+        summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let retry = app.buttons["episode-final-reduction"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["episode-summary-create"].exists)
+        retry.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "повторно")).firstMatch.exists)
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.lifetime = .keepAlways; add(shot)
+        alert.buttons["Отменить"].tap()
+        XCTAssertTrue(retry.waitForExistence(timeout: 3))
+        retry.tap()
+        alert.buttons["Повторить один раз"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Синтетическое краткое содержание")).firstMatch.waitForExistence(timeout: 6))
+        XCTAssertFalse(retry.exists)
+        XCTAssertTrue(summary.isSelected)
+    }
+
     @MainActor func testStoppedSummaryAllowsExplicitCreationWithoutTranslationRetry() {
         let app = XCUIApplication()
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "episode-review-summary-stopped"

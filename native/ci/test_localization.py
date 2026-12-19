@@ -8,6 +8,20 @@ from pathlib import Path
 NATIVE = Path(__file__).resolve().parents[1]
 LOCALES = {'de', 'en', 'ru', 'es', 'fr'}
 
+class FinalReductionTests(unittest.TestCase):
+    def test_native_confirmation(self):
+        catalog = json.loads((NATIVE / 'App/Localizable.xcstrings').read_text())['strings']
+        view = (NATIVE / 'App/EpisodeReaderView.swift').read_text()
+        for suffix in ('action', 'warning', 'confirm', 'unavailable', 'translation'):
+            key = 'episode.summary.final.' + suffix
+            self.assertIn(key, view)
+            entries = catalog[key]['localizations']
+            self.assertEqual(set(entries), LOCALES)
+            for entry in entries.values():
+                value = entry['stringUnit']['value']
+                self.assertTrue(value.strip())
+                self.assertNotIn('%', value)
+
 class LoginSurfaceTests(unittest.TestCase):
     def test_four_capability_rows_and_native_bottom_auth(self):
         source = (NATIVE / 'App/KeineMagieApp.swift').read_text()

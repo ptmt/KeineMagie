@@ -313,7 +313,11 @@ func TestForwardDoubleGuards(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := doubleUnknown(t, "synthetic", 1009)
 			mutate(&r)
-			forwardCheck(t, "podcasts/jobs.json", podcastData{Jobs: []podcastStoredJob{r}, Budgets: map[string]podcastBudget{}}, false, true)
+			d := podcastData{Jobs: []podcastStoredJob{r}, Budgets: map[string]podcastBudget{}}
+			if finalReductionToken(d, storedPodcast(r)) != "" {
+				t.Fatal("unsafe final reduction offer")
+			}
+			forwardCheck(t, "podcasts/jobs.json", d, false, true)
 		})
 	}
 }
@@ -400,7 +404,7 @@ func TestForwardDoublePublic(t *testing.T) {
 					t.Fatal("unsafe projection")
 				}
 			}
-			if tc.method == "GET" && tc.path == summary && (strings.Contains(w.Body.String(), "recovery_token") || !strings.Contains(w.Body.String(), "summary_outcome_unknown")) {
+			if tc.method == "GET" && tc.path == summary && (!strings.Contains(w.Body.String(), "final_reduction_token") || strings.Contains(w.Body.String(), "recovery_token") || !strings.Contains(w.Body.String(), "summary_outcome_unknown")) {
 				t.Fatal("unsafe summary")
 			}
 		}

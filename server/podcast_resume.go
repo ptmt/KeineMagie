@@ -33,6 +33,11 @@ func (s *podcastStore) recoverInterrupted(now time.Time) error {
 		changed := false
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
+			if podcastActive(j.State) && finalReduction(storedPodcast(*j)) {
+				burnFinalReduction(j)
+				changed = true
+				continue
+			}
 			// Older workers consumed the grant but left resume_pending on the
 			// failed or canceled row. Rotate even that generation before offering
 			// recovery again. Leave unrelated summary-only barriers untouched.
