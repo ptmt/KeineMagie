@@ -138,6 +138,11 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
     public var canDelete: Bool { !active && translationPending != true && deletionProhibited != true }
     public var canRetry: Bool { ["failed", "canceled"].contains(state) && translationPending != true && (attempts ?? 0) < 3 }
     public let summary: PodcastSummary?
+    public var finalReductionCandidate: Bool {
+        !isPreparationSummary && !segments.isEmpty && state == "failed" && errorCode == "provider_outcome_uncertain" &&
+        translationPending == true && translationRecovery == nil && summary?.state == "attention" &&
+        summary?.errorCode == "summary_outcome_unknown" && summary?.result == nil
+    }
     /// Presentation eligibility only; the server validates its private checkpoint and identity.
     public var canCreateSummary: Bool {
         guard summary?.uncertain != true,
@@ -344,6 +349,21 @@ public struct PodcastLibrary: Codable, Sendable {
     enum CodingKeys: String, CodingKey { case items; case workerAvailable = "worker_available" }
 }
 // Kept separate from text APIClient: no access to another client's private token.
+public struct FinalReductionOffer: Sendable {
+    public let jobID: String
+    fileprivate let token: String
+
+    static func decode(_ data: Data, id: String) throws -> Self? {
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["job_state"] as? String == "failed", json["state"] as? String == "attention",
+              json["error_code"] as? String == "summary_outcome_unknown", json["result"] == nil,
+              json["recovery_token"] == nil, let token = json["final_reduction_token"] as? String,
+              token.utf8.count == 64, token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+        else { return nil }
+        return Self(jobID: id, token: token)
+    }
+}
+
 public struct PodcastAPI: Sendable {
     private let endpoint: ServerEndpoint
     private let token: String
@@ -575,6 +595,22 @@ public struct PodcastAPI: Sendable {
             value.httpBody = Data("{}".utf8)
         }
         return value
+    }
+    public func finalReductionOffer(id: String) async throws -> FinalReductionOffer? {
+        var request = try summaryRequest(id: id)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
+        return try FinalReductionOffer.decode(await send(request), id: id)
+    }
+    func confirmedFinalRequest(_ offer: FinalReductionOffer) throws -> URLRequest {
+        var request = try summaryRequest(id: offer.jobID, create: true)
+        request.httpBody = try JSONSerialization.data(withJSONObject: [
+            "final_reduction_token": offer.token, "accept_additional_usage": true, "confirm_duplicate_quota": true
+        ])
+        return request
+    }
+    public func confirmFinalReduction(_ offer: FinalReductionOffer) async throws {
+        _ = try await send(confirmedFinalRequest(offer))
     }
     public func createSummary(id: String) async throws -> PodcastSummary {
         try JSONDecoder().decode(PodcastSummary.self, from: await send(summaryRequest(id: id, create: true)))

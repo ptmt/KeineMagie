@@ -1,6 +1,60 @@
 import SwiftUI
 import KeineMagieCore
 
+private struct FinalReductionButton: View {
+    let job: PodcastJob
+    let model: AppModel
+    @State private var available = false
+    @State private var failed = false
+    @State private var request = UUID()
+    @State private var checking = false
+    @State private var consent: AppModel.FinalConsent?
+    @State private var presented = false
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            if available {
+                Button("episode.summary.final.action") { checking = true; request = UUID() }
+                    .frame(minHeight: 44).disabled(checking)
+                    .accessibilityIdentifier("episode-final-reduction")
+            } else if failed {
+                Button("episode.summary.final.unavailable") { request = UUID() }
+                    .frame(minHeight: 44)
+            }
+        }
+        .task(id: request) {
+            let requested = checking
+            if failed {
+                await model.refreshPodcasts()
+                guard !Task.isCancelled else { return }
+            }
+            do {
+                let offer = try await model.finalConsent(job)
+                guard !Task.isCancelled else { return }
+                available = offer != nil
+                failed = false
+                if requested, let offer { consent = offer; presented = true }
+                if requested && offer == nil { await model.refreshPodcasts() }
+            } catch {
+                guard !Task.isCancelled else { return }
+                available = false; failed = true
+            }
+            if requested { checking = false }
+        }
+        .alert("episode.summary.final.action", isPresented: $presented, presenting: consent) { value in
+            Button("podcast.cancel", role: .cancel) { consent = nil }
+            Button("episode.summary.final.confirm") {
+                consent = nil; available = false; failed = false
+                Task {
+                    await model.confirmFinal(value)
+                    // If the original row survives, expose only a read-only status check.
+                    failed = true
+                }
+            }
+        } message: { _ in Text("episode.summary.final.warning") }
+    }
+}
+
 struct EpisodeActionFailure: Equatable {
     let id = UUID()
     let jobID: String
@@ -66,12 +120,14 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
         }.padding(.horizontal)
     }
     private var banner: some View {
-        let message = issue?.passage ?? issue?.learning ?? actionFailure?.message ?? failure
+        let translationPaused = section == "summary" && job.translationPending == true && job.errorCode == "provider_outcome_uncertain" && job.summary != nil && job.translationRecovery == nil
+        let status = translationPaused ? AppL10n.text("episode.summary.final.translation") : failure
+        let message = issue?.passage ?? issue?.learning ?? actionFailure?.message ?? status
         let blocked = job.translationPending == true && job.translationRecovery == nil
             && issue?.passage == nil && issue?.learning == nil && actionFailure == nil
         return HStack(spacing: 0) {
             Button(action: details) {
-                Label(blocked ? "episode.blocked" : "episode.issue", systemImage: "exclamationmark.triangle.fill")
+                Label(blocked ? (translationPaused ? "episode.summary.final.translation" : "episode.blocked") : "episode.issue", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline.weight(.medium)).lineLimit(1)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.leading, 14).contentShape(Rectangle())
             }.accessibilityLabel(Text(verbatim: message ?? "")).accessibilityIdentifier("podcast-detail-error")
@@ -297,6 +353,10 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
                         Text(learning?.analysis == nil ? "episode.not.loaded" : "episode.not.generated").foregroundStyle(.secondary)
                         if job.summary?.state == "attention", model.learningErrors[job.id] != AppL10n.text("episode.summary.attention") {
                             Text("episode.summary.attention").foregroundStyle(.secondary)
+                        }
+                        if job.finalReductionCandidate, model.session.canWrite, self.section == "summary" {
+                            FinalReductionButton(job: job, model: model)
+                                .id("\(model.session.generation)-\(job.id)-\(job.sourceVersion ?? "")")
                         }
                         if job.canCreateSummary, model.session.canWrite {
                             Button("episode.summary.create") {

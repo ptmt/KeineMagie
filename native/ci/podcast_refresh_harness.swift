@@ -3,6 +3,36 @@ import Testing
 import KeineMagieCore
 @testable import Lifecycle
 
+// Opt-in loopback Go fixture: real authenticated library and summary handlers.
+@Test @MainActor func finalReductionHTTP() async throws {
+    guard let base = ProcessInfo.processInfo.environment["KM_FINAL_LOOPBACK"],
+          base.hasPrefix("http://127.0.0.1:"), let port = UInt16(base.dropFirst("http://127.0.0.1:".count)) else { return }
+    let gate = FeedRefreshGate()
+    let auth: AuthClient.Transport = { try await gate.send($0) }
+    let session = SessionController(serverURL: "https://synthetic.invalid", readToken: { "synthetic" }, saveToken: { _ in }, transport: auth)
+    await session.restore()
+    let endpoint = try ServerEndpoint("http://127.0.0.1:\(port)", allowLocalHTTP: true)
+    let api = PodcastAPI(endpoint: endpoint, token: "synthetic")
+    let model = AppModel(session: session, client: APIClient(endpoint: endpoint, token: "synthetic", transport: auth), podcastClient: api)
+    await model.refreshPodcasts()
+    let job = try #require(model.podcasts.jobs.first)
+    #expect(job.finalReductionCandidate && !job.canRetry && !job.canCreateSummary)
+    let stale = try #require(try await model.finalConsent(job))
+    model.resetSessionContent()
+    await model.refreshPodcasts()
+    await model.confirmFinal(stale) // same job ID after content reset cannot reuse the old consent
+    _ = try #require(try await model.finalConsent(job)) // canceled
+    let consent = try #require(try await model.finalConsent(job))
+    await model.confirmFinal(consent)
+    await model.confirmFinal(consent)
+    let saved = try #require(model.podcasts.jobs.first)
+    #expect(saved.state == "failed" && saved.translationPending == true)
+    #expect(saved.summary?.state == "completed" && saved.summary?.result?.narrative.isEmpty == false)
+    #expect(saved.segments.map(\.text) == job.segments.map(\.text))
+    #expect(saved.segments.map(\.translation) == job.segments.map(\.translation))
+    #expect(try await model.finalConsent(job) == nil)
+}
+
 @MainActor final class FeedRefreshGate {
     var requests: [URLRequest] = []
     var hold = true
