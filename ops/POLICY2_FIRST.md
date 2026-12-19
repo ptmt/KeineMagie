@@ -17,9 +17,9 @@ config, all `layerN` files, `inspect.json`, extracted `published`, `fwd/prior`,
 bash ops/tests/policy2_local.sh "$ACCEPTANCE_DIRECTORY"
 ```
 
-This streams only synthetic data and selected files into nonroot, network-none,
-read-only containers with disposable executable tmpfs. No host mounts or
-pulls. It checks the pinned receipt, OCI index → ARM64 manifest → config,
+The fixture builds and process-only cases use network-none containers and
+executable tmpfs. The Docker cutover uses the isolated sandbox below. No
+host mounts, published ports or pulls. It checks the pinned receipt, OCI index → ARM64 manifest → config,
 each layer and its unpacked digest, Docker inspection and the sole server
 entry against the extracted executable. This is not a fresh registry attestation. `prior` is the recorded Linux rebuild of 2e132740,
 not an extraction from a running service. `published` is the extracted
@@ -123,10 +123,20 @@ one. Recovery *before* held launch is exercised only by the disposable superviso
 
 ### Test boundary
 
-`test_host_cutover` exercises the real admission dispatch, controller, helper,
-predecessor and published server, six archives, loopback health/401 and signed
-readiness with a synthetic authenticated worker. The broker, Docker/Compose,
-container and network checks, namespace PID mapping, and edge are substitutes.
+`test_host_cutover` runs admission dispatch, controller, helper and a synthetic
+readiness worker in a disposable observer. `policy2_docker.py` handles fixed
+verbs over stdin/stdout, not a Docker socket mount. The prior and guarded
+published executables run in distinct nonroot containers sharing the observer's
+PID namespace, six fresh store volumes and a seventh lab volume for code,
+backup and guard state. A network-none initializer sets volume ownership.
+Both Docker bridges are internal. The test disconnects the prior from edge,
+drains and stops it, archives all six stores, replaces it privately, verifies
+signed generation readiness and checks health/401 from an edge-only client
+after reconnect. Cleanup removes and checks only the random run label.
+
+This tests the pinned binaries inside cached Python harnesses, not Compose
+or production image configuration. PID mapping, service exclusion authority,
+worker idleness and public TLS/proxy routing remain test substitutes.
 `tests/test_policy2_admin.py` separately exercises the host handoff with mocked
 external inputs/runner and rejection of an untrusted socket. Neither test proves
 installed authority, actual private volumes, current publication eligibility,

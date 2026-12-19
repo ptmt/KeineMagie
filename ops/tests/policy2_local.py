@@ -1,4 +1,4 @@
-"""Opt-in network-none ARM64 test; see POLICY2_FIRST.md. No service access."""
+"""Opt-in isolated ARM64 test; see POLICY2_FIRST.md. No service access."""
 import json
 import os
 from pathlib import Path
@@ -22,21 +22,50 @@ BIN = OPS.parent
 NEW, OLD = BIN/'published', BIN/'prior'
 
 
+ROOT = Path('/lab/root')
+
+
+def engine(operation):
+    # Fixed verbs over docker exec stdin/stdout, never a mounted Docker socket.
+    print(operation, flush=True)
+    return json.loads(sys.stdin.readline())
+
+
+def writer(role):
+    import policy2_first as first
+    env = json.loads((ROOT/'env').read_bytes())
+    if role == 'prior':
+        os.execve(OLD, [str(OLD)], env)
+    hand = json.loads((ROOT/'hand').read_bytes())
+    guard = first.Guard(ROOT, hand, NEW)
+    guard.environment = lambda port: env
+    child = guard.launch(8787)
+    (ROOT/'successor').write_text(str(child.pid))
+    sys.exit(child.wait())
+
+
 class Migration(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = root = Path(temp.name)
+        self.docker = self._testMethodName == 'test_host_cutover'
+        self.address = '127.0.0.1'
+        if self.docker:
+            self.root = root = ROOT
+            self.address = life.NAME
         self.mounts = {str(i): str(root/str(i)) for i in range(6)}
         self.state = state = root/'0'
         self.lc = state/'lifecycle'
         self.jobs = state/'podcasts/jobs.json'
         for path in [*map(Path, self.mounts.values()), root/'backup', root/'guard']:
-            path.mkdir(mode=0o700)
+            path.mkdir(mode=0o700, exist_ok=self.docker)
         self.jobs.parent.mkdir()
         with socket.socket() as sock:
             sock.bind(('127.0.0.1', 0))
             self.port = str(sock.getsockname()[1])
+        if self.docker:
+            self.port = '8787'
         self.env = dict(HOST='127.0.0.1', PORT=self.port, HISTORY_PATH=str(state/'history.json'),
                         AUTH_PATH=str(state/'auth.json'), PODCAST_CANONICAL_ADMISSIONS='1',
                         PODCAST_CANONICAL_CONSENTED_OWNERS='synthetic')
@@ -48,7 +77,7 @@ class Migration(unittest.TestCase):
 
     def health(self):
         try:
-            with urllib.request.urlopen('http://127.0.0.1:'+self.port+'/health', timeout=.3) as reply:
+            with urllib.request.urlopen('http://'+self.address+':'+self.port+'/health', timeout=.3) as reply:
                 return reply.status == 200
         except OSError:
             return False
@@ -74,7 +103,13 @@ class Migration(unittest.TestCase):
         self.receipt = self.state/'providers/translation-receipts'/fw.sha(owner.encode())/('b'*64+'.json')
         self.receipt.parent.mkdir(parents=True)
         self.receipt.write_text(json.dumps(dict(digest='c'*64)))
-        self.old = self.watch(sp.Popen([OLD], env=self.env))
+        if self.docker:
+            self.env.update(HOST='0.0.0.0', **{life.TOKEN_ENV:secrets.token_hex(32)})
+            (ROOT/'env').write_text(json.dumps(self.env))
+            self.old_id = engine('prior')
+            self.new_id = None
+        else:
+            self.old = self.watch(sp.Popen([OLD], env=self.env))
         life.wait_until(self.health, 5)
         proc = json.loads((self.lc/'process.json').read_bytes())
         for path in (self.receipt.parent/'admission.lock', self.state/'auth.json.lock',
@@ -83,7 +118,7 @@ class Migration(unittest.TestCase):
         uncertain = (self.receipt,) if paid else (self.jobs,self.receipt)
         self.hand = dict(owner=owner, uid=os.geteuid(), provider_key=None, expires=int(time.time())+600,
                          attempt=secrets.token_hex(32), token=secrets.token_hex(32), generation=proc['generation'],
-                         pid=self.old.pid, inventory=fw.snapshot_hash(self.mounts,self.state), validator=life.file_hash(NEW),
+                         pid=proc['pid'] if self.docker else self.old.pid, inventory=fw.snapshot_hash(self.mounts,self.state), validator=life.file_hash(NEW),
                          uncertain={'0/'+str(p.relative_to(self.state)):life.file_hash(p) for p in uncertain})
 
     def test_floor(self):
@@ -106,7 +141,7 @@ class Migration(unittest.TestCase):
 
     def test_host_cutover(self):
         # Real admission dispatch, forward_host controller, helper and writers.
-        # Substitute the Docker/network boundary and independent service owner.
+        # Only the disposable lab shares a PID namespace across writers and helper.
         from contextlib import ExitStack
         from http.server import BaseHTTPRequestHandler, HTTPServer
         from threading import Thread
@@ -122,14 +157,10 @@ class Migration(unittest.TestCase):
         args = SimpleNamespace(deployment=self.root, wait_seconds=15, image=admin.IMAGE,
                                sha=first.POLICY['source'])
         sub = dict(self.hand, runner_sha256={}, helper_image='synthetic', image_id=first.POLICY['image'])
-        env = host.Policy(sub['owner']).environment()
-        def container(child, token) -> dict:
-            return dict(Id=str(child.pid), Name='/'+life.NAME, Mounts=[],
-                        State=dict(Running=True, StartedAt=str(child.pid)),
-                        Config=dict(Env=[k+'='+v for k,v in dict(env, **{life.TOKEN_ENV:token}).items()]))
-        old = container(self.old, secrets.token_hex(32))
-        live = [old]
-        life.save(receipt/'containers.before.json', live)
+        old, helper = engine('inspect')
+        self.assertEqual(old['Id'], self.old_id)
+        self.assertEqual(set(old['NetworkSettings']['Networks']), {life.PRIVATE,life.EDGE})
+        life.save(receipt/'containers.before.json', [old,helper])
         stages = []
         floor = self.root/'admin-floor'
         key = secrets.token_hex(32)
@@ -145,48 +176,72 @@ class Migration(unittest.TestCase):
                 handler.end_headers()
                 if allowed:
                     handler.wfile.write(b'{"version":1,"ready":true,"capacity":1}')
-        worker = HTTPServer(('127.0.0.1', 0), Ready)
+        worker = HTTPServer(('0.0.0.0', 0), Ready)
         self.addCleanup(worker.server_close)
         self.addCleanup(worker.shutdown)
         Thread(target=worker.serve_forever, daemon=True).start()
 
+        def inspect():
+            return engine('inspect')
+
+        def pid(c):
+            if c['Id'] == old['Id']:
+                return self.hand['pid']
+            life.wait_until((ROOT/'successor').exists, 10)
+            return int((ROOT/'successor').read_text())
+
+        def environment(c):
+            if c['Id'] == old['Id']:
+                return self.env
+            data = (Path('/proc')/str(pid(c))/'environ').read_bytes()
+            return dict(item.split('=',1) for item in data.decode().split('\0') if item)
+
         def command(argv):
+            if argv[0] == 'curl':
+                route = 'health' if argv[-1].endswith('/health') else 'private'
+                return str(engine('probe')[route]).encode()
             if argv[1] == 'network':
-                self.assertEqual(argv[2], 'disconnect')
+                self.assertEqual(argv[3:], [life.EDGE,inspect()[0]['Id']])
                 self.assertTrue(floor.exists())
-                return b''
+                return engine(argv[2]).encode()
             if argv[1] == 'kill':
                 self.assertEqual(argv[-1], old['Id'])
-                if argv[2] == '--signal=USR1':
-                    self.old.send_signal(signal.SIGUSR1)
-                else:
-                    self.assertEqual(argv[2], '--signal=TERM')
+                if argv[2] == '--signal=TERM':
                     self.assertTrue((self.lc/'complete.json').exists())
-                    self.old.terminate()
-                    self.assertEqual(self.old.wait(timeout=5), 0)
-                    old['State']['Running'] = False
-                return b''
+                return engine(argv[2].split('=')[1]).encode()
             self.assertEqual(argv[-4], host.READY_CLIENT)
-            return sp.check_output([sys.executable,'-c',host.READY_CLIENT,'127.0.0.1:'+self.port,*argv[-2:]])
+            return sp.check_output([sys.executable,'-c',*argv[-4:]])
 
         def decoded(argv):
             if argv[1] == 'inspect':
-                return [dict(Id='helper')]
+                return [inspect()[1]]
+            if argv[1] in ('network','volume'):
+                return engine('private' if argv[1]=='network' else 'volumes')
             life.wait_until(self.health, 5)
             with self.assertRaises(urllib.error.HTTPError) as error:
-                urllib.request.urlopen('http://127.0.0.1:'+self.port+'/v1/history', timeout=2)
+                urllib.request.urlopen('http://'+self.address+':8787/v1/history', timeout=2)
             return dict(health=200, private=error.exception.code)
 
         def launch(*args, **kwargs):
             self.assertEqual(len(list(receipt.glob('*.tar'))), 6)
-            self.hand['attempt'] = json.loads((self.root/host.ATTEMPT).read_bytes())['attempt']
-            guard = first.Guard(self.root, self.hand, NEW)
-            env = dict(guard.environment(self.port), PODCAST_WORKER_TOKEN_FILE=str(worker_token),
-                       PODCAST_WORKER_URL='http://127.0.0.1:'+str(worker.server_port))
-            with patch.object(guard, 'environment', return_value=env):
-                child = self.watch(guard.launch(self.port))
-            live[:] = [container(child, self.hand['token'])]
+            self.hand['attempt'] = json.loads((ROOT/host.ATTEMPT).read_bytes())['attempt']
+            env = dict(first.Guard(ROOT,self.hand,NEW).environment(8787), HOST='0.0.0.0',
+                       PODCAST_WORKER_TOKEN_FILE=str(worker_token),
+                       PODCAST_WORKER_URL='http://'+life.WORKER+':'+str(worker.server_port))
+            (ROOT/'env').write_text(json.dumps(env))
+            (ROOT/'hand').write_text(json.dumps(self.hand))
+            self.new_id = engine('published')
+            self.assertNotEqual(self.new_id,old['Id'])
 
+        def compare(prior,current,image,sha,token,policy):
+            self.assertEqual(current['Id'],self.new_id)
+            self.assertEqual(current['Image'],prior['Image'])  # cached Python harness
+            self.assertEqual(environment(current)[life.TOKEN_ENV],token)
+            self.assertEqual(life.file_hash(Path('/proc')/str(pid(current))/'exe'),first.TARGET)
+            mounts = lambda c: {m['Destination']:m['Name'] for m in c['Mounts'] if m['Type']=='volume'}
+            self.assertEqual(mounts(prior),mounts(current))
+
+        exclusive = host.exclusive
         with ExitStack() as stack:
             def stub(module, name, **options):
                 return stack.enter_context(patch.object(module, name, **options))
@@ -194,12 +249,14 @@ class Migration(unittest.TestCase):
             stub(admin, '_exchange', return_value=True)
             stub(host,'prepare_validator',side_effect=lambda folder, sub: shutil.copy(NEW, folder/'validator'))
             stub(host,'helper_command',return_value=[sys.executable,'-B',OPS/'policy2_first.py',self.root,NEW])
-            stub(host,'inspect_all',side_effect=lambda: live)
-            stub(host,'server_pid',side_effect=lambda c: int(c['Id']))
-            stub(host,'server_uid',return_value=os.geteuid())
-            for name in ('check_old','exclusive','stopped_exclusive','check_private','restore_edge'):
-                stub(host,name)
-            stub(life,'compare_container')
+            stub(host,'inspect_all',side_effect=inspect)
+            stub(host,'server_pid',side_effect=pid)
+            stub(host,'environment',side_effect=environment)
+            # The observer also hosts the synthetic worker and lock holder.
+            stub(host,'exclusive',side_effect=lambda cs,ms,ids: exclusive(cs,ms,ids|{helper['Id']}))
+            stub(host,'check_old',side_effect=lambda c,*_: self.assertEqual(c['Id'],old['Id']))
+            stub(life,'compare_container',side_effect=compare)
+            stub(life,'edge_probe',side_effect=lambda _: self.assertEqual(engine('probe'),dict(health=200, private=401)))
             stub(life,'worker_idle')
             stub(life,'compose',side_effect=launch)
             stub(host,'run',side_effect=command)
@@ -207,7 +264,7 @@ class Migration(unittest.TestCase):
             def observe():
                 pins = {k:sub[k] for k in ('owner','generation','inventory','uncertain','validator','provider_key')}
                 actual = fw.before_request
-                with patch.object(fw, 'before_request', side_effect=lambda root,pid,g: actual(root,self.old.pid,g)):
+                with patch.object(fw, 'before_request', side_effect=lambda root,pid,g: actual(root,self.hand['pid'],g)):
                     current = gate.inspect_current(self.mounts,self.state,NEW,pins)
                 return gate.Binding(fw.sha(fw.compact(sub)), '1'*64, '2'*64, '3'*64, sub['expires'], current)
             def handoff():
@@ -216,7 +273,13 @@ class Migration(unittest.TestCase):
             admin._dispatch(observe, handoff, None)
             self.assertEqual(stages[-1], 'forward-monitored')
             self.assertTrue(requests and all(requests))
-            self.assertTrue(json.loads((receipt/'verified.json').read_bytes())['no_rollback'])
+            self.assertEqual(len([m for m in old['Mounts'] if m['Destination'] in self.mounts.values()]), 6)
+            self.assertEqual(set(host.backend(host.inspect_all())['NetworkSettings']['Networks']),
+                             {life.PRIVATE, life.EDGE})
+            verified = json.loads((receipt/'verified.json').read_bytes())
+            self.assertTrue(verified['no_rollback'])
+            self.assertEqual(verified['container_id'], self.new_id)
+            self.assertNotEqual(verified['generation'], self.hand['generation'])
             self.assertEqual(before, fw.inventory(self.mounts, self.state))
             self.assertTrue(self.health())
             with self.assertRaisesRegex(RuntimeError,'forbidden'):
@@ -494,4 +557,12 @@ for line in sys.stdin.buffer:
 
 if __name__ == '__main__':
     os.umask(0o077)
+    if sys.argv[1:] in (['prior'], ['published']):
+        writer(sys.argv[1])
+    if 'Migration.test_host_cutover' in sys.argv:
+        # Names are supplied by the isolated driver, never production constants.
+        scope = os.environ['LAB_SCOPE']
+        life.NAME, life.WORKER, life.PRIVATE, life.EDGE = [scope+'-'+n for n in ('server','worker','private','edge')]
+    else:
+        del Migration.test_host_cutover
     unittest.main()
