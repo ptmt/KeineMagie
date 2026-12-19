@@ -12,7 +12,9 @@ import sys
 import time
 
 from forward_host import SOURCES
-from keinemagie_lifecycle import require, strict_json
+from keinemagie_lifecycle import (require, strict_json, SERVER_WORKFLOW as WORKFLOW,
+                                  SERVER_WORKFLOW_PATH as WORKFLOW_PATH, SERVER_WORKFLOW_API,
+                                  server_run_base, verify_server_workflow)
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = {word for line in (ROOT / 'server/Dockerfile').read_text().splitlines()
@@ -37,8 +39,6 @@ def publication(path):
 
 SUBMIT = '/webhook/deploy/keinemagie'
 REPO = 'ptmt/KeineMagie'
-WORKFLOW = 'Build server docker image'
-WORKFLOW_PATH = '.github/workflows/server-docker.yml'
 SHA_RE = r'[0-9a-f]{40}'
 IMAGE_RE = r'ghcr\.io/ptmt/diktat-server@sha256:[0-9a-f]{64}'
 
@@ -96,11 +96,18 @@ def verify(event, live, receipt):
         require(type(run['id']) is int and run['id'] > 0 and type(run['run_attempt']) is int
                 and run['run_attempt'] > 0 and re.fullmatch(SHA_RE, run['head_sha']), 'run identity')
         require(all(run[k] == v for k, v in {
-            'workflow_id': 230136481, 'name': WORKFLOW, 'event': 'push', 'head_branch': 'main',
+            'event': 'push', 'head_branch': 'main',
             'status': 'completed', 'conclusion': 'success'}.items()), 'workflow policy')
         require(run['head_repository']['full_name'] == REPO == run['repository']['full_name'], 'repository')
-    require(live['path'] == WORKFLOW_PATH and all(event[k] == live[k] for k in
-            ('id', 'run_attempt', 'head_sha')), 'superseded attempt')
+    base = server_run_base(live)
+    require(server_run_base(event) == base, 'publication range changed')
+    require(all(event[k] == live[k] for k in ('id', 'run_attempt', 'head_sha')), 'superseded attempt')
+    verify_server_workflow(api('/' + SERVER_WORKFLOW_API))
+    verify_receipt(live, receipt)
+    return base
+
+
+def verify_receipt(live, receipt):
     require(re.fullmatch(IMAGE_RE, receipt['image']), 'immutable image')
     require(receipt == {'source_sha': live['head_sha'], 'image': receipt['image'],
                         'run_id': live['id'], 'run_attempt': live['run_attempt'],
@@ -159,11 +166,9 @@ def main():
     run = event['workflow_run']
     sha = run['head_sha']
     # The push workflow carries the entire push base, not just HEAD^, in its title.
-    before = re.fullmatch('Server from (' + SHA_RE + ')', run['display_title'])
-    if not before:
-        raise RuntimeError('missing publication range')
+    before = server_run_base(run)
     head = git('rev-parse', 'HEAD').decode().strip()
-    eligible = changed(before[1], sha) and not changed(sha, head)
+    eligible = changed(before, sha) and not changed(sha, head)
     if sys.argv[1:] == ['eligible']:
         print('runtime=' + str(eligible).lower())
         return
@@ -171,7 +176,6 @@ def main():
     receipt = download(run['id'])
     live = api('/actions/runs/' + str(run['id']))
     verify(run, live, receipt)
-    require(live['display_title'] == run['display_title'], 'publication range changed')
     current = api('/git/ref/heads/main')['object']['sha']
     if head != current:
         require(re.fullmatch(SHA_RE, current), 'invalid main ref')

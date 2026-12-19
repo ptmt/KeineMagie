@@ -222,7 +222,7 @@ class Protocol(unittest.TestCase):
     def test_publication_requires_exact_artifact(self):
         x=payload()
         live=dict(id=17,run_attempt=2,head_sha=x['source_sha'],workflow_id=230136481,
-                  name=x['workflow'],event='push',head_branch='main',status='completed',
+                  name='Server from '+'b'*40,event='push',head_branch='main',status='completed',
                   conclusion='success',head_repository=dict(full_name=x['repository']),
                   repository=dict(full_name=x['repository']),path=h.ci.WORKFLOW_PATH,
                   display_title='Server from '+'b'*40)
@@ -232,13 +232,14 @@ class Protocol(unittest.TestCase):
                 receipt=dict(h.receipt(x),**change)
                 z.writestr('image-receipt.json',json.dumps(receipt))
             return out.getvalue()
+        workflow = dict(id=230136481, name='Build server docker image', path='.github/workflows/server-docker.yml')
         good=archive()
         item=dict(name='server-image-receipt',expired=False,id=42,size_in_bytes=len(good),digest='sha256:'+h.sha(good))
         for items,raw,ok in [([dict(item,digest='sha256:'+'0'*64)],good,False),
                             ([item],good,True),([item,item],good,False),
                             ([item],archive(image='ghcr.io/ptmt/diktat-server@sha256:'+'2'*64),False),
                             ([item],archive(run_attempt=1),False),([item],archive(run_id=17.0),False)]:
-            with patch.object(h.ci,'api',side_effect=[live,dict(total_count=len(items),artifacts=items)]),patch.object(h,'run',return_value=raw):
+            with patch.object(h.ci,'api',side_effect=[live,workflow,dict(total_count=len(items),artifacts=items)]),patch.object(h,'run',return_value=raw):
                 if ok:
                     self.assertEqual(h.publication(x),'b'*40)
                 else:

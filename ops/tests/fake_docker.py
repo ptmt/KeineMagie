@@ -45,7 +45,7 @@ if name == 'gh':
         if s.get('missing_publication'): sys.exit(1)
         (Path(a[a.index('--dir')+1])/'image-receipt.json').write_text(json.dumps(s['publication']))
     else:
-        out(s['ci'])
+        out({k:s['ci'][k] for k in a[a.index('--json')+1].split(',') if k in s['ci']})
     sys.exit()
 if name == 'git':
     if 'show' in a and a[-1].startswith('2e132740') and a[-1].endswith('server/drain_protocol.go'):

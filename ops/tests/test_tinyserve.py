@@ -22,6 +22,7 @@ class Webhook(unittest.TestCase):
     def setUp(self):
         import tinyserve_deploy as deploy
         self.deploy = deploy
+        self.workflow = dict(id=230136481, name='Build server docker image', path='.github/workflows/server-docker.yml')
         self.receipt = dict(image='ghcr.io/ptmt/diktat-server@sha256:' + 'a'*64,
                             repository='ptmt/KeineMagie', workflow='Build server docker image',
                             run_id=31, run_attempt=2, source_sha='b'*40)
@@ -166,10 +167,27 @@ class Webhook(unittest.TestCase):
 
     def test_only_exact_completed_attempt(self):
         run = dict(id=31, run_attempt=2, head_sha='b'*40, workflow_id=230136481,
+                   display_title='Server from '+'a'*40,
                    name='Build server docker image', path='.github/workflows/server-docker.yml',
                    event='push', head_branch='main', status='completed', conclusion='success',
                    head_repository={'full_name': 'ptmt/KeineMagie'}, repository={'full_name': 'ptmt/KeineMagie'})
+        from unittest.mock import patch
+        metadata = patch.object(self.deploy, 'api', return_value=self.workflow)
+        api = metadata.start()
+        self.addCleanup(metadata.stop)
         self.deploy.verify(run, run, self.receipt)
+        api.assert_called_once_with('/actions/workflows/230136481')
+        for change in (dict(id=1), dict(path='other'), dict(name=run['display_title'])):
+            api.return_value = dict(self.workflow, **change)
+            with self.assertRaises(RuntimeError):
+                self.deploy.verify(run, run, self.receipt)
+        api.return_value = self.workflow
+        for change in (dict(path='other'), dict(workflow_id=230136481.0), dict(name='other'),
+                       dict(display_title='Server from bad'), dict(display_title='Server from '+'c'*40)):
+            with self.subTest(change=change), self.assertRaises(RuntimeError):
+                self.deploy.verify(dict(run, **change), run, self.receipt)
+        with self.assertRaises(RuntimeError):
+            self.deploy.verify(run, run, dict(self.receipt, workflow=run['display_title']))
         with self.assertRaises(RuntimeError):
             self.deploy.deliver(self.receipt, '', self.request)
         self.assertFalse(self.calls)
@@ -321,6 +339,7 @@ class Webhook(unittest.TestCase):
             for checkout, current, expected in [(sha, native, True), (before, sha, False)]:
                 run['head_sha'] = checkout
                 run['display_title'] = 'Server from ' + (before if expected else 'db1104cc12e8c148ade12b7709c6bf9beba41a72')
+                run['name'] = run['display_title']
                 event.write_text(json.dumps(dict(action='completed', workflow_run=run)))
                 receipt.write_text(json.dumps(dict(self.receipt, source_sha=checkout)))
                 env = dict(GITHUB_EVENT_PATH=str(event), RECEIPT=str(receipt),
@@ -328,7 +347,7 @@ class Webhook(unittest.TestCase):
                 with patch.dict(os.environ, env), patch.object(sys, 'argv', ['test', 'deploy']), \
                      patch.object(self.deploy, 'download', return_value=json.loads(receipt.read_bytes())), \
                      patch.object(self.deploy, 'git', git), patch.object(self.deploy, 'deliver') as post, \
-                     patch.object(self.deploy, 'api', side_effect=[run, {'object': {'sha': current}}]), \
+                     patch.object(self.deploy, 'api', side_effect=[run, self.workflow, {'object': {'sha': current}}]), \
                      contextlib.redirect_stdout(io.StringIO()):
                     if expected:
                         self.deploy.main()

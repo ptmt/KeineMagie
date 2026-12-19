@@ -33,6 +33,8 @@ class HostTests(unittest.TestCase):
         backend={'Id':'old','Name':'/tinyserve-keinemagie-1','Image':'sha256:78a8ff8598aa96d67b1e2b83d07b8ca24f90f2ae7208f011eabb386eb971bc6b','State':{'Running':True},'Config':{'Env':['SECRET=DO-NOT-PRINT-KEY'],'Labels':{'org.opencontainers.image.revision':OLD,'com.docker.compose.config-hash':'f'*64},'Entrypoint':['/app/server'],'User':'65532','WorkingDir':'/app'},'HostConfig':{'RestartPolicy':{'Name':'no'},'PortBindings':{},'NetworkMode':'tinyserve_edge','Dns':None,'DnsOptions':None,'DnsSearch':None},'Mounts':self.mounts,'NetworkSettings':{'Ports':{},'Networks':{'tinyserve_edge':{},'tinyserve_podcast_private':{}}}}
         worker={'Id':'worker','Name':'/tinyserve-podcast-worker-1','State':{'Running':True},'Mounts':[],'NetworkSettings':{'Networks':{'tinyserve_podcast_private':{}}}}
         self.state={'sha':SHA,'containers':[backend,worker], 'image':{'Id':'newimage','Architecture':'arm64','Config':{'Labels':{'org.opencontainers.image.revision':SHA}},'RepoDigests':[DIGEST]},'ci':{'databaseId':1,'attempt':1,'headSha':SHA,'conclusion':'success','name':'Build server docker image','jobs':[{'conclusion':'success'}]},'compose':{'services':{'keinemagie':{'image':'oldimage','restart':'no','environment':{'SECRET':'DO-NOT-PRINT-KEY'},'networks':{'edge':{},'podcast_private':{}}},'podcast-worker':{'image':'worker'}},'networks':{'edge':{'name':'tinyserve_edge'},'podcast_private':{'name':'tinyserve_podcast_private','internal':True}}}}
+        self.state['ci'].update(workflowName='Build server docker image', workflowDatabaseId=230136481,
+                                displayTitle='legacy commit title')
         self.state['compose']['volumes']={m['Name']:{'name':m['Name']} for m in self.mounts}
         self.state['compose']['services']['keinemagie']['volumes']=[{'type':'volume','source':m['Name'],'target':m['Destination'],'read_only':not m['RW']} for m in self.mounts]
         self.state['image']['Config'].update({k:v for k,v in backend['Config'].items() if k != 'Labels'})
@@ -183,6 +185,28 @@ class HostTests(unittest.TestCase):
     def test_guard_missing_no_mutations(self):
         self.guard={};self.assertNotEqual(self.run_cli().returncode,0)
         self.assertFalse(any(x[1] in ('update','kill','run','compose','pull') for x in self.log))
+
+    def test_custom_run_title_does_not_replace_workflow(self):
+        title = 'Server from 590c1eb3b5eae6245520541e09097f122f1cf623'
+        self.state['ci'].update(name=title, displayTitle=title)
+        self.write_state()
+        result = self.run_cli()
+        self.assertEqual(result.returncode, 0, result.stderr+self.failure())
+        evidence = json.loads(next((self.root/'receipts').rglob('ci.json')).read_bytes())
+        self.assertEqual(evidence['name'], title)
+        self.assertEqual(evidence['workflowName'], self.state['publication']['workflow'])
+
+    def test_ci_workflow_and_title_drift_no_mutations(self):
+        title = 'Server from ' + 'c'*40
+        original = self.state['ci']
+        for change in (dict(workflowName='other'), dict(workflowName=None),
+                       dict(workflowDatabaseId=1), dict(name=title, displayTitle=title+'0'),
+                       dict(name='other', displayTitle='other')):
+            with self.subTest(change=change):
+                self.state['ci'] = dict(original, **change)
+                self.write_state()
+                self.assertNotEqual(self.run_cli().returncode, 0)
+                self.assert_no_service_mutation()
 
     def test_ci_failure_no_term(self):
         self.state['ci']['conclusion']='failure';self.write_state()

@@ -56,9 +56,7 @@ class Ineligible(RuntimeError):
 def publication(x):
     endpoint='/actions/runs/'+str(x['run_id'])
     live=ci.api(endpoint)
-    ci.verify(live,live,receipt(x))
-    title=re.fullmatch('Server from ('+ci.SHA_RE+')',live['display_title'])
-    require(title,'missing push range')
+    base=ci.verify(live,live,receipt(x))
     listing=ci.api(endpoint+'/artifacts?name=server-image-receipt&per_page=100')
     require(listing['total_count']==len(listing['artifacts'])==1,'ambiguous publication')
     item=listing['artifacts'][0]
@@ -71,10 +69,10 @@ def publication(x):
         require(archive.namelist()==['image-receipt.json'] and archive.infolist()[0].file_size<=8192,
                 'unexpected receipt archive')
         observed=strict_json(archive.read('image-receipt.json'))
-        ci.verify(live,live,observed)
+        ci.verify_receipt(live,observed)
         if compact(observed)!=compact(receipt(x)):
             raise Ineligible('rejected')
-    return title[1]
+    return base
 
 
 # Closed set of reviewed feature surfaces, never a wildcard for Go changes.

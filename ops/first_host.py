@@ -244,8 +244,11 @@ def publication(pins):
     require(len(rows) == total == len({row['id'] for row in rows}) and
             sha(compact(dict(total_count=total, workflow_runs=rows))) == pins.history,
             'workflow history changed')
-    run = rows[0]
-    require(run['path'] == '.github/workflows/server-docker.yml' and
+    # Keep the installed history digest stable; validate the raw latest title separately.
+    run = runs['workflow_runs'][0]
+    life.server_run_base(run)
+    life.verify_server_workflow(api(life.SERVER_WORKFLOW_API))
+    require(type(run['id']) is int and type(run['run_attempt']) is int and
             run['id'] == pins.ci_run and run['head_sha'] == pins.sha and
             run['run_attempt'] == pins.ci_attempt and run['event'] == 'push' and
             run['head_branch'] == 'main' and run['status'] == 'completed' and

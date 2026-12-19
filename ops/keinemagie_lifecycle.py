@@ -262,6 +262,34 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
+SERVER_WORKFLOW = 'Build server docker image'
+SERVER_WORKFLOW_ID = 230136481
+SERVER_WORKFLOW_PATH = '.github/workflows/server-docker.yml'
+SERVER_WORKFLOW_API = f'actions/workflows/{SERVER_WORKFLOW_ID}'
+
+
+def verify_server_workflow(workflow):
+    require(type(workflow.get('id')) is int and workflow['id'] == SERVER_WORKFLOW_ID
+            and workflow.get('path') == SERVER_WORKFLOW_PATH and workflow.get('name') == SERVER_WORKFLOW,
+            'wrong server workflow')
+
+
+def server_run_base(run):
+    # REST run.name may be run-name, not the workflow definition's name.
+    title = run.get('display_title')
+    require(type(run.get('workflow_id')) is int and run['workflow_id'] == SERVER_WORKFLOW_ID
+            and run.get('path') == SERVER_WORKFLOW_PATH and run.get('name') in (SERVER_WORKFLOW, title),
+            'wrong server run')
+    return server_base(title)
+
+
+def server_base(title):
+    match = re.fullmatch(r'Server from ([0-9a-f]{40})', title) if isinstance(title, str) else None
+    if not match:
+        raise RuntimeError('missing publication range')
+    return match[1]
+
+
 def manifest(root):
     result = {}
     for p in sorted(Path(root).rglob('*')):
@@ -958,10 +986,16 @@ def host_runner(args):
                 stage = value
                 save(receipt / 'progress.json', {'stage': stage, 'source_sha': args.sha, 'image': args.image})
             record_stage('preflight')
-            ci = decoded(['gh', 'run', 'view', str(args.ci_run), '-R', 'ptmt/KeineMagie', '--json', 'headSha,conclusion,name,jobs,databaseId,attempt'])
+            ci = decoded(['gh', 'run', 'view', str(args.ci_run), '-R', 'ptmt/KeineMagie', '--json', 'headSha,conclusion,name,displayTitle,workflowName,workflowDatabaseId,jobs,databaseId,attempt'])
             require(ci.get('headSha') == args.sha and ci.get('conclusion') == 'success'
-                    and ci.get('name') == 'Build server docker image' and ci.get('jobs')
+                    and ci.get('workflowName') == SERVER_WORKFLOW
+                    and type(ci.get('workflowDatabaseId')) is int and ci['workflowDatabaseId'] == SERVER_WORKFLOW_ID
+                    and ci.get('jobs')
                     and all(j.get('conclusion') in ('success', 'skipped') for j in ci['jobs']), 'exact server CI success missing')
+            # Before run-name, gh returned the workflow name and a commit subject.
+            if ci.get('name') != SERVER_WORKFLOW:
+                require(ci.get('name') == ci.get('displayTitle'), 'CI title mismatch')
+                server_base(ci.get('displayTitle'))
             require(type(ci.get('databaseId')) is int and str(ci['databaseId']) == args.ci_run
                     and type(ci.get('attempt')) is int and ci['attempt'] > 0, 'live CI identity missing')
             if activation:
@@ -974,7 +1008,7 @@ def host_runner(args):
             publication = strict_json((publication_dir / 'image-receipt.json').read_bytes())
             require(publication == {'source_sha': args.sha, 'image': args.image,
                     'run_id': ci['databaseId'], 'run_attempt': ci['attempt'],
-                    'repository': 'ptmt/KeineMagie', 'workflow': ci['name']}
+                    'repository': 'ptmt/KeineMagie', 'workflow': ci['workflowName']}
                     and type(publication.get('run_id')) is int
                     and type(publication.get('run_attempt')) is int, 'exact CI publication receipt mismatch')
             for ancestor in [ACCEPTED, *args.allowed_ancestor]:

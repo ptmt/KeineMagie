@@ -19,6 +19,12 @@ The registered `keinemagie:local` is not the running image. Do not repoint it.
 * `server-docker.yml` publishes full-SHA tags, not `latest`. Buildx supplies
   the immutable index digest in the unchanged six-field `server-image-receipt`.
   The title `Server from <before>` transports the push base, not authority.
+  GitHub can return that title in both `name` and `display_title`. Check
+  workflow 230136481 independently via the workflow API (ID, path and
+  `Build server docker image`); `gh run view` exposes `workflowDatabaseId`
+  and `workflowName`. Only the workflow name belongs in the receipt. Older
+  verified lifecycle runs can have a commit subject as their display title;
+  it cannot supply a deployment range.
 * `server-deploy.yml` runs only after a successful main push build because
   the receiver independently requires the final conclusion. It uses trusted
   main code and read-only GitHub permissions. Check workflow 230136481, path,

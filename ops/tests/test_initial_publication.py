@@ -35,21 +35,42 @@ class Publication(unittest.TestCase):
                    head_branch='main', event='push', status='completed', conclusion='success',
                    updated_at='synthetic', path='.github/workflows/server-docker.yml')
         history = dict(total_count=1, workflow_runs=[run])
-        data['history'] = h.sha(h.compact(history))
-        pins = h.gate.Publication.parse(h.compact(data))
+        def pinned():
+            # Keep the installed history projection, including for pre-run-name rows.
+            rows = [{k:v for k,v in row.items() if k not in ('name','display_title')}
+                    for row in history['workflow_runs']]
+            data['history'] = h.sha(h.compact(dict(history, workflow_runs=rows)))
+            return h.gate.Publication.parse(h.compact(data))
+        pins = pinned()
         item = dict(id=13, workflow_run=dict(id=12), name='server-image-receipt', expired=False,
                     digest=pins.receipt_digest)
+        workflow = dict(id=230136481, name='Build server docker image', path='.github/workflows/server-docker.yml')
+        title = 'Server from ' + 'c'*40
+        run.update(name=title, display_title=title)
         def check(*pages):
             with patch.object(h.life, 'decoded', side_effect=[
                     dict(ref='refs/heads/main', object=dict(type='commit',sha=pins.sha)),
-                    *(pages or (history,)), dict(total_count=1,artifacts=[item])]) as api:
+                    *(pages or (history,)), workflow, dict(total_count=1,artifacts=[item])]) as api:
                 h.publication(pins)
                 self.assertIn('actions/runs/12/artifacts',api.call_args.args[0][-1])
+        with self.assertRaises(RuntimeError):
+            check()  # Even a matching history digest cannot authorize a different workflow ID.
+        run['workflow_id'] = 230136481
+        pins = pinned()
         check()
-        history['workflow_runs'].extend(dict(run,id=i) for i in range(100,200))
+        for field in ('name', 'display_title'):
+            run[field] = 'Server from ' + 'd'*40
+            with self.assertRaises(RuntimeError):
+                check()
+            run[field] = title
+        workflow['name'] = title
+        with self.assertRaises(RuntimeError):
+            check()
+        workflow['name'] = 'Build server docker image'
+        old = dict(run, name=workflow['name'], display_title='legacy commit title')
+        history['workflow_runs'].extend(dict(old,id=i) for i in range(100,200))
         history['total_count'] = 101
-        data['history'] = h.sha(h.compact(history))
-        pins = h.gate.Publication.parse(h.compact(data))
+        pins = pinned()
         pages = [dict(total_count=101,workflow_runs=history['workflow_runs'][i:i+100]) for i in (0,100)]
         check(*pages)
         item['expired'] = True
