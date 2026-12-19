@@ -60,6 +60,7 @@ type podcastJob struct {
 	authorization     *batchRecoveryRequest
 	authorizedBatches [][]podcastTranslationItem
 	priorSeal         string
+	reductionPhase    *string // worker-local; update takes a value copy
 }
 type podcastStoredJob struct {
 	// Consumed permission is never replayable. Remember its scope through
@@ -652,6 +653,55 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 	return job, e
 }
 
+// A claim can have several snapshots. Only its winning worker may advance
+// past generating, even if a rejected intent is mapped to an unknown outcome.
+func validReductionUpdate(d podcastData, current, next podcastJob) bool {
+	if !finalReduction(next) || current.Summary == nil || next.Summary == nil || learningDigest(current.SummaryWork.Recovery) != learningDigest(next.SummaryWork.Recovery) {
+		return false
+	}
+	phase := "pending"
+	if next.reductionPhase != nil {
+		phase = *next.reductionPhase
+	}
+	if phase != current.Summary.State {
+		return false
+	}
+	// Build expected transitions without mutating the locked store snapshot.
+	summary, work := *current.Summary, *current.SummaryWork
+	current.Summary, current.SummaryWork = &summary, &work
+	sameEvidence := func() bool {
+		return learningDigest(current.Summary) == learningDigest(next.Summary) &&
+			learningDigest(current.SummaryWork) == learningDigest(next.SummaryWork)
+	}
+	if next.State == "failed" {
+		// Settlement closes the outer job, not a second chance to replace evidence.
+		stopFinalReduction(&current)
+		return sameEvidence() && validFinalReduction(d, next, false)
+	}
+	if next.State != "translating" {
+		return false
+	}
+	switch next.Summary.State {
+	case "pending", "generating":
+		if phase != "pending" || current.SummaryWork.Attempted {
+			return false
+		}
+		current.Summary.State = next.Summary.State
+		current.SummaryWork.Attempted = next.Summary.State == "generating"
+		return sameEvidence()
+	case "attention", "completed":
+		if phase != "pending" && phase != "generating" {
+			return false
+		}
+		if current.SummaryWork.Attempted != (next.SummaryWork.Attempted || next.Summary.State == "completed") {
+			return false
+		}
+		next.State = "failed"
+		return validFinalReduction(d, next, false)
+	}
+	return false
+}
+
 // Claim fencing prevents a canceled/retried/recovered worker from publishing results.
 func (s *podcastStore) update(job podcastJob) error {
 	return s.lock.locked(func() error {
@@ -662,17 +712,8 @@ func (s *podcastStore) update(job podcastJob) error {
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
 			if j.ID == job.ID && j.Owner == job.Owner && j.Claim == job.Claim && job.Claim != "" && podcastActive(j.State) {
-				// A replacement has exactly one pending -> generating transition.
-				// Do not let a stale worker reset intent or enter that transition twice.
-				if finalReduction(storedPodcast(*j)) {
-					if !finalReduction(job) || job.Summary == nil || j.Summary == nil || j.SummaryWork.Recovery.Token != job.SummaryWork.Recovery.Token {
-						return errPodcastClaimInvalid
-					}
-					if job.Summary.State == "pending" || job.Summary.State == "generating" {
-						if j.Summary.State != "pending" || j.SummaryWork.Attempted {
-							return errPodcastClaimInvalid
-						}
-					}
+				if finalReduction(storedPodcast(*j)) && !validReductionUpdate(d, storedPodcast(*j), job) {
+					return errPodcastClaimInvalid
 				}
 				// Even within a claim, a stale checkpoint cannot overwrite an intent.
 				if j.Journal != nil && (job.Journal == nil || job.priorSeal != j.Journal.Seal) {
@@ -694,7 +735,13 @@ func (s *podcastStore) update(job podcastJob) error {
 				job.TranscriptUnits = nil
 				job.UpdatedAt = time.Now().UTC()
 				d.Jobs[i] = podcastStoredJob{TranslationGrantClaimed: j.TranslationGrantClaimed && podcastActive(job.State), podcastJob: job, Journal: job.Journal, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
-				return s.write(d)
+				if err := s.write(d); err != nil {
+					return err
+				}
+				if job.reductionPhase != nil {
+					*job.reductionPhase = job.Summary.State
+				}
+				return nil
 			}
 		}
 		return errPodcastClaimInvalid
