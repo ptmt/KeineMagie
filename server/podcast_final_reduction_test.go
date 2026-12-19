@@ -14,8 +14,9 @@ import (
 )
 
 func TestForwardDoubleFinalReduction(t *testing.T) {
-	for _, mode := range []string{"success", "lost", "restart", "cancel", "intent", "late"} {
+	for _, mode := range []string{"success", "lost", "restart", "cancel", "intent", "late", "restart-before-settlement"} {
 		t.Run(mode, func(t *testing.T) {
+			completed := mode == "success" || mode == "late" || mode == "restart-before-settlement"
 			p, auth, owner, calls := batchFixtureWithSetup(t, true, false, historicalShape, 0, 503, 200)
 			row := doubleUnknown(t, owner, 1009)
 			d := podcastData{Jobs: []podcastStoredJob{row}, Budgets: map[string]podcastBudget{}}
@@ -81,7 +82,7 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 				}
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
-				if mode == "success" || mode == "late" {
+				if completed {
 					old := p.cfg.provider.client.Transport
 					p.cfg.provider.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
 						if r.URL.Path == "/v1/models" {
@@ -99,7 +100,35 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 						return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(accountTranslationSSE(text, true, "response.completed"))), Header: make(http.Header)}, nil
 					})
 				}
-				p.process(ctx, j)
+				if mode == "restart-before-settlement" {
+					// Stop after the root checkpoint but before process settles the parent.
+					phase := "pending"
+					j.reductionPhase = &phase
+					if err := p.summarizeImport(ctx, &j); err != nil {
+						t.Fatal(err)
+					}
+					p.store, err = openPodcastStore(p.store.lock.path)
+					if err != nil {
+						t.Fatal(err)
+					}
+					checkpoint, err := p.store.read()
+					if err != nil || checkpoint.Jobs[0].State != "translating" || checkpoint.Jobs[0].Summary.State != "completed" {
+						t.Fatal("missing active root checkpoint", err)
+					}
+					if err := p.store.recoverInterrupted(time.Now()); err != nil {
+						t.Fatal(err)
+					}
+					stopFinalReduction(&j)
+					if err := p.store.update(j); err != errPodcastClaimInvalid {
+						t.Fatal("accepted stale settlement", err)
+					}
+					recovered, err := p.store.read()
+					if err != nil || historicalContext(storedPodcast(recovered.Jobs[0])) != historicalContext(storedPodcast(checkpoint.Jobs[0])) {
+						t.Fatal("changed summary evidence on restart", err)
+					}
+				} else {
+					p.process(ctx, j)
+				}
 			}
 			request("POST", body, 200)
 			if err := p.store.recoverInterrupted(time.Now()); err != nil {
@@ -117,7 +146,7 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 			if got.State != "failed" || !got.TranslationPending || got.Journal != nil || learningDigest(got.Segments) != learningDigest(row.Segments) || work.Recovery == nil || learningDigest(work.Recovery.PreviousWork) != learningDigest(row.SummaryWork) || work.Recovery.PreviousSummary.ErrorCode != "summary_outcome_unknown" {
 				t.Fatal("history lost")
 			}
-			if (mode == "success" || mode == "late") && (got.Summary.State != "completed" || got.Summary.Result == nil || len(work.Responses) != 1 || work.Responses[0].Stage != "reduction") {
+			if completed && (got.Summary.State != "completed" || got.Summary.Result == nil || len(work.Responses) != 1 || work.Responses[0].Stage != "reduction") {
 				t.Fatal("not saved", got.Summary.State, got.Summary.ErrorCode)
 			}
 			if strings.Contains(request("GET", "", 200), "_token") {
@@ -125,7 +154,7 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 			}
 			forwardCheck(t, "podcasts/jobs.json", after, true, false)
 			p.cfg.provider.client.Transport = transport
-			if mode == "success" {
+			if mode == "success" || mode == "restart-before-settlement" {
 				checkReductionTranslation(t, p, auth, got, calls)
 			} else if mode != "late" {
 				if v, _ := translationOptions(after, got); v != nil {
@@ -199,6 +228,7 @@ func checkReductionTranslation(t *testing.T, p *podcastService, auth string, bef
 	if err != nil {
 		t.Fatal(err)
 	}
+	seenTokens := map[string]bool{}
 	grant := func(k int) batchRecoveryRequest {
 		t.Helper()
 		j := request("GET", "", "", 200)
@@ -206,11 +236,20 @@ func checkReductionTranslation(t *testing.T, p *podcastService, auth string, bef
 		if v == nil || !v.HistoricalUncertainty || v.ContinueBatches != 0 || len(v.Blocked) != len(plan)-k || v.Blocked[0].Cause != "historical_uncertainty" {
 			t.Fatal("missing historical offer", k)
 		}
+		if v.Token == "" || seenTokens[v.Token] {
+			t.Fatal("missing or reused batch consent token")
+		}
+		seenTokens[v.Token] = true
 		in := batchRecoveryRequest{Action: "retry", Token: v.Token, BatchID: v.Blocked[0].BatchID}
 		if k == 0 && len(*calls) == 1 {
 			request("POST", "/retry", "", 409)
 			post(batchRecoveryRequest{Action: "continue", Token: v.Token}, 409)
 			post(in, 409)
+		}
+		// Check each refusal at admission without exhausting the HTTP rate limit.
+		d, err := p.store.read()
+		if err != nil || len(authorizedTranslation(d, storedPodcast(d.Jobs[0]), in)) != 0 {
+			t.Fatal("expected duplicate-charge consent requirement", err)
 		}
 		in.ConfirmDuplicate = true
 		post(in, 202)

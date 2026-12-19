@@ -167,7 +167,13 @@ func historicalJournal(d podcastData, j podcastJob) *translationJournal {
 	if j.RecoveryPolicy != 1 || j.Journal != nil || !j.TranslationPending || j.State != "failed" || j.ErrorCode != "provider_outcome_uncertain" {
 		return nil
 	}
-	if j.Claim == "" || j.Lease.IsZero() || j.Attempts < 1 || j.Attempts > 3 || j.ResumePending || !historicalSourceValid(d, j) {
+	// Restart can revoke the replacement claim after the root was saved.
+	// Only a verified final reduction retains independent original claim
+	// evidence in its consent. Never accept a partially cleared pair.
+	if (j.Claim == "") != j.Lease.IsZero() || (j.Claim == "" && !finalReduction(j)) {
+		return nil
+	}
+	if j.Attempts < 1 || j.Attempts > 3 || j.ResumePending || !historicalSourceValid(d, j) {
 		return nil
 	}
 	found := false
