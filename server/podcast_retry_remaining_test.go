@@ -127,6 +127,26 @@ func TestPodcastRetryRemainingMixed(t *testing.T) {
 	assertReviewQuota(t, p, owner, 7)
 }
 
+func TestRetryRemainingWithMonthlyCap(t *testing.T) {
+	for _, limit := range []string{"25", "26"} {
+		t.Run(limit, func(t *testing.T) {
+			t.Setenv("PODCAST_AUTO_RETRY", "1")
+			t.Setenv("TRANSLATION_MONTHLY_ATTEMPTS", limit)
+			p, _, owner, calls := batchFixtureWithSetup(t, true, false, historical25, 503)
+			queueRemaining(t, p, owner)
+			p.process(context.Background(), claimRemaining(t, p))
+			after := reviewRow(t, p, owner)
+			if limit == "25" {
+				if len(*calls) != 1 || after.TranslationRecovery == nil || len(after.TranslationRecovery.Blocked) != 25 {
+					t.Fatalf("quota exit lost recovery: %d calls %s", len(*calls), after.State)
+				}
+			} else if len(*calls) != 26 || after.State != "completed" {
+				t.Fatalf("unexpected result %d %s", len(*calls), after.State)
+			}
+			assertReviewQuota(t, p, owner, len(*calls))
+		})
+	}
+}
 func TestPodcastRetryRemainingStops(t *testing.T) {
 	for _, phase := range []string{"queued", "claimed", "quota", "ambiguous", "cancel"} {
 		t.Run(phase, func(t *testing.T) {

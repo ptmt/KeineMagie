@@ -115,6 +115,12 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 		return errors.New("personal translation quota insufficient for remaining batches; retry later (saved progress retained)")
 	}
 	defer release()
+	// An explicit remainder grant expires with its claim. Its historical
+	// identity includes RecoveryAttempts, so never mutate that original count.
+	retries := job.RecoveryAttempts
+	if job.authorization != nil {
+		retries = 0
+	}
 	for _, batch := range batches {
 		if ctx.Err() != nil {
 			return errors.New("translation canceled")
@@ -170,21 +176,23 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 				}
 				return result, sendErr
 			}()
-			if !auto || !sent || err == nil || ctx.Err() != nil || job.RecoveryAttempts >= 3 {
+			if !auto || !sent || err == nil || ctx.Err() != nil || retries >= 3 {
 				break
 			}
 			failure := podcastProviderFailure(err)
 			if !retryablePodcastFailure(failure.Code) || failure.RetryAt.After(time.Now().Add(10*time.Minute)) {
 				break
 			}
-			// Retry only this in-flight batch. Persist the outcome and retry budget
-			// before waiting. A lost process cannot inherit this permission.
-			job.RecoveryAttempts++
+			// Persist each outcome before waiting. No grant survives a crash.
+			retries++
+			if job.authorization == nil {
+				job.RecoveryAttempts = retries
+			}
 			if e := p.store.update(*job); e != nil {
 				return e
 			}
 			job.priorSeal = job.Journal.Seal
-			wait := time.Second << job.RecoveryAttempts
+			wait := time.Second << retries
 			if due := time.Until(failure.RetryAt); due > wait {
 				wait = due
 			}
