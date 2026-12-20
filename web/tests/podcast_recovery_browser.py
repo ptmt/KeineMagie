@@ -34,11 +34,11 @@ goto_url('http://127.0.0.1:8794/?recovery='+str(time.time_ns())+'#podcasts');tim
 checks=[]
 def check(name,expr):
  value=js(expr);assert value is True,(name,value);checks.append(name)
-check('real counts retained',"document.querySelector('#podcast-content').textContent.includes('1816 / 1848')")
-check('explicit outlined resume button',"(()=>{const b=document.querySelector('.podcast-retry');return b.textContent==='Продолжить перевод'&&getComputedStyle(b).borderStyle==='solid'&&b.getBoundingClientRect().height>=44})()")
+check('quiet partial status',"document.querySelector('.podcast-progress').textContent==='Перевод приостановлен'")
+check('explicit outlined resume button',"(()=>{const b=document.querySelector('[data-translation-action]');return b.textContent==='Подробнее'&&getComputedStyle(b).borderStyle==='solid'&&b.getBoundingClientRect().height>=44})()")
 check('quiet automatic recovery',"(()=>{const r=document.querySelector('[data-state=queued]');return r.textContent.includes('Повторяем…')&&!r.querySelector('.podcast-retry,.error-text')})()")
-check('uncertainty offers neither resend nor deletion',"document.querySelector('[data-key=\"episode:Feed_A:uncertain\"] .podcast-actions').children.length===0")
-check('technical details secondary',"document.querySelector('[data-key=\"episode:Feed_A:failed\"] details.podcast-error-details:not([open])')!==null")
+check('uncertainty offers neither resend nor deletion',"document.querySelector('[data-key=\"episode:Feed_A:uncertain\"] .podcast-actions').textContent==='Подробнее'")
+check('technical details secondary',"document.querySelector('[data-key=\"episode:Feed_A:failed\"] details.podcast-error-details')===null")
 check('no automatic UI POST',"!window.__calls.some(c=>c.method==='POST')")
 for theme in ['light','dark']:
  cdp('Emulation.setEmulatedMedia',features=[{'name':'prefers-color-scheme','value':theme}])
@@ -46,12 +46,14 @@ for theme in ['light','dark']:
   cdp('Emulation.setDeviceMetricsOverride',width=width,height=1000,deviceScaleFactor=1,mobile=width<700);time.sleep(.3)
   check('no overflow '+theme+str(width),'document.documentElement.scrollWidth<=innerWidth')
   shutil.copy(capture_screenshot(),out/f'recovery-{theme}-{width}.png')
-js("document.querySelector('.podcast-retry').click();document.querySelector('.podcast-retry')?.click()")
+js("document.querySelector('[data-translation-action]').click()")
+check('saved progress in dialog',"document.querySelector('.translation-dialog').textContent.includes('1816 из 1848')")
+js("const b=document.querySelector('.translation-dialog .primary-button');b.click();b.click()")
 for _ in range(30):
- if js("document.querySelector('[data-key=\"episode:Feed_A:failed\"] .podcast-retry')===null"): break
+ if js("document.querySelector('[data-key=\"episode:Feed_A:failed\"] [data-translation-action]')===null"): break
  time.sleep(.1)
 check('manual retry submits once',"window.__calls.filter(c=>c.method==='POST'&&c.path.endsWith('/retry')).length===1")
-check('accepted retry removes manual button',"document.querySelector('[data-key=\"episode:Feed_A:failed\"] .podcast-retry')===null")
+check('accepted retry removes manual button',"document.querySelector('[data-key=\"episode:Feed_A:failed\"] [data-translation-action]')===null")
 cdp('Page.removeScriptToEvaluateOnNewDocument',identifier=identifier)
 (out/'checks.json').write_text(json.dumps({'synthetic_only':True,'checks':checks,'passed':len(checks)},ensure_ascii=False,indent=2))
 print(json.dumps({'passed':len(checks),'checks':checks,'screenshots':list(map(str,out.glob('*.png')))},ensure_ascii=False))

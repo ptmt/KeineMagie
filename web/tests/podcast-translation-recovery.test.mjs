@@ -10,10 +10,10 @@ const job=(patch={})=>({id:'j',state:'failed',translation_pending:true,summary:{
   segments:Array.from({length:10},(_,i)=>({text:String(i),translation:i?'':'saved'})),
   translation_recovery:{...projection,...patch}});
 
-test('historical groups are individually retryable only, with exact one-based ranges',()=>{
+test('historical groups require one retry for the remainder',()=>{
   const plan=translationRecovery(job({historical_uncertainty:true}));
   assert.equal(plan.continueBatches,0);
-  assert.deepEqual(plan.groups,[{id:'a',range:'2–3, 5, 7–8'},{id:'b',range:'6'}]);
+  assert.equal(plan.blocked.length,2);
   assert.equal(translationRecovery(job()).continueBatches,2);
   assert.equal(podcastRecovery({...job(),translation_pending:false}).canRetry,false);
 });
@@ -30,11 +30,6 @@ test('a prior unknown survives completion without making completed translations 
   assert.equal(saved.uncertain,false);
   assert.equal(podcastRecovery({state:'completed'}).canDelete,true);
 });
-test('definite rejection is per group; historical risk takes precedence',()=>{
-  const blocked=[{...projection.blocked[0],cause:'definite_rejection'},projection.blocked[1]];
-  assert.deepEqual(translationRecovery(job({blocked})).groups.map(g=>!!g.definite),[true,false]);
-  assert.equal(!!translationRecovery(job({blocked,historical_uncertainty:true})).groups[0].definite,false);
-});
 function harness(reply){
   const calls=[],lib=createPodcasts({api:{request:async(path,options)=>{
     calls.push({path,...options});
@@ -50,16 +45,17 @@ function harness(reply){
 for(const status of [409,0,202])test('explicit consent and single POST followed by fresh GET '+status,async()=>{
   let finish;
   const {lib,calls,snapshot}=harness(()=>new Promise((resolve,reject)=>{finish=()=>status===202?resolve({id:'j',state:'queued'}):reject(Object.assign(new Error(),{status}));}));
-  const batch=status===409?null:'a';
-  await lib.recoverTranslation(snapshot,batch,()=>false);
+  if(status===409)snapshot.translation_recovery.blocked=[];
+  if(status===202)lib.state.route={kind:'library'};
+  await lib.recoverTranslation(snapshot,()=>false);
   assert.equal(calls.length,0);
-  const pending=lib.recoverTranslation(snapshot,batch,()=>true);
-  await lib.recoverTranslation(snapshot,'b',()=>assert.fail('duplicate consent'));
+  const pending=lib.recoverTranslation(snapshot,()=>true);
+  await lib.recoverTranslation(snapshot,()=>assert.fail('duplicate consent'));
   assert.equal(calls.length,1);
   assert.equal(calls[0].path,'/v1/podcasts/j/translation-recovery');
-  assert.deepEqual(calls[0].body,batch?{action:'retry',token:'v1',batch_id:'a',confirm_duplicate_quota:true}:{action:'continue',token:'v1'});
+  assert.deepEqual(calls[0].body,status!==409?{action:'retry_remaining',token:'v1',confirm_duplicate_quota:true}:{action:'continue',token:'v1'});
   finish();await pending;
-  await lib.recoverTranslation(snapshot,batch,()=>assert.fail('stale consent'));
+  await lib.recoverTranslation(snapshot,()=>assert.fail('stale consent'));
   assert.equal(calls.length,2);
   assert.equal(calls[1].path,'/v1/podcasts/j');
   assert.equal(calls[1].method??'GET','GET');
@@ -67,10 +63,16 @@ for(const status of [409,0,202])test('explicit consent and single POST followed 
   assert.equal(lib.state.pending.size,0);
   assert.equal(lib.state.error,'','fresh changed projection should supersede stale notice');
 });
+test('replacement token or route during consent prevents submission',async()=>{
+  const {lib,calls,snapshot}=harness(()=>assert.fail('stale POST'));
+  await lib.recoverTranslation(snapshot,()=>{lib.state.route={kind:'library'};return true;});
+  await lib.recoverTranslation(snapshot,()=>{lib.state.jobs=[job({token:'new'})];return true;});
+  assert.deepEqual(calls,[]);
+});
 test('owner change fences late acknowledgement and readback',async()=>{
   let finish;
   const {lib,calls,snapshot}=harness(()=>new Promise(resolve=>{finish=resolve;}));
-  const pending=lib.recoverTranslation(snapshot,'a',()=>true);
+  const pending=lib.recoverTranslation(snapshot,()=>true);
   lib.identity({user:{id:'other'},csrf_token:'new'});
   finish({id:'j',state:'queued'});await pending;
   assert.equal(calls.length,1);
@@ -80,7 +82,7 @@ test('owner change fences late acknowledgement and readback',async()=>{
 test('same-owner session rotation keeps the reader and retires in-flight consent',async()=>{
   let finish;
   const {lib,calls,snapshot}=harness(()=>new Promise(resolve=>{finish=resolve;}));
-  const pending=lib.recoverTranslation(snapshot,'a',()=>true);
+  const pending=lib.recoverTranslation(snapshot,()=>true);
   lib.identity({user:{id:'owner'},csrf_token:'rotated'});
   finish({id:'j',state:'queued'});await pending;
   assert.equal(calls.length,1);
@@ -94,7 +96,7 @@ test('failed acknowledgement and failed readback retire consent without losing s
   const lib=createPodcasts({api:{request:async(path,{method='GET'})=>{methods.push(method);throw new Error();}}});
   lib.identity({user:{id:'owner'},csrf_token:'csrf'});
   Object.assign(lib.state,{worker:true,route:{kind:'job',id:'j'},jobs:[snapshot]});
-  await lib.recoverTranslation(snapshot,'b',()=>true);
+  await lib.recoverTranslation(snapshot,()=>true);
   assert.deepEqual(methods,['POST','GET']);
   assert.equal(translationRecovery(lib.state.jobs[0]),null);
   assert.equal(lib.state.jobs[0].segments,snapshot.segments);
@@ -109,7 +111,7 @@ test('manual status read clears the previous failure, never resends',async()=>{
   }}});
   lib.identity({user:{id:'owner'},csrf_token:'csrf'});
   Object.assign(lib.state,{worker:true,route:{kind:'job',id:'j'},jobs:[snapshot]});
-  await lib.recoverTranslation(snapshot,'b',()=>true);
+  await lib.recoverTranslation(snapshot,()=>true);
   assert.ok(lib.state.error);
   await lib.detail('j');
   assert.deepEqual(methods,['POST','GET','GET']);
@@ -131,12 +133,4 @@ test('new list omitting a grant retires it, older list cannot replace fresh deta
   const fresh=lib.load();release(list);await fresh;
   assert.equal(translationRecovery(lib.state.jobs[0]),null);
   assert.equal(lib.state.jobs[0].segments.length,10);
-});
-
-test('completed invalid responses require a distinct potential repeat charge warning',()=>{
-  const blocked=[{...projection.blocked[0],cause:'provider_invalid_output'},projection.blocked[1]];
-  const plan=translationRecovery(job({blocked}));
-  assert.equal(plan.groups[0].invalid,true);
-  assert.ok(!plan.groups[0].definite);
-  assert.ok(!translationRecovery(job({blocked,historical_uncertainty:true})).groups[0].invalid);
 });

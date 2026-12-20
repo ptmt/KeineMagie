@@ -70,3 +70,9 @@ main>section:not([hidden]){animation:km-section .2s ease-out}
 /* Visible feed refresh keeps the same target height as its adjacent menu. */
 .podcast-feed-controls > .small-button{min-height:44px}
 .podcast-library-episodes .podcast-episode-title{font-weight:500}.podcast-library-episodes .podcast-episode[data-state=unprepared] .podcast-episode-title{font-weight:700}.podcast-episode small.podcast-new{color:var(--accent);display:inline-flex;align-items:center;gap:6px}.podcast-new::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}.podcast-episode[data-studied] .podcast-episode-title a{color:var(--muted)}.podcast-studied::before{content:'✓ '}
+.translation-dialog{width:440px;padding:24px}
+.translation-dialog h2{font-size:20px;margin:0 0 16px}
+.translation-dialog p{font-size:15px;line-height:1.5;margin:10px 0}
+.translation-buttons{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;flex-wrap:wrap}
+.translation-buttons button,.podcast-actions [data-translation-action]{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:440px){.translation-dialog{padding:20px}.translation-buttons{flex-direction:column-reverse}}

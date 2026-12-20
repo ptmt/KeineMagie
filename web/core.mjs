@@ -423,17 +423,15 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
   }
   const recoveryKey=id=>`${session?.user?.id}:translation-recovery:${id}`;
   const recoveryPending=id=>state.pending.has(recoveryKey(id));
-  async function recoverTranslation(snapshot,batchID,consent) {
-    const id=snapshot.id, run=epoch, key=recoveryKey(id);
+  async function recoverTranslation(snapshot,consent) {
+    const id=snapshot.id, run=epoch, key=recoveryKey(id), route=state.route;
     const plan=translationRecovery(snapshot);
     const allowed=()=>run===epoch && session?.user?.id && session.csrf_token && state.worker && !recoveryPending(id) &&
-      state.route.kind==='job' && state.route.id===id &&
+      state.route===route && (['library','feed'].includes(route.kind) || (route.kind==='job' && route.id===id)) &&
       JSON.stringify(translationRecovery(state.jobs.find(j=>j.id===id)))===JSON.stringify(plan);
     if (!plan || !allowed()) return;
-    const batch=plan.groups.find(group=>group.id===batchID);
-    if (batchID===null ? !plan.continueBatches : !batch) return;
-    if (consent(plan,batch)!==true || !allowed()) return;
-    const body=batch?{action:'retry',token:plan.token,batch_id:batch.id,confirm_duplicate_quota:true}
+    if (consent(plan)!==true || !allowed()) return;
+    const body=plan.blocked.length?{action:'retry_remaining',token:plan.token,confirm_duplicate_quota:true}
                     :{action:'continue',token:plan.token};
     const path=`/v1/podcasts/${apiID(id)}/translation-recovery`;
     invalidateReads(); stop(); state.pending.add(key); actionError=state.error=''; emit();
@@ -456,12 +454,12 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
         detailCache.set(id,retained); saveJob(retained); emit();
       }
       const fresh=await detail(id);
-      if (run===epoch && failure && state.route.kind==='job' && state.route.id===id &&
+      if (run===epoch && failure && state.route===route &&
           fresh.translation_recovery?.token===plan.token) {
         state.error=[403,429,503].includes(failure.status)?podcastError(failure):'Anfrage nicht bestätigt.';
       }
     } catch(error) {
-      if (run===epoch && state.route.kind==='job' && state.route.id===id && error.name!=='AbortError') {
+      if (run===epoch && state.route===route && error.name!=='AbortError') {
         state.error=podcastError(error);
       }
     } finally {
@@ -515,32 +513,21 @@ export function translationRecovery(job) {
       !Array.isArray(view.blocked)) return null;
   const total=Array.isArray(job.segments)?job.segments.length:job.coverage?.recognized_segments;
   if (!Number.isSafeInteger(total) || total<1) return null;
-  const ids=new Set(), seen=new Set(), groups=[];
+  const ids=new Set(), seen=new Set();
   for (const block of view.blocked) {
     const {batch_id:id,positions,cause}=block||{};
     if (!validID(id) || ids.has(id) || !validID(cause) || !Array.isArray(positions) || !positions.length || positions.length>64) return null;
     ids.add(id);
-    const ranges=[];
-    let first, last;
-    const finish=()=>ranges.push(first===last?String(first+1):`${first+1}–${last+1}`);
+    let last;
     for (const pos of positions) {
       if (!Number.isSafeInteger(pos) || pos<0 || pos>=total || seen.has(pos) ||
           pos<=last || job.segments?.[pos]?.translation) return null;
       seen.add(pos);
-      if (last===undefined || pos!==last+1) {
-        if (last!==undefined) finish();
-        first=pos;
-      }
       last=pos;
     }
-    finish();
-    const group={id,range:ranges.join(', ')};
-    if (!view.historical_uncertainty && cause==='definite_rejection') group.definite=true;
-    if (!view.historical_uncertainty && cause==='provider_invalid_output') group.invalid=true;
-    groups.push(group);
   }
   const continueBatches=view.historical_uncertainty?0:view.continue_batches;
-  return groups.length || continueBatches ? {token:view.token,continueBatches,groups} : null;
+  return view.blocked.length || continueBatches ? {token:view.token,continueBatches,blocked:view.blocked} : null;
 }
 
 export function podcastRecovery(job) {

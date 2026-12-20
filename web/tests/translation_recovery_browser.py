@@ -1,4 +1,5 @@
 """Synthetic Go job through the real episode route. No external traffic."""
+from typing import Any
 import hashlib
 import json
 import os
@@ -24,13 +25,28 @@ class RecoveryHandler(fx.Handler):
 
 
 def exercise(browser, engine, origin, mode):
-    historical = mode in ('historical', 'override', 'legacy')
-    definite = mode == 'definite'
-    invalid = mode == 'invalid'
-    single = historical or definite or invalid
-    suffix = '' if mode in ('modern', 'override') else '.' + mode
-    job = json.loads(Path(os.environ['KM_RECOVERY_JSON'] + suffix).read_text())
-    fx.JOB = {**base, **job}
+    sample = mode in ('desktop', 'mobile', 'library', 'feed', 'unblocked', 'legacy-retry', 'direct', 'unavailable', 'stale')
+    if sample:
+        # The 25 actual boundaries from the reported 304 / 1299 case.
+        ends = [304,352,379,416,449,499,534,572,601,631,675,739,776,818,
+                851,903,943,990,1022,1070,1128,1157,1198,1240,1286,1299]
+        blocked = [{'batch_id':str(a), 'positions':list(range(a,b)), 'cause':'gateway'}
+                   for a,b in zip(ends,ends[1:])]
+        job: dict[str, Any] = dict(base, title='Karius & Baktus', episode_id='ep', state='failed',
+                   coverage={'recognized_segments':1299,'translated_segments':304},
+                   segments=[dict(seg,translation=seg['translation'] if i<304 else '')
+                             for i,seg in enumerate(base['segments'][:1299])])
+        if mode=='direct':
+            job.pop('feed_id')
+            job.pop('episode_id')
+        if mode=='unavailable':
+            job['translation_pending']=True
+        elif mode != 'legacy-retry':
+            job.update(translation_pending=True,translation_recovery={'token':'current','blocked':[] if mode=='unblocked' else blocked,'continue_batches':3 if mode in ('library','unblocked') else 0})
+    else:
+        suffix = '' if mode in ('modern', 'override') else '.' + mode
+        job = json.loads(Path(os.environ['KM_RECOVERY_JSON'] + suffix).read_text())
+    fx.JOB = job if sample else {**base, **job}
     fx.SUFFIX = hashlib.sha256(job['id'].encode()).hexdigest()[:12]
     path = fx.PATH.rsplit('-', 1)[0] + '-' + fx.SUFFIX
     endpoint = '/v1/podcasts/' + job['id']
@@ -38,13 +54,26 @@ def exercise(browser, engine, origin, mode):
         fx.JOB['translation_recovery']['historical_uncertainty'] = True
     posts.clear()
     release.clear()
-    page = browser.new_page(viewport={'width': 375 if historical else 1100, 'height': 850})
-    page.route('**/*', lambda route: route.continue_() if route.request.url.startswith(origin + '/') else route.abort())
-    page.add_init_script("if(!localStorage.getItem('keinemagie:interface-language:v1'))localStorage.setItem('keinemagie:interface-language:v1','en')")
-    page.on('pageerror', lambda error: print('page error', error))
-    page.goto(origin + path + '?section=summary')
-    retry = page.locator('[data-translation-action=retry]')
-    more = page.locator('[data-translation-action=continue]')
+    width = 1280 if mode=='desktop' else 320 if mode=='feed' else 390
+    page = browser.new_page(viewport={'width': width, 'height': 844})
+    def intercept(route):
+        if not route.request.url.startswith(origin + '/'):
+            return route.abort()
+        if fx.fulfill_fixture_asset(route,origin):
+            return
+        if sample and route.request.url.endswith('/v1/podcasts/subscriptions'):
+            return route.fulfill(json={'items':[{'id':'Fixture_Feed','title':'Radio RTW','episodes':[{'id':'ep','title':job['title']}]}]})
+        if sample and route.request.url.endswith('/v1/podcasts'):
+            return route.fulfill(json={'items':[{k:v for k,v in job.items() if k!='segments'}],'worker_available':True})
+        route.continue_()
+    page.route('**/*',intercept)
+    page.add_init_script("if(!localStorage.getItem('keinemagie:interface-language:v1'))localStorage.setItem('keinemagie:interface-language:v1','ru')")
+    errors=[]
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.on('dialog', lambda d: (errors.append(d.message), d.dismiss()))
+    listing=mode in ('library','feed','legacy-retry','direct','unavailable','stale')
+    page.goto(origin + (('/#podcasts/feed/Fixture_Feed' if mode=='feed' else '/#podcasts') if listing else path + '?section=summary'))
+    retry = page.locator('[data-translation-action=details]')
     if mode == 'completed':
         expect(page.locator('body')).to_contain_text('Synthetic summary')
         assert job['deletion_prohibited'] and not posts
@@ -52,70 +81,76 @@ def exercise(browser, engine, origin, mode):
         page.close()
         print('PASS', engine, mode)
         return
-    projection = job['translation_recovery']
-    assert projection['continue_batches'] == (0 if mode in ('historical', 'definite', 'invalid', 'legacy') else 5)
-    batch = projection['blocked'][0]
-    start = 941 if definite or invalid or mode == 'legacy' else 877
-    if mode == 'legacy':
-        assert projection['historical_uncertainty'] and len(projection['blocked']) == 8
-    if invalid:
-        assert batch['cause'] == 'provider_invalid_output'
-    assert batch['positions'] == list(range(start, start + (39 if mode == 'legacy' else 64)))
-    label = f'{start + 1}–{batch["positions"][-1] + 1}'
-    if mode in ('historical', 'legacy'):
-        expect(retry).to_have_count(9 if mode == 'historical' else 8)
-        page.locator('.translation-recovery summary').click()
-        retry = retry.first
-    expect(retry).to_be_enabled()
-    expect(retry).to_contain_text(label)
-    expect(more).to_have_count(0 if single else 1)
-    expect(page.locator('body')).to_contain_text('Synthetic summary')
+    expect(retry).to_have_count(1)
+    expect(retry).to_have_text('Подробнее')
+    expect(page.locator('.podcast-progress').first).to_have_text('Перевод приостановлен')
     assert not posts and page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-    page.screenshot(path=str(out / f'{engine}-{mode}.png'))
-    page.locator('#episode-tab-transcript').click()
-    expect(page.locator('#episode-transcript')).to_contain_text(job['segments'][0]['text'])
-    page.go_back()
-    expect(page.locator('#episode-summary')).to_be_visible()
-    assert not posts
-    consent = []
-    page.once('dialog', lambda d: (consent.append(d.message), d.dismiss()))
+    assert '305–352' not in page.locator('body').inner_text()
+    page.screenshot(path=str(out / f'{engine}-{mode}.png'), animations='disabled')
+    if not listing:
+        page.locator('#episode-tab-transcript').click()
+        expect(page.locator('#episode-transcript')).to_contain_text(job['segments'][0]['text'])
+        page.go_back()
+        expect(page.locator('#episode-summary')).to_be_visible()
+    modal=page.locator('dialog.translation-dialog[open]')
+    resume=modal.get_by_role('button',name='Продолжить перевод',exact=True)
+    cancel=modal.get_by_role('button',name='Отмена',exact=True)
     retry.focus()
     retry.press('Enter')
-    assert label in consent[0] and 'personal quota' in consent[0]
-    assert ('again' in consent[0]) != definite and ('rejected' in consent[0]) == definite
-    assert ('unusable' in consent[0]) == invalid
+    expect(cancel).to_be_focused()
+    if mode=='unavailable':
+        expect(resume).to_have_count(0)
+        cancel.click()
+        assert not posts and not errors
+        page.close()
+        return
+    expect(resume).to_be_enabled()
+    if sample:
+        expect(modal).to_contain_text('304 из 1299')
+        expect(modal).to_contain_text('995')
+    assert '305–352' not in modal.inner_text()
+    assert modal.evaluate('d=>d.scrollWidth<=d.clientWidth')
+    page.screenshot(path=str(out / f'{engine}-{mode}-dialog.png'), animations='disabled')
+    page.keyboard.press('Tab')
+    expect(resume).to_be_focused()
+    page.keyboard.press('Escape')
     expect(retry).to_be_focused()
+    retry.click()
+    cancel.click()
     assert not posts
-    page.once('dialog', lambda d: (consent.append(d.message), d.accept()))
+    retry.click()
+    if mode=='stale':
+        page.evaluate("location.hash='#podcasts/feed/Fixture_Feed'")
+        expect(modal).to_have_count(0)
+        assert not posts and not errors
+        page.close()
+        return
     try:
-        (retry if single else more).click()
-        expect(retry).to_be_disabled()
-        if not single:
-            expect(more).to_be_disabled()
-            assert '5' in consent[-1] and 'personal quota' in consent[-1]
         fx.STATE['calls'].clear()
+        resume.evaluate('b=>{b.click(); b.click()}')
+        expect(retry).to_be_disabled()
     finally:
         release.set()
     expect(retry).to_be_enabled()
-    assert ('GET', endpoint, None) in fx.STATE['calls']
-    expect(page.locator('body')).to_contain_text('Synthetic summary')
-    page.reload()
-    expect(retry).to_be_enabled()
-    expected = {'token': projection['token'], 'action': 'continue'}
-    if single:
-        expected.update(action='retry', batch_id=batch['batch_id'], confirm_duplicate_quota=True)
-    assert posts == [(endpoint + '/translation-recovery', expected, 'fixture-csrf')]
-    for language in ['ru', 'de', 'es', 'fr']:
-        page.evaluate("language => localStorage.setItem('keinemagie:interface-language:v1',language)", language)
-        page.reload()
-        expect(retry).to_be_enabled()
-        expect(retry).to_contain_text(label)
-        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-        if invalid:
-            page.once('dialog', lambda d: (consent.append(d.message), d.dismiss()))
+    if mode=='legacy-retry':
+        assert posts==[(endpoint+'/retry',{},'fixture-csrf')]
+    else:
+        assert ('GET', endpoint, None) in fx.STATE['calls']
+        projection=job['translation_recovery']
+        expected = {'token':projection['token'],'action':'continue'}
+        if projection['blocked']:
+            expected.update(action='retry_remaining',confirm_duplicate_quota=True)
+        assert posts == [(endpoint + '/translation-recovery', expected, 'fixture-csrf')]
+    if mode=='mobile':
+        for lang,label in [('en','Continue translation'),('de','Übersetzung fortsetzen'),('es','Continuar traducción'),('fr','Continuer la traduction')]:
+            page.evaluate("l=>localStorage.setItem('keinemagie:interface-language:v1',l)",lang)
+            page.reload()
             retry.click()
-            assert {'ru':'снова', 'de':'nochmals', 'es':'volver', 'fr':'à nouveau'}[language] in consent[-1]
-        assert len(posts) == 1
+            expect(modal).to_contain_text(label)
+            assert modal.evaluate('d=>d.scrollWidth<=d.clientWidth')
+            page.keyboard.press('Escape')
+            assert len(posts)==1
+    assert not errors,errors
     page.close()
     print('PASS', engine, mode)
 
@@ -127,7 +162,10 @@ if __name__ == '__main__':
         with sync_playwright() as pw:
             for engine in ['chromium', 'webkit']:
                 browser = getattr(pw, engine).launch(executable_path=os.getenv(engine.upper() + '_PATH'))
-                for old in ['modern', 'override', 'historical', 'definite', 'invalid', 'legacy', 'completed']:
+                modes=['desktop','mobile','library','feed','unblocked','legacy-retry','direct','unavailable','stale']
+                if os.getenv('KM_RECOVERY_JSON'):
+                    modes+=['modern','override','historical','definite','invalid','legacy','completed']
+                for old in modes:
                     exercise(browser, engine, f'http://127.0.0.1:{server.server_port}', old)
                 browser.close()
     finally:
