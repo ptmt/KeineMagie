@@ -300,6 +300,9 @@ class Webhook(unittest.TestCase):
             self.assertTrue(self.deploy.publication(path))
             self.assertFalse(self.deploy.runtime(path))
         self.assertFalse(self.deploy.publication('native/App.swift'))
+        for path in ('ops/recurring_host.py','ops/tinyserve_deploy.py','ops/policy2_admin.py'):
+            self.assertTrue(self.deploy.publication(path),path)
+            self.assertFalse(self.deploy.runtime(path),path)
         self.assertFalse(self.deploy.validation('native/App.swift'))
         base = '1b137c7d2d9c9e55e6cf3c7bc4b42402f4113626'
         lifecycle = 'a00fd42586480e50d6d5b82a5104a14467b79bdd'

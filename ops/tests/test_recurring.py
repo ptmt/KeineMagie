@@ -286,11 +286,13 @@ class Protocol(unittest.TestCase):
                 patch.object(h,'Installation') as install, patch.object(h,'queue') as queue:
             h.l.save(h.l.ROOT/'lifecycle.lock',{})
             host=install.return_value
-            host.subject=dict(sha=first['source_sha'],image=first['image'],validator=wire['validator'])
+            host.subject=dict(sha=first['source_sha'],image=first['image'],validator=wire['validator'],
+                              ci_run=first['run_id'],ci_attempt=first['run_attempt'])
             h.dispatch(h.parse_wire(h.compact(wire)))
             queue.assert_called_once_with(host.folder/'state.json',x,host.check,host.execute,descendant=True)
             queue.reset_mock()
             for change in (dict(validator='d'*64),dict(first=payload('c')),dict(extra=True),
+                           dict(first=dict(first,run_id=19)),dict(first=dict(first,run_attempt=3)),
                            dict(candidate=first),dict(protocol='unknown')):
                 with self.assertRaises(RuntimeError):
                     h.dispatch(h.parse_wire(h.compact(dict(wire,**change))))

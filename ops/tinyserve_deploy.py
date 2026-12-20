@@ -34,7 +34,11 @@ def validation(path):
 
 def publication(path):
     # Keep exact-SHA evidence for reviewed lifecycle-only revisions, not webhook authority.
-    return runtime(path) or path in SOURCES
+    return runtime(path) or path in SOURCES or path in {
+        'ops/recurring_host.py', 'ops/tinyserve_deploy.py', 'ops/policy2_admin.py',
+        'ops/policy2_first.py', 'ops/policy2_recovery.py', 'ops/first_host.py',
+        'ops/release_admission.py', 'ops/release_window.py',
+    }
 
 
 SUBMIT = '/webhook/deploy/keinemagie'

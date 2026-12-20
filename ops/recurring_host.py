@@ -544,7 +544,10 @@ def dispatch(x):
         if descendant:
             first=x['first']
             require(host.subject['sha']==first['source_sha'] and host.subject['image']==first['image']
-                    and host.subject['validator']==x['validator'],'first writer mismatch')
+                    and host.subject['validator']==x['validator'] and
+                    type(host.subject.get('ci_run')) is int and host.subject['ci_run']==first['run_id'] and
+                    type(host.subject.get('ci_attempt')) is int and host.subject['ci_attempt']==first['run_attempt'],
+                    'first writer mismatch')
             x=x['candidate']
         return queue(host.folder/'state.json',x,host.check,host.execute,descendant=descendant)
 
