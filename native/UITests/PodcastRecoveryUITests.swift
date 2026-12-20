@@ -13,50 +13,51 @@ final class PodcastRecoveryUITests: XCTestCase {
     @MainActor private func exerciseBatch(definite: Bool, invalid: Bool = false) throws {
         let app = XCUIApplication()
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = definite ? "podcast-overview-recovery-rejected" : invalid ? "podcast-overview-recovery-invalid" : "podcast-overview-recovery-old"
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        let russian = !definite && !invalid
+        app.launchArguments = ["-AppleLanguages", russian ? "(ru)" : "(en)", "-AppleLocale", russian ? "ru_RU" : "en_US"]
         app.launch()
         defer { app.terminate() }
         @MainActor func capture(_ name: String) {
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = name; shot.lifetime = .keepAlways; add(shot)
         }
-        let tab = app.tabBars.buttons["Podcasts"]
+        let tab = app.tabBars.buttons[russian ? "Подкасты" : "Podcasts"]
         XCTAssertTrue(tab.waitForExistence(timeout: 10)); tab.tap()
         let row = app.buttons["podcast-overview-synthetic-feed-000000001-overview-0"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5)); row.tap()
-        let open = app.buttons["translation-options"]
-        let banner = app.buttons["podcast-detail-error"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 4))
-        banner.tap()
-        XCTAssertTrue(open.waitForExistence(timeout: 4))
-        app.buttons["episode-done"].tap()
-        XCTAssertTrue(app.staticTexts["Synthetic saved passage at zero"].waitForExistence(timeout: 4))
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains(russian ? "Перевод приостановлен" : "Translation paused"))
+        let open = app.buttons["translation-details"]
+        XCTAssertEqual(open.label, russian ? "Подробнее" : "Details")
+        XCTAssertGreaterThanOrEqual(open.frame.height, 44)
+        capture("paused")
+        open.tap()
+        let retry = app.buttons["translation-continue"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 3))
+        XCTAssertTrue(retry.isEnabled)
+        XCTAssertEqual(retry.label, russian ? "Продолжить перевод" : "Continue translation")
+        XCTAssertEqual(app.buttons.matching(identifier: "translation-continue").count, 1)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'translation-batch-'")).firstMatch.exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        if russian {
+            XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS '304'")).firstMatch.exists)
+        }
+        capture("details")
+        app.buttons["translation-close"].tap()
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(open.exists)
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Synthetic saved passage at zero"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["podcast-detail-error"].exists)
         capture("reader")
         app.buttons["episode-section-summary"].tap()
         XCTAssertTrue(app.staticTexts["Saved summary"].waitForExistence(timeout: 4))
-        XCTAssertFalse(app.buttons["Retry"].exists)
-        app.buttons["episode-error-indicator"].tap()
         open.tap()
-        let retry = app.buttons["translation-batch-one"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 3)); XCTAssertTrue(retry.label.contains("2–3, 5"))
-        XCTAssertFalse(app.buttons["translation-continue"].exists)
-        capture("options")
+        XCTAssertTrue(retry.waitForExistence(timeout: 3))
+        XCTAssertTrue(retry.isEnabled)
         retry.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 3))
-        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'personal quota'")).firstMatch.exists)
-        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '2–3, 5'")).firstMatch.exists)
-        XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'rejected this batch'")).firstMatch.exists, definite)
-        XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'again'")).firstMatch.exists, !definite)
-        XCTAssertEqual(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'unusable'")).firstMatch.exists, invalid)
-        capture("consent")
-        alert.buttons["Cancel"].tap()
-        retry.tap(); alert.buttons["Retry"].tap()
-        XCTAssertFalse(open.exists)
-        XCTAssertTrue(retry.waitForNonExistence(timeout: 1))
-        XCTAssertTrue(app.staticTexts["Submitting request…"].exists)
-        capture("pending")
-        XCTAssertTrue(app.buttons["podcast-detail-cancel"].waitForExistence(timeout: 6))
+        XCTAssertTrue(retry.waitForNonExistence(timeout: 3))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(app.buttons["podcast-detail-cancel"].waitForExistence(timeout: 9))
         XCTAssertTrue(app.staticTexts["Saved summary"].exists)
         XCTAssertFalse(app.buttons["Retry"].exists)
         capture("queued")
@@ -71,21 +72,25 @@ final class PodcastRecoveryUITests: XCTestCase {
             XCTAssertTrue(tab.waitForExistence(timeout: 10)); tab.tap()
             let row = app.buttons["podcast-overview-synthetic-feed-000000001-overview-0"]
             XCTAssertTrue(row.waitForExistence(timeout: 5))
-            XCTAssertTrue(row.label.filter { !$0.isWhitespace }.contains("1816/1848"))
-            let retry = app.buttons["Продолжить перевод"].firstMatch
-            if mode == "failed" {
-                XCTAssertTrue(row.label.contains("Сохранена часть перевода"))
-                XCTAssertTrue(retry.exists && retry.isEnabled)
-                XCTAssertGreaterThanOrEqual(retry.frame.height, 44)
+            let retry = app.buttons["translation-continue"]
+            XCTAssertFalse(retry.exists)
+            if mode != "recovering" {
+                XCTAssertTrue(row.label.contains("Перевод приостановлен"))
+                app.buttons["translation-details"].tap()
+                if mode == "failed" {
+                    XCTAssertTrue(retry.waitForExistence(timeout: 3))
+                } else {
+                    XCTAssertTrue(app.staticTexts["Сейчас продолжить перевод нельзя."].waitForExistence(timeout: 3))
+                    XCTAssertFalse(retry.exists)
+                }
             } else {
-                XCTAssertFalse(retry.exists)
-                XCTAssertTrue(row.label.contains(mode == "recovering" ? "Повторяем…" : "Повторная отправка заблокирована"))
+                XCTAssertTrue(row.label.contains("Повторяем…"))
             }
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "recovery-" + mode; shot.lifetime = .keepAlways; add(shot)
             if mode == "failed" {
                 retry.tap()
-                expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: retry)
+                expectation(for: NSPredicate(format: "label CONTAINS %@", "В очереди"), evaluatedWith: row)
                 waitForExpectations(timeout: 5)
                 XCTAssertTrue(row.label.contains("В очереди"))
             }

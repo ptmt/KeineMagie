@@ -17,7 +17,7 @@ import KeineMagieCore
     private(set) var recoveryErrors = Set<String>()
     func recovering(_ id: String) -> Bool { recoveries[id] != nil }
 
-    func recover(_ id: String, offer: PodcastTranslationRecovery, batchID: String?, client: PodcastAPI,
+    func recover(_ id: String, offer: PodcastTranslationRecovery, client: PodcastAPI,
                  owner: String, current: @escaping @MainActor () -> Bool,
                  unauthorized: @escaping @MainActor () -> Void,
                  reload: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
@@ -30,7 +30,7 @@ import KeineMagieCore
             defer { if epoch == version { recoveries[id] = nil } }
             guard version == epoch, current(), !Task.isCancelled else { return }
             var failed = false
-            do { try await client.confirmTranslation(id: id, offer: offer, batchID: batchID, owner: owner) }
+            do { try await client.confirmTranslation(id: id, offer: offer, owner: owner) }
             catch {
                 guard version == epoch, current() else { return }
                 if case APIError.http(401) = error { unauthorized(); return }

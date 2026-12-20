@@ -688,16 +688,15 @@ public struct PodcastAPI: Sendable {
     public func enqueue(url: String, source: String, feedID: String? = nil, episodeID: String? = nil) async throws -> PodcastJob {
         try JSONDecoder().decode(PodcastJob.self, from: await send(importRequest(url: url, source: source, feedID: feedID, episodeID: episodeID)))
     }
-    public func confirmTranslation(id: String, offer: PodcastTranslationRecovery, batchID: String?, owner: String) async throws {
+    public func confirmTranslation(id: String, offer: PodcastTranslationRecovery, owner: String) async throws {
         guard id.range(of: "^[A-Za-z0-9_-]{20,128}$", options: .regularExpression) != nil,
               !owner.isEmpty, !owner.contains(where: { $0.isNewline }) else { throw APIError.invalidResponse }
         var r = try request("/" + id + "/translation-recovery", method: "POST")
         r.setValue(owner, forHTTPHeaderField: "X-Passage-Owner")
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let batchID {
-            guard offer.blocked.contains(where: { $0.id == batchID }) else { throw APIError.invalidResponse }
-            r.httpBody = try JSONSerialization.data(withJSONObject: ["action": "retry", "token": offer.token,
-                "batch_id": batchID, "confirm_duplicate_quota": true])
+        if !offer.blocked.isEmpty {
+            r.httpBody = try JSONSerialization.data(withJSONObject: ["action": "retry_remaining", "token": offer.token,
+                "confirm_duplicate_quota": true])
         } else {
             guard offer.continueBatches > 0 else { throw APIError.invalidResponse }
             r.httpBody = try JSONEncoder().encode(["action": "continue", "token": offer.token])

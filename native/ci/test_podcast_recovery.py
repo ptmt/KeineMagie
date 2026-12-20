@@ -2,6 +2,18 @@ import json, unittest
 from pathlib import Path
 
 class PodcastRecoveryLocalizationTests(unittest.TestCase):
+    def test_translation_details(self):
+        root = Path(__file__).resolve().parents[1]/'App'
+        strings = json.loads((root/'Localizable.xcstrings').read_text())['strings']
+        for key in ['paused', 'details', 'remaining', 'unavailable']:
+            entries = strings['podcast.translation.' + key]['localizations']
+            self.assertEqual(set(entries), {'de','en','ru','es','fr'})
+            for entry in entries.values():
+                self.assertTrue(entry['stringUnit']['value'].strip())
+        view = (root/'PodcastLibraryView.swift').read_text()
+        self.assertNotIn('translation-batch-', view)
+        self.assertNotIn('retryTitle(', view)
+
     def test_invalid_batch_warning(self):
         strings=json.loads((Path(__file__).resolve().parents[1]/'App/Localizable.xcstrings').read_text())['strings']
         for lang, words in {'de':('unbrauchbar','Kontingent','nochmals'), 'en':('unusable','personal quota','again'), 'ru':('непригод','квот','снова'), 'es':('inutilizable','cuota personal','volver'), 'fr':('inutilisable','quota personnel','à nouveau')}.items():

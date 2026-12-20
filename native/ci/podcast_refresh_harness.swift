@@ -45,7 +45,8 @@ import KeineMagieCore
         requests.append(request)
         if recovery, request.url!.path == "/v1/podcasts" {
             let json = #"{"items":[{"id":"synthetic-job-000000001","url":"https://audio.example/raw.mp3","source_language":"de","target_language":"ru","state":"failed","progress":50,"translation_pending":true,"translation_recovery":{"token":"a","blocked":[{"batch_id":"b","positions":[0],"cause":"\#(recoveryCause)"}],"continue_batches":\#(recoveryCause == "gateway" ? 1 : 0),"historical_uncertainty":\#(recoveryCause == "historical_uncertainty")},"segments":[{"text":"a","start":0,"end":1}]}],"worker_available":true}"#
-            return AuthResponse(data: Data(json.utf8), status: reads.libraryStatus)
+            let body = status == 200 ? json.replacingOccurrences(of: #"[{"batch_id":"b","positions":[0],"cause":"gateway"}]"#, with: "[]") : json
+            return AuthResponse(data: Data(body.utf8), status: reads.libraryStatus)
         }
         if recovery, request.url!.path.hasSuffix("/translation-recovery") {
             await withCheckedContinuation { release = $0 }
@@ -68,7 +69,7 @@ import KeineMagieCore
     }
 }
 @Test @MainActor func scopedRecoveryCoalescesAndOnlyReadsAfterUncertainty() async throws {
-    for status in [409, 0, 401, 202] {
+    for status in [409, 0, 401, 202, 200] {
         let gate = FeedRefreshGate(); gate.recovery = true; gate.status = status
         if status == 409 { gate.recoveryCause = "provider_invalid_output" }
         if status == 0 { gate.recoveryCause = "historical_uncertainty" }
@@ -77,16 +78,24 @@ import KeineMagieCore
         #expect(!gate.requests.contains { $0.httpMethod == "POST" })
         let job = try #require(model.podcasts.jobs.first)
         let offer = try #require(job.translationRecovery)
-        #expect(offer.warningKey(offer.blocked[0]) == (status == 409 ? "podcast.invalid_batch" : "podcast.duplicate"))
+        #expect(offer.blocked.isEmpty == (status == 200))
         gate.requests = []
         let generation = model.session.generation
-        let first = try #require(model.confirmTranslation(job.id, offer: offer, batchID: "b", generation: generation))
-        #expect(model.confirmTranslation(job.id, offer: offer, batchID: nil, generation: generation) == nil)
+        let stale = try JSONDecoder().decode(PodcastTranslationRecovery.self, from: Data(#"{"token":"stale","blocked":[],"continue_batches":1}"#.utf8))
+        #expect(model.confirmTranslation(job.id, offer: stale, generation: generation) == nil)
+        #expect(model.confirmTranslation(job.id, offer: offer, generation: generation + 1) == nil)
+        #expect(gate.requests.isEmpty)
+        let first = try #require(model.confirmTranslation(job.id, offer: offer, generation: generation))
+        #expect(model.confirmTranslation(job.id, offer: offer, generation: generation) == nil)
         for _ in 0..<1000 where gate.release == nil { await Task.yield() }
         let release = try #require(gate.release)
         #expect(gate.requests.count == 1)
         let body = try JSONSerialization.jsonObject(with: #require(gate.requests.first?.httpBody)) as? NSDictionary
-        #expect(body == ["action": "retry", "token": "a", "batch_id": "b", "confirm_duplicate_quota": true] as NSDictionary)
+        if status == 200 {
+            #expect(body == ["action": "continue", "token": "a"] as NSDictionary)
+        } else {
+            #expect(body == ["action": "retry_remaining", "token": "a", "confirm_duplicate_quota": true] as NSDictionary)
+        }
         if status == 202 { model.resetSessionContent() }
         if status == 0 { gate.reads.libraryStatus = 503 }
         release.resume(); await first.value
@@ -96,7 +105,7 @@ import KeineMagieCore
         } else {
             #expect(gate.requests.map { $0.httpMethod! } == ["POST", "GET", "GET"])
             #expect(model.podcasts.jobs.first?.segments.count == 1)
-            if status == 0 { #expect(model.confirmTranslation(job.id, offer: offer, batchID: "b", generation: generation) == nil) }
+            if status == 0 { #expect(model.confirmTranslation(job.id, offer: offer, generation: generation) == nil) }
         }
     }
 }

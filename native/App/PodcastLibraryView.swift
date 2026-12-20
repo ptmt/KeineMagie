@@ -102,6 +102,7 @@ struct PodcastLibraryView: View {
                                 Button("podcast.delete", role: .destructive) { Task { await action(job, "delete") } }.disabled(busy || !model.session.canWrite)
                             }
                         }
+                        if job.translationPaused { translationDetails(job) }
                     }
                 }
             }
@@ -254,7 +255,9 @@ struct PodcastLibraryView: View {
                 Button("podcast.cancel", role: .destructive) { Task { await action(job, "cancel") } }
                     .buttonStyle(.borderless).frame(minHeight: 44).disabled(busy || !model.session.canWrite)
             }
-            if let job, job.canRetry {
+            if let job, job.translationPaused {
+                translationDetails(job)
+            } else if let job, job.canRetry {
                 // Compact secondary action: the list is for scanning; keep a 44pt hit area without a tall capsule.
                 Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").font(.footnote) }
                     .buttonStyle(.bordered).controlSize(.small).frame(minHeight: 44).contentShape(Rectangle())
@@ -271,6 +274,8 @@ struct PodcastLibraryView: View {
             Image(systemName: "checkmark.seal")
         } else if pending || job?.active == true || job?.recovering == true {
             Image(systemName: "hourglass")
+        } else if job?.translationPaused == true {
+            Image(systemName: "pause.circle")
         } else if let job {
             switch job.state {
             case "completed": Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
@@ -355,7 +360,9 @@ struct PodcastLibraryView: View {
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("subscription-imported-" + episode.id)
                         if let progress = job.displayProgress { ProgressView(value: progress) }
-                        if job.canRetry {
+                        if job.translationPaused {
+                            translationDetails(job)
+                        } else if job.canRetry {
                             if job.state == "failed" { Text("podcast.failed").font(.caption).foregroundStyle(.secondary) }
                             Button { Task { await action(job, "retry") } } label: { Label(continueKey(job), systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle()) }.buttonStyle(.bordered).disabled(busy || !model.session.canWrite || !workerAvailable)
                         }
@@ -417,6 +424,12 @@ struct PodcastLibraryView: View {
                 }
             } else if model.podcasts.recovering(job.id) {
                 HStack { ProgressView(); Text("podcast.sending") }.frame(minHeight: 44)
+            } else if job.translationPaused {
+                HStack {
+                    Text("podcast.translation.paused").font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    translationDetails(job)
+                }
             } else if !failed && job.state != "completed" {
                 HStack {
                     Text(verbatim: jobStateLabel(job)).font(.subheadline).foregroundStyle(.secondary)
@@ -425,15 +438,13 @@ struct PodcastLibraryView: View {
                 }
             }
         }, recovery: {
-            if let offer = job.translationRecovery {
-                TranslationOptions(id: job.id, offer: offer, busy: busy)
-            } else if failed {
+            if failed && !job.translationPaused {
                 retryPreparation(job, generation: generation)
                 if let detail = job.error, !detail.isEmpty {
                     DisclosureGroup("podcast.technical_details") { Text(verbatim: detail).font(.caption) }
                 }
             }
-        }, title: model.podcasts.title(for: job), failure: failed ? jobStateLabel(job) : nil,
+        }, title: model.podcasts.title(for: job), failure: failed && !job.translationPaused ? jobStateLabel(job) : nil,
            actionFailure: event, job: job, state: reader)
         .id(ObjectIdentifier(reader))
     }
@@ -444,17 +455,17 @@ struct PodcastLibraryView: View {
             }.buttonStyle(.bordered).disabled(busy || !model.session.canWrite || !workerAvailable)
         }
     }
+    private func translationDetails(_ job: PodcastJob) -> some View {
+        TranslationDetails(job: job, busy: busy) { generation in
+            Task { await action(job, "retry", expectedGeneration: generation) }
+        }
+    }
     private func jobStateLabel(_ job: PodcastJob) -> String {
+        if job.translationPaused { return AppL10n.text("podcast.translation.paused") }
         if job.recovering { return AppL10n.text("podcast.recovering") }
         if !job.active && (job.state == "failed" || job.translationPending == true) {
-            let count = job.coverage?.translatedSegments ?? job.segments.filter { !($0.translation ?? "").isEmpty }.count
-            let saved = count > 0 && count < (job.coverage?.knownTotal ?? job.segments.count)
-            if let offer = job.translationRecovery {
-                let status = offer.blocked.allSatisfy { offer.warningKey($0) != "podcast.duplicate" } ? "podcast.stopped" : "podcast.unconfirmed"
-                return (saved ? AppL10n.text("podcast.saved") + " " : "") + AppL10n.text(status)
-            }
             let key = job.translationPending == true ? "podcast.uncertain" : job.errorCode == "provider_rejected" ? "podcast.provider_rejected" : "podcast.stopped"
-            return (saved ? AppL10n.text("podcast.saved") + " " : "") + AppL10n.text(key)
+            return AppL10n.text(key)
         }
         return stateLabel(job.state)
     }
@@ -547,6 +558,10 @@ struct PodcastLibraryView: View {
     @MainActor private func action(_ job: PodcastJob, _ action: String, expectedGeneration: Int? = nil) async {
         guard model.session.canWrite, !busy,
               expectedGeneration == nil || expectedGeneration == model.session.generation else { return }
+        if action == "retry", job.translationPaused {
+            guard let current = jobs.first(where: { $0.id == job.id }), current.translationPaused,
+                  current.canRetry, current.attempts == job.attempts, workerAvailable else { return }
+        }
         let generation = model.session.generation
         busy = true; defer { if isCurrent(generation) { busy = false } }
         actionFailure = nil
@@ -577,84 +592,94 @@ struct PodcastLibraryView: View {
     }
 }
 
-private struct TranslationOptions: View {
+private extension PodcastJob {
+    var translationCounts: (done: Int, total: Int)? {
+        let total = coverage?.knownTotal ?? segments.count
+        guard total > 0 else { return nil }
+        if let done = coverage?.translatedSegments, (0...total).contains(done) { return (done, total) }
+        guard segments.count == total else { return nil }
+        return (segments.filter { !($0.translation ?? "").isEmpty }.count, total)
+    }
+
+    var translationPaused: Bool {
+        guard !active, !finalReductionCandidate else { return false }
+        if translationRecovery != nil { return true }
+        guard state == "failed" || translationPending == true else { return false }
+        if let counts = translationCounts { return counts.done < counts.total }
+        return translationPending == true || coverage?.knownTotal != nil
+    }
+}
+
+private struct TranslationDetails: View {
     @Environment(AppModel.self) private var model
-    let id: String
-    let offer: PodcastTranslationRecovery
+    let job: PodcastJob
     let busy: Bool
-    @State private var showOptions = false
-    @State private var confirmation: Confirmation?
-    private struct Confirmation: Identifiable {
+    let retry: (Int) -> Void
+    @State private var selection: Selection?
+
+    private struct Selection: Identifiable {
         let id = UUID()
-        let jobID: String
         let generation: Int
-        let offer: PodcastTranslationRecovery
-        let batch: PodcastTranslationRecovery.Batch?
+        let job: PodcastJob
     }
-    private func retryTitle(_ batch: PodcastTranslationRecovery.Batch) -> String {
-        AppL10n.text(batch.positions.count == 1 ? "podcast.single" : "podcast.batch", batch.passages)
+
+    private func isCurrent(_ snapshot: Selection) -> Bool {
+        guard snapshot.generation == model.session.generation,
+              job.id == snapshot.job.id, let current = model.podcasts.jobs.first(where: { $0.id == job.id }) else { return false }
+        return current.translationPaused && current.translationRecovery == snapshot.job.translationRecovery &&
+            current.canRetry == snapshot.job.canRetry && current.attempts == snapshot.job.attempts
     }
-    private var pending: Bool { model.podcasts.recovering(id) }
-    private var disabled: Bool {
-        busy || pending || !model.session.canWrite || !model.podcasts.workerAvailable ||
-            model.podcasts.jobs.first(where: { $0.id == id })?.translationRecovery != offer
-    }
-    private func ask(_ batch: PodcastTranslationRecovery.Batch?) {
-        guard !disabled else { return }
-        confirmation = Confirmation(jobID: id, generation: model.session.generation, offer: offer, batch: batch)
-    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if pending {
-                HStack { ProgressView(); Text("podcast.sending") }.frame(minHeight: 44)
-            } else if model.podcasts.recoveryNeedsRead.contains(id) {
-                Button("podcast.check") { Task { await model.refreshPodcasts() } }
-                    .disabled(!model.session.canWrite || model.podcasts.phase == .loading)
-            } else {
-                if model.podcasts.recoveryErrors.contains(id) { Text("podcast.not_confirmed").font(.footnote) }
-                Button { showOptions = true } label: {
-                    Text("podcast.options").frame(minHeight: 44).contentShape(Rectangle())
-                }.buttonStyle(.bordered).disabled(disabled).accessibilityIdentifier("translation-options")
-            }
-        }
-        .sheet(isPresented: $showOptions) {
+        Button {
+            selection = Selection(generation: model.session.generation, job: job)
+        } label: {
+            Text("podcast.translation.details").font(.subheadline).frame(minHeight: 44).contentShape(Rectangle())
+        }.buttonStyle(.borderless).accessibilityIdentifier("translation-details")
+        .sheet(item: $selection) { snapshot in
             NavigationStack {
-                List {
-                    if offer.continueBatches > 0 {
-                        Button("podcast.continue_translation") { ask(nil) }.accessibilityIdentifier("translation-continue")
-                    }
-                    ForEach(["podcast.duplicate", "podcast.invalid_batch", "podcast.rejected_batch"], id: \.self) { key in
-                        let batches = offer.blocked.filter { offer.warningKey($0) == key }
-                        if !batches.isEmpty {
-                            Section {
-                                ForEach(batches) { batch in
-                                    Button { ask(batch) } label: {
-                                        Text(verbatim: retryTitle(batch))
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }.accessibilityIdentifier("translation-batch-" + batch.id)
-                                }
-                            } header: {
-                                Text(verbatim: AppL10n.text(key)).textCase(nil)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if let counts = snapshot.job.translationCounts {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(verbatim: AppL10n.text("podcast.coverage.translated", counts.done, counts.total))
+                                    .font(.subheadline.weight(.medium)).monospacedDigit()
+                                ProgressView(value: Double(counts.done), total: Double(counts.total))
+                                    .accessibilityHidden(true)
                             }
                         }
-                    }
-                }.disabled(disabled).navigationTitle("podcast.options").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("podcast.cancel") { showOptions = false } } }
-                .alert(item: $confirmation) { selection in
-                    let title = selection.batch.map { retryTitle($0) } ?? AppL10n.text("podcast.continue_translation")
-                    let warning = selection.batch.map {
-                        AppL10n.text(selection.offer.warningKey($0))
-                    } ?? AppL10n.text("podcast.continue_quota", selection.offer.continueBatches)
-                    return Alert(title: Text(verbatim: title), message: Text(verbatim: warning), primaryButton: .cancel(Text("podcast.cancel")),
-                                 secondaryButton: .default(Text(selection.batch == nil ? "podcast.continue_translation" : "podcast.retry")) {
-                        guard showOptions, !disabled, selection.jobID == id, selection.offer == offer else { return }
-                        showOptions = false
-                        model.confirmTranslation(id, offer: selection.offer, batchID: selection.batch?.id, generation: selection.generation)
-                    })
-                }
+                        if model.podcasts.recoveryNeedsRead.contains(job.id) {
+                            Text("podcast.not_confirmed")
+                            Button("podcast.check") { Task { await model.refreshPodcasts() } }
+                                .disabled(!model.session.canWrite || model.podcasts.phase == .loading)
+                        } else if snapshot.job.translationRecovery != nil || snapshot.job.canRetry {
+                            Text("podcast.translation.remaining").foregroundStyle(.secondary)
+                            if model.podcasts.recoveryErrors.contains(job.id) { Text("podcast.not_confirmed").font(.footnote) }
+                            Button {
+                                guard selection?.id == snapshot.id, isCurrent(snapshot), !busy, model.session.canWrite, model.podcasts.workerAvailable,
+                                      !model.podcasts.recovering(job.id), !model.podcasts.recoveryNeedsRead.contains(job.id) else { return }
+                                selection = nil
+                                if let offer = snapshot.job.translationRecovery {
+                                    model.confirmTranslation(job.id, offer: offer, generation: snapshot.generation)
+                                } else {
+                                    retry(snapshot.generation)
+                                }
+                            } label: {
+                                Text("podcast.continue_translation").frame(maxWidth: .infinity, minHeight: 44)
+                            }.buttonStyle(.borderedProminent).accessibilityIdentifier("translation-continue")
+                                .disabled(!isCurrent(snapshot) || busy || !model.session.canWrite || !model.podcasts.workerAvailable || model.podcasts.recovering(job.id))
+                        } else {
+                            Text("podcast.translation.unavailable").foregroundStyle(.secondary)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(24)
+                }.navigationTitle("podcast.translation.paused").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) {
+                    Button("episode.close") { selection = nil }.accessibilityIdentifier("translation-close")
+                } }
             }.presentationDetents([.medium, .large])
         }
-        .onChange(of: offer) { _, _ in confirmation = nil; showOptions = false }
+        .onChange(of: job.translationRecovery) { selection = nil }
+        .onChange(of: model.session.generation) { selection = nil }
     }
 }
 

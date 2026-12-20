@@ -366,7 +366,7 @@ actor SimulatorSessionFixture {
         if batchFixture, request.url?.path == "/v1/podcasts/synthetic-overview-job-0/translation-recovery" {
             guard request.httpMethod == "POST", let body = request.httpBody,
                   let value = try JSONSerialization.jsonObject(with: body) as? NSDictionary,
-                  value.isEqual(to: ["action": "retry", "token": "old", "batch_id": "one", "confirm_duplicate_quota": true]),
+                  value.isEqual(to: ["action": "retry_remaining", "token": "old", "confirm_duplicate_quota": true]),
                   overviewState == "transcribing" else { return AuthResponse(data: Data(), status: 409) }
             overviewState = "queued"
             try await Task.sleep(for: .seconds(4))
@@ -418,6 +418,22 @@ actor SimulatorSessionFixture {
                         if overviewState != "queued" {
                             job["translation_recovery"] = ["token": "old", "continue_batches": 0, "historical_uncertainty": !rejectedBatch && !invalidBatch,
                                 "blocked": [["batch_id": "one", "positions": [1, 2, 4], "cause": rejectedBatch ? "definite_rejection" : invalidBatch ? "provider_invalid_output" : "gateway"]]] as [String: Any]
+                        }
+                    }
+                    if mode == "podcast-overview-recovery-old" {
+                        job["coverage"] = ["recognized_segments": 1299, "translated_segments": 304]
+                        var segments = [[String: Any]]()
+                        for i in 0..<1299 {
+                            var segment: [String: Any] = ["start": i, "end": i + 1, "text": i == 0 ? "Synthetic saved passage at zero" : "Passage \(i + 1)"]
+                            if i < 304 { segment["translation"] = "Отрывок \(i + 1)" }
+                            segments.append(segment)
+                        }
+                        job["segments"] = segments
+                        if overviewState != "queued" {
+                            let blocked: [[String: Any]] = stride(from: 304, to: 1299, by: 40).map { start in
+                                ["batch_id": "part-\(start)", "positions": Array(start..<min(start + 40, 1299)), "cause": "gateway"]
+                            }
+                            job["translation_recovery"] = ["token": "old", "continue_batches": 0, "historical_uncertainty": true, "blocked": blocked] as [String: Any]
                         }
                     }
                     if mode.hasSuffix("recovering") { job["recovery_at"] = "2100-01-01T00:00:00Z"; job.removeValue(forKey: "error") }
