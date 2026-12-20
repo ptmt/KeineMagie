@@ -284,7 +284,7 @@ func validTranslationJournal(d podcastData, j podcastJob) bool {
 				return false
 			}
 		case "invalid":
-			if !postReduction || a.Cause != "provider_invalid_output" {
+			if len(historicalBatches) == 0 || a.Cause != "provider_invalid_output" {
 				return false
 			}
 		case "rejected":

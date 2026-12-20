@@ -421,6 +421,37 @@ func TestForwardDoublePublic(t *testing.T) {
 	}
 }
 
+func TestForwardHistoricalInvalid(t *testing.T) {
+	for _, auto := range []string{"0", "1"} {
+		t.Run(auto, func(t *testing.T) {
+			t.Setenv("PODCAST_AUTO_RETRY", auto)
+			t.Setenv("TRANSLATION_MONTHLY_ATTEMPTS", "100")
+			p, _, owner, _ := batchFixtureWithSetup(t, true, false, func(t *testing.T, j *podcastJob) { historicalShape(t, j); *j = inertWithSummary(t, *j).podcastJob }, 200)
+			queueRemaining(t, p, owner)
+			p.process(context.Background(), claimRemaining(t, p))
+			j := reviewRow(t, p, owner)
+			if j.Journal.Attempts[0].Outcome != "invalid" || (j.State == "completed") != (auto == "1") {
+				t.Fatal(j.State, j.Journal.Attempts[0].Outcome)
+			}
+			raw, err := os.ReadFile(p.store.lock.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if u, e := validateForward("podcasts/jobs.json", raw); e != nil || !u {
+				t.Fatal(j.State, u, e)
+			}
+			var d podcastData
+			if err = json.Unmarshal(raw, &d); err != nil {
+				t.Fatal(err)
+			}
+			r := &d.Jobs[0]
+			r.Journal.Attempts[0].Cause = "gateway"
+			r.Journal.Seal = r.Journal.digest(storedPodcast(*r))
+			forwardCheck(t, "podcasts/jobs.json", d, false, true)
+		})
+	}
+}
+
 func TestForwardHistoricalRecoveryStop(t *testing.T) {
 	for _, phase := range []string{"quota", "ambiguous"} {
 		t.Run(phase, func(t *testing.T) {
