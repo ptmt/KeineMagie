@@ -2,7 +2,8 @@
 """Local Colima standalone writer rotation. Caller authenticates CI and pulls first.
 
 Run under the deployment account with exclusive deployment authority. Exit 75
-means busy before fencing; any other failure needs inspection. Never auto-retry
+means busy before signals with ingress intact or verified restored; any other
+failure needs inspection. Never auto-retry
 an armed transaction, restore a backup, or clear a stale lifecycle directory.
 Backups contain private data: protect ~/.km-standalone-swap and manage retention.
 """
@@ -10,6 +11,7 @@ import argparse
 from contextlib import contextmanager
 import copy
 import tempfile
+import tarfile
 import fcntl
 import hashlib
 import json
@@ -96,7 +98,7 @@ if phase != 'drain':
         if (sub.get('refresh_claim') or sub.get('refreshing') or
             sub.get('refresh_lease', '0001-01-01T00:00:00Z') != '0001-01-01T00:00:00Z'):
             sys.exit(75)
-if phase != 'backup':
+if phase not in ('backup', 'private'):
     print(gen)
     sys.exit(0)
 
@@ -226,10 +228,12 @@ def inspect(name, kind='container'):
     return json.loads(docker(kind, 'inspect', name))[0]
 
 
-def helper(network, script, args=(), volumes=None, **kw):
+def helper(network, script, args=(), volumes=None, pid=None, **kw):
     cmd = ['docker', '--host', 'unix://' + str(SOCKET), 'run', '--rm', '--pull=never',
            '--network', network, '--read-only', '--cap-drop=ALL', '--user', USER,
            '--security-opt=no-new-privileges', '--label=traefik.enable=false', '-i']
+    if pid:
+        cmd.extend(['--pid', 'container:' + pid])
     for name, target in (volumes or {}).items():
         cmd.extend(['--mount', f'type=volume,source={name},target={target},readonly,volume-nocopy'])
     return command([*cmd, 'python@' + HELPER, 'python', '-IB', '-', *args], body=script, **kw)
@@ -260,6 +264,89 @@ def observe(phase, generation='', folder=None):
         return r.stdout.strip().decode()
 
 
+def inventory(stream):
+    result = {}
+    with tarfile.open(fileobj=stream, mode='r|') as archive:
+        for member in archive:
+            name = member.name
+            require((member.isfile() or member.isdir()) and name not in result,
+                    'invalid inventory member')
+            if name == 'data/lifecycle' or name.startswith('data/lifecycle/'):
+                continue
+            if member.isfile() and name.startswith('data/') and name.endswith(
+                    ('.lock', '.active', '.worker', '.feed-worker')):
+                require(member.size == 0, 'nonempty advisory lock')
+                continue
+            digest = hashlib.sha256()
+            if member.isfile():
+                with archive.extractfile(member) as f:
+                    for block in iter(lambda: f.read(1024 * 1024), b''):
+                        digest.update(block)
+            result[name] = (member.type, member.mode, member.uid, member.gid,
+                            member.size, digest.digest())
+    require({'data/auth.json', 'data/podcasts/jobs.json', 'cache'} <= result.keys(),
+            'incomplete inventory')
+    return result
+
+
+def compare_private(folder, digest, generation):
+    backup = folder / 'stores.tar'
+    verify_archive(backup, digest.encode())
+    with backup.open('rb') as f:
+        expected = inventory(f)
+    with tempfile.TemporaryFile(dir=folder) as f:
+        r = helper('none', STORE, ['private', generation, '/data', '/cache'],
+                   {DATA: '/data', CACHE: '/cache'}, output=f, timeout=3600)
+        require(not r.returncode, 'private inventory failed')
+        f.seek(0)
+        require(inventory(f) == expected, 'private durable inventory changed')
+
+
+# Detached, not stdin-owned. A failed private start or controller crash must
+# not elect a scheduler. Inspect pending and feed.json before manual recovery.
+FEED = """
+import fcntl, os, signal, sys
+fd = os.open('/data/podcasts/jobs.json.feed-worker', os.O_RDONLY | os.O_NOFOLLOW)
+fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+print('held', flush=True)
+while True:
+    signal.pause()
+"""
+
+
+def hold_feed(folder):
+    cid = docker('create', '--name', BACKEND + '-feed-hold', '--network=none',
+                 '--read-only', '--cap-drop=ALL', '--user', USER, '--pull=never',
+                 '--security-opt=no-new-privileges', '--label=traefik.enable=false',
+                 '--mount', f'type=volume,source={DATA},target=/data,readonly,volume-nocopy',
+                 'python@' + HELPER, 'python', '-IB', '-c', FEED).decode()
+    save(folder / 'feed.json', {'id': cid})
+    docker('start', cid)
+    deadline = time.monotonic() + 15
+    while docker('logs', cid) != b'held':
+        running(inspect(cid))
+        require(time.monotonic() < deadline, 'feed election unavailable')
+        time.sleep(.2)
+    holder = inspect(cid)
+    check_feed(holder)
+    return holder
+
+
+def check_feed(holder):
+    actual = inspect(holder['Id'])
+    running(actual)
+    require(identity(actual) == identity(holder) and actual['Image'] == HELPER,
+            'feed holder changed')
+
+
+def release_feed(holder):
+    check_feed(holder)
+    signal(holder, 'TERM')
+    require(docker('wait', holder['Id']) == b'0', 'feed release unconfirmed')
+    docker('rm', holder['Id'])
+
+
 def identity(x):
     return x['Id'], x['Image'], x['State']['StartedAt'], x['RestartCount']
 
@@ -287,10 +374,11 @@ sys.exit(0 if r.status == 200 and v['ready'] is True and v['capacity'] == v['ver
     require(result.returncode == 0, 'worker not ready')
 
 
-def exclusive(ids):
+def exclusive(ids, holder=None):
     for volume in (DATA, CACHE):
         users = docker('ps', '-aq', '--no-trunc', '--filter', 'volume=' + volume)
-        require(set(users.decode().splitlines()) == ids, 'unexpected volume user')
+        expected = ids | ({holder['Id']} if holder and volume == DATA else set())
+        require(set(users.decode().splitlines()) == expected, 'unexpected volume user')
     prior = docker('container', 'inspect', '--format',
                    '{{.State.Status}} {{.HostConfig.RestartPolicy.Name}}', LEGACY)
     require(prior == b'exited no', 'legacy service not fenced')
@@ -301,11 +389,11 @@ def networks(ids):
     require(net['Internal'] and set(net['Containers']) == ids, 'private network drift')
 
 
-def check_live(x, worker, edge):
+def check_live(x, worker, edge, holder=None):
     actual = inspect(BACKEND)
     running(actual)
     require(identity(actual) == identity(x), 'writer changed')
-    exclusive({x['Id']})
+    exclusive({x['Id']}, holder)
     networks({worker['Id'], x['Id']})
     nets = actual['NetworkSettings']['Networks']
     require(set(nets) == ({PRIVATE, EDGE} if edge else {PRIVATE}) and
@@ -348,6 +436,7 @@ def preflight(image, revision, previous):
     env = dict(item.split('=', 1) for item in c['Env'])
     require(len(env) == len(c['Env']) and env['KEINEMAGIE_STANDALONE'] == '1' and
             'KEINEMAGIE_LIFECYCLE_LAUNCH_TOKEN' not in env and env['WEB_ORIGIN'] == ORIGIN and
+            env.get('PORT', '8787') == '8787' and
             env['PODCAST_WORKER_URL'] == 'http://podcast-worker:8091' and
             c['Labels']['traefik.docker.network'] == EDGE and c['Labels']['traefik.enable'] == 'true'
             and c['Labels']['traefik.http.routers.keinemagie-0.rule'] == 'Host(`keinemagie.tinyserve.org`)',
@@ -374,7 +463,7 @@ def signal(x, sig):
     docker('kill', '--signal=' + sig, x['Id'])
 
 
-def wait_clean(old):
+def wait_clean(old, holder=None):
     require(docker('wait', old['Id'], timeout=120) == b'0', 'unclean exit')
     x = inspect(BACKEND)
     state = x['State']
@@ -382,7 +471,7 @@ def wait_clean(old):
             not state['Running'] and state['ExitCode'] == 0 and not state['Error'] and
             not state['OOMKilled'], 'stop not confirmed')
     same_runtime(old, x)
-    exclusive({old['Id']})
+    exclusive({old['Id']}, holder)
 
 
 def create(old, image, target):
@@ -411,19 +500,20 @@ def create(old, image, target):
     return x
 
 
-def replace(old, worker, image, target):
-    wait_clean(old)
+def replace(old, worker, image, target, holder):
+    wait_clean(old, holder)
     networks({worker['Id']})
     docker('rename', old['Id'], BACKEND + '-retired-' + old['Id'][:12])
     candidate = create(old, image, target)
-    exclusive({old['Id'], candidate['Id']})
+    exclusive({old['Id'], candidate['Id']}, holder)
     docker('rm', old['Id'])  # exited only; never force or delete volumes
-    exclusive({candidate['Id']})
+    exclusive({candidate['Id']}, holder)
+    check_feed(holder)
     docker('start', candidate['Id'])
     x = inspect(BACKEND)
     require(x['Id'] == candidate['Id'] and x['Image'] == target['Id'], 'candidate changed')
     same_runtime(candidate, x)
-    check_live(x, worker, False)
+    check_live(x, worker, False, holder)
     return x
 
 
@@ -475,20 +565,87 @@ def public():
             time.sleep(2)
 
 
+# f5b3c07 standalone has no forward-idle protocol. Its plain HTTP/1 server
+# retains the accepted fd through ServeHTTP, even on peer disconnect. Count
+# PID 1's sockets too: a reset socket can disappear from /proc/net/tcp while
+# its handler still owns the fd. This is a pre-signal transport check, not
+# the join: only generation-matched complete.json acknowledges the latter.
+HTTP = rb"""
+import os, sys, time
+from pathlib import Path
+root = Path('/proc/1')
+def idle():
+    sockets = set()
+    for fd in (root/'fd').iterdir():
+        try:
+            link = os.readlink(fd)
+        except FileNotFoundError:
+            return False
+        if link.startswith('socket:['):
+            sockets.add(link[8:-1])
+    listener = False
+    for table in ('tcp', 'tcp6'):
+        for line in (root/'net'/table).read_text().splitlines()[1:]:
+            fields = line.split()
+            inode = fields[9]
+            if int(fields[1].split(':')[1], 16) == 8787:
+                if fields[3] == '0A' and inode in sockets:
+                    if int(fields[4].split(':')[1], 16):  # accept backlog
+                        return False
+                    listener = True
+                elif fields[3] != '06':  # TIME_WAIT no longer has a handler
+                    return False
+            sockets.discard(inode)
+    return listener and not sockets
+
+deadline = time.monotonic() + 70
+# Repeat fd enumeration after checking for queued accepts.
+while not (idle() and idle()):
+    if time.monotonic() >= deadline:
+        sys.exit(75)
+    time.sleep(.25)
+"""
+
+
+def wait_http(old):
+    r = helper('none', HTTP, pid=old['Id'], timeout=90)
+    if r.returncode == 75:
+        raise Busy('HTTP still active')
+    require(not r.returncode, 'cannot inspect HTTP transport')
+
+
 def rotate(tx, image, revision, previous):
     old, worker, target = preflight(image, revision, previous)
     gen = observe('live')
     check_live(old, worker, True)
     tx.arm(dict(old=old['Id'], generation=gen, previous=previous, image=image, revision=revision))
+    refence(old)
+    check_live(old, worker, False)
+    try:
+        wait_http(old)
+        ready(worker)
+        check_live(old, worker, False)
+        observe('live', gen)  # includes enqueue/claims completed during disconnect
+    except Busy:
+        check_live(old, worker, False)
+        connect(old)
+        public()
+        ready(worker)
+        check_live(old, worker, True)
+        tx.pending.rename(tx.folder / 'reattached.json')
+        sync_dir(tx.folder)
+        sync_dir(tx.path)
+        raise
     signal(old, 'USR1')
     observe('drain', gen)
     ready(worker)
-    check_live(old, worker, True)
+    check_live(old, worker, False)
     signal(old, 'TERM')
     wait_clean(old)
-    observe('backup', gen, tx.folder)
+    digest = observe('backup', gen, tx.folder)
     ready(worker)
-    candidate = replace(old, worker, image, target)
+    holder = hold_feed(tx.folder)
+    candidate = replace(old, worker, image, target, holder)
     probe(candidate)
     try:
         successor = observe('live')
@@ -496,11 +653,18 @@ def rotate(tx, image, revision, previous):
         raise Refusal('candidate busy; left private') from None
     require(successor != gen, 'generation did not rotate')
     ready(worker)
-    check_live(candidate, worker, False)
+    check_live(candidate, worker, False, holder)
+    compare_private(tx.folder, digest, successor)
+    ready(worker)
+    check_live(candidate, worker, False, holder)
+    check_feed(holder)
     try:
         connect(candidate)
-        check_live(candidate, worker, True)
+        check_live(candidate, worker, True, holder)
         public()
+        ready(worker)
+        check_live(candidate, worker, True, holder)
+        release_feed(holder)
         ready(worker)
         check_live(candidate, worker, True)
     except BaseException:
@@ -524,7 +688,7 @@ def main():
             rotate(tx, **vars(args))
     except Busy:
         if not os.path.lexists(STATE / 'pending'):
-            print('busy before fencing', file=sys.stderr)
+            print('busy before signals', file=sys.stderr)
             return 75
         print('pending transaction; inspect before retry', file=sys.stderr)
         return 1

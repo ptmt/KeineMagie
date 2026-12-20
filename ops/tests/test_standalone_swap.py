@@ -49,6 +49,38 @@ class Store(unittest.TestCase):
         self.data['subscriptions'] = [{'refresh_claim': 'busy'}]
         self.check('live', 75)
 
+    def test_private_inventory_matches_only_durable_content(self):
+        self.record('maintenance', 'fenced')
+        self.record('complete', 'complete')
+        self.record('standalone-clean', 'standalone-stop')
+        self.lock.close()
+        (self.root / 'cache/audio').write_bytes(b'old')
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            result = self.check('backup')
+            (folder / 'stores.tar').write_bytes(result.stdout)
+            for name in ('maintenance', 'complete', 'standalone-clean'):
+                (self.root / 'lifecycle' / (name + '.json')).unlink()
+            self.gen = 'b' * 43
+            self.record('process', 'running')
+            with (self.root / 'lifecycle/process.lock').open() as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                def observer(network, script, args, mounts, output, timeout):
+                    private = self.check('private')
+                    output.write(private.stdout)
+                    return private
+                with patch.object(swap, 'helper', observer):
+                    def compare():
+                        swap.compare_private(folder, result.stderr.strip().decode(), self.gen)
+                    compare()
+                    (self.root / 'cache/audio').write_bytes(b'new')
+                    with self.assertRaises(swap.Refusal):
+                        compare()
+                    (self.root / 'cache/audio').write_bytes(b'old')
+                    self.data['budgets']['fixture'] = 1
+                    with self.assertRaises(swap.Refusal):
+                        compare()
+
     def test_receipt_and_backup(self):
         self.record('maintenance', 'fenced')
         self.check('drain', 76)
@@ -103,6 +135,7 @@ class Rotation(unittest.TestCase):
         self.log = []
         self.failure = ''
         self.generation = 0
+        self.busy = False
 
     def run_swap(self):
         def step(name, result=None):
@@ -114,6 +147,8 @@ class Rotation(unittest.TestCase):
             return call
 
         def observe(phase, *args):
+            if phase == 'live' and args and self.busy:
+                raise swap.Busy('late admission')
             step(phase)()
             if phase == 'backup':
                 self.generation += 1
@@ -123,6 +158,9 @@ class Rotation(unittest.TestCase):
         with swap.transaction(self.path) as tx, patch.multiple(
                 swap, preflight=step('preflight', (old, {}, {})),
                 observe=observe, check_live=step('live-check'),
+                wait_http=step('http'), hold_feed=step('hold', 'holder'),
+                check_feed=step('held'), release_feed=step('release'),
+                compare_private=step('compare'),
                 ready=step('ready'), signal= lambda c, sig: step(sig)(),
                 wait_clean=step('exit'), replace=step('replace', {'Id': 'new'}),
                 probe=step('private'), connect=step('connect'),
@@ -134,16 +172,41 @@ class Rotation(unittest.TestCase):
             self.log.clear()
             self.run_swap()
             self.assertEqual(self.generation, i + 1)
-            self.assertEqual([x for x in self.log if x not in ('ready', 'live-check')],
-                             ['preflight', 'live', 'USR1', 'drain', 'TERM', 'exit',
-                              'backup', 'replace', 'private', 'live', 'connect', 'public'])
+            self.assertEqual([x for x in self.log if x not in ('ready', 'live-check', 'held')],
+                             ['preflight', 'live', 'refence', 'http', 'live', 'USR1', 'drain', 'TERM', 'exit',
+                              'backup', 'hold', 'replace', 'private', 'live', 'compare',
+                              'connect', 'public', 'release'])
         self.assertEqual(len(list(self.path.glob('*/verified.json'))), 2)
+
+    def test_late_job_reattaches_without_signal(self):
+        self.busy = True
+        with self.assertRaises(swap.Busy):
+            self.run_swap()
+        self.assertIn('connect', self.log)
+        self.assertIn('public', self.log)
+        self.assertNotIn('USR1', self.log)
+        self.assertFalse((self.path / 'pending').exists())
 
     def test_stop_failure(self):
         self.failure = 'exit'
         with self.assertRaises(swap.Refusal):
             self.run_swap()
         self.assertNotIn('replace', self.log)
+        self.assertTrue((self.path / 'pending').exists())
+
+    def test_private_drift_keeps_election_and_edge_fenced(self):
+        self.failure = 'compare'
+        with self.assertRaises(swap.Refusal):
+            self.run_swap()
+        self.assertNotIn('connect', self.log)
+        self.assertNotIn('release', self.log)
+        self.assertTrue((self.path / 'pending').exists())
+
+    def test_release_failure_refences_exact_candidate(self):
+        self.failure = 'release'
+        with self.assertRaises(swap.Refusal):
+            self.run_swap()
+        self.assertEqual(self.log[-1], 'refence')
         self.assertTrue((self.path / 'pending').exists())
 
     def test_public_failure(self):

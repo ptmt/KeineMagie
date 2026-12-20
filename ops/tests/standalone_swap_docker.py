@@ -15,7 +15,14 @@ from pathlib import Path
 root = Path('/app/data/lifecycle')
 lock = (root/'process.lock').open('a')
 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+feed = (root.parent/'podcasts/jobs.json.feed-worker').open('a')
 if (root/'process.json').exists():
+    try:
+        fcntl.flock(feed, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        pass
+    else:
+        sys.exit('private feed election unguarded')
     for key in ['standalone-clean', 'maintenance', 'complete']:
         (root/(key+'.json')).unlink()
 gen = secrets.token_urlsafe(32)
@@ -34,6 +41,14 @@ signal.signal(signal.SIGTERM, stop)
 record('process','running')
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == '/late':
+            import time
+            Path('/tmp/entered').touch()
+            while not Path('/tmp/release').exists():
+                time.sleep(.05)
+            (root.parent/'podcasts/jobs.json').write_text(json.dumps({
+                'jobs':[dict(owner='fixture', id='one', state='queued')], 'budgets':{}}))
+            return
         self.send_response(401 if self.path.startswith('/v1/') else 200)
         self.end_headers()
 http.server.HTTPServer(('0.0.0.0',8787),Handler).serve_forever()
@@ -86,6 +101,7 @@ def main():
                 if ids:
                     d('rm', '-f', *ids)
             stack.callback(remove, name)
+        stack.callback(remove, s.BACKEND + '-feed-hold')
         d('wait', s.LEGACY)
         d('network', 'connect', '--alias', s.BACKEND, '--alias', 'backend', s.PRIVATE, s.BACKEND)
         target = s.inspect(image, 'image')
@@ -103,10 +119,48 @@ def main():
             s.require(r.returncode == 0, 'edge probe failed')
 
         stack.enter_context(patch.multiple(s, preflight=fixture, public=internal_probe))
+        # A reset peer can vanish from /proc/net/tcp before the handler
+        # enqueues work. Its still-open fd must block the pre-signal check.
+        original = s.inspect(s.BACKEND)
+        s.probe(original)
+        d('exec', s.BACKEND, 'python', '-c', r"""
+import socket, struct, time
+from pathlib import Path
+c = socket.create_connection(('127.0.0.1',8787))
+c.sendall(b'GET /late HTTP/1.0\r\n\r\n')
+while not Path('/tmp/entered').exists(): time.sleep(.05)
+c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack('ii', 1, 0))
+c.close()
+""")
+        wait = s.wait_http
+        def held(old):
+            with patch.object(s, 'HTTP', s.HTTP.replace(b'+ 70', b'+ 1')):
+                try:
+                    wait(old)
+                except s.Busy:
+                    pass
+                else:
+                    raise AssertionError('ignored reset peer')
+            d('exec', s.BACKEND, 'touch', '/tmp/release')
+            wait(old)
+        with s.transaction(tmp / 'state') as tx, patch.object(s, 'wait_http', held):
+            try:
+                s.rotate(tx, image, '1', '0')
+            except s.Busy:
+                assert not tx.pending.exists()
+                s.check_live(original, s.inspect(s.WORKER), True)
+                print('verified reset peer and late queue reattachment')
+            else:
+                raise AssertionError('signalled with work pending')
+        d('exec', s.BACKEND, 'python', '-c',
+          'open("/app/data/podcasts/jobs.json","w").write(\'{"jobs":[],"budgets":{}}\')')
         for i in range(2):
             with s.transaction(tmp / 'state') as tx:
                 s.rotate(tx, image, str(i+1), str(i))
-                print('verified disposable swap', i+1)
+                d('exec', s.BACKEND, 'python', '-c',
+                  'import fcntl; f=open("/app/data/podcasts/jobs.json.feed-worker"); '
+                  'fcntl.flock(f, fcntl.LOCK_EX|fcntl.LOCK_NB)')
+                print('verified disposable swap and election release', i+1)
         last = s.inspect(s.BACKEND)
         s.refence(last)
         s.check_live(last, s.inspect(s.WORKER), False)
