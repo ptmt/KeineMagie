@@ -156,6 +156,18 @@ def resolve(receipt, previous):
     return image, sha
 
 
+BASELINE = 'f5b3c07359766a277295eb70149ffb6103b15147'
+BASE_IMAGE = 'ghcr.io/ptmt/diktat-server@sha256:ecec70ba9b27f8652cd61c6d10dd6403fdab926c6bf37b7dc2fc1fb6c49e8574'
+
+
+def verify_floor(container, current):
+    if current == BASELINE:
+        live, = decode(docker('container', 'inspect', container))
+        require(live['Config']['Image'] == BASE_IMAGE)
+    else:
+        forward(BASELINE, current)
+
+
 def backend():
     live, = decode(docker('container', 'inspect', 'km-standalone-backend-1'))
     require(live['State']['Running'] is True and re.fullmatch('[a-f0-9]{64}', live['Id']))
@@ -189,6 +201,7 @@ def dispatch(raw, previous=None, swap=sibling):
     """Return the protected adapter object; exceptions mean unknown, never retry."""
     receipt = submission(raw)
     old, current = backend()
+    verify_floor(old, current)
     require(previous is None or previous == current)
     previous = current
     image, sha = resolve(receipt, previous)

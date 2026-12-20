@@ -6,6 +6,20 @@ from pathlib import Path
 
 
 class BundleTest(unittest.TestCase):
+    def test_floor(self):
+        import sys
+        from unittest.mock import patch
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+        try:
+            import standalone_publication as pub
+        finally:
+            sys.path.pop(0)
+        with patch.object(pub, 'docker', return_value=b'[{"Config":{"Image":"wrong"}}]'), patch.object(pub,'forward') as check:
+            with self.assertRaises(ValueError):
+                pub.verify_floor('a'*64, pub.BASELINE)
+            pub.verify_floor('a'*64, 'b'*40)
+            check.assert_called_once_with(pub.BASELINE, 'b'*40)
+
     def test_isolated(self):
         import sys
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

@@ -68,7 +68,8 @@ else:
                     'actions/runs/42': self.run_data,
                     'actions/workflows/230136481': dict(id=230136481, path=PATH, name=WORKFLOW),
                     'git/ref/heads/main': self.tip}
-        for a,b,path in [(OLD,SHA,'server/x.go'), (BASE,SHA,'web/app.mjs'), (SHA,TIP,'ios/x.swift')]:
+        for a,b,path in [('f5b3c07359766a277295eb70149ffb6103b15147', OLD, 'server/x.go'),
+                         (OLD,SHA,'server/x.go'), (BASE,SHA,'web/app.mjs'), (SHA,TIP,'ios/x.swift')]:
             self.api[f'compare/{a}...{b}'] = dict(status='ahead', merge_base_commit=dict(sha=a),
                                                   files=[dict(filename=path, status='modified')])
         self.archive()
