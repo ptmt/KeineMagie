@@ -1,10 +1,12 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 )
@@ -86,16 +88,34 @@ func (j *podcastJob) beginTranslation(batch []podcastTranslationItem, model stri
 	}
 	j.RecoveryPolicy = 2
 	a := translationAttempt{Outcome: "unknown", Cause: "interrupted", Action: "import", ModelHash: learningDigest(model)}
-	if j.authorization != nil {
-		a.Action = j.authorization.Action
-	}
 	for _, item := range batch {
 		a.Positions = append(a.Positions, item.ID)
+	}
+	if j.authorization != nil {
+		a.Action = j.authorization.Action
+		if a.Action == "retry_remaining" {
+			a.Action = j.Journal.batchAction(a.Positions)
+		}
 	}
 	j.Journal.Attempts = append(j.Journal.Attempts, a)
 	j.TranslationPending = true
 	j.Journal.Seal = j.Journal.digest(*j)
 }
+
+// Keep per-send receipts compatible with prior readers. Historical gaps and
+// previously attempted positions are retries; untouched batches are continuations.
+func (l *translationJournal) batchAction(positions []int) string {
+	if l.IncompleteHistory {
+		return "retry"
+	}
+	for _, prior := range l.Attempts {
+		if slices.Equal(prior.Positions, positions) {
+			return "retry"
+		}
+	}
+	return "continue"
+}
+
 func (j *podcastJob) finishTranslation(err error) {
 	l := j.Journal
 	a := &l.Attempts[len(l.Attempts)-1]
@@ -325,7 +345,7 @@ func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podc
 			if a.Outcome != "rejected" {
 				return nil, nil
 			}
-			// Not untouched and not unknown. A fresh confirmed single-batch send
+			// Not untouched and not unknown. A fresh confirmed send
 			// is still needed; otherwise a failed continuation strands this gap.
 			cause = "definite_rejection"
 		}
@@ -340,7 +360,7 @@ func translationOptions(d podcastData, j podcastJob) (*translationView, [][]podc
 	}
 	if l.IncompleteHistory {
 		// The sealed attempts identify exact sends by this writer only. Every
-		// remaining gap needs its own consent, even after all known sends settle.
+		// remaining gap needs explicit consent, even after all known sends settle.
 		view.HistoricalUncertainty = true
 		// Previously nonpending journals have no private episode binding.
 		// Include it in consent, then seal it at admission for worker checks.
@@ -372,19 +392,34 @@ func authorizedTranslation(d podcastData, j podcastJob, in batchRecoveryRequest)
 		if in.BatchID == "" && !in.ConfirmDuplicate {
 			return batches
 		}
-	case "retry":
-		if !in.ConfirmDuplicate {
+	case "retry", "retry_remaining":
+		all := in.Action == "retry_remaining"
+		if !in.ConfirmDuplicate || (all && in.BatchID != "") {
 			return nil
 		}
+		var plan [][]podcastTranslationItem
+		seen := make([]bool, len(j.Segments))
 		for _, b := range v.Blocked {
-			if b.BatchID == in.BatchID {
-				var batch []podcastTranslationItem
-				for _, i := range b.Positions {
-					s := j.Segments[i]
-					batch = append(batch, podcastTranslationItem{ID: i, CanonicalID: s.CanonicalID, Text: s.Text})
-				}
-				return [][]podcastTranslationItem{batch}
+			if !all && b.BatchID != in.BatchID {
+				continue
 			}
+			var batch []podcastTranslationItem
+			for _, i := range b.Positions {
+				s := j.Segments[i]
+				if seen[i] || s.Translation != "" {
+					return nil
+				}
+				seen[i] = true
+				batch = append(batch, podcastTranslationItem{ID: i, CanonicalID: s.CanonicalID, Text: s.Text})
+			}
+			plan = append(plan, batch)
+			if !all {
+				return plan
+			}
+		}
+		if all {
+			// Never expand a consent beyond the continuation shown in this view.
+			return append(plan, batches...)
 		}
 	}
 	return nil
@@ -396,6 +431,14 @@ func (p *podcastService) translationRecoveryHTTP(w http.ResponseWriter, r *http.
 	if err != nil || dictationStrictJSON(body, &in) != nil {
 		writeError(w, 400, "invalid translation recovery")
 		return
+	}
+	if in.Action == "retry_remaining" {
+		// Empty and null selectors also violate the all-batches contract.
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(body, &fields) != nil || fields["batch_id"] != nil {
+			writeError(w, 409, errTranslationConflict.Error())
+			return
+		}
 	}
 	if p.ready() != nil {
 		writeError(w, 503, "local podcast worker unavailable")
