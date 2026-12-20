@@ -357,7 +357,7 @@ def running(x):
             and not state['Error'] and not x['RestartCount'], 'not continuously running')
 
 
-def ready(worker):
+def ready(worker, *, allow_occupied=False, defer_occupied=False):
     x = inspect(WORKER)
     running(x)
     require(identity(x) == identity(worker) and x['Image'] == WORKER_IMAGE and
@@ -369,8 +369,15 @@ c.request('GET', '/internal/podcast/ready', headers={'X-Podcast-Version':'1',
           'Authorization':'Bearer ' + open('/auth/token').read().strip()})
 r = c.getresponse()
 v = json.load(r)
+if r.status == 503 and v == dict(version=1, ready=False, capacity=0) and v['ready'] is False:
+    sys.exit(75)
 sys.exit(0 if r.status == 200 and v['ready'] is True and v['capacity'] == v['version'] == 1 else 1)
 """, volumes={TOKEN: '/auth'})
+    if result.returncode == 75:
+        if allow_occupied:
+            return  # Preflight already verified readiness before admitting work.
+        if defer_occupied:
+            raise Busy('worker occupied')
     require(result.returncode == 0, 'worker not ready')
 
 
@@ -455,7 +462,7 @@ def preflight(image, revision, previous):
     require(all(k.startswith('org.opencontainers.image.') or c['Labels'].get(k) == v
                 for k, v in target['Config']['Labels'].items()), 'unexpected image labels')
     check_live(old, worker, True)
-    ready(worker)
+    ready(worker, defer_occupied=True)
     return old, worker, target
 
 
@@ -623,14 +630,14 @@ def rotate(tx, image, revision, previous):
     check_live(old, worker, False)
     try:
         wait_http(old)
-        ready(worker)
+        ready(worker, defer_occupied=True)
         check_live(old, worker, False)
         observe('live', gen)  # includes enqueue/claims completed during disconnect
     except Busy:
         check_live(old, worker, False)
         connect(old)
         public()
-        ready(worker)
+        ready(worker, allow_occupied=True)
         check_live(old, worker, True)
         tx.pending.rename(tx.folder / 'reattached.json')
         sync_dir(tx.folder)
@@ -662,10 +669,10 @@ def rotate(tx, image, revision, previous):
         connect(candidate)
         check_live(candidate, worker, True, holder)
         public()
-        ready(worker)
+        ready(worker, allow_occupied=True)
         check_live(candidate, worker, True, holder)
         release_feed(holder)
-        ready(worker)
+        ready(worker, allow_occupied=True)
         check_live(candidate, worker, True)
     except BaseException:
         try:

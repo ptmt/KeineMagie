@@ -141,6 +141,9 @@ class Rotation(unittest.TestCase):
         def step(name, result=None):
             def call(*args, **kw):
                 self.log.append(name)
+                if name == 'ready' and self.failure == 'occupied' and not kw.get('allow_occupied'):
+                    if 'connect' in self.log or 'USR1' not in self.log and self.busy:
+                        raise swap.Busy('occupied')
                 if name == self.failure:
                     raise swap.Refusal('fixture')
                 return result
@@ -166,6 +169,19 @@ class Rotation(unittest.TestCase):
                 probe=step('private'), connect=step('connect'),
                 public=step('public'), refence=step('refence')):
             swap.rotate(tx, 'image', 'revision', 'previous')
+
+    def test_occupied_after_detach(self):
+        self.failure = 'occupied'
+        self.busy = True
+        with self.assertRaises(swap.Busy):
+            self.run_swap()
+        self.assertIn('public', self.log)
+        self.assertFalse((self.path / 'pending').exists())
+
+    def test_occupied_after_admission(self):
+        self.failure = 'occupied'
+        self.run_swap()
+        self.assertEqual(self.log.count('refence'), 1)
 
     def test_two_generations(self):
         for i in range(2):
