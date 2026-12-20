@@ -19,6 +19,15 @@ func TestPodcastMappingRecoveryRetainsCheckpointAcrossRestart(t *testing.T) {
 		t.Run(mode, func(t *testing.T) { podcastRecoveryHTTPScenario(t, mode) })
 	}
 }
+
+func TestPodcast503RetryAfter(t *testing.T) {
+	t.Setenv("TRANSLATION_MONTHLY_ATTEMPTS", "100")
+	t.Setenv("PODCAST_AUTO_RETRY", "1")
+	for _, mode := range []string{"server-delay", "server-long", "server-overflow", "server-date"} {
+		t.Run(mode, func(t *testing.T) { podcastRecoveryHTTPScenario(t, mode) })
+	}
+}
+
 func podcastRecoveryHTTPScenario(t *testing.T, mode string) {
 	root := t.TempDir()
 	t.Setenv("PROVIDER_KEY_FILE", filepath.Join(root, "key"))
@@ -26,6 +35,7 @@ func podcastRecoveryHTTPScenario(t *testing.T, mode string) {
 		t.Fatal(err)
 	}
 	calls := 0
+	var first503 time.Time
 	peer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasSuffix(r.URL.Path, "responses") {
 			io.WriteString(w, `{"models":[{"slug":"offered","display_name":"Synthetic","visibility":"list"}]}`)
@@ -57,9 +67,23 @@ func podcastRecoveryHTTPScenario(t *testing.T, mode string) {
 		if calls == 1 && mode == "uncertain" {
 			return
 		}
-		if calls == 1 && mode == "server" {
+		if calls == 1 && strings.HasPrefix(mode, "server") {
+			switch mode {
+			case "server-delay":
+				first503 = time.Now()
+				w.Header().Set("Retry-After", "3")
+			case "server-date":
+				w.Header().Set("Retry-After", time.Now().Add(time.Hour).UTC().Format(http.TimeFormat))
+			case "server-long":
+				w.Header().Set("Retry-After", "601")
+			case "server-overflow":
+				w.Header().Set("Retry-After", strings.Repeat("9", 150))
+			}
 			w.WriteHeader(503)
 			return
+		}
+		if calls == 2 && mode == "server-delay" && time.Since(first503) < 3*time.Second {
+			t.Error("retried before provider delay elapsed")
 		}
 		if calls == 1 && (mode == "rate" || mode == "funds") {
 			w.Header().Set("Retry-After", "30")
@@ -123,7 +147,13 @@ func podcastRecoveryHTTPScenario(t *testing.T, mode string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if mode == "uncertain" || mode == "server" || mode == "funds" {
+	if mode == "server-delay" {
+		if calls != 2 || jobs[0].State != "completed" || jobs[0].RecoveryAttempts != 1 {
+			t.Fatal("expected one delayed retry", calls, jobs[0].State, jobs[0].RecoveryAttempts)
+		}
+		return
+	}
+	if mode == "uncertain" || strings.HasPrefix(mode, "server") || mode == "funds" {
 		if jobs[0].State != "failed" || calls != 1 {
 			t.Fatal("unsafe recovery", jobs[0].State, calls)
 		}

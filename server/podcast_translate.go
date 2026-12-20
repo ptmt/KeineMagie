@@ -255,6 +255,17 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 	return nil
 }
 
+func podcastTranslationRetryAfter(value string, now time.Time) time.Time {
+	value = strings.TrimSpace(value)
+	if value != "" && strings.Trim(value, "0123456789") == "" {
+		// ParseUint saturates on overflow. Keep even oversized delays beyond
+		// the retry window instead of treating them as a missing header.
+		seconds, _ := strconv.ParseUint(value, 10, 32)
+		return now.Add(time.Duration(seconds) * time.Second)
+	}
+	return podcastRetryAfter(value, now)
+}
+
 func (p *providerService) translatePodcastBatch(ctx context.Context, token, model, source, target string, items []podcastTranslationItem) (map[int]string, error) {
 	if len(items) == 0 || len(items) > 64 {
 		return nil, errors.New("invalid translation batch")
@@ -306,7 +317,7 @@ func (p *providerService) translatePodcastBatch(ctx context.Context, token, mode
 		case 400, 401, 403, 404, 413, 422, 429:
 			failure.Definite = true
 		default:
-			return nil, podcastFailureCode("provider_outcome_uncertain")
+			failure = podcastFailureCode("provider_outcome_uncertain")
 		}
 		if resp.StatusCode == 429 {
 			var body struct {
@@ -317,9 +328,9 @@ func (p *providerService) translatePodcastBatch(ctx context.Context, token, mode
 			if json.NewDecoder(io.LimitReader(resp.Body, 8192)).Decode(&body) == nil && body.Error.Code == "rate_limit_exceeded" {
 				failure = podcastFailureCode("provider_transient")
 				failure.Definite = true
-				failure.RetryAt = podcastRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 			}
 		}
+		failure.RetryAt = podcastTranslationRetryAfter(resp.Header.Get("Retry-After"), time.Now())
 		return nil, failure
 	}
 	text, err := readPodcastTranslationSSE(resp.Body)

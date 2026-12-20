@@ -23,24 +23,27 @@ Ranked hypotheses and evidence:
 
 No original source text, model output, credentials or private content were collected. The exact malformed response subtype remains unknown; no invented explanation is attached to the real job.
 
-## Implemented policy
+## Implemented translation policy
 
-- At most **three automatic recovery schedules per job**, durably retained across restart and explicit manual retry. Reissue only untranslated batches; no whole-episode replay, ASR restart, ID repair, partial salvage, or batch splitting. No batch explosion.
-- Eligible responses: completed invalid mapping, and HTTP 429 with explicit `rate_limit_exceeded`. Backoff is 2/4/8 seconds plus stable small per-job jitter; valid Retry-After is respected. If Retry-After exceeds ten minutes, stop instead of shortening it or silently holding an indefinite automatic retry.
-- **5xx remain uncertain**, not automatically resubmitted: a gateway/server error does not prove that upstream paid work did not run. This is a deliberate conservative boundary, not a claim that generic transient-5xx recovery has been implemented.
-- Existing account quota reservation and charge-before-send remain authoritative. Each actual attempt in the synthetic success/exhaustion tests is counted; no cap increases, refunds, new provider scope or token-cost claims. The personal provider currently uses an attempt quota, not a newly introduced monetary receipt ledger.
-- Persist dispatch intent before network send. Completed validated output and cleared intent commit together with original segment IDs/text/timestamps preserved. A crash before checkpoint can conservatively leave an uncertain outcome; it cannot cause silent resubmission.
-- Unknown outcomes block automatic retry, manual retry and deletion of their sole retained identity. Historical same-episode twins are also fenced before retry/claim. Legacy ambiguous translation records without dispatch metadata fail closed; a legacy `provider_invalid_output` terminal record is known-completed and can enter the new policy through explicit Continue if its existing limits allow it. Older writers do not preserve these fields and are not valid rollback targets.
-- Cancellation and superseded claims cannot publish or schedule recovery. Scheduled jobs remain active/queued, release account reservations, retain saved coverage, and are claimed only after their durable due time. Maintenance continues to use the existing global worker and lifecycle boundaries.
-- The already failed production episode is **not** automatically swept/requeued by this candidate. After reviewed release and fresh safe eligibility checks, one explicit Continue may resume its retained untranslated tail; it is not necessary to recreate or retranslate the saved episode.
+- The user permits automatic repeats **including uncertain outcomes** within the monthly attempt limit. With `PODCAST_AUTO_RETRY=1` and a valid `TRANSLATION_MONTHLY_ATTEMPTS`, an active ordinary translation or explicitly authorized `retry_remaining` claim may repeat the current unsaved batch. Eligible failures include timeouts, uncertain outcomes (including 503), incomplete or invalid output, and a 429 identified as `rate_limit_exceeded`. A repeat can incur another charge; a 5xx is not proof the first request was free.
+- At most three retries across batches, not three per batch. Ordinary jobs retain their recovery count across restarts and manual retries. A `retry_remaining` grant has its own three-retry budget for that claim only; it does not rewrite the historical count or survive a crash. Other recovery grants do not enable this loop. Never replay saved translations or restart recognition.
+- Wait for the longer of 2/4/8 seconds and the provider’s `Retry-After` (seconds or HTTP date). A delay beyond ten minutes stops automatic recovery rather than being shortened or slept out. Missing or invalid headers leave local backoff in force. In-claim waits are cancelable and retain the account reservation.
+- Reserve the remaining plan and charge every dispatch before sending, including repeats. Both daily and monthly attempt limits apply when configured. Repeats cannot consume slots reserved for later batches. No refunds, quota increases or token-cost assumptions.
+- Without in-claim retries, ordinary jobs can still queue recovery for definite invalid mappings and explicit rate limits using the same job budget and delay ceiling, with small stable jitter on local backoff. Queued work releases the reservation and respects its durable due time. Unknown outcomes never qualify for this queue.
+- Persist intent before dispatch and preserve uncertain history even after replacement. Cancellation, stale claims and restart do not authorize replay. Unresolved uncertainty blocks ordinary retry and deletion of the sole retained identity; historical recovery requires its own eligible grant. Older writers that discard these fields are not rollback targets.
+- This change does not sweep failed episodes, enable production flags or authorize a live operation.
 
-## Client presentation
+## Historical client presentation
 
 Web: outlined 44px Continue translation / Continue preparation control with retry icon, localized in five languages; quiet “Повторяем…” while automatic recovery is queued. Existing saved counts remain authoritative. Saved-translation wording appears only with actual translation evidence. Technical error detail is secondary. Uncertain rows offer no resend/delete shortcut. Reader and library reuse the same status renderer.
 
 Native: same recovery/uncertainty/manual eligibility, saved-progress explanation, secondary technical details, and contextual bordered icon-labelled Continue. Real hit-target assertion found a 34.3pt button despite its outer 44pt frame; moving minimum geometry into the label fixed it. Exact-final-source Release runs and actual screenshots passed on existing 17 dark / SE light. Direct-import uncertain deletion is blocked by the tested Core policy and the swipe guard. No iOS publication is claimed.
 
-## Verification receipts
+## Retry-After regression (local only)
+
+`cd server && go test -race -count=1 -run '^TestPodcast503RetryAfter$' .` exercises a synthetic loopback 503. The original implementation sent a second request despite a 601-second delay. The regression checks one delayed repeat for three seconds and no repeat for 601 seconds, a distant HTTP date or an oversized decimal. Stopped jobs retain uncertainty.
+
+## Historical verification receipts (original candidate, not monthly-mode acceptance)
 
 Durable synthetic evidence: `/Users/tinyserve/Projects/KeineMagie-podcast-resilience-receipts/evidence/`. Actual screenshot gallery: `../preview/index.html` under that receipts root, 14 original PNGs with SHA-256 manifest and 14/14 browser-decoded images. Overview regression evidence is in `../overview/`. No reconstructed app screens.
 
