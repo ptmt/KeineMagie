@@ -1,0 +1,33 @@
+# Use alongside podcast-worker/compose.example.yml, under a NEW project name.
+# Pin the matching private worker image in the worker example before use.
+services:
+  backend:
+    image: ${STANDALONE_IMAGE:?set tested backend image}
+    restart: "no"
+    stop_grace_period: 2h
+    depends_on: [podcast-worker]
+    networks: [default, podcast_private]
+    ports: ["127.0.0.1:${STANDALONE_PORT:-18787}:8787"]
+    labels: {traefik.enable: "false"}
+    environment:
+      KEINEMAGIE_STANDALONE: "1"
+      PODCAST_CANONICAL_ADMISSIONS: "${PODCAST_CANONICAL_ADMISSIONS:-0}"
+      PODCAST_CANONICAL_CONSENTED_OWNERS: "${PODCAST_CANONICAL_CONSENTED_OWNERS:-}"
+      WEB_ORIGIN: ${STANDALONE_ORIGIN:?set exact browser origin}
+      APPLE_CLIENT_ID: de.keinemagie.app
+      AUTH_PATH: /app/data/auth.json
+      HISTORY_PATH: /app/data/history.json
+      TTS_CACHE_DIR: /app/cache
+      PODCAST_WORKER_URL: http://podcast-worker:8091
+      PODCAST_WORKER_TOKEN_FILE: /app/podcast-worker-token
+    volumes:
+      - standalone_data:/app/data
+      - standalone_cache:/app/cache
+      - type: bind
+        source: ${PODCAST_BACKEND_SECRET:?set absolute backend worker-token path}
+        target: /app/podcast-worker-token
+        read_only: true
+        bind: {create_host_path: false}
+volumes:
+  standalone_data: {}
+  standalone_cache: {}

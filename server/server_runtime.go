@@ -12,17 +12,30 @@ import (
 )
 
 func runServer(cfg *serverConfig, signals <-chan os.Signal) error {
-	p, err := startDrainProtocol(filepath.Join(filepath.Dir(cfg.historyPath), "lifecycle"), cfg.canonicalAdmissions, signals)
+	root := filepath.Join(filepath.Dir(cfg.historyPath), "lifecycle")
+	mode := os.Getenv("KEINEMAGIE_STANDALONE")
+	var p *drainProtocol
+	var err error
+	switch mode {
+	case "1":
+		p, err = openStandalone(cfg, root)
+	case "", "0":
+		p, err = startDrainProtocol(root, cfg.canonicalAdmissions, signals)
+	default:
+		return fmt.Errorf("unknown standalone mode")
+	}
 	if err != nil {
 		return err
 	}
 	defer p.close()
 	if cfg.canonicalAdmissions {
-		cfg.forwardGeneration = p.generation
+		if mode != "1" {
+			cfg.forwardGeneration = p.generation
+		}
 		cfg.spokenPaid = spokenLoadConfig(os.Getenv)
 	}
 	cfg.lifecycle = newAdmissionLifecycle()
-	if cfg.canonicalAdmissions {
+	if cfg.forwardGeneration != "" {
 		cfg.lifecycle.protocol = p
 	}
 	cfg.lifecycle.bindSignals(signals)
@@ -49,7 +62,11 @@ func runServer(cfg *serverConfig, signals <-chan os.Signal) error {
 		// Paid operations retain their existing contexts and time limits.
 	}
 	fmt.Printf("Diktat TTS server listening on %s; generation %s\n", listener.Addr(), p.generation)
-	return serveUntilStopped(server, listener, cfg.lifecycle, p, signals)
+	err = serveUntilStopped(server, listener, cfg.lifecycle, p, signals)
+	if err == nil && mode == "1" {
+		return p.write(standaloneReceipt, "standalone-stop")
+	}
+	return err
 }
 
 func (cfg *serverConfig) runRetention() {
