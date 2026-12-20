@@ -12,8 +12,10 @@ import (
 )
 
 type dailyTranslationQuota struct {
-	Day      string `json:"day"`
-	Attempts int    `json:"attempts"`
+	Day           string `json:"day"`
+	Attempts      int    `json:"attempts"`
+	Month         string `json:"month,omitempty"`
+	MonthAttempts int    `json:"month_attempts,omitempty"`
 }
 
 // Ordinary translations retain their existing charge-on-admission semantics.
@@ -42,6 +44,18 @@ func (p *providerService) reserveTranslationPlan(user string, now time.Time, att
 // plan. Reuse the held active fence, but check and durably charge fresh capacity
 // only when repair is authorized; a daily limit of one still admits the first.
 func (p *providerService) reserveTranslationPlanWithRepair(user string, now time.Time, attempts int) (func(time.Time) error, func(time.Time) error, func(), error) {
+	return p.reservePlan(user, now, attempts, false)
+}
+
+func (p *providerService) reservePlan(user string, now time.Time, attempts int, podcastRetries bool) (func(time.Time) error, func(time.Time) error, func(), error) {
+	monthly := 0
+	if raw := os.Getenv("TRANSLATION_MONTHLY_ATTEMPTS"); raw != "" {
+		n, e := strconv.Atoi(raw)
+		if e != nil || n < 1 || n > 310000 {
+			return nil, nil, nil, errors.New("monthly quota unavailable")
+		}
+		monthly = n
+	}
 	if attempts < 1 || attempts > podcastMaxSegments {
 		return nil, nil, nil, errors.New("invalid translation reservation")
 	}
@@ -83,11 +97,31 @@ func (p *providerService) reserveTranslationPlanWithRepair(user string, now time
 				}
 			}
 			day := at.UTC().Format("2006-01-02")
+			if q.Attempts < 0 || q.MonthAttempts < 0 || q.Day > day || q.Month > day[:7] {
+				return errors.New("quota unavailable")
+			}
+			if q.Month == "" && q.MonthAttempts != 0 {
+				return errors.New("quota unavailable")
+			}
+			if q.Month == "" && len(q.Day) == 10 && q.Day[:7] == day[:7] {
+				q.Month = day[:7]
+				q.MonthAttempts = q.Attempts
+			}
+			if q.Month != day[:7] {
+				q.Month = day[:7]
+				q.MonthAttempts = 0
+			}
 			if q.Day != day {
-				q = dailyTranslationQuota{Day: day}
+				q.Day = day
+				q.Attempts = 0
+			}
+			if q.MonthAttempts < q.Attempts {
+				return errors.New("quota unavailable")
 			}
 			needed := remaining
-			if repair {
+			if repair && podcastRetries {
+				needed++ // Charge the retry without spending the slots reserved for later batches.
+			} else if repair {
 				if remaining != 0 || repaired {
 					return errors.New("repair reservation exhausted")
 				}
@@ -96,10 +130,14 @@ func (p *providerService) reserveTranslationPlanWithRepair(user string, now time
 			if q.Attempts < 0 || needed < 1 || needed > limit-q.Attempts {
 				return errors.New("daily quota exceeded")
 			}
+			if monthly > 0 && needed > monthly-q.MonthAttempts {
+				return errors.New("monthly quota exceeded")
+			}
 			if !charge {
 				return nil
 			}
 			q.Attempts++
+			q.MonthAttempts++
 			b, e = json.Marshal(q)
 			if e != nil {
 				return e

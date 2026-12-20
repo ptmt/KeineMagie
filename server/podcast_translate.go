@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -77,6 +78,14 @@ func podcastTranslationBatches(segments []podcastSegment) ([][]podcastTranslatio
 	return batches, nil
 }
 
+func retryablePodcastFailure(code string) bool {
+	switch code {
+	case "provider_timeout", "provider_outcome_uncertain", "provider_transient", "provider_invalid_output", "provider_incomplete":
+		return true
+	}
+	return false
+}
+
 func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) error {
 	if job.TranslationPending && job.authorization == nil {
 		return podcastFailureCode("provider_outcome_uncertain")
@@ -100,7 +109,8 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 	provider := p.cfg.provider
 	// Reserve the entire remaining plan before the first provider request, never
 	// silently increase the account quota or run half an episode knowingly.
-	consume, release, err := provider.reserveTranslationPlan(job.Owner, time.Now(), len(batches))
+	auto := os.Getenv("PODCAST_AUTO_RETRY") == "1" && os.Getenv("TRANSLATION_MONTHLY_ATTEMPTS") != "" && (job.authorization == nil || job.authorization.Action == "retry_remaining")
+	consume, retryCharge, release, err := provider.reservePlan(job.Owner, time.Now(), len(batches), auto)
 	if err != nil {
 		return errors.New("personal translation quota insufficient for remaining batches; retry later (saved progress retained)")
 	}
@@ -113,48 +123,78 @@ func (p *podcastService) translatePodcast(ctx context.Context, job *podcastJob) 
 		if err = p.store.update(*job); err != nil {
 			return err
 		}
-		result, err := func() (map[int]string, error) {
-			unlock, err := provider.lockOwner(ctx, job.Owner)
-			if err != nil {
-				return nil, err
+		charge := consume
+		var result map[int]string
+		for {
+			sent := false
+			result, err = func() (map[int]string, error) {
+				unlock, err := provider.lockOwner(ctx, job.Owner)
+				if err != nil {
+					return nil, err
+				}
+				defer unlock()
+				credential, err := provider.access(ctx, job.Owner)
+				if err != nil {
+					return nil, errors.New("connect your personal ChatGPT account before retrying")
+				}
+				models, err := provider.models(ctx, credential.AccessToken)
+				if err != nil {
+					return nil, errors.New("personal model catalog unavailable")
+				}
+				model := chooseModel(models)
+				if model == "" {
+					return nil, errors.New("no personal text model available")
+				}
+				// Charge only a provider attempt, after credentials/catalog succeed.
+				// Persist before sending: a crash may conservatively charge one
+				// ambiguous in-flight attempt, never the unsent remainder.
+				if err = ctx.Err(); err != nil {
+					return nil, err
+				}
+				if err = p.store.update(*job); err != nil {
+					return nil, err
+				}
+				if err = charge(time.Now()); err != nil {
+					return nil, err
+				}
+				// Keep quota charged and dispatch intent durable before network send.
+				job.beginTranslation(batch, model)
+				if err = p.store.update(*job); err != nil {
+					return nil, err
+				}
+				job.priorSeal = job.Journal.Seal
+				sent = true
+				result, sendErr := provider.translatePodcastBatch(ctx, credential.AccessToken, model, job.SourceLanguage, job.TargetLanguage, batch)
+				if sendErr != nil {
+					job.finishTranslation(sendErr)
+				}
+				return result, sendErr
+			}()
+			if !auto || !sent || err == nil || ctx.Err() != nil || job.RecoveryAttempts >= 3 {
+				break
 			}
-			defer unlock()
-			credential, err := provider.access(ctx, job.Owner)
-			if err != nil {
-				return nil, errors.New("connect your personal ChatGPT account before retrying")
+			failure := podcastProviderFailure(err)
+			if !retryablePodcastFailure(failure.Code) || failure.RetryAt.After(time.Now().Add(10*time.Minute)) {
+				break
 			}
-			models, err := provider.models(ctx, credential.AccessToken)
-			if err != nil {
-				return nil, errors.New("personal model catalog unavailable")
-			}
-			model := chooseModel(models)
-			if model == "" {
-				return nil, errors.New("no personal text model available")
-			}
-			// Charge only a provider attempt, after credentials/catalog succeed.
-			// Persist before sending: a crash may conservatively charge one
-			// ambiguous in-flight attempt, never the unsent remainder.
-			if err = ctx.Err(); err != nil {
-				return nil, err
-			}
-			if err = p.store.update(*job); err != nil {
-				return nil, err
-			}
-			if err = consume(time.Now()); err != nil {
-				return nil, err
-			}
-			// Keep quota charged and dispatch intent durable before network send.
-			job.beginTranslation(batch, model)
-			if err = p.store.update(*job); err != nil {
-				return nil, err
+			// Retry only this in-flight batch. Persist the outcome and retry budget
+			// before waiting. A lost process cannot inherit this permission.
+			job.RecoveryAttempts++
+			if e := p.store.update(*job); e != nil {
+				return e
 			}
 			job.priorSeal = job.Journal.Seal
-			result, sendErr := provider.translatePodcastBatch(ctx, credential.AccessToken, model, job.SourceLanguage, job.TargetLanguage, batch)
-			if sendErr != nil {
-				job.finishTranslation(sendErr)
+			wait := time.Second << job.RecoveryAttempts
+			if due := time.Until(failure.RetryAt); due > wait {
+				wait = due
 			}
-			return result, sendErr
-		}()
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(wait):
+			}
+			charge = retryCharge
+		}
 		if err != nil {
 			if job.TranslationPending || job.authorization != nil {
 				return podcastFailureCode("provider_outcome_uncertain")
