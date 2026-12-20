@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -420,6 +421,82 @@ func TestForwardDoublePublic(t *testing.T) {
 	}
 }
 
+func TestForwardHistoricalRecoveryStop(t *testing.T) {
+	for _, phase := range []string{"quota", "ambiguous"} {
+		t.Run(phase, func(t *testing.T) {
+			t.Setenv("PODCAST_AUTO_RETRY", "0")
+			p, _, owner, calls := batchFixtureWithSetup(t, true, false, func(t *testing.T, j *podcastJob) {
+				historicalShape(t, j)
+				*j = inertWithSummary(t, *j).podcastJob
+			}, 503)
+			check := func() {
+				t.Helper()
+				raw, err := os.ReadFile(p.store.lock.path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if u, err := validateForward("podcasts/jobs.json", raw); err != nil || !u {
+					t.Fatal("expected pinned historical uncertainty", err)
+				}
+			}
+			check()
+			queueRemaining(t, p, owner)
+			c := claimRemaining(t, p)
+			if phase == "quota" {
+				t.Setenv("TRANSLATION_DAILY_ATTEMPTS", "8")
+			}
+			p.process(context.Background(), c)
+			j := reviewRow(t, p, owner)
+			if j.State != "failed" || !j.TranslationPending || j.TranslationRecovery == nil || j.Journal == nil {
+				t.Fatal("missing failed recovery checkpoint")
+			}
+			if phase == "quota" {
+				if len(*calls) != 0 || j.Journal.Attempts != nil {
+					t.Fatal("quota stop dispatched")
+				}
+			} else if len(*calls) != 1 || len(j.Journal.Attempts) != 1 || j.Journal.Attempts[0].Outcome != "unknown" {
+				t.Fatal("missing ambiguous dispatch")
+			}
+			check()
+			raw, err := os.ReadFile(p.store.lock.path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeForwardFixture(t, phase+".json", raw)
+			for name, change := range map[string]func(*podcastStoredJob){
+				"prefix gap": func(r *podcastStoredJob) { r.Segments[0].Translation = "" },
+				"unreceipted": func(r *podcastStoredJob) {
+					r.Segments[877].Translation = "extra"
+					r.Progress = 50 + 878*49/len(r.Segments)
+				},
+				"wrong plan": func(r *podcastStoredJob) { r.Journal.Historical = r.Journal.Historical[1:] },
+				"lost evidence": func(r *podcastStoredJob) {
+					r.SummaryWork.Responses = nil
+					r.Journal.HistoricalContext = historicalContext(storedPodcast(*r))
+				},
+				"wrong owner": func(r *podcastStoredJob) {
+					r.Owner = "other"
+					r.Journal.HistoricalContext = historicalContext(storedPodcast(*r))
+				},
+				"bad progress":     func(r *podcastStoredJob) { r.Progress = 100 },
+				"active":           func(r *podcastStoredJob) { r.TranslationGrantClaimed = true },
+				"unsupported stop": func(r *podcastStoredJob) { r.ErrorCode = "provider_outcome_uncertain"; r.Journal.Attempts = nil },
+			} {
+				t.Run(name, func(t *testing.T) {
+					var d podcastData
+					if err := json.Unmarshal(raw, &d); err != nil {
+						t.Fatal(err)
+					}
+					r := &d.Jobs[0]
+					change(r)
+					r.Journal.Seal = r.Journal.digest(storedPodcast(*r))
+					forwardCheck(t, "podcasts/jobs.json", d, false, true)
+				})
+			}
+		})
+	}
+}
+
 func TestForwardInert(t *testing.T) {
 	r := inertFailure(t, false, "")
 	j := storedPodcast(r)
@@ -525,8 +602,13 @@ func TestForwardInert(t *testing.T) {
 			t.Fatal("history changed")
 		}
 	}
+	writeForwardFixture(t, "fixture.json", b)
+}
+
+func writeForwardFixture(t *testing.T, name string, b []byte) {
+	t.Helper()
 	if out := os.Getenv("KM_SYNTHETIC_FORWARD_DIR"); out != "" {
-		f, e := os.OpenFile(filepath.Join(out, "fixture.json"), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		f, e := os.OpenFile(filepath.Join(out, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if e != nil {
 			t.Fatal(e)
 		}

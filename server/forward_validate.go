@@ -180,7 +180,10 @@ func (s forwardSchema) fields(t reflect.Type) map[string]forwardField {
 		// These fields are emitted as null by the server, including nudge
 		// results and the two optional revisions of a follow-up.
 		nullable := t == reflect.TypeFor[translationFollowup]() && (name == "revised_text" || name == "revised_source_text") ||
-			t == reflect.TypeFor[coachResult]() && (name == "answers" || name == "incorrect_answers")
+			t == reflect.TypeFor[coachResult]() && (name == "answers" || name == "incorrect_answers") ||
+			// A historical grant stopped before dispatch persists attempts:null.
+			// validTranslationJournal confines this to the sealed failed plan.
+			t == reflect.TypeFor[translationJournal]() && name == "attempts"
 		fields[name] = forwardField{f.Type, opts == "omitempty", nullable}
 	}
 	s.cache[t] = fields

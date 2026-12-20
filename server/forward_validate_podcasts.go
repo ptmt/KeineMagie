@@ -71,7 +71,7 @@ func forwardPodcasts(d podcastData) (bool, error) {
 					return false, errForwardStore
 				}
 				recovered = true
-			} else if !doubleUnknown && !hasFinalReduction(j) {
+			} else if !doubleUnknown && !hasFinalReduction(j) && j.Journal == nil {
 				history := historicalJournal(d, j)
 				if history == nil || j.RecoveryAttempts != 0 {
 					return false, errForwardStore
@@ -190,16 +190,52 @@ func forwardTranscript(j podcastJob) bool {
 	return validateCanonicalSource(j) == nil
 }
 
+// Apply the original checkpoint constraints to a failed replacement.
+// Journal validation below also verifies the exact suffix and every receipt.
+func forwardHistoricalStop(j podcastJob) bool {
+	if j.State != "failed" || j.Claim == "" || j.Attempts < 1 || j.RecoveryAttempts != 0 || len(j.Segments) == 0 || len(j.Journal.Historical[0]) == 0 {
+		return false
+	}
+	quota := j.ErrorCode == "" && j.Error == "personal translation quota insufficient for remaining batches; retry later (saved progress retained)"
+	if !quota && (j.ErrorCode != "provider_outcome_uncertain" || len(j.Journal.Attempts) == 0) {
+		return false
+	}
+	prefix := j.Journal.Historical[0][0]
+	completed := 0
+	for i, s := range j.Segments {
+		if s.Translation != "" {
+			completed++
+		} else if i < prefix {
+			return false
+		}
+	}
+	return completed < len(j.Segments) && (j.Progress == 50+completed*49/len(j.Segments) ||
+		completed == prefix && j.Attempts > 1 && j.Progress == 50)
+}
+
 func validTranslationJournal(d podcastData, j podcastJob) bool {
 	l := j.Journal
 	if l == nil {
 		return j.RecoveryPolicy != 2 || j.State != "completed"
 	}
 	postReduction := hasFinalReduction(j) && len(l.Historical) > 0
-	if j.RecoveryPolicy != 2 || strings.TrimSpace(l.Generation) == "" || l.Seal != l.digest(j) || len(l.Attempts) == 0 && !postReduction {
+	// A consumed historical grant is a sealed prospective plan even if
+	// admission stopped before the first send. Never infer a dispatch.
+	stopped := j.TranslationPending && !hasFinalReduction(j) && len(l.Historical) > 0
+	if j.RecoveryPolicy != 2 || strings.TrimSpace(l.Generation) == "" || l.Seal != l.digest(j) {
 		return false
 	}
-	if l.uncertain() && !postReduction && !podcastSummaryCheckpointReady(j) {
+	if !stopped && !postReduction && (j.TranslationPending || len(l.Attempts) == 0) {
+		return false
+	}
+	if postReduction && l.Attempts == nil {
+		return false
+	}
+	if stopped {
+		if !forwardHistoricalStop(j) {
+			return false
+		}
+	} else if l.uncertain() && !postReduction && !podcastSummaryCheckpointReady(j) {
 		return false
 	}
 	historicalBatches := map[string]bool{}

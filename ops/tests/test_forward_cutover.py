@@ -66,18 +66,24 @@ class Cutover(unittest.TestCase):
                 validate()
 
     def test_mixed_markers_require_exact_owner_and_pin(self):
+        for fixture in ('fixture.json', 'quota.json', 'ambiguous.json'):
+            with self.subTest(fixture=fixture):
+                self.check_owner_and_pin(fixture)
+
+    def check_owner_and_pin(self, fixture):
         import forward_cutover as fw
         with tempfile.TemporaryDirectory() as tmp:
             state = Path(tmp)
             mounts = {'data': tmp}
             jobs = state/'podcasts/jobs.json'
             jobs.parent.mkdir()
-            jobs.write_bytes((self.tmp/'fixture.json').read_bytes())
-            users = {'https://appleid.apple.com\x00test':'synthetic', 'https://appleid.apple.com\x00other':'other'}
+            jobs.write_bytes((self.tmp/fixture).read_bytes())
+            owner = 'synthetic' if fixture == 'fixture.json' else json.loads(jobs.read_bytes())['jobs'][0]['owner']
+            users = {'https://appleid.apple.com\x00test':owner, 'https://appleid.apple.com\x00other':'other'}
             (state/'auth.json').write_text(json.dumps({'users':users, 'sessions':{}}))
             for path in ('auth.json.lock','podcasts/jobs.json.lock','podcasts/jobs.json.worker','podcasts/jobs.json.feed-worker'):
                 (state/path).touch()
-            auth: dict = dict(owner='synthetic', validator=life.file_hash(self.new), provider_key=None,
+            auth: dict = dict(owner=owner, validator=life.file_hash(self.new), provider_key=None,
                               uncertain={}, inventory=fw.snapshot_hash(mounts,state))
             for pin in (None, '0'*64, life.file_hash(jobs)):
                 if pin:
@@ -165,7 +171,7 @@ class Cutover(unittest.TestCase):
             sp.run(['go', 'build', '-o', target, '.'], check=True, cwd=folder/'server',
                    env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off'))
 
-        sp.run(['go','test','-count=1','-run','^TestForward(Inert|Double.*)$','.'],cwd=OPS.parent/'server', check=True,
+        sp.run(['go','test','-count=1','-run','^TestForward(Inert|Double.*|HistoricalRecoveryStop)$','.'],cwd=OPS.parent/'server', check=True,
                env=dict(os.environ, GOPROXY='off', GOSUMDB='off', GOWORK='off',KM_SYNTHETIC_FORWARD_DIR=str(cls.tmp)))
 
     def test_failed_disconnect_not_retried(self):
