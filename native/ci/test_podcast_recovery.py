@@ -5,7 +5,7 @@ class PodcastRecoveryLocalizationTests(unittest.TestCase):
     def test_translation_details(self):
         root = Path(__file__).resolve().parents[1]/'App'
         strings = json.loads((root/'Localizable.xcstrings').read_text())['strings']
-        for key in ['paused', 'details', 'remaining', 'unavailable']:
+        for key in ['paused', 'details', 'remaining', 'retry_quota', 'unavailable']:
             entries = strings['podcast.translation.' + key]['localizations']
             self.assertEqual(set(entries), {'de','en','ru','es','fr'})
             for entry in entries.values():
@@ -13,6 +13,7 @@ class PodcastRecoveryLocalizationTests(unittest.TestCase):
         view = (root/'PodcastLibraryView.swift').read_text()
         self.assertNotIn('translation-batch-', view)
         self.assertNotIn('retryTitle(', view)
+        self.assertRegex(view, r'if let offer = snapshot\.job\.translationRecovery, !offer\.blocked\.isEmpty \{\s*Text\("podcast\.translation\.retry_quota"\)')
 
     def test_invalid_batch_warning(self):
         strings=json.loads((Path(__file__).resolve().parents[1]/'App/Localizable.xcstrings').read_text())['strings']

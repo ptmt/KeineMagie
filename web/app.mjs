@@ -971,6 +971,7 @@ function mountPodcasts({api, account, unauthorized}) {
         body.append(node('p',t('Übersetzt und gespeichert: {saved} von {total}. Noch offen: {left}.',progress)));
       const plan=translationRecovery(job), available=csrf&&library.state.worker&&(plan||podcastRecovery(job).canRetry);
       body.append(node('p',t(available?'Nur die fehlenden Passagen werden übersetzt.':'Die Übersetzung kann derzeit nicht fortgesetzt werden.')));
+      if(available&&plan?.blocked.length)body.append(node('p',t('Ein weiterer Übersetzungsversuch für dieselben Passagen kann erneut Monatskontingent verbrauchen.')));
       const actions=node('div',undefined,'translation-buttons');
       const cancel=node('button',t('Abbrechen'),'small-button');cancel.type='button';cancel.autofocus=true;
       const resume=node('button',t('Übersetzung fortsetzen'),'primary-button');resume.type='button';

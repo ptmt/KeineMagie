@@ -654,6 +654,9 @@ private struct TranslationDetails: View {
                                 .disabled(!model.session.canWrite || model.podcasts.phase == .loading)
                         } else if snapshot.job.translationRecovery != nil || snapshot.job.canRetry {
                             Text("podcast.translation.remaining").foregroundStyle(.secondary)
+                            if let offer = snapshot.job.translationRecovery, !offer.blocked.isEmpty {
+                                Text("podcast.translation.retry_quota").font(.footnote)
+                            }
                             if model.podcasts.recoveryErrors.contains(job.id) { Text("podcast.not_confirmed").font(.footnote) }
                             Button {
                                 guard selection?.id == snapshot.id, isCurrent(snapshot), !busy, model.session.canWrite, model.podcasts.workerAvailable,

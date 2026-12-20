@@ -98,6 +98,9 @@ def exercise(browser, engine, origin, mode):
     retry.focus()
     retry.press('Enter')
     expect(cancel).to_be_focused()
+    if sample:
+        warning = modal.get_by_text('снова израсходовать часть месячной квоты')
+        expect(warning).to_have_count(int(bool(job.get('translation_recovery', {}).get('blocked'))))
     if mode=='unavailable':
         expect(resume).to_have_count(0)
         cancel.click()
@@ -147,6 +150,8 @@ def exercise(browser, engine, origin, mode):
             page.reload()
             retry.click()
             expect(modal).to_contain_text(label)
+            expect(modal).to_contain_text({'en':'monthly quota again', 'de':'erneut Monatskontingent',
+                                           'es':'volver a consumir', 'fr':'à nouveau de votre quota mensuel'}[lang])
             assert modal.evaluate('d=>d.scrollWidth<=d.clientWidth')
             page.keyboard.press('Escape')
             assert len(posts)==1
