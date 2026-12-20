@@ -100,7 +100,7 @@ def exercise(root, url, token, raw):
     output = io.StringIO()
     deliver = ci.deliver
     with patch.dict(os.environ, GITHUB_EVENT_NAME='workflow_run', GITHUB_EVENT_PATH=str(event),
-                    TINYSERVE_DEPLOY_TOKEN=token), patch.object(sys, 'argv', ['ci', 'deploy']), \
+                    TINYSERVE_DEPLOY_TOKEN=token, KM_FIRST_SOURCE=before), patch.object(sys, 'argv', ['ci', 'deploy']), \
             patch.object(ci, 'git', git), patch.object(ci, 'github_bytes', github.__getitem__), \
             patch.object(ci, 'deliver', lambda receipt, secret: deliver(receipt, secret, request)), \
             redirect_stdout(output):

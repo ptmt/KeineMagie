@@ -51,6 +51,19 @@ def parse(raw):
     return x
 
 
+def parse_wire(raw):
+    require(len(raw)<=8192,'oversize')
+    wire=strict_json(raw.decode('utf-8'))
+    if not isinstance(wire,dict) or wire.get('protocol')!='km-descendant-v1':
+        return parse(raw)
+    exact_fields(wire,'protocol first validator candidate')
+    first=parse(compact(wire['first']))
+    candidate=parse(compact(wire['candidate']))
+    require(digest(wire['validator']) and all(candidate[k]!=first[k] for k in
+            ('source_sha','image','run_id')), 'invalid descendant request')
+    return wire
+
+
 class Ineligible(RuntimeError):
     """Explicit policy decision; conclusive only at the initial queue check."""
 
@@ -112,8 +125,16 @@ def provenance(x,current):
         raise Ineligible('stale')
     if current['source_sha']==source:
         require(current['image']==x['image'],'different image for same revision')
-    elif not compatible(delta(current['source_sha'],source)):
-        raise Ineligible('rejected')
+    else:
+        try:
+            paths=delta(current['source_sha'],source)
+        except subprocess.CalledProcessError as error:
+            # A proven non-descendant is a refusal, not an uncertain swap.
+            if error.returncode==1 and error.cmd[1:3]==['merge-base','--is-ancestor']:
+                raise Ineligible('rejected') from error
+            raise
+        if not compatible(paths):
+            raise Ineligible('rejected')
     require(ci.api('/git/ref/heads/main')['object']['sha']==main,'main moved during verification')
 
 
@@ -148,7 +169,7 @@ def private(path):
     return l.input_snapshot(path,private=True)[1]
 
 
-def queue(path, request, check, execute):
+def queue(path, request, check, execute, *, descendant=False):
     """Disarm only before send or on an authenticated busy refusal or verified result."""
     snapshot=l.input_snapshot(path,private=True)
     state=strict_json(snapshot[1])
@@ -162,6 +183,8 @@ def queue(path, request, check, execute):
         request=parse(compact(pending))
         require(request!=TICK,'invalid pending request')
     duplicate=request['source_sha']==head['source_sha']
+    if descendant and (duplicate or request['image']==head['image']):
+        return dict(request,state='rejected')
     if duplicate:
         require(head['publication']==request,'not exact deployed publication')
     try:
@@ -517,14 +540,20 @@ def dispatch(x):
         require(os.path.samestat(os.fstat(stream.fileno()),lock.lstat()) and
                 l.input_snapshot(lock,private=True)==expected,'wrong lifecycle lock')
         host=Installation()
-        return queue(host.folder/'state.json',x,host.check,host.execute)
+        descendant=x['protocol']=='km-descendant-v1'
+        if descendant:
+            first=x['first']
+            require(host.subject['sha']==first['source_sha'] and host.subject['image']==first['image']
+                    and host.subject['validator']==x['validator'],'first writer mismatch')
+            x=x['candidate']
+        return queue(host.folder/'state.json',x,host.check,host.execute,descendant=descendant)
 
 
 if __name__=='__main__':
     os.umask(0o077)
     try:
         require(len(sys.argv)==1,'no arguments')
-        request=parse(sys.stdin.buffer.read(8193))
+        request=parse_wire(sys.stdin.buffer.read(8193))
         result=dispatch(request)
     except Exception:
         result={'state':'blocked'}

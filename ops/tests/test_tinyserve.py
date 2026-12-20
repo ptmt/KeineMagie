@@ -343,13 +343,21 @@ class Webhook(unittest.TestCase):
                 event.write_text(json.dumps(dict(action='completed', workflow_run=run)))
                 receipt.write_text(json.dumps(dict(self.receipt, source_sha=checkout)))
                 env = dict(GITHUB_EVENT_PATH=str(event), RECEIPT=str(receipt),
-                           GITHUB_EVENT_NAME='workflow_run', TINYSERVE_DEPLOY_TOKEN=TOKEN)
+                           GITHUB_EVENT_NAME='workflow_run', TINYSERVE_DEPLOY_TOKEN=TOKEN,
+                           KM_FIRST_SOURCE='db1104cc12e8c148ade12b7709c6bf9beba41a72')
                 with patch.dict(os.environ, env), patch.object(sys, 'argv', ['test', 'deploy']), \
                      patch.object(self.deploy, 'download', return_value=json.loads(receipt.read_bytes())), \
                      patch.object(self.deploy, 'git', git), patch.object(self.deploy, 'deliver') as post, \
                      patch.object(self.deploy, 'api', side_effect=[run, self.workflow, {'object': {'sha': current}}]), \
                      contextlib.redirect_stdout(io.StringIO()):
                     if expected:
+                        # Even a successful build matching main cannot replay the
+                        # installed writer under newly provisioned credentials.
+                        with patch.dict(os.environ, KM_FIRST_SOURCE=sha,
+                                        TINYSERVE_DEPLOY_TOKEN='f'*64+'.'+'x'*40):
+                            with self.assertRaisesRegex(RuntimeError, 'first writer'):
+                                self.deploy.main()
+                        post.assert_not_called()
                         self.deploy.main()
                         post.assert_called_once_with(dict(self.receipt, source_sha=checkout), TOKEN)
                     else:

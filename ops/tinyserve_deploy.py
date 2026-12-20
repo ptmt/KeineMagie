@@ -168,6 +168,10 @@ def main():
     # The push workflow carries the entire push base, not just HEAD^, in its title.
     before = server_run_base(run)
     head = git('rev-parse', 'HEAD').decode().strip()
+    # Independent CI floor, not the push base asserted by the triggering run.
+    first = os.environ.get('KM_FIRST_SOURCE', '')
+    require(re.fullmatch(SHA_RE, first) and re.fullmatch(SHA_RE, sha) and first != sha, 'missing or repeated first writer')
+    git('merge-base', '--is-ancestor', first, sha)
     eligible = changed(before, sha) and not changed(sha, head)
     if sys.argv[1:] == ['eligible']:
         print('runtime=' + str(eligible).lower())

@@ -21,6 +21,37 @@ def payload(sha='a'):
 
 
 class Queue(unittest.TestCase):
+    def test_epoch_replay_against_deployed_head(self):
+        with tempfile.TemporaryDirectory() as td, patch.object(h.ci,'ROOT',Path(td)):
+            def git(*args):
+                return subprocess.check_output(['git','-c','user.name=fixture','-c','user.email=test@example.invalid',*args],cwd=td)
+            git('init','-q')
+            (Path(td)/'server').mkdir()
+            def commit(label):
+                (Path(td)/'server/static.go').write_text(label)
+                git('add','server/static.go');git('commit','-qm',label)
+                return dict(payload(),source_sha=git('rev-parse','HEAD').decode().strip(),
+                            image=str(payload()['image'])[:-64]+h.sha(label.encode()),run_id=len(label))
+            base,old,first,current,new=map(commit,['a','bb','ccc','dddd','eeeee'])
+            head=dict(current,publication=current,generation='existing')
+            path=Path(td).resolve()/'state.json'
+            h.l.save(path,dict(head=head,pending=None,armed=None))
+            saved=path.read_bytes()
+            real_git=h.ci.git
+            def local(*args):
+                return b'' if 'fetch' in args else real_git(*args)
+            with patch.object(h.ci,'git',local),patch.object(h,'publication',return_value=base['source_sha']), \
+                    patch.object(h.ci,'api') as api:
+                for x in (old, first, current, dict(current,run_attempt=3)):
+                    with self.subTest(run=x['run_id'],attempt=x['run_attempt']):
+                        # Simulate main matching an old successful publication.
+                        api.return_value={'object':{'sha':x['source_sha']}}
+                        result=h.queue(path,x,h.provenance,lambda *_:self.fail('executed replay'),descendant=True)
+                        self.assertEqual(result,dict(x,state='rejected'))
+                        self.assertEqual(path.read_bytes(),saved)
+                api.return_value={'object':{'sha':new['source_sha']}}
+                h.provenance(new,head)
+
     def test_ineligible_before_dispatch_does_not_fence_queue(self):
         x = payload()
         with tempfile.TemporaryDirectory() as td:
@@ -246,6 +277,24 @@ class Protocol(unittest.TestCase):
             invoke(b'{}')
             (folder/'recurring_host.py').write_text('print("untrusted")')
             invoke(b'{}')
+
+    def test_descendant_wire_binds_installed_origin(self):
+        first=payload('b')
+        x=dict(payload(),run_id=18,image=str(first['image'])[:-64]+'2'*64)
+        wire=dict(protocol='km-descendant-v1',first=first,candidate=x,validator='c'*64)
+        with tempfile.TemporaryDirectory() as td, patch.object(h.l,'ROOT',Path(td).resolve()), \
+                patch.object(h,'Installation') as install, patch.object(h,'queue') as queue:
+            h.l.save(h.l.ROOT/'lifecycle.lock',{})
+            host=install.return_value
+            host.subject=dict(sha=first['source_sha'],image=first['image'],validator=wire['validator'])
+            h.dispatch(h.parse_wire(h.compact(wire)))
+            queue.assert_called_once_with(host.folder/'state.json',x,host.check,host.execute,descendant=True)
+            queue.reset_mock()
+            for change in (dict(validator='d'*64),dict(first=payload('c')),dict(extra=True),
+                           dict(candidate=first),dict(protocol='unknown')):
+                with self.assertRaises(RuntimeError):
+                    h.dispatch(h.parse_wire(h.compact(dict(wire,**change))))
+            queue.assert_not_called()
 
     def test_strict_stdin(self):
         x=payload()

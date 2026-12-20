@@ -22,6 +22,8 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    env:
+      KM_FIRST_SOURCE: ${{ vars.KM_FIRST_SOURCE }}
     timeout-minutes: 20
     concurrency:
       group: keinemagie-protected-deploy-${{ github.event.workflow_run.head_sha }}

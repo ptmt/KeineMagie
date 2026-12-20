@@ -107,6 +107,19 @@ out the triggering revision or pass tokens, paths, commands or approvals.
 Authenticate and validate the webhook **before** dispatch. Write exactly the
 eight fields in item 4 as one UTF-8 JSON object (8192 bytes maximum, positive
 integer run ID and attempt, no duplicates or extras), then close stdin.
+For a **new Homebrew epoch** only, the daemon with the `keinemagie-v2`
+seal wraps that object on private stdin (not HTTP) as
+`{"protocol":"km-descendant-v1","first":<first publication>,"validator":<first validator SHA-256>,"candidate":<publication>}`.
+The 8192-byte limit includes the envelope. Rebuild and pin this launcher,
+modules and workflow together before the first transition. The verified
+installation must match the pinned first source, image and validator. After
+first commitment, readback and reconciliation, set repository variable
+`KM_FIRST_SOURCE` independently to the installed first commit before enabling
+`KM_PROTECTED_DEPLOY`. Both sender stages require strict descent from it;
+the adapter checks against the actual deployed head, not CI run ordering.
+A repeated head in this mode is rejected before execution; use HTTP status
+for existing jobs. The legacy flat invocation retains readback semantics.
+
 Tinyserve owns retry: after busy it submits the exact publication to the
 adapter again after one minute or on restart. **No competing host timer.**
 Neither the executable nor HTTP accepts a generic `action:retry`. Serialize dispatch under both locks; client disconnects
