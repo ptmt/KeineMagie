@@ -9,6 +9,32 @@ import (
 	"time"
 )
 
+func TestIncompleteTranslationMonth(t *testing.T) {
+	p := &providerService{dir: t.TempDir()}
+	dir := filepath.Join(p.dir, "quotas")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, sessionHash("owner")+".json")
+	if err := os.WriteFile(path, []byte(`{"day":"2026-12-18","attempts":2}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		cap  string
+		at   time.Time
+		deny bool
+	}{{"10", now, true}, {"", now, false}, {"10", now, true}, {"10", now.AddDate(0, 1, 0), false}} {
+		t.Setenv("TRANSLATION_MONTHLY_ATTEMPTS", tc.cap)
+		release, err := p.beginTranslation("owner", tc.at)
+		if err == nil {
+			release()
+		}
+		if (err != nil) != tc.deny {
+			t.Fatalf("%+v: %v", tc, err)
+		}
+	}
+}
 func TestTranslationMonthlyLimitAcrossDays(t *testing.T) {
 	t.Setenv("TRANSLATION_MONTHLY_ATTEMPTS", "2")
 	p := &providerService{dir: t.TempDir()}

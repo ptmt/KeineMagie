@@ -12,10 +12,11 @@ import (
 )
 
 type dailyTranslationQuota struct {
-	Day           string `json:"day"`
-	Attempts      int    `json:"attempts"`
-	Month         string `json:"month,omitempty"`
-	MonthAttempts int    `json:"month_attempts,omitempty"`
+	Day             string `json:"day"`
+	Attempts        int    `json:"attempts"`
+	Month           string `json:"month,omitempty"`
+	MonthAttempts   int    `json:"month_attempts,omitempty"`
+	IncompleteMonth bool   `json:"incomplete_month,omitempty"`
 }
 
 // Ordinary translations retain their existing charge-on-admission semantics.
@@ -106,10 +107,17 @@ func (p *providerService) reservePlan(user string, now time.Time, attempts int, 
 			if q.Month == "" && len(q.Day) == 10 && q.Day[:7] == day[:7] {
 				q.Month = day[:7]
 				q.MonthAttempts = q.Attempts
+				// The legacy daily writer discarded earlier days. A day-one
+				// record is the only complete same-month starting point.
+				q.IncompleteMonth = q.Day[8:] != "01"
 			}
 			if q.Month != day[:7] {
 				q.Month = day[:7]
 				q.MonthAttempts = 0
+				q.IncompleteMonth = false
+			}
+			if monthly > 0 && q.IncompleteMonth {
+				return errors.New("monthly quota history incomplete")
 			}
 			if q.Day != day {
 				q.Day = day
