@@ -733,25 +733,31 @@ def first_live(plist, inode):
             and all(launch_field(sockets, key, 3) == value for key, value in
                     {'type':'stream', 'path':FIRST_SOCKET, 'mode':'666', 'active':'1', 'passive':'1'}.items()),
             'wrong launchd authority socket')
+    return daemon_pid(live, FIRST_BINARY, inode, [(['-U'], FIRST_SOCKET),
+                      (['-iTCP:7070', '-sTCP:LISTEN'], '127.0.0.1:7070')])
+
+
+def daemon_pid(live, binary, inode, listeners, *, text_path=None):
     pid = launch_field(live, 'pid')
     require(re.fullmatch('[1-9][0-9]*', pid) and int(pid) > 1, 'invalid daemon pid')
     uid = str(os.getuid())
     process = run(['/bin/ps', '-ww', '-p', pid, '-o', 'uid=,ruid=,ppid=,comm='], timeout=5)
-    require(process.decode().split() == [uid, uid, '1', FIRST_BINARY], 'wrong live daemon owner or executable')
+    require(process.decode().strip().split(maxsplit=3) == [uid, uid, '1', binary],
+            'wrong live daemon owner or executable')
     lsof = ['/usr/sbin/lsof', '-nP', '-a', '-p', pid]
     text = run(lsof + ['-d', 'txt', '-Ffin'], timeout=5).decode().splitlines()
-    require(text[:4] == ['p'+pid, 'ftxt', 'i'+str(inode), 'n'+FIRST_BINARY], 'stale daemon executable')
-    for flags, name in [(['-U'], FIRST_SOCKET), (['-iTCP:7070', '-sTCP:LISTEN'], '127.0.0.1:7070')]:
+    require(text[:4] == ['p'+pid, 'ftxt', 'i'+str(inode), 'n'+(text_path or binary)], 'stale daemon executable')
+    for flags, name in listeners:
         files = run(lsof + flags + ['-Fn'], timeout=5).decode().splitlines()
         require(files[:1] == ['p'+pid] and 'n'+name in files, 'daemon listener ownership absent')
     return pid
 
 
-def first_status(plist, inode):
+def daemon_status(live, port):
     # No proxy, redirects or alternate listeners. Bracket readback with the same live job.
     from http.client import HTTPConnection
-    pid = first_live(plist, inode)
-    client = HTTPConnection('127.0.0.1', 7070, timeout=5)
+    pid = live()
+    client = HTTPConnection('127.0.0.1', port, timeout=5)
     try:
         client.request('GET', '/status')
         response = client.getresponse()
@@ -759,29 +765,12 @@ def first_status(plist, inode):
         status = strict_json(response.read())
     finally:
         client.close()
-    require(first_live(plist, inode) == pid, 'daemon restarted during status readback')
+    require(live() == pid, 'daemon restarted during status readback')
     return status
 
 
-def guard(args):
-    """Pinned durable launchd installation AND fresh daemon policy readback."""
+def guard_files(installed):
     import plistlib
-    from urllib.parse import urlparse
-    u = urlparse(args.guard_url)
-    require(u.scheme == 'http' and u.hostname in ('127.0.0.1', 'localhost')
-            and u.path == '/status' and not u.username and not u.query, 'local status endpoint required')
-    installed = strict_json(Path(args.guard_installation).read_bytes())
-    inode = None
-    domain = installed.get('launchd_domain', 'gui')
-    require(domain in ('gui', 'system'), 'unsupported launchd domain')
-    if domain == 'system':
-        require(installed['binary'] == installed['launcher'] == FIRST_BINARY
-                and installed['plist'] == FIRST_PLIST and installed['launchd_label'] == FIRST_LABEL
-                and args.guard_url == 'http://127.0.0.1:7070/status', 'wrong system installation')
-        inode = first_nodes()
-    else:
-        require(installed['plist'] != FIRST_PLIST and FIRST_BINARY not in (installed['binary'], installed['launcher']),
-                'system installation requires explicit domain')
     require(file_hash(installed['binary']) == installed['binary_sha256'], 'installed daemon binary changed')
     launcher = installed['launcher']
     require(file_hash(launcher) == installed['launcher_sha256'], 'installed launcher changed')
@@ -797,12 +786,46 @@ def guard(args):
     require(plist.get('Label') == installed['launchd_label']
             and plist.get('ProgramArguments', [None])[0] == launcher
             and plist.get('RunAtLoad') is True and bool(plist.get('KeepAlive')), 'durable launchd ownership absent')
+    return plist
+
+
+def guard(args, *, handback=False):
+    """Pinned durable launchd installation AND fresh daemon policy readback."""
+    from urllib.parse import urlparse
+    u = urlparse(args.guard_url)
+    require(u.scheme == 'http' and u.hostname in ('127.0.0.1', 'localhost')
+            and u.path == '/status' and not u.username and not u.query, 'local status endpoint required')
+    installed = strict_json(Path(args.guard_installation).read_bytes())
+    inode = None
+    domain = installed.get('launchd_domain', 'gui')
+    require(domain in ('gui', 'system') and (not handback or domain == 'gui'), 'unsupported launchd domain')
+    if domain == 'system':
+        require(installed['binary'] == installed['launcher'] == FIRST_BINARY
+                and installed['plist'] == FIRST_PLIST and installed['launchd_label'] == FIRST_LABEL
+                and args.guard_url == 'http://127.0.0.1:7070/status', 'wrong system installation')
+        inode = first_nodes()
+    else:
+        require(installed['plist'] != FIRST_PLIST and FIRST_BINARY not in (installed['binary'], installed['launcher']),
+                'system installation requires explicit domain')
+    plist = guard_files(installed)
     if domain == 'system':
         first_job(plist)
-        status = first_status(plist, inode)
+        status = daemon_status(lambda: first_live(plist, inode), 7070)
+    elif handback:
+        require(u.port and args.guard_url == f'http://127.0.0.1:{u.port}/status', 'direct GUI status required')
+        target = f"gui/{os.getuid()}/{installed['launchd_label']}"
+        binary = installed['binary']
+        # Homebrew launches via opt; lsof reports the resolved Cellar path.
+        text_path = Path(binary).resolve(strict=True)
+        inode = text_path.stat().st_ino
+        def gui_live():
+            job = launch_job('/bin/launchctl', target, 'LaunchAgent', installed['plist'], installed['launcher'])
+            return daemon_pid(job, binary, inode, [([f'-iTCP:{u.port}', '-sTCP:LISTEN'], f'127.0.0.1:{u.port}')],
+                              text_path=str(text_path))
+        status = daemon_status(gui_live, u.port)
     else:
         target = 'gui/' + str(os.getuid()) + '/' + installed['launchd_label']
-        launch_job('launchctl', target, 'LaunchAgent', installed['plist'], launcher)
+        launch_job('launchctl', target, 'LaunchAgent', installed['plist'], installed['launcher'])
         with urllib.request.urlopen(args.guard_url, timeout=5) as response:
             status = strict_json(response.read())
     policy = status.get('lifecycle_exception')
@@ -1106,7 +1129,10 @@ def host_runner(args):
         installation = guard(args)
         receipt = Path(args.receipts).resolve() / (datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + secrets.token_hex(6))
         receipt.mkdir(mode=0o700, parents=True)
-        save(receipt / 'guard-installation.json', installation)
+        if forward and 'handback_guard' in forward:
+            fh.save_first_guard(receipt, forward, private_inputs, args)
+        else:
+            save(receipt / 'guard-installation.json', installation)
         atomic(receipt / 'runner.py', Path(__file__).read_bytes())
         stage = 'preflight'
         helper_process = None
@@ -1473,6 +1499,7 @@ def parser():
         h.add_argument('--wait-seconds', type=float, default=600)
         if action == 'forward':
             h.add_argument('--forward-approval', required=True)
+            h.add_argument('--handback-guard-installation')
             h.add_argument('--recover-held', metavar='PRIVATE_RECOVERY_APPROVAL')
         h.add_argument('--activate-canonical-owner', metavar='PRIVATE_CONSENT_JSON')
         h.add_argument('--activation-approval', metavar='PRIVATE_APPROVAL_JSON')

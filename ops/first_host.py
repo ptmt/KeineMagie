@@ -117,6 +117,7 @@ def transition(config, subject, validator):
         # observe() still rechecks the artifact under the reservation.
         pins.match(sub)
         pins.accept(read(args.artifact_evidence))
+        handback = host.handback_inputs(args, sub)
         slot, check = stack.enter_context(reserve())
         digest = sha(compact(sub))
         saved = {}
@@ -131,6 +132,7 @@ def transition(config, subject, validator):
 
         def fresh():
             check()
+            require(host.handback_inputs(args, sub) == handback, 'handback evidence drift')
             require(gate.installed() == installation, 'publication pins changed')
             require(control() is True, 'external exclusion lost')
             require(type(sub['expires']) is int and 1800 < sub['expires']-time.time() and
@@ -147,6 +149,8 @@ def transition(config, subject, validator):
                        subject_sha256=digest, expires=sub['expires'], current=asdict(current),
                        uncertainty_count=len(sub['uncertain']), uncertainty_sha256=sha(compact(sub['uncertain'])),
                        nonce=secrets.token_hex(32))
+        if handback:
+            summary.update(system_guard=sub['guard'], handback_guard=sub['handback_guard'])
         challenge = sha(compact(summary))
         request = (b'Independent technical review only. No tools, files or actions. Reject missing evidence, '
                    b'conditions or unresolved risks. Local checks, not independently recomputed by you: '
@@ -271,9 +275,8 @@ def observe(pins, args, sub, validator):
             and args.activate_canonical_owner is None and Path(args.deployment).resolve() == life.ROOT
             and args.sha == sub['sha'] and args.image == sub['image'] and args.ci_run == str(sub['ci_run']),
             'not first forward')
-    life.exact_fields(sub, 'sha image image_id owner old_id old_started generation old_token_sha256 '
-                      'ci_run ci_attempt markers inventory uncertain validator guard artifact helper_image '
-                      'compose volumes expires runner_sha256')
+    host.subject_fields(sub)
+    host.handback_inputs(args, sub)
     require(life.input_snapshot(life.ROOT/host.ATTEMPT, absent=True) is None, 'attempt consumed')
     pins.accept(read(args.artifact_evidence))
     pins.verify_source(args.source)

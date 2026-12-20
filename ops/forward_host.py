@@ -136,6 +136,41 @@ def activation_writer(sub, capture, deployment, sources):
             'different canonical writer')
 
 
+def subject_fields(sub):
+    exact_fields(sub, 'sha image image_id owner old_id old_started generation old_token_sha256 '
+                 'ci_run ci_attempt markers inventory uncertain validator guard artifact helper_image '
+                 'compose volumes expires runner_sha256' + (' handback_guard' if 'handback_guard' in sub else ''))
+
+
+def save_first_guard(receipt, sub, snaps, args):
+    # Normal save() reserializes JSON, losing the reviewed byte identity.
+    raw = snaps[str(Path(args.guard_installation).absolute())][1]
+    require(sha(raw) == sub['guard'], 'first guard drift')
+    l.private_atomic(receipt/'guard-installation.json', raw, exclusive=True)
+
+
+def handback_pair(sub, system, gui):
+    require(digest(sub['guard']) and digest(sub['handback_guard']) and
+            sha(system) == sub['guard'] and sha(gui) == sub['handback_guard'], 'guard binding mismatch')
+    old, new = strict_json(system), strict_json(gui)
+    require(old.get('launchd_domain') == 'system' and old['plist'] == l.FIRST_PLIST and
+            old['binary'] == old['launcher'] == l.FIRST_BINARY and old['launchd_label'] == l.FIRST_LABEL and
+            new.get('launchd_domain', 'gui') == 'gui' and new['plist'] != l.FIRST_PLIST and
+            l.FIRST_BINARY not in (new['binary'], new['launcher']), 'expected system to GUI handback')
+    l.guard_files(new)  # On disk before consent; never probe the inactive GUI job.
+
+
+def handback_inputs(args, sub):
+    path = getattr(args, 'handback_guard_installation', None)
+    require((path is not None) == ('handback_guard' in sub), 'incomplete handback binding')
+    if path is None:
+        return {}
+    system, gui = Path(args.guard_installation).absolute(), Path(path).absolute()
+    snaps: dict = {str(p): input_snapshot(p, private=True) for p in (system, gui)}
+    handback_pair(sub, snaps[str(system)][1], snaps[str(gui)][1])
+    return snaps
+
+
 def inputs(args, deployment, sources=None):
     snaps = {}
     def capture(path, hash_value=None):
@@ -147,9 +182,8 @@ def inputs(args, deployment, sources=None):
     doc = strict_json(capture(args.forward_approval))
     exact_fields(doc, 'version subject review consent')
     sub = doc['subject']
-    exact_fields(sub, 'sha image image_id owner old_id old_started generation old_token_sha256 '
-                 'ci_run ci_attempt markers inventory uncertain validator guard artifact helper_image '
-                 'compose volumes expires runner_sha256')
+    subject_fields(sub)
+    snaps.update(handback_inputs(args, sub))
     require(type(doc['version']) is int and doc['version']==2 and args.sha==sub['sha'] and
             args.image==sub['image'] and args.sha!=l.CANONICAL_SOURCE and args.image!=l.CANONICAL_IMAGE and
             type(sub['ci_run']) is int and str(sub['ci_run'])==args.ci_run and

@@ -22,7 +22,7 @@ ADAPTER = {
     'policy2_admin.py': 'e57f9e95174737d60ad5b65625401c73fc62c3d731d589e9bcd3ef18f0fc998c',
     'release_admission.py': 'd302716b96a877c3e13930f30c63b1e2c61a22c48ec714f95e68ef8e8334b259',
     'release_window.py': 'e84092fc48bfc1e6b0be63b29461198d32cb7560ea12182fcf7d21af218117b7',
-    'first_host.py': '2c8f19e3545aebb2f7642c402aa991ea032cc53f45b61a675ceb6af04e1f11a0',
+    'first_host.py': '8d2136371fb03835bdac504c6ddc214c9c90efc9c0439a67082869f47663b58e',
 }
 
 

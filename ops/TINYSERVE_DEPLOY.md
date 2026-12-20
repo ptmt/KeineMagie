@@ -165,8 +165,14 @@ A trusted installer must verify original approvals and receipts, then provision
 `recurring/` (0700) in the canonical deployment directory with these owned,
 nonsymlink 0600 files. The adapter has no initialization or reset command.
 
-* `guard.json`: the exact guard-installation bytes committed by the transition
-  subject. Retain the original Compose base and override paths and hashes.
+* `guard.json`: the exact bytes hashed by `subject.guard` for a same-guard
+  transition. For a preauthorized system → GUI handback only, use the exact
+  bytes hashed by `subject.handback_guard` instead. The adapter verifies the
+  original system bytes in the first receipt’s `guard-installation.json`
+  against `subject.guard`, and checks the GUI job, PID, executable inode and
+  listener around direct `http://127.0.0.1:<port>/status` readback. It never
+  selects a domain by availability. Retain the original Compose base and
+  override paths and hashes.
 * `policy.json`: exactly `version` (integer 2), `authority_sha256`
   (SHA-256 of `authority.pem`), `attempt` and `verified`
   (SHA-256 of `canonical-forward-attempt.json` and the referenced receipt's

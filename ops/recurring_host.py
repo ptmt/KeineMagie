@@ -312,7 +312,12 @@ class Installation:
             require(digest(value) and capture(ci.ROOT/name,value,False)==ci.git('show',sub['sha']+':'+name),
                     'installation differs from transition')
         guard=self.folder/'guard.json'
-        capture(guard,sub['guard'])
+        self.handback = 'handback_guard' in sub
+        if self.handback:
+            fh.handback_pair(sub, capture(origin/'guard-installation.json', sub['guard']),
+                             capture(guard, sub['handback_guard']))
+        else:
+            capture(guard,sub['guard'])
         self.args=SimpleNamespace(deployment=l.ROOT,guard_installation=guard,guard_url=policy['guard_url'],
                   compose_executable='docker-compose',base=l.BASE,override=l.OVERRIDE,
                   forward_helper_image=sub['helper_image'],wait_seconds=600)
@@ -322,7 +327,7 @@ class Installation:
         self.verify()
 
     def verify(self):
-        l.guard(self.args)
+        l.guard(self.args, handback=self.handback)
         for path,(private_file,snap) in self.pins.items():
             require(l.input_snapshot(path,private=private_file)==snap,'installation changed')
 
