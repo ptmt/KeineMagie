@@ -26,6 +26,8 @@ func (cfg *serverConfig) coachExactSource(w http.ResponseWriter, r *http.Request
 		coachError(w, errCoachConflict)
 		return
 	}
+	s.Family = coachFamily(s.ID)
+	s.Focus = nil
 	writeJSON(w, 200, s)
 }
 func (cfg *serverConfig) coachRevealSource(w http.ResponseWriter, r *http.Request, owner string, in coachInput) {

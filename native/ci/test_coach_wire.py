@@ -7,7 +7,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 with tempfile.TemporaryDirectory(prefix='coach-wire-', dir=os.environ.get('TMPDIR')) as tmp:
     folder = Path(tmp)
-    subprocess.run(['go', 'test', '-run', '^TestCoachWireExport$', '-count=1', '.'], cwd=ROOT/'server', env={**os.environ, 'KM_COACH_WIRE_DIR': tmp}, check=True)
+    subprocess.run(['go', 'test', '-run', '^Test(CoachWireExport|AutoVocabularyHandler)$', '-count=1', '.'], cwd=ROOT/'server', env={**os.environ, 'KM_COACH_WIRE_DIR': tmp}, check=True)
     (folder/'main.swift').write_text('''import Foundation
 @main struct WireCheck {
  static func main() throws {
@@ -17,6 +17,13 @@ with tempfile.TemporaryDirectory(prefix='coach-wire-', dir=os.environ.get('TMPDI
    if URL(fileURLWithPath:path).lastPathComponent == "context-translation.json" {
     let word = snapshot.turns.first { $0.id == "context-word" }!
     precondition(word.kind == "context_translation" && word.targetText == "abholen" && word.answerLanguage == "en")
+   }
+   let filename = URL(fileURLWithPath:path).lastPathComponent
+   if filename.hasPrefix("auto-") {
+    let turn = snapshot.turns.last!
+    precondition(turn.id == "practice" && turn.kind == "cloze" && turn.clue == "Go to see a place")
+    precondition(turn.quote == nil && turn.source?.text == "" && turn.source?.recordID == "original")
+    precondition(turn.source?.sourceFamily == (filename == "auto-dictation.json" ? "dictation" : "translation"))
    }
    if URL(fileURLWithPath:path).lastPathComponent == "camera.json" {
     let photo = snapshot.turns.first { $0.id == "camera-wire" }!
@@ -39,5 +46,5 @@ with tempfile.TemporaryDirectory(prefix='coach-wire-', dir=os.environ.get('TMPDI
 ''')
     subprocess.run(['swiftc', '-parse-as-library', str(ROOT/'native/Core/Sources/KeineMagieCore/Coach.swift'), str(folder/'main.swift'), '-o', str(folder/'decode')], check=True)
     paths = sorted(folder.glob('*.json'))
-    assert len(paths) == 14
+    assert len(paths) == 18
     subprocess.run([str(folder/'decode'), *map(str, paths)], check=True)

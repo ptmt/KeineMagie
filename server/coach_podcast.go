@@ -9,7 +9,29 @@ import (
 func coachPracticeSources(sources []coachSource) []coachSource { return sources }
 
 func (cfg *serverConfig) coachSourceFence(owner, id string, expected *coachSource, fn func(coachSource) error) error {
+	return cfg.coachOriginalFence(owner, id, expected, func(s coachSource) error {
+		if s.Focus != nil && s.Focus.Kind == "coach" {
+			if err := cfg.coachStore(owner).transaction(false, func(d *coachData) error { return validateCoachEvidence(d, s) }); err != nil {
+				return err
+			}
+		}
+		return fn(s)
+	})
+}
+func (cfg *serverConfig) coachOriginalFence(owner, id string, expected *coachSource, fn func(coachSource) error) error {
 	origin := coachOrigin(id)
+	var focus *coachFocus
+	if expected != nil {
+		focus = expected.Focus
+	}
+	match := func(items []coachSource) error {
+		for _, item := range items {
+			if item.ID == id && item.Version == expected.Version && item.Language == expected.Language && item.Text == expected.Text && item.AnswerLanguage == expected.AnswerLanguage && *item.Focus == *focus {
+				return fn(item)
+			}
+		}
+		return errCoachConflict
+	}
 	validate := func(text, lang, answer, revision string) error {
 		for _, s := range coachSourceChunks(origin, text, lang, answer, revision) {
 			if s.ID != id {
@@ -19,6 +41,13 @@ func (cfg *serverConfig) coachSourceFence(owner, id string, expected *coachSourc
 				return errCoachConflict
 			}
 			if expected != nil {
+				if focus != nil {
+					if focus.Kind != "coach" {
+						return errCoachConflict
+					}
+					s.Focus = focus
+					s.Family = "vocabulary"
+				}
 				s.JobID = expected.JobID
 				s.SegmentID = expected.SegmentID
 			}
@@ -36,6 +65,17 @@ func (cfg *serverConfig) coachSourceFence(owner, id string, expected *coachSourc
 			}
 			for _, v := range items {
 				if "translation:"+v.ID == origin {
+					if focus != nil && focus.Kind != "coach" {
+						if focus.Field != "translation" && focus.Field != "source" {
+							return errCoachConflict
+						}
+						for _, s := range coachTranslationChunks(v, focus.Field) {
+							if s.ID == id {
+								return match(translationFocuses(v, s, focus.Field))
+							}
+						}
+						return errCoachConflict
+					}
 					return validate(v.Translation, v.TargetLanguage, v.SourceLanguage, learningDigest([]string{v.Text}))
 				}
 			}
@@ -45,6 +85,14 @@ func (cfg *serverConfig) coachSourceFence(owner, id string, expected *coachSourc
 		return cfg.dictationTransaction(owner, false, func(d *dictationData) error {
 			for _, v := range d.Items {
 				if "dictation:"+v.ID == origin && !d.Deleted[v.ID] {
+					if focus != nil && focus.Kind != "coach" {
+						for _, s := range coachSourceChunks(origin, v.Text, v.Language, "", v.TextID) {
+							if s.ID == id {
+								return match(dictationFocuses(v, s))
+							}
+						}
+						return errCoachConflict
+					}
 					return validate(v.Text, v.Language, "", v.TextID)
 				}
 			}

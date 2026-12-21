@@ -23,7 +23,7 @@ func (cfg *serverConfig) coachDailyEntry(w http.ResponseWriter, r *http.Request,
 		coachFailure(w, 400, "invalid", "invalid time zone")
 		return
 	}
-	sources, sourceErr := cfg.coachSources(owner)
+	sources, sourceErr := cfg.coachSourcePool(owner, true, in.Language)
 	admitted := false
 	e := cfg.coachWrite(r, owner, func(d *coachData) error {
 		duplicate, e := coachReceiptExists(d, in)
@@ -92,7 +92,7 @@ func (cfg *serverConfig) coachDailyEntry(w http.ResponseWriter, r *http.Request,
 		d.DailyClaims = append(d.DailyClaims, coachDailyClaim{day, in.RequestID})
 		d.Turns = append(d.Turns, coachTurn{ID: in.RequestID, Locale: in.Locale, State: "pending", At: now.UTC()})
 		if sourceErr == nil {
-			selected := coachSelectSource(d, sources, in.Language)
+			selected := coachPracticeSelection(d, sources, in.Language)
 			if selected.ID != "" {
 				v := &d.Turns[len(d.Turns)-1]
 				v.Selected = &selected

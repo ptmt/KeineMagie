@@ -11,9 +11,20 @@ Policy identifier: `balanced-source-v1`. This is a bounded selection rule for wr
 | Dictation | Retained owner's reference `text`, including an unchecked saved reference; never `draft`, differences, or guessed corrections | Reference language; no invented answer language | “Dictation reference” / that saved dictation attempt |
 | Vocabulary | Retained owner vocabulary entry whose term and quote still occur in its owned source segment and source version; a real complete sentence containing the term must exist | Explicit source job language → job target, when different | “Saved vocabulary context” / vocabulary section of its original episode |
 
-A bare word, gloss, notes, self-reported vocabulary status, or nonexistent/stale source does not establish a vocabulary family. No sentence is fabricated. A vocabulary entry need not also have a starred passage. Its source episode must remain owned and available. A source may legitimately occur in more than one family; those are separate user-saved relationships.
+For manual entries, a bare word, gloss, notes, self-reported vocabulary status, or nonexistent/stale source does not establish a vocabulary family. No sentence is fabricated. A vocabulary entry need not also have a starred passage. Its source episode must remain owned and available. A source may legitimately occur in more than one family; those are separate user-saved relationships.
 
 Empty or `auto` source languages are ineligible. A missing, `auto`, or same-language answer direction is omitted; context translation cannot use such a source. Interface locale never establishes a native/answer language. Optional POST `language` filters source language by exact code; absence keeps all explicit saved languages eligible. Existing clients need not send this additive field. This change adds no language-picker UI.
+
+## Automatic vocabulary practice
+
+Practice, more and daily practice can fill the vocabulary slot from retained evidence even when the manual list is empty. Manual and automatic reservations alternate when both are available. Within automatic practice, the least recently reserved signal goes first. A fixed gap matching the last exercise is ineligible. With several originals available within a signal, prefer a different one from the preceding reservation.
+
+* Selection requires a saved, answered translation follow-up with an explicit translation request in a supported language, valid UTF-16 offsets and an unchanged saved pair. Ordinary clarification, local selection and edits are insufficient. No historical selection is reconstructed.
+* Translation uses the saved result, including exact idioms and vocabulary when present, with a bounded fallback of words and adjacent expressions from the text. An explicit language request can also select the matching input side of a bilingual pair.
+* Checked dictation uses reference words from prefix alignment, excluding additions, punctuation and the unattempted suffix.
+* Coach mistakes require an eligible completed assessment and an identifiable target in the original quote. A correction must agree with the original gap. For contextual translation, the source expression anchors the exercise. Questions and ambiguous corrections are skipped.
+
+The private focus records the signal, field, exact UTF-8 byte position, term, context and evidence digest. Coach mistakes also retain the originating turn ID. The public source keeps the original routing family and ID. Admission, publication, assessment and disclosure revalidate the evidence. Focused generation requires a verbatim single-gap cloze, the exact answer and an interface-language meaning clue. Invalid output fails without a repair request. No manual vocabulary or translation history is rewritten.
 
 ## Reservation and fair rotation
 

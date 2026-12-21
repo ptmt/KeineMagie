@@ -12,6 +12,9 @@ import (
 // Source stores themselves have existing size/count limits. Only one selected
 // bounded chunk is sent for practice; discussion retains a bounded shortlist.
 func (cfg *serverConfig) coachSources(owner string) ([]coachSource, error) {
+	return cfg.coachSourcePool(owner, false, "")
+}
+func (cfg *serverConfig) coachSourcePool(owner string, practice bool, language string) ([]coachSource, error) {
 	out := []coachSource{}
 	add := func(id, text, lang, answer, revision string) {
 		out = append(out, coachSourceChunks(id, text, lang, answer, revision)...)
@@ -25,12 +28,32 @@ func (cfg *serverConfig) coachSources(owner string) ([]coachSource, error) {
 		return nil, e
 	}
 	for _, v := range items {
-		add("translation:"+v.ID, v.Translation, v.TargetLanguage, v.SourceLanguage, learningDigest([]string{v.Text}))
+		base := coachTranslationChunks(v, "translation")
+		out = append(out, base...)
+		if practice {
+			for _, s := range base {
+				out = append(out, translationFocuses(v, s, "translation")...)
+			}
+			if v.SourceLanguage != v.TargetLanguage && (language == v.SourceLanguage || len(v.Followups) > 0) {
+				for _, s := range coachTranslationChunks(v, "source") {
+					for _, item := range translationFocuses(v, s, "source") {
+						if language == v.SourceLanguage || item.Focus.Kind == "selection" {
+							out = append(out, item)
+						}
+					}
+				}
+			}
+		}
 	}
 	if e = cfg.dictationTransaction(owner, false, func(d *dictationData) error {
 		for _, v := range d.Items {
 			if !d.Deleted[v.ID] {
-				add("dictation:"+v.ID, v.Text, v.Language, "", v.TextID)
+				for _, s := range coachSourceChunks("dictation:"+v.ID, v.Text, v.Language, "", v.TextID) {
+					out = append(out, s)
+					if practice && (language == "" || language == s.Language) {
+						out = append(out, dictationFocuses(v, s)...)
+					}
+				}
 			}
 		}
 		return nil

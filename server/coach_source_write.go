@@ -19,6 +19,12 @@ func (cfg *serverConfig) coachWriteSource(r *http.Request, owner, id string, sou
 	if source == nil {
 		return errCoachConflict
 	}
+	commit := func(d *coachData) error {
+		if err := validateCoachEvidence(d, *source); err != nil {
+			return err
+		}
+		return fn(d)
+	}
 	if family := coachFamily(id); family == "translation" || family == "dictation" {
 		return cfg.auth.store.lock.locked(func() error {
 			d, e := cfg.auth.store.read()
@@ -29,8 +35,8 @@ func (cfg *serverConfig) coachWriteSource(r *http.Request, owner, id string, sou
 			if session.UserID != owner || !cfg.auth.now().Before(session.Expires) {
 				return errCoachUnauthorized
 			}
-			return cfg.coachSourceFence(owner, id, source, func(coachSource) error { return cfg.coachStore(owner).transaction(true, fn) })
+			return cfg.coachOriginalFence(owner, id, source, func(coachSource) error { return cfg.coachStore(owner).transaction(true, commit) })
 		})
 	}
-	return cfg.coachSourceFence(owner, id, source, func(coachSource) error { return cfg.coachWrite(r, owner, fn) })
+	return cfg.coachOriginalFence(owner, id, source, func(coachSource) error { return cfg.coachWrite(r, owner, commit) })
 }
