@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"time"
 )
 
 const standaloneReceipt = "standalone-clean.json"
@@ -42,12 +44,14 @@ func openStandalone(cfg *serverConfig, root string) (*drainProtocol, error) {
 			p.close()
 		}
 	}()
+	admissible := restartIdle
 	if !fresh {
 		if err = p.checkStandaloneStop(); err != nil {
 			return nil, err
 		}
+		admissible = standaloneRestart
 	}
-	if err = standaloneStores(cfg, data); err != nil {
+	if err = standaloneStores(cfg, data, admissible); err != nil {
 		return nil, err
 	}
 	if !fresh {
@@ -92,16 +96,16 @@ func (p *drainProtocol) checkStandaloneStop() error {
 }
 
 // Reuse the policy-aware restart reader before starting any scheduler. No
-// migration, quota reset, queued replay, or implicit user provisioning.
-func standaloneStores(cfg *serverConfig, data string) error {
+// migration, quota reset, retry replay, or implicit user provisioning.
+func standaloneStores(cfg *serverConfig, data string, admissible func(podcastData) bool) error {
 	owners := map[string]bool{}
 	for _, name := range []string{"auth.json", "podcasts/jobs.json"} {
 		path := filepath.Join(data, name)
 		if _, err := os.Lstat(path); errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		if _, err := restartFile(path, name, owners); err != nil {
-			return fmt.Errorf("standalone requires compatible idle %s: %w", name, err)
+		if _, err := readRestartFile(path, name, owners, admissible); err != nil {
+			return fmt.Errorf("standalone requires compatible %s: %w", name, err)
 		}
 	}
 	for owner := range cfg.canonicalConsentedOwners {
@@ -110,4 +114,67 @@ func standaloneStores(cfg *serverConfig, data string) error {
 		}
 	}
 	return nil
+}
+
+// Only a clean standalone successor may inherit first admissions. In particular,
+// queued recovery grants are burned by recoverInterrupted, not safe to inherit.
+func standaloneRestart(d podcastData) bool {
+	if d.Jobs == nil {
+		return false
+	}
+	idle := d
+	idle.Jobs = make([]podcastStoredJob, 0, len(d.Jobs))
+	queued := 0
+	today := map[string]int{}
+	for i, j := range d.Jobs {
+		if j.State != "queued" {
+			idle.Jobs = append(idle.Jobs, j)
+			continue
+		}
+		queued++
+		budget := d.Budgets[sessionHash(j.Owner)]
+		if budget.Day == j.CreatedAt.UTC().Format(time.DateOnly) {
+			today[j.Owner]++
+		}
+		if queued > 32 || today[j.Owner] > budget.Attempts || !initialPodcastQueue(j, budget) {
+			return false
+		}
+		for k, other := range d.Jobs {
+			if i != k && (other.ID == j.ID || podcastSameEpisode(storedPodcast(j), storedPodcast(other))) {
+				return false
+			}
+		}
+	}
+	return restartIdle(idle)
+}
+
+func initialPodcastQueue(j podcastStoredJob, budget podcastBudget) bool {
+	if len(j.ID) != 43 || j.Owner == "" || j.CreatedAt.IsZero() ||
+		!learningLanguage(j.SourceLanguage) || !learningLanguage(j.TargetLanguage) || j.SourceLanguage == j.TargetLanguage ||
+		(j.FeedID == "") != (j.EpisodeID == "") {
+		return false
+	}
+	if !forwardDate(time.DateOnly, budget.Day) || budget.Attempts < 1 || budget.Attempts > 4 || budget.Day < j.CreatedAt.UTC().Format(time.DateOnly) {
+		return false
+	}
+	if _, err := podcastURL(j.URL); err != nil {
+		return false
+	}
+	if j.SourceURL != "" {
+		if _, err := podcastURL(j.SourceURL); err != nil {
+			return false
+		}
+	}
+	// Match episode's initial wire shape by inclusion: claims, leases, attempts,
+	// checkpoints and any future dispatch evidence must all remain zero.
+	want := podcastJob{
+		RecoveryPolicy: 2, ID: j.ID, URL: j.URL, FeedID: j.FeedID, EpisodeID: j.EpisodeID,
+		Title: j.Title, SourceURL: j.SourceURL, SourceLanguage: j.SourceLanguage, TargetLanguage: j.TargetLanguage,
+		State: "queued", CreatedAt: j.CreatedAt, UpdatedAt: j.CreatedAt, Segments: []podcastSegment{},
+		SegmentationVersion: j.SegmentationVersion,
+	}
+	if j.Summary != nil {
+		want.Summary = &podcastSummary{State: "pending"}
+	}
+	return reflect.DeepEqual(j, podcastStoredJob{podcastJob: want, Owner: j.Owner})
 }

@@ -76,6 +76,10 @@ func (p *drainProtocol) restartPin() (string, error) {
 }
 
 func restartFile(path, name string, owners map[string]bool) ([]byte, error) {
+	return readRestartFile(path, name, owners, restartIdle)
+}
+
+func readRestartFile(path, name string, owners map[string]bool, admissible func(podcastData) bool) ([]byte, error) {
 	f, e := openForwardFile(path, os.O_RDONLY)
 	if e != nil {
 		return nil, e
@@ -125,7 +129,7 @@ func restartFile(path, name string, owners map[string]bool) ([]byte, error) {
 				return false, errForward
 			}
 		}
-		if !restartIdle(d) {
+		if !admissible(d) {
 			return false, errForward
 		}
 		return false, nil

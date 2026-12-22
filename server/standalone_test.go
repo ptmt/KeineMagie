@@ -177,3 +177,111 @@ func TestStandaloneRefusals(t *testing.T) {
 		})
 	}
 }
+func TestStandaloneSealedQueue(t *testing.T) {
+	data := t.TempDir()
+	owner := standaloneFixture(t, data)
+	standaloneEnv(t, data, owner)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg, err := loadConfig()
+	must(err)
+	root := filepath.Join(data, "lifecycle")
+	proc, err := openStandalone(cfg, root)
+	must(err)
+	path := filepath.Join(data, "podcasts/jobs.json")
+	store, err := openPodcastStore(path)
+	must(err)
+	d, err := store.read()
+	must(err)
+	saved := &d.Jobs[2]
+	saved.RecoveryPolicy, saved.Attempts = 2, 1
+	saved.Journal = &translationJournal{Generation: "gen", Attempts: []translationAttempt{{Positions: []int{0}, Outcome: "saved", Action: "import", ModelHash: learningDigest("m")}}}
+	saved.Journal.Seal = saved.Journal.digest(storedPodcast(*saved))
+	must(store.write(d))
+	now := time.Now()
+	first, err := store.episode(owner, "https://example.invalid/new.mp3", "de", "", "", "", now, false, func() error { return nil }, true)
+	must(err)
+	_, err = store.create(owner, "https://example.invalid/next.mp3", "ru", now)
+	must(err)
+	before, err := os.ReadFile(path)
+	must(err)
+	must(proc.markMaintenance())
+	must(proc.write("complete.json", "complete"))
+	must(proc.write(standaloneReceipt, "standalone-stop"))
+	proc.close()
+	if _, err = restartFile(path, "podcasts/jobs.json", map[string]bool{owner: true}); err == nil {
+		t.Fatal("managed replacement admitted queue")
+	}
+	freshRoot := filepath.Join(data, "other-lifecycle")
+	for _, kind := range []string{"fresh", "unsealed"} {
+		if p, e := openStandalone(cfg, freshRoot); e == nil {
+			p.close()
+			t.Fatalf("accepted %s queue", kind)
+		}
+	}
+	must(os.WriteFile(path, bytes.Replace(before, []byte(`"state":"queued"`), []byte(`"State":"queued"`), 1), 0600))
+	if p, e := openStandalone(cfg, root); e == nil {
+		p.close()
+		t.Fatal("accepted wire alias")
+	}
+	for name, mutate := range map[string]func(*podcastData, *podcastStoredJob){
+		"journal":     func(d *podcastData, _ *podcastStoredJob) { d.Jobs[2].Journal.Seal = "invalid" },
+		"claim":       func(_ *podcastData, j *podcastStoredJob) { j.Claim = "stale" },
+		"lease":       func(_ *podcastData, j *podcastStoredJob) { j.Lease = now.Add(-time.Hour) },
+		"attempt":     func(_ *podcastData, j *podcastStoredJob) { j.Attempts = 1 },
+		"resume":      func(_ *podcastData, j *podcastStoredJob) { j.ResumePending = true },
+		"translation": func(_ *podcastData, j *podcastStoredJob) { j.TranslationPending = true },
+		"summary": func(_ *podcastData, j *podcastStoredJob) {
+			j.SummaryWork = &podcastSummaryWork{Attempted: true, Steps: []learningResult{}}
+		},
+		"owner": func(d *podcastData, j *podcastStoredJob) {
+			j.Owner = "unknown"
+			d.Budgets[sessionHash(j.Owner)] = d.Budgets[sessionHash(owner)]
+		},
+		"twin": func(d *podcastData, j *podcastStoredJob) {
+			d.Jobs[1].URL = j.URL
+			d.Jobs[1].SourceLanguage = j.SourceLanguage
+		},
+		"budget": func(d *podcastData, j *podcastStoredJob) {
+			d.Budgets[sessionHash(owner)] = podcastBudget{Day: now.UTC().Format(time.DateOnly), Attempts: 1}
+		},
+	} {
+		var d podcastData
+		must(json.Unmarshal(before, &d))
+		mutate(&d, &d.Jobs[len(d.Jobs)-2])
+		raw, err := json.Marshal(d)
+		must(err)
+		must(os.WriteFile(path, raw, 0600))
+		if p, e := openStandalone(cfg, root); e == nil {
+			p.close()
+			t.Fatalf("accepted %s", name)
+		}
+		after, err := os.ReadFile(path)
+		must(err)
+		if !bytes.Equal(raw, after) {
+			t.Fatalf("changed %s", name)
+		}
+	}
+	must(os.WriteFile(path, before, 0600))
+	for range 2 {
+		must(standaloneStop(t))
+		must(store.recoverInterrupted(time.Now()))
+		after, err := os.ReadFile(path)
+		must(err)
+		if !bytes.Equal(before, after) {
+			t.Fatal("restart changed queue, journal or budgets")
+		}
+	}
+	claimed, err := store.claim(time.Now())
+	must(err)
+	if claimed.ID != first.ID || claimed.Attempts != 1 || claimed.Claim == "" {
+		t.Fatal("lost FIFO or first claim")
+	}
+	if standaloneStop(t) == nil {
+		t.Fatal("accepted active claim")
+	}
+}
