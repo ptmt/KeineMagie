@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
 import sys
 
 from forward_host import SOURCES
@@ -79,7 +80,12 @@ def deliver(receipt, token, request=https):
     result = strict_json(raw)
     require(result.get('status') == 'deployed' and result.get('service') == 'keinemagie',
             'unverified webhook response')
-    status, raw = request('GET', 'keinemagie.tinyserve.org', '/health', {}, None)
+    # Compose can be running before the proxy has discovered the new backend.
+    for probe in range(16):
+        status, raw = request('GET', 'keinemagie.tinyserve.org', '/health', {}, None)
+        if status not in (404, 502, 503, 504) or probe == 15:
+            break
+        time.sleep(2)
     require(status == 200, 'public health failed')
     health = strict_json(raw)
     require(health.get('status') == 'ok' and health.get('revision') == sha, 'wrong running revision')

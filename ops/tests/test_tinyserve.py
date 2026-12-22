@@ -121,6 +121,17 @@ class Webhook(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 self.deploy.deliver(self.receipt, TOKEN, self.request)
 
+    def test_wait_for_proxy_without_second_post(self):
+        from unittest.mock import patch
+        def request(*args):
+            value = self.request(*args)
+            if args[2] == '/health' and len(self.calls) == 2:
+                return 502, b''
+            return value
+        with patch('time.sleep'):
+            self.deploy.deliver(self.receipt, TOKEN, request)
+        self.assertEqual([x[0] for x in self.calls], ['POST', 'GET', 'GET', 'GET'])
+
     def test_unknown_outcome_never_resubmits(self):
         from unittest.mock import Mock
         request = Mock(side_effect=TimeoutError)
