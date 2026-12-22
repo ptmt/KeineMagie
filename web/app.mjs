@@ -413,6 +413,9 @@ function renderConnection() {
   const modelUnavailable = phase === 'model-unavailable';
   const catalogWarning = 'Dein ChatGPT-Konto ist verbunden, aber der Modellkatalog ist gerade nicht verfügbar. Bitte die Verbindung erneut prüfen. Eine neue Verbindung ist dafür nicht erforderlich.';
   $('account-indicator').classList.toggle('connected', signedIn);
+  $('account-indicator').hidden = !signedIn;
+  const invite = $('editor-sign-in');
+  if (invite) invite.hidden = signedIn || !identityKnown || !!sessionError;
   if(profileOwner&&profileOwner!==session?.user?.id)resetLearningProfile();
   $('learning-profile').hidden=!signedIn;
   setText('account-label', signedIn ? 'Profil' : identityKnown ? 'Anmelden' : 'Konto öffnen');
@@ -681,6 +684,7 @@ $('copy').addEventListener('click', async () => {
 });
 $('refresh-history').addEventListener('click', loadHistory);
 $('account').addEventListener('click', () => openLearningProfile(profileLanguage));
+$('editor-sign-in')?.addEventListener('click', () => openLearningProfile(profileLanguage));
 function openAppleSignIn() {
   $('account-dialog').showModal();
   if (!session?.user?.id && config?.apple_available === true) $('apple-login').click();

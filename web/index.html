@@ -41,7 +41,10 @@
         <div class="translation-panels">
           <div class="input-panel">
             <div class="panel-top"><label class="sr-only" for="source-text">Dein Text</label><button id="clear" disabled type="button" class="quiet-button">Leeren</button></div>
-            <textarea id="source-text" disabled name="text" placeholder="Text eingeben …" spellcheck="true" aria-describedby="input-count" lang="ru"></textarea>
+            <div class="source-editor">
+              <textarea id="source-text" disabled name="text" placeholder="Text eingeben …" spellcheck="true" aria-describedby="input-count" lang="ru"></textarea>
+              <button id="editor-sign-in" type="button" aria-haspopup="dialog" hidden>Melde dich an, um fortzufahren</button>
+            </div>
             <div id="style-controls" class="style-controls">
               <span class="style-label sr-only">Stil</span><div id="style-chips" class="style-chips" role="group" aria-label="Übersetzungsstil"><button type="button" class="style-chip" disabled aria-pressed="true">Standard</button><button type="button" class="style-chip" disabled aria-pressed="false">Freundlich</button><button type="button" class="style-chip" disabled aria-pressed="false">Formell</button></div>
               <button id="add-prompt" disabled type="button" class="quiet-button" aria-label="Eigenen Stil hinzufügen" title="Eigener Stil">+</button><button id="edit-prompt" type="button" class="quiet-button" hidden>Bearbeiten</button>

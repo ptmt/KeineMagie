@@ -36,6 +36,7 @@ Diktat|Dictation|Диктовка|Dictado|Dictée
 Podcasts|Podcasts|Подкасты|Pódcasts|Podcasts
 Coach|Coach|Тренер|Entrenador|Coach
 Anmelden|Sign in|Войти|Iniciar sesión|Se connecter
+Melde dich an, um fortzufahren|Sign in to continue|Войдите, чтобы продолжить|Inicia sesión para continuar|Connectez-vous pour continuer
 Dein Konto|Your account|Ваш аккаунт|Tu cuenta|Votre compte
 Sprachrichtung|Translation direction|Направление перевода|Dirección de traducción|Sens de traduction
 Deutsch nach Russisch|German to Russian|С немецкого на русский|Alemán a ruso|Allemand vers russe
