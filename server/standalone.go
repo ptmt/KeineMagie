@@ -116,8 +116,12 @@ func standaloneStores(cfg *serverConfig, data string, admissible func(podcastDat
 	return nil
 }
 
-// Only a clean standalone successor may inherit first admissions. In particular,
-// queued recovery grants are burned by recoverInterrupted, not safe to inherit.
+// Only a clean standalone successor may inherit unclaimed admissions and
+// ordinary owner retries. Neither path authorizes replay of a paid intent.
+// There is no separate retry receipt: rely on the sole writer's reset shape,
+// current policy, original admission budget, and a later update for retries
+// with prior attempts. Legacy imports, worker backoffs and summary-only
+// resumes without a revocable final-reduction grant still fail closed.
 func standaloneRestart(d podcastData) bool {
 	if d.Jobs == nil {
 		return false
@@ -132,12 +136,26 @@ func standaloneRestart(d podcastData) bool {
 			continue
 		}
 		queued++
-		budget := d.Budgets[sessionHash(j.Owner)]
-		if budget.Day == j.CreatedAt.UTC().Format(time.DateOnly) {
-			today[j.Owner]++
-		}
-		if queued > 32 || today[j.Owner] > budget.Attempts || !initialPodcastQueue(j, budget) {
+		if queued > 32 || j.Claim != "" || !j.Lease.IsZero() || j.TranslationGrantClaimed {
 			return false
+		}
+		if j.ResumePending {
+			// Validate for revocation only. The exclusive worker always runs
+			// recoverInterrupted before claim; without a worker the grant stays
+			// inert. A continuation does not reserve a new import budget.
+			job := storedPodcast(j)
+			translation := j.Journal != nil && j.Journal.Queued != nil && len(authorizedTranslation(d, job, *j.Journal.Queued)) != 0
+			if !translation && !validFinalReduction(d, job, true) {
+				return false
+			}
+		} else {
+			budget := d.Budgets[sessionHash(j.Owner)]
+			if budget.Day == j.CreatedAt.UTC().Format(time.DateOnly) {
+				today[j.Owner]++
+			}
+			if today[j.Owner] > budget.Attempts || !standaloneImportQueue(d, j, budget) {
+				return false
+			}
 		}
 		for k, other := range d.Jobs {
 			if i != k && (other.ID == j.ID || podcastSameEpisode(storedPodcast(j), storedPodcast(other))) {
@@ -148,7 +166,7 @@ func standaloneRestart(d podcastData) bool {
 	return restartIdle(idle)
 }
 
-func initialPodcastQueue(j podcastStoredJob, budget podcastBudget) bool {
+func standaloneImportQueue(d podcastData, j podcastStoredJob, budget podcastBudget) bool {
 	if len(j.ID) != 43 || j.Owner == "" || j.CreatedAt.IsZero() ||
 		!learningLanguage(j.SourceLanguage) || !learningLanguage(j.TargetLanguage) || j.SourceLanguage == j.TargetLanguage ||
 		(j.FeedID == "") != (j.EpisodeID == "") {
@@ -165,8 +183,8 @@ func initialPodcastQueue(j podcastStoredJob, budget podcastBudget) bool {
 			return false
 		}
 	}
-	// Match episode's initial wire shape by inclusion: claims, leases, attempts,
-	// checkpoints and any future dispatch evidence must all remain zero.
+	// Start with episode's initial wire shape. Only explicitly listed retry
+	// checkpoints may differ, so future dispatch evidence defaults to denied.
 	want := podcastJob{
 		RecoveryPolicy: 2, ID: j.ID, URL: j.URL, FeedID: j.FeedID, EpisodeID: j.EpisodeID,
 		Title: j.Title, SourceURL: j.SourceURL, SourceLanguage: j.SourceLanguage, TargetLanguage: j.TargetLanguage,
@@ -176,5 +194,31 @@ func initialPodcastQueue(j podcastStoredJob, budget podcastBudget) bool {
 	if j.Summary != nil {
 		want.Summary = &podcastSummary{State: "pending"}
 	}
-	return reflect.DeepEqual(j, podcastStoredJob{podcastJob: want, Owner: j.Owner})
+	row := podcastStoredJob{podcastJob: want, Owner: j.Owner}
+	// Cancel before first claim followed by retry changes only UpdatedAt.
+	// A previously claimed retry can also retain checkpoints. Require the
+	// reset shape written by mutate("retry"), never a worker resume/backoff.
+	if j.UpdatedAt.After(j.CreatedAt) {
+		row.UpdatedAt = j.UpdatedAt
+		if j.Attempts > 0 && j.Attempts < 3 {
+			job := storedPodcast(j)
+			if podcastUncertainIdentity(d, job) || podcastSummaryBlocksPreparation(d, job) ||
+				j.Journal != nil && (j.Journal.Queued != nil || !validateTranslationReceipts(d, job, true)) ||
+				j.SummaryWork != nil && (j.SummaryWork.Only || j.SummaryWork.Recovery != nil) {
+				return false
+			}
+			if j.Journal == nil {
+				for _, segment := range j.Segments {
+					if segment.Translation != "" {
+						return false
+					}
+				}
+			}
+			row.Attempts, row.RecoveryAttempts = j.Attempts, j.RecoveryAttempts
+			row.Resume, row.Segments, row.Coverage = j.Resume, j.Segments, j.Coverage
+			row.SourceVersion, row.RawSegments = j.SourceVersion, j.RawSegments
+			row.Summary, row.SummaryWork, row.Journal = j.Summary, j.SummaryWork, j.Journal
+		}
+	}
+	return reflect.DeepEqual(j, row)
 }

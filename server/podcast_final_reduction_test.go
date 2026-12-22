@@ -41,6 +41,13 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 			body := `{"final_reduction_token":"` + key + `","accept_additional_usage":true,"confirm_duplicate_quota":true}`
 			request("POST", strings.Replace(body, `"confirm_duplicate_quota":true`, `"confirm_duplicate_quota":false`, 1), 409)
 			request("POST", strings.Replace(body, key, "stale", 1), 409)
+			if mode == "restart" {
+				data := filepath.Dir(filepath.Dir(p.store.lock.path))
+				standaloneEnv(t, data, owner)
+				if err := standaloneStop(t); err != nil {
+					t.Fatal(err)
+				}
+			}
 			request("POST", body, 202)
 			request("POST", body, 202)
 			if len(*calls) != 0 {
@@ -49,6 +56,9 @@ func TestForwardDoubleFinalReduction(t *testing.T) {
 			transport := p.cfg.provider.client.Transport
 			want := 0
 			if mode == "restart" {
+				if err := standaloneStop(t); err != nil {
+					t.Fatal(err)
+				}
 				if err := p.store.recoverInterrupted(time.Now()); err != nil {
 					t.Fatal(err)
 				}

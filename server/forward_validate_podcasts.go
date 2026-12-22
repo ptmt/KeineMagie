@@ -214,6 +214,13 @@ func forwardHistoricalStop(j podcastJob) bool {
 }
 
 func validTranslationJournal(d podcastData, j podcastJob) bool {
+	return validateTranslationReceipts(d, j, false)
+}
+
+// A current worker records completed invalid output separately from an
+// ambiguous send. Only explicit standalone retries opt into this outcome;
+// do not broaden the offline forward-import contract.
+func validateTranslationReceipts(d podcastData, j podcastJob, explicitRetry bool) bool {
 	l := j.Journal
 	if l == nil {
 		return j.RecoveryPolicy != 2 || j.State != "completed"
@@ -284,7 +291,7 @@ func validTranslationJournal(d podcastData, j podcastJob) bool {
 				return false
 			}
 		case "invalid":
-			if len(historicalBatches) == 0 || a.Cause != "provider_invalid_output" {
+			if (!explicitRetry && len(historicalBatches) == 0) || a.Cause != "provider_invalid_output" {
 				return false
 			}
 		case "rejected":
