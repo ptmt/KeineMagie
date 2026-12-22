@@ -367,6 +367,10 @@ func forwardDoubleUnknown(j podcastJob) bool {
 }
 
 func forwardSummary(j podcastJob) (bool, error) {
+	return validateSummaryHistory(j, false)
+}
+
+func validateSummaryHistory(j podcastJob, queuedOnly bool) (bool, error) {
 	s, w := j.Summary, j.SummaryWork
 	if s == nil {
 		if w != nil {
@@ -384,6 +388,10 @@ func forwardSummary(j podcastJob) (bool, error) {
 		return false, errForwardStore
 	}
 	switch s.State {
+	case "pending":
+		if !queuedOnly || !w.Only || w.Attempted || s.ErrorCode != "" || s.Result != nil || len(w.Steps) >= len(plan) {
+			return false, errForwardStore
+		}
 	case "completed":
 		if w.Attempted || s.ErrorCode != "" || s.Result == nil || len(w.Steps) != len(plan) || len(w.Steps) == 0 || !reflect.DeepEqual(*s.Result, w.Steps[len(w.Steps)-1]) {
 			return false, errForwardStore

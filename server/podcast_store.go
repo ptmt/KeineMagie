@@ -742,6 +742,11 @@ func (s *podcastStore) update(job podcastJob) error {
 				}
 				job.TranscriptUnits = nil
 				job.UpdatedAt = time.Now().UTC()
+				// Check the old claim above, then release it atomically with the
+				// scheduled backoff. No late update may reuse this worker's claim.
+				if job.State == "queued" && job.ResumePending && !job.RecoveryAt.IsZero() {
+					job.Claim, job.Lease = "", time.Time{}
+				}
 				d.Jobs[i] = podcastStoredJob{TranslationGrantClaimed: j.TranslationGrantClaimed && podcastActive(job.State), podcastJob: job, Journal: job.Journal, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
 				if err := s.write(d); err != nil {
 					return err

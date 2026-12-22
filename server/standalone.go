@@ -116,12 +116,8 @@ func standaloneStores(cfg *serverConfig, data string, admissible func(podcastDat
 	return nil
 }
 
-// Only a clean standalone successor may inherit unclaimed admissions and
-// ordinary owner retries. Neither path authorizes replay of a paid intent.
-// There is no separate retry receipt: rely on the sole writer's reset shape,
-// current policy, original admission budget, and a later update for retries
-// with prior attempts. Legacy imports, worker backoffs and summary-only
-// resumes without a revocable final-reduction grant still fail closed.
+// Only a clean standalone successor may inherit admitted work. Never
+// interpret resume_pending alone as permission to repeat a paid dispatch.
 func standaloneRestart(d podcastData) bool {
 	if d.Jobs == nil {
 		return false
@@ -139,13 +135,13 @@ func standaloneRestart(d podcastData) bool {
 		if queued > 32 || j.Claim != "" || !j.Lease.IsZero() || j.TranslationGrantClaimed {
 			return false
 		}
-		if j.ResumePending {
-			// Validate for revocation only. The exclusive worker always runs
-			// recoverInterrupted before claim; without a worker the grant stays
-			// inert. A continuation does not reserve a new import budget.
+		if j.ResumePending && j.RecoveryAt.IsZero() {
+			// The exclusive worker revokes translation and final-reduction
+			// grants before claim. Ordinary summary-only work must be safe
+			// to claim as-is. None consumes a new import attempt.
 			job := storedPodcast(j)
 			translation := j.Journal != nil && j.Journal.Queued != nil && len(authorizedTranslation(d, job, *j.Journal.Queued)) != 0
-			if !translation && !validFinalReduction(d, job, true) {
+			if !translation && !validFinalReduction(d, job, true) && !standaloneSummaryQueue(d, job) {
 				return false
 			}
 		} else {
@@ -164,6 +160,60 @@ func standaloneRestart(d podcastData) bool {
 		}
 	}
 	return restartIdle(idle)
+}
+
+// Only the summary POST may queue this continuation. It does not reserve
+// another import attempt and cannot fall back to translation or ASR.
+func standaloneSummaryQueue(d podcastData, j podcastJob) bool {
+	if j.ID == "" || !podcastSummaryOnlyReady(j) || j.Summary.State != "pending" || j.SummaryWork.Attempted ||
+		!j.RecoveryAt.IsZero() || hasFinalReduction(j) || podcastSummaryUncertainIdentity(d, j) ||
+		j.Journal != nil && (j.Journal.Queued != nil || !validateTranslationReceipts(d, j, true)) {
+		return false
+	}
+	if j.Summary.TranscriptHash == "" {
+		// Before the first claim there is no transcript hash or prior work.
+		want := newSummaryEvidenceWork(j)
+		want.Only = true
+		return reflect.DeepEqual(j.Summary, &podcastSummary{State: "pending"}) && reflect.DeepEqual(j.SummaryWork, want)
+	}
+	_, err := validateSummaryHistory(j, true)
+	return err == nil
+}
+
+// Called after journal seal, receipt, and uncertainty checks. The last
+// response must explain this exact next batch, not merely an earlier one.
+func standaloneTranslationBackoff(j podcastJob) bool {
+	if j.RecoveryAttempts < 1 || j.RecoveryAttempts > 3 || j.RecoveryAt.IsZero() ||
+		j.Journal == nil || j.Journal.IncompleteHistory || len(j.Journal.Attempts) == 0 ||
+		j.Resume != nil && !j.Resume.Complete || j.Progress < 50 || j.Progress >= 100 {
+		return false
+	}
+	if _, err := forwardSummary(j); err != nil {
+		return false
+	}
+	attempts := j.Journal.Attempts
+	failures := 0
+	for i, a := range attempts {
+		if a.Action != "import" {
+			return false
+		}
+		if a.Outcome == "invalid" && a.Cause == "provider_invalid_output" || a.Outcome == "rejected" && a.Cause == "provider_transient" {
+			failures++
+		} else if i == len(attempts)-1 {
+			return false
+		}
+	}
+	batches, err := podcastTranslationBatches(j.Segments)
+	positions := attempts[len(attempts)-1].Positions
+	if failures < j.RecoveryAttempts || err != nil || len(batches) == 0 || len(positions) != len(batches[0]) {
+		return false
+	}
+	for i, item := range batches[0] {
+		if positions[i] != item.ID {
+			return false
+		}
+	}
+	return true
 }
 
 func standaloneImportQueue(d podcastData, j podcastStoredJob, budget podcastBudget) bool {
@@ -196,16 +246,22 @@ func standaloneImportQueue(d podcastData, j podcastStoredJob, budget podcastBudg
 	}
 	row := podcastStoredJob{podcastJob: want, Owner: j.Owner}
 	// Cancel before first claim followed by retry changes only UpdatedAt.
-	// A previously claimed retry can also retain checkpoints. Require the
-	// reset shape written by mutate("retry"), never a worker resume/backoff.
+	// A retry retains checkpoints. Only a proven worker backoff can also
+	// retain progress and resume an existing (even third) import attempt.
 	if j.UpdatedAt.After(j.CreatedAt) {
 		row.UpdatedAt = j.UpdatedAt
-		if j.Attempts > 0 && j.Attempts < 3 {
+		if j.Attempts > 0 && (j.Attempts < 3 || j.Attempts == 3 && j.ResumePending) {
 			job := storedPodcast(j)
 			if podcastUncertainIdentity(d, job) || podcastSummaryBlocksPreparation(d, job) ||
 				j.Journal != nil && (j.Journal.Queued != nil || !validateTranslationReceipts(d, job, true)) ||
 				j.SummaryWork != nil && (j.SummaryWork.Only || j.SummaryWork.Recovery != nil) {
 				return false
+			}
+			if j.ResumePending {
+				if !standaloneTranslationBackoff(job) {
+					return false
+				}
+				row.ResumePending, row.RecoveryAt, row.Progress = true, j.RecoveryAt, j.Progress
 			}
 			if j.Journal == nil {
 				for _, segment := range j.Segments {
