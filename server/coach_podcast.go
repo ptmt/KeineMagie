@@ -32,8 +32,8 @@ func (cfg *serverConfig) coachOriginalFence(owner, id string, expected *coachSou
 		}
 		return errCoachConflict
 	}
-	validate := func(text, lang, answer, revision string) error {
-		for _, s := range coachSourceChunks(origin, text, lang, answer, revision) {
+	validateChunks := func(chunks []coachSource) error {
+		for _, s := range chunks {
 			if s.ID != id {
 				continue
 			}
@@ -55,6 +55,9 @@ func (cfg *serverConfig) coachOriginalFence(owner, id string, expected *coachSou
 		}
 		return errCoachConflict
 	}
+	validate := func(text, lang, answer, revision string) error {
+		return validateChunks(coachSourceChunks(origin, text, lang, answer, revision))
+	}
 	switch coachFamily(id) {
 	case "translation":
 		h := &historyStore{path: filepath.Join(filepath.Dir(cfg.historyPath), "users", sessionHash(owner)+".json")}
@@ -65,18 +68,26 @@ func (cfg *serverConfig) coachOriginalFence(owner, id string, expected *coachSou
 			}
 			for _, v := range items {
 				if "translation:"+v.ID == origin {
-					if focus != nil && focus.Kind != "coach" {
+					if focus != nil {
 						if focus.Field != "translation" && focus.Field != "source" {
 							return errCoachConflict
 						}
-						for _, s := range coachTranslationChunks(v, focus.Field) {
+						chunks := coachTranslationChunks(v, focus.Field)
+						if focus.Kind == "coach" {
+							return validateChunks(chunks)
+						}
+						for _, s := range chunks {
 							if s.ID == id {
+								// Lookup priority and candidate limits apply only at selection.
+								if focus.Kind == "translation" {
+									v.Followups = nil
+								}
 								return match(translationFocuses(v, s, focus.Field))
 							}
 						}
 						return errCoachConflict
 					}
-					return validate(v.Translation, v.TargetLanguage, v.SourceLanguage, learningDigest([]string{v.Text}))
+					return validateChunks(coachTranslationChunks(v, "translation"))
 				}
 			}
 			return errCoachConflict

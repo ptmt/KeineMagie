@@ -6,10 +6,12 @@ const coachSelectionPolicy = "balanced-source-v1"
 
 // Read assessment evidence from the same transaction that reserves the turn.
 func coachPracticeSelection(d *coachData, sources []coachSource, language string) coachSource {
-	base := map[string]coachSource{}
+	// The two sides of an unchunked pair share an ID, not a version.
+	type sourceKey struct{ id, language string }
+	base := map[sourceKey]coachSource{}
 	for _, s := range sources {
-		if s.Focus == nil {
-			base[s.ID] = s
+		if s.Focus == nil || s.Focus.Field == "source" {
+			base[sourceKey{s.ID, s.Language}] = s
 		}
 	}
 	for i := range d.Turns {
@@ -17,7 +19,7 @@ func coachPracticeSelection(d *coachData, sources []coachSource, language string
 		if t.Result == nil {
 			continue
 		}
-		if s, ok := base[t.Result.SourceID]; ok {
+		if s, ok := base[sourceKey{t.Result.SourceID, t.Language}]; ok {
 			if item, ok := coachMistake(d, t, s); ok {
 				sources = append(sources, item)
 			}

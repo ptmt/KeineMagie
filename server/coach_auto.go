@@ -226,6 +226,9 @@ func coachMistake(d *coachData, t *coachTurn, s coachSource) (coachSource, bool)
 	field := "text"
 	if coachFamily(s.ID) == "translation" {
 		field = "translation"
+		if t.Selected != nil && t.Selected.Focus != nil && t.Selected.Focus.Field == "source" {
+			field = "source"
+		}
 	}
 	item, ok := focusedSource(s, "coach", field, at, term, learningDigest([]any{t.ID, a, x}))
 	if ok {
