@@ -168,24 +168,13 @@ else:
         change['files'] = [dict(filename=f'ios/{i}', status='added') for i in range(300)]
         self.denied()
 
-    def test_sender_to_adapter(self):
-        sys.path.insert(0, str(OPS))
-        try:
-            import tinyserve_deploy as sender
-        finally:
-            sys.path.pop(0)
+    def test_protected_adapter_receipt(self):
         self.tip['object']['sha'] = SHA
+        payload = dict(self.receipt, protocol='managedCompose-v2', service='keinemagie')
+        result = self.invoke(json.dumps(payload), auto=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout), dict(payload, state='verified', generation_sha256='f'*64))
 
-        def request(method, host, path, headers, body):
-            if method == 'POST':
-                result = self.invoke(body.decode(), auto=True)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                return 200, result.stdout.encode()
-            if path == '/health':
-                return 200, b'{"status":"ok"}'
-            return 401, b''
-
-        self.assertEqual(sender.deliver(self.receipt, 'x'*32, request), 'f'*64)
     def test_swap_transaction_generation(self):
         (self.root / 'standalone_swap.py').write_text("""
 import json, sys, pathlib

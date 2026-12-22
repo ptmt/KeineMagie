@@ -225,14 +225,19 @@ func loadConfig() (*serverConfig, error) {
 	}, nil
 }
 
+// Set by the image build, never by runtime configuration.
+var buildRevision = "dev"
+
 func (cfg *serverConfig) handleHealth(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, map[string]string{
-		"status": "ok",
-		"time":   time.Now().Format(time.RFC3339),
+		"status":   "ok",
+		"revision": buildRevision,
+		"time":     time.Now().Format(time.RFC3339),
 	})
 }
 

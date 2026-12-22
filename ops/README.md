@@ -1,6 +1,6 @@
 # KeineMagie lifecycle owner
 
-[Protected automatic delivery](TINYSERVE_DEPLOY.md) is disabled pending receiver acceptance.
+[Standard TinyServe delivery](TINYSERVE_DEPLOY.md) requires an ordinary service; it cannot upgrade a protected writer.
 
 For an already-activated canonical owner, see [Forward v2](FORWARD.md).
 The ordinary deploy/bootstrap paths are not canonical ON upgrade paths.

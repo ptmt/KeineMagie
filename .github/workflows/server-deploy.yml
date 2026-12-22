@@ -1,6 +1,6 @@
-name: Deploy protected server
+name: Deploy server via TinyServe
 
-# The host verifies a completed successful build run, so this must follow it.
+# Verify the completed build and its publication receipt before promoting the index.
 on:
   workflow_run:
     workflows: ["Build server docker image"]
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  deploy:
+  scope:
     if: >-
       vars.KM_PROTECTED_DEPLOY == 'true' &&
       github.repository == 'ptmt/KeineMagie' &&
@@ -24,10 +24,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       KM_FIRST_SOURCE: ${{ vars.KM_FIRST_SOURCE }}
-    timeout-minutes: 20
-    concurrency:
-      group: keinemagie-protected-deploy-${{ github.event.workflow_run.head_sha }}
-      cancel-in-progress: false
+    outputs:
+      runtime: ${{ steps.scope.outputs.runtime }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,9 +34,36 @@ jobs:
           persist-credentials: false
       - id: scope
         run: python3 -B ops/tinyserve_deploy.py eligible >> "$GITHUB_OUTPUT"
-      - name: Require protected swap and public health/auth readback
-        if: steps.scope.outputs.runtime == 'true'
+
+  deploy:
+    needs: scope
+    if: >-
+      needs.scope.outputs.runtime == 'true' &&
+      github.run_attempt == 1 && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    # Only eligible runs contend for the shared tag. Never cancel an in-flight POST.
+    concurrency:
+      group: keinemagie-runtime
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Promote verified digest, deploy once and check public revision and auth
         env:
+          KM_FIRST_SOURCE: ${{ vars.KM_FIRST_SOURCE }}
           GH_TOKEN: ${{ github.token }}
           TINYSERVE_DEPLOY_TOKEN: ${{ secrets.TINYSERVE_KM_DEPLOY_TOKEN }}
         run: python3 -B ops/tinyserve_deploy.py deploy

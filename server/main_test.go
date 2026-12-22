@@ -8,6 +8,18 @@ import (
 	"testing"
 )
 
+func TestHealthReportsBinaryRevision(t *testing.T) {
+	t.Setenv("GIT_SHA", "not-the-build")
+	w := httptest.NewRecorder()
+	new(serverConfig).handleHealth(w, httptest.NewRequest(http.MethodGet, "/health", nil))
+	var health map[string]string
+	if err := json.Unmarshal(w.Body.Bytes(), &health); err != nil || len(health) != 3 ||
+		w.Header().Get("Cache-Control") != "no-store" || health["revision"] != buildRevision ||
+		health["status"] != "ok" || health["time"] == "" || health["revision"] == "" || health["revision"] == "not-the-build" {
+		t.Fatalf("unexpected public health: %s", w.Body.String())
+	}
+}
+
 func TestLoadConfigWithoutProviderKeyServesHealth(t *testing.T) {
 	for _, key := range []string{"", " \t\n"} {
 		t.Run("key="+key, func(t *testing.T) {

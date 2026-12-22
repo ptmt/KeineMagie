@@ -28,15 +28,15 @@ class Webhook(unittest.TestCase):
                             run_id=31, run_attempt=2, source_sha='b'*40)
         self.calls = []
         self.status = 200
-        self.reply: dict = dict(self.receipt, protocol='managedCompose-v2', state='verified',
-                          service='keinemagie', generation_sha256='c'*64)
+        self.reply = dict(service='keinemagie', status='deployed')
+        self.health: dict = dict(status='ok', revision=self.receipt['source_sha'])
 
     def request(self, method, host, path, headers, body):
         import json
         self.calls.append((method, host, path, headers, body))
         if method == 'POST':
             return self.status, json.dumps(self.reply).encode()
-        return (200, b'{"status":"ok"}') if path == '/health' else (401, b'')
+        return (200, json.dumps(self.health).encode()) if path == '/health' else (401, b'')
 
     def test_literal_registry_before_host_work(self):
         import keinemagie_lifecycle as lifecycle
@@ -107,48 +107,26 @@ class Webhook(unittest.TestCase):
             self.assertNotIn(TOKEN, result.stderr + result.stdout)
 
     def test_exact_readback(self):
-        import json
         self.deploy.deliver(self.receipt, TOKEN, self.request)
         post, health, private = self.calls
         self.assertEqual(post[:3], ('POST', 'api.tinyserve.org', '/webhook/deploy/keinemagie'))
         self.assertEqual(post[3]['Authorization'], 'Bearer ' + TOKEN)
-        self.assertEqual(json.loads(post[4]), dict(self.receipt, protocol='managedCompose-v2', service='keinemagie'))
+        self.assertIsNone(post[4])
         for call, path in zip((health, private), ('/health', '/v1/history')):
             self.assertEqual(call[:4], ('GET', 'keinemagie.tinyserve.org', path, {}))
 
-    def test_pending_only_polls_authenticated_status(self):
-        import json
-        from unittest.mock import patch
-        states = iter(('queued', 'running', 'busy', 'verified'))
-        def request(*args):
-            if args[0] == 'GET':
-                return self.request(*args)
-            self.calls.append(args)
-            state = next(states)
-            if state == 'verified':
-                return 200, json.dumps(self.reply).encode()
-            return 202, json.dumps(dict(json.loads(args[-1]), state=state)).encode()
-        with patch('time.sleep'):
-            self.assertEqual(self.deploy.deliver(self.receipt, TOKEN, request), 'c'*64)
-        submit, *rest = self.calls
-        self.assertEqual(rest[:-2], [(submit[0], submit[1], submit[2]+'/status', *submit[3:])]*3)
-        self.assertEqual([x[2] for x in rest[-2:]], ['/health', '/v1/history'])
+    def test_wrong_or_missing_binary_revision(self):
+        for revision in (None, '', 'b'*7, 'a'*40, 'b'*40+'x'):
+            self.health['revision'] = revision
+            with self.assertRaises(RuntimeError):
+                self.deploy.deliver(self.receipt, TOKEN, self.request)
 
-    def test_pending_identity_and_poll_limit(self):
-        from unittest.mock import patch
-        self.status = 202
-        self.reply.pop('generation_sha256')
-        self.reply['state'] = 'busy'
-        self.reply = dict(self.reply, run_attempt=2.0)
-        with self.assertRaises(RuntimeError):
-            self.deploy.deliver(self.receipt, TOKEN, self.request)
-        self.assertEqual(len(self.calls), 1)
-        self.reply['run_attempt'] = 2
-        self.calls.clear()
-        with patch('time.sleep'), self.assertRaisesRegex(RuntimeError, 'pending'):
-            self.deploy.deliver(self.receipt, TOKEN, self.request)
-        self.assertEqual(len(self.calls), 91)
-        self.assertTrue(all(c[2].endswith('/status') for c in self.calls[1:]))
+    def test_unknown_outcome_never_resubmits(self):
+        from unittest.mock import Mock
+        request = Mock(side_effect=TimeoutError)
+        with self.assertRaises(TimeoutError):
+            self.deploy.deliver(self.receipt, TOKEN, request)
+        request.assert_called_once()
 
     def test_no_retry_or_false_success(self):
         for self.status in (202, 302, 401, 403, 409, 429, 503):
@@ -157,8 +135,7 @@ class Webhook(unittest.TestCase):
                 self.deploy.deliver(self.receipt, TOKEN, self.request)
             self.assertEqual(len(self.calls), 1)
         self.status = 200
-        for key, value in [('state', 'deferred'), ('image', 'latest'), ('generation_sha256', ''),
-                           ('run_attempt', 1), ('source_sha', 'd'*40)]:
+        for key, value in [('status', 'deferred'), ('service', 'other')]:
             old = self.reply[key]
             self.reply[key] = value
             with self.assertRaises(RuntimeError):
@@ -216,7 +193,11 @@ class Webhook(unittest.TestCase):
     def test_build_and_automatic_followup(self):
         workflows = pathlib.Path(__file__).resolve().parents[2] / '.github/workflows'
         build = (workflows / 'server-docker.yml').read_text()
-        self.assertNotIn('latest,', build)
+        self.assertNotIn('value=latest', build)
+        self.assertIn('GIT_SHA=${{ github.sha }}', build)
+        docker = (workflows.parents[1] / 'server/Dockerfile').read_text()
+        self.assertIn('ARG GIT_SHA', docker)
+        self.assertIn('-X main.buildRevision=${GIT_SHA}', docker)
         self.assertIn('github.event.before', build)
         self.assertNotIn('paths:', build.split('  pull_request:')[0])
         self.assertIn("steps.scope.outputs.validate == 'true'", build)
@@ -227,7 +208,13 @@ class Webhook(unittest.TestCase):
                      "vars.KM_PROTECTED_DEPLOY == 'true'", 'cancel-in-progress: false'):
             self.assertIn(gate, follow)
         self.assertNotIn('workflow_dispatch', follow)
-        self.assertNotIn('packages: write', follow)
+        scope, release = follow.split('\n  deploy:')
+        self.assertNotIn('packages: write', scope)
+        self.assertNotIn('TINYSERVE_KM_DEPLOY_TOKEN', scope)
+        for gate in ("needs.scope.outputs.runtime == 'true'", 'timeout-minutes: 20',
+                     'packages: write', 'group: keinemagie-runtime', 'github.run_attempt == 1',
+                     'github.event.workflow_run.run_attempt == 1'):
+            self.assertIn(gate, release)
 
     def test_synthetic_tls_guard_and_verified_swap(self):
         import functools
@@ -249,7 +236,7 @@ class Webhook(unittest.TestCase):
 
             def do_POST(self):
                 seen.append((self.path, self.headers.get('Authorization'),
-                             json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+                             self.rfile.read(int(self.headers['Content-Length']))))
                 self.send_response(case.status)
                 self.end_headers()
                 self.wfile.write(json.dumps(case.reply).encode())
@@ -258,7 +245,7 @@ class Webhook(unittest.TestCase):
                 seen.append((self.path, self.headers.get('Authorization')))
                 self.send_response(200 if self.path == '/health' else 401)
                 self.end_headers()
-                self.wfile.write(b'{"status":"ok"}')
+                self.wfile.write(json.dumps(case.health).encode())
 
         with tempfile.TemporaryDirectory() as directory, http.server.HTTPServer(('127.0.0.1', 0), Handler) as server:
             pem = pathlib.Path(directory) / 'fixture.pem'
@@ -284,7 +271,7 @@ class Webhook(unittest.TestCase):
                 server.shutdown()
                 thread.join()
         self.assertEqual(seen[:2], [('/webhook/deploy/keinemagie', 'Bearer ' + TOKEN,
-                                   dict(self.receipt, protocol='managedCompose-v2', service='keinemagie'))]*2)
+                                   b'')]*2)
         self.assertEqual(seen[2:], [('/health', None), ('/v1/history', None)])
 
     def test_real_native_and_runtime_ranges(self):
@@ -308,6 +295,14 @@ class Webhook(unittest.TestCase):
         lifecycle = 'a00fd42586480e50d6d5b82a5104a14467b79bdd'
         self.assertTrue(self.deploy.changed(base, lifecycle, self.deploy.publication))
         self.assertFalse(self.deploy.changed(base, lifecycle))
+
+    def test_promote_exact_index(self):
+        from unittest.mock import patch
+        with patch('subprocess.run') as command:
+            self.deploy.promote(self.receipt['image'])
+            command.assert_called_once_with(['docker', 'buildx', 'imagetools', 'create', '--tag',
+                                             'ghcr.io/ptmt/diktat-server:latest', self.receipt['image']],
+                                            check=True, timeout=90)
 
     def test_completion_rechecks_main_without_discarding_native_push(self):
         import contextlib
@@ -351,6 +346,7 @@ class Webhook(unittest.TestCase):
                 with patch.dict(os.environ, env), patch.object(sys, 'argv', ['test', 'deploy']), \
                      patch.object(self.deploy, 'download', return_value=json.loads(receipt.read_bytes())), \
                      patch.object(self.deploy, 'git', git), patch.object(self.deploy, 'deliver') as post, \
+                     patch.object(self.deploy, 'promote') as promote, \
                      patch.object(self.deploy, 'api', side_effect=[run, self.workflow, {'object': {'sha': current}}]), \
                      contextlib.redirect_stdout(io.StringIO()):
                     if expected:
@@ -362,8 +358,10 @@ class Webhook(unittest.TestCase):
                                 self.deploy.main()
                         post.assert_not_called()
                         self.deploy.main()
+                        promote.assert_called_once_with(self.receipt['image'])
                         post.assert_called_once_with(dict(self.receipt, source_sha=checkout), TOKEN)
                     else:
                         with self.assertRaisesRegex(RuntimeError, 'newer runtime'):
                             self.deploy.main()
                         post.assert_not_called()
+                        promote.assert_not_called()

@@ -7,7 +7,8 @@ WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ ./
-RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-$(go env GOARCH)} go build -trimpath -ldflags="-s -w" -o /out/server ./
+ARG GIT_SHA=dev
+RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-$(go env GOARCH)} go build -trimpath -ldflags="-s -w -X main.buildRevision=${GIT_SHA}" -o /out/server ./
 RUN mkdir -p /out/data /out/cache && chmod 700 /out/data /out/cache
 
 # Minimal audio-only decoder: no file/network protocols or external libraries.

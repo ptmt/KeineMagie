@@ -1,4 +1,4 @@
-"""Send only completed main publications to the protected Tinyserve adapter."""
+"""Send only completed main publications to the standard TinyServe webhook."""
 from http.client import HTTPSConnection
 import hashlib
 import io
@@ -9,7 +9,6 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import time
 
 from forward_host import SOURCES
 from keinemagie_lifecycle import (require, strict_json, SERVER_WORKFLOW as WORKFLOW,
@@ -49,7 +48,7 @@ IMAGE_RE = r'ghcr\.io/ptmt/diktat-server@sha256:[0-9a-f]{64}'
 
 def https(method, host, path, headers, body):
     # No redirect following, proxy inheritance, implicit retries or response logging.
-    conn = HTTPSConnection(host, timeout=60 if path == SUBMIT else 15)
+    conn = HTTPSConnection(host, timeout=1080 if path == SUBMIT else 15)
     try:
         conn.request(method, path, body=body, headers=headers)
         response = conn.getresponse()
@@ -60,38 +59,32 @@ def https(method, host, path, headers, body):
         conn.close()
 
 
-def deliver(receipt, token, request=https):
+def promote(image):
+    require(re.fullmatch(IMAGE_RE, image), 'immutable image')
+    subprocess.run(['docker', 'buildx', 'imagetools', 'create', '--tag',
+                    'ghcr.io/ptmt/diktat-server:latest', image], check=True, timeout=90)
+
+
+def check_token(token):
     require(re.fullmatch(r'[!-~]{32,}', token), 'missing or malformed deploy token')
+
+
+def deliver(receipt, token, request=https):
+    check_token(token)
     require(re.fullmatch(IMAGE_RE, receipt['image']), 'immutable image')
-    payload = dict(receipt, protocol='managedCompose-v2', service='keinemagie')
-    headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
-    body = json.dumps(payload).encode()
-    deadline = time.monotonic() + 960
-    result = {}
-    for poll in range(91):
-        path = SUBMIT + '/status' if poll else SUBMIT
-        status, raw = request('POST', 'api.tinyserve.org', path, headers, body)
-        require(status != 403, 'Tinyserve denied protected deployment (check managedCompose guard)')
-        require(status in (200, 202), f'unverified webhook HTTP {status}')
-        result = strict_json(raw)
-        require(isinstance(result, dict), 'invalid response')
-        if status == 200:
-            break
-        state = result.get('state')
-        require(state in ('queued', 'running', 'busy') and result == dict(payload, state=state)
-                and type(result['run_attempt']) is int and type(result['run_id']) is int,
-                'invalid pending receipt')
-        require(poll < 90 and time.monotonic() + 10 < deadline, 'still pending; inspect host ledger')
-        time.sleep(10)
-    generation = result.pop('generation_sha256', '')
-    require(re.fullmatch('[a-f0-9]{64}', generation) and result == dict(payload, state='verified')
-            and type(result['run_attempt']) is int and type(result['run_id']) is int,
-            'missing exact deployment readback')
-    for path, expected in (('/health', 200), ('/v1/history', 401)):
-        status, raw = request('GET', 'keinemagie.tinyserve.org', path, {}, None)
-        require(status == expected and (expected == 401 or strict_json(raw).get('status') == 'ok'),
-                'public health/auth readback failed')
-    return generation
+    sha = receipt['source_sha']
+    require(re.fullmatch(SHA_RE, sha), 'invalid revision')
+    status, raw = request('POST', 'api.tinyserve.org', SUBMIT, {'Authorization': 'Bearer ' + token}, None)
+    require(status == 200, f'webhook denied or unverified: HTTP {status}')
+    result = strict_json(raw)
+    require(result.get('status') == 'deployed' and result.get('service') == 'keinemagie',
+            'unverified webhook response')
+    status, raw = request('GET', 'keinemagie.tinyserve.org', '/health', {}, None)
+    require(status == 200, 'public health failed')
+    health = strict_json(raw)
+    require(health.get('status') == 'ok' and health.get('revision') == sha, 'wrong running revision')
+    status, _ = request('GET', 'keinemagie.tinyserve.org', '/v1/history', {}, None)
+    require(status == 401, 'public auth check failed')
 
 
 # Adapted from candidate 9488412's identity and exact-attempt verifier.
@@ -190,12 +183,14 @@ def main():
         git('-c', 'credential.helper=!gh auth git-credential', 'fetch', '--no-tags',
             '--no-recurse-submodules', 'https://github.com/ptmt/KeineMagie.git', current)
         require(not changed(head, current), 'newer runtime on main')
-    generation = deliver(receipt, token)
-    print('Verified', sha, receipt['image'], generation)
+    check_token(token)
+    promote(receipt['image'])
+    deliver(receipt, token)
+    print('Verified', sha, receipt['image'])
 
 
 if __name__ == '__main__':
     try:
         main()
     except Exception:
-        sys.exit('Invalid or unavailable deployment evidence; inspect host before any retry')
+        sys.exit('Deployment not verified; inspect host and registry, do not replay')

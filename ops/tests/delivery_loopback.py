@@ -1,5 +1,7 @@
 """Opt-in companion to Tinyserve TestProtectedPythonLoopback. Synthetic only."""
 import http.client
+import re
+import time
 import json
 import io
 import os
@@ -15,6 +17,42 @@ from urllib.parse import urlsplit
 OPS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(OPS))
 import recurring_host as host
+from tinyserve_deploy import require, strict_json, IMAGE_RE, SUBMIT
+
+
+# Legacy protected receiver fixture only; not part of Actions delivery.
+def protected_request(receipt, token, request):
+    require(re.fullmatch(r'[!-~]{32,}', token), 'missing or malformed deploy token')
+    require(re.fullmatch(IMAGE_RE, receipt['image']), 'immutable image')
+    payload = dict(receipt, protocol='managedCompose-v2', service='keinemagie')
+    headers = {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'}
+    body = json.dumps(payload).encode()
+    deadline = time.monotonic() + 960
+    result = {}
+    for poll in range(91):
+        path = SUBMIT + '/status' if poll else SUBMIT
+        status, raw = request('POST', 'api.tinyserve.org', path, headers, body)
+        require(status != 403, 'Tinyserve denied protected deployment (check managedCompose guard)')
+        require(status in (200, 202), f'unverified webhook HTTP {status}')
+        result = strict_json(raw)
+        require(isinstance(result, dict), 'invalid response')
+        if status == 200:
+            break
+        state = result.get('state')
+        require(state in ('queued', 'running', 'busy') and result == dict(payload, state=state)
+                and type(result['run_attempt']) is int and type(result['run_id']) is int,
+                'invalid pending receipt')
+        require(poll < 90 and time.monotonic() + 10 < deadline, 'still pending; inspect host ledger')
+        time.sleep(10)
+    generation = result.pop('generation_sha256', '')
+    require(re.fullmatch('[a-f0-9]{64}', generation) and result == dict(payload, state='verified')
+            and type(result['run_attempt']) is int and type(result['run_id']) is int,
+            'missing exact deployment readback')
+    for path, expected in (('/health', 200), ('/v1/history', 401)):
+        status, raw = request('GET', 'keinemagie.tinyserve.org', path, {}, None)
+        require(status == expected and (expected == 401 or strict_json(raw).get('status') == 'ok'),
+                'public health/auth readback failed')
+    return generation
 
 # Replace only the system-facing dispatch in the disposable embedded build.
 # Neither an environment override nor a test mode exists in the installed code.
@@ -98,14 +136,15 @@ def exercise(root, url, token, raw):
         assert args[0] in ('merge-base', 'diff')
         return b'server/static.go\0' if before in args else b''
     output = io.StringIO()
-    deliver = ci.deliver
+    generations = []
     with patch.dict(os.environ, GITHUB_EVENT_NAME='workflow_run', GITHUB_EVENT_PATH=str(event),
                     TINYSERVE_DEPLOY_TOKEN=token, KM_FIRST_SOURCE=before), patch.object(sys, 'argv', ['ci', 'deploy']), \
-            patch.object(ci, 'git', git), patch.object(ci, 'github_bytes', github.__getitem__), \
-            patch.object(ci, 'deliver', lambda receipt, secret: deliver(receipt, secret, request)), \
+            patch.object(ci, 'promote'), patch.object(ci, 'git', git), patch.object(ci, 'github_bytes', github.__getitem__), \
+            patch.object(ci, 'deliver', lambda receipt, secret: generations.append(protected_request(receipt, secret, request))), \
             redirect_stdout(output):
         ci.main()
-    assert output.getvalue().split() == ['Verified', sha, expected['image'], host.sha(b'loopback')]
+    assert output.getvalue().split() == ['Verified', sha, expected['image']]
+    assert generations == [host.sha(b'loopback')]
     route = host.ci.SUBMIT
     assert seen[0] == (route, 202) and seen[1] == (route+'/status', 202), seen
     assert all(p == route+'/status' for p, _ in seen[1:-2]), seen

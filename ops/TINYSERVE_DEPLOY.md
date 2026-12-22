@@ -1,4 +1,42 @@
-# Automatic server delivery — candidate client and recurring adapter, not active
+# Automatic server delivery — standard TinyServe webhook
+
+`server-docker.yml` classifies the entire main push, not just its last commit.
+PRs only validate. Native-only pushes do not publish; lifecycle-only publications
+retain SHA evidence without moving `latest` or deploying. The multi-platform
+build passes `GIT_SHA` to `server/Dockerfile` and links it into the Go binary.
+The six-field `server-image-receipt/image-receipt.json` is unchanged.
+
+`server-deploy.yml` runs after successful `ptmt/KeineMagie` main push builds
+(workflow 230136481). Keep `KM_PROTECTED_DEPLOY=true` as the existing enable
+switch and `KM_FIRST_SOURCE` as the full SHA of the installed baseline. Only
+strict descendants with runtime changes and no intervening runtime change on
+main qualify. The read-only scope job excludes unrelated runs from contention.
+Inside one non-cancelling release group, recheck eligibility, workflow identity,
+run attempt, artifact hash and receipt. Promote the receipt's exact GHCR index
+by digest to **`ghcr.io/ptmt/diktat-server:latest`**. Only this workflow should
+write that tag. Both workflows must be on their first attempt for delivery.
+
+Before enabling, configure the ordinary `keinemagie` service to pull that tag,
+with registry access, and provision a service-scoped `TINYSERVE_KM_DEPLOY_TOKEN`
+Actions secret separately. A protected managedCompose registration denies the
+ordinary route before authentication. Resolve host eligibility separately;
+this workflow neither migrates data nor bypasses the guard.
+
+* One empty Bearer-authenticated HTTPS POST to
+  `api.tinyserve.org/webhook/deploy/keinemagie`. Require HTTP 200 JSON with
+  `status=deployed` and `service=keinemagie`. No agent or status protocol.
+* Without credentials, require `keinemagie.tinyserve.org/health` HTTP 200,
+  `status=ok` and `revision` exactly matching the receipt's full source SHA,
+  then `/v1/history` HTTP 401. Health exposes only status, time and revision.
+* The deployment job has a 20-minute limit. No redirects, polling or retries.
+  A timeout, unexpected response or failed readback is not proof of rollback.
+  Inspect the registry, service and public revision before any new release;
+  never replay an uncertain POST. The public revision verifies source, not a
+  remote image digest or host lifecycle state.
+
+## Historical protected adapter (not used by Actions)
+
+The remaining notes describe the former candidate only, not current setup.
 
 **Do not enable on the installed host.** The original generic `tinyserved` baseline
 `91ce85ea6a5f70c01d86f98fd09da35832428ae2` reports `managedCompose`,
