@@ -103,7 +103,7 @@ func validateForward(path string, raw []byte) (uncertain bool, err error) {
 		}
 	case len(parts) == 3 && parts[0] == "providers" && parts[1] == "quotas" && file(parts[2]):
 		return forwardRead(raw, func(q dailyTranslationQuota) (bool, error) {
-			if !forwardDate(time.DateOnly, q.Day) || q.Attempts < 0 || q.Attempts > 10000 {
+			if !forwardDate(time.DateOnly, q.Day) || q.Attempts < 0 || (q.Attempts > 10000 && (q.Month != q.Day[:7] || q.MonthAttempts < q.Attempts)) {
 				return false, errForwardStore
 			}
 			return false, nil

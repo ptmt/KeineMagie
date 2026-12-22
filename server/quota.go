@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -63,6 +64,11 @@ func (p *providerService) reservePlan(user string, now time.Time, attempts int, 
 	limit, err := strconv.Atoi(getenv("TRANSLATION_DAILY_ATTEMPTS", "100"))
 	if err != nil || limit < 1 || limit > 10000 {
 		return nil, nil, nil, errors.New("quota unavailable")
+	}
+	// Standalone upgrades preserve the original container environment, including
+	// the retired 100/day default. Keep custom caps and other installations intact.
+	if os.Getenv("KEINEMAGIE_STANDALONE") == "1" && limit == 100 {
+		limit = math.MaxInt
 	}
 	dir := filepath.Join(p.dir, "quotas")
 	if err = os.MkdirAll(dir, 0700); err != nil {
@@ -137,6 +143,9 @@ func (p *providerService) reservePlan(user string, now time.Time, attempts int, 
 			}
 			if q.Attempts < 0 || needed < 1 || needed > limit-q.Attempts {
 				return errors.New("daily quota exceeded")
+			}
+			if needed > math.MaxInt-q.MonthAttempts {
+				return errors.New("quota unavailable")
 			}
 			if monthly > 0 && needed > monthly-q.MonthAttempts {
 				return errors.New("monthly quota exceeded")
