@@ -39,6 +39,11 @@ jobs:
         working-directory: server
         run: go mod download
 
+      - name: Validate standalone restart and build identity
+        if: github.event_name == 'pull_request' || steps.scope.outputs.validate == 'true'
+        working-directory: server
+        run: go test -count=1 -run '^Test(Standalone|HealthReportsBinaryRevision)' .
+
       - name: Validate lifecycle operator tools
         if: github.event_name == 'pull_request' || steps.scope.outputs.validate == 'true'
         run: python3 -m unittest discover -s ops/tests -v
