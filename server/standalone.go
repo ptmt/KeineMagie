@@ -136,12 +136,16 @@ func standaloneRestart(d podcastData) bool {
 			return false
 		}
 		if j.ResumePending && j.RecoveryAt.IsZero() {
-			// The exclusive worker revokes translation and final-reduction
+			// The exclusive worker revokes translation and unknown-summary
 			// grants before claim. Ordinary summary-only work must be safe
 			// to claim as-is. None consumes a new import attempt.
 			job := storedPodcast(j)
 			translation := j.Journal != nil && j.Journal.Queued != nil && len(authorizedTranslation(d, job, *j.Journal.Queued)) != 0
-			if !translation && !validFinalReduction(d, job, true) && !standaloneSummaryQueue(d, job) {
+			if hasContinuation(job) {
+				if !validContinuation(d, job) {
+					return false
+				}
+			} else if !translation && !validFinalReduction(d, job, true) && !standaloneSummaryQueue(d, job) {
 				return false
 			}
 		} else {

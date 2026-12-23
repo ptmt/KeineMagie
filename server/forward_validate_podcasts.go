@@ -104,7 +104,12 @@ func forwardPodcasts(d podcastData) (bool, error) {
 		if j.ErrorCode == "summary_outcome_unknown" {
 			return false, errForwardStore
 		}
-		if hasFinalReduction(j) && j.Journal != nil {
+		if hasContinuation(j) {
+			if j.State != "completed" || !validContinuation(d, j) {
+				return false, errForwardStore
+			}
+			uncertain = true
+		} else if hasFinalReduction(j) && j.Journal != nil {
 			// The original uncertainty survives even after every batch is saved.
 			if j.State != "completed" && j.State != "failed" || len(j.Journal.Historical) == 0 || j.TranslationPending != (j.State == "failed") || j.TranslationPending == podcastSummaryCheckpointReady(j) {
 				return false, errForwardStore
@@ -114,6 +119,8 @@ func forwardPodcasts(d podcastData) (bool, error) {
 			if !validFinalReduction(d, j, false) {
 				return false, errForwardStore
 			}
+		} else if continuationToken(d, j) != "" {
+			uncertain = true
 		} else if doubleUnknown {
 			if !forwardDoubleUnknown(j) {
 				return false, errForwardStore

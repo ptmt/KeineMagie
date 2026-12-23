@@ -33,6 +33,11 @@ func (s *podcastStore) recoverInterrupted(now time.Time) error {
 		changed := false
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
+			if podcastActive(j.State) && hasContinuation(storedPodcast(*j)) {
+				burnContinuation(j)
+				changed = true
+				continue
+			}
 			if podcastActive(j.State) && finalReduction(storedPodcast(*j)) {
 				burnFinalReduction(j)
 				changed = true

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -229,9 +230,9 @@ func (p *podcastService) summarizeImport(ctx context.Context, j *podcastJob) err
 		if code != "" {
 			return fail(code)
 		}
-		// A received, validated root is terminal. Preserve it during drain;
+		// Preserve validated replacement checkpoints during drain;
 		// durable user cancellation still fences publication via the claim.
-		if err = ctx.Err(); err != nil && !finalReduction(*j) {
+		if err = ctx.Err(); err != nil && !finalReduction(*j) && !hasContinuation(*j) {
 			return err
 		}
 		work.Steps = append(work.Steps, result)
@@ -310,13 +311,19 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var in struct {
+		Continuation          string `json:"continuation_token"`
 		Final                 string `json:"final_reduction_token"`
 		Duplicate             bool   `json:"confirm_duplicate_quota"`
 		RecoveryToken         string `json:"recovery_token"`
 		AcceptAdditionalUsage bool   `json:"accept_additional_usage"`
 	}
 	if r.Method == "POST" {
-		if !learningDecode(w, r, &in) {
+		var raw json.RawMessage
+		if !learningDecode(w, r, &raw) {
+			return
+		}
+		if dictationStrictJSON(raw, &in) != nil {
+			writeError(w, 400, "invalid summary request")
 			return
 		}
 	}
@@ -326,7 +333,7 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var view *podcastSummary
-	recoveryToken, finalToken := "", ""
+	recoveryToken, finalToken, continuation := "", "", ""
 	jobState := ""
 	code := "summary_storage_unavailable"
 	err = s.lock.locked(func() error {
@@ -342,23 +349,27 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 			view = j.Summary
 			jobState = j.State
 			if r.Method == "GET" {
+				continuation = continuationToken(d, storedPodcast(*j))
 				finalToken = finalReductionToken(d, storedPodcast(*j))
 				recoveryToken = podcastSummaryRecoveryToken(d, storedPodcast(*j))
 				return nil
 			}
-			final := in.Final != "" || in.Duplicate
-			if final {
-				if in.RecoveryToken != "" || in.Final == "" || !in.AcceptAdditionalUsage || !in.Duplicate {
+			final, continuing := in.Final != "", in.Continuation != ""
+			if final || continuing || in.Duplicate {
+				if in.RecoveryToken != "" || final == continuing || !in.AcceptAdditionalUsage || !in.Duplicate {
 					code = "summary_recovery_not_permitted"
 					return errors.New("duplicate usage consent required")
 				}
 				in.RecoveryToken = in.Final
+				if continuing {
+					in.RecoveryToken = in.Continuation
+				}
 			}
 			// Idempotency survives terminal failure, cancellation and restart. An
 			// old consent receipt never admits a second replacement attempt.
 			if in.RecoveryToken != "" {
 				for work := j.SummaryWork; work != nil && work.Recovery != nil; work = work.Recovery.PreviousWork {
-					if in.RecoveryToken == work.Recovery.Token {
+					if in.RecoveryToken == work.Recovery.Token && continuing == (work.Recovery.Continuation != nil) && final == (work.Recovery.Final != nil) {
 						return nil
 					}
 				}
@@ -368,6 +379,8 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 				token := podcastSummaryRecoveryToken(d, storedPodcast(*j))
 				if final {
 					token = finalReductionToken(d, storedPodcast(*j))
+				} else if continuing {
+					token = continuationToken(d, storedPodcast(*j))
 				}
 				if !in.AcceptAdditionalUsage || token == "" || in.RecoveryToken != token {
 					code = "summary_recovery_not_permitted"
@@ -382,7 +395,7 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 				code = "summary_source_changed"
 				return errors.New("summary source changed")
 			}
-			if !recovery && podcastSummaryUncertainIdentity(d, storedPodcast(*j)) {
+			if !recovery && (priorSummaryUnknown(storedPodcast(*j)) || hasContinuation(storedPodcast(*j)) || podcastSummaryUncertainIdentity(d, storedPodcast(*j))) {
 				code = "summary_outcome_unknown"
 				return errors.New("summary outcome needs review")
 			}
@@ -418,6 +431,8 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 				j.SummaryWork = &podcastSummaryWork{Contract: oldWork.Contract, ContextHash: oldWork.ContextHash, Only: true, Steps: append([]learningResult{}, oldWork.Steps...), Recovery: &podcastSummaryRecovery{Token: in.RecoveryToken, AcceptedAt: time.Now().UTC(), TranscriptHash: view.TranscriptHash, MaxSteps: 12, PreviousSummary: previous, PreviousWork: oldWork}}
 				if final {
 					j.SummaryWork.Recovery.Final = &finalReductionConsent{Claim: j.Claim, Lease: j.Lease}
+				} else if continuing {
+					j.SummaryWork.Recovery.Continuation = &continuationConsent{Claim: j.Claim, Lease: j.Lease, UpdatedAt: j.UpdatedAt}
 				}
 				if len(oldWork.Steps) == 0 {
 					j.SummaryWork.Contract = summaryEvidenceVersion
@@ -471,8 +486,9 @@ func (cfg *serverConfig) podcastSummaryHTTP(w http.ResponseWriter, r *http.Reque
 	}
 	writeJSON(w, status, struct {
 		*podcastSummary
-		RecoveryToken string `json:"recovery_token,omitempty"`
-		FinalToken    string `json:"final_reduction_token,omitempty"`
-		JobState      string `json:"job_state"`
-	}{view, recoveryToken, finalToken, jobState})
+		RecoveryToken     string `json:"recovery_token,omitempty"`
+		FinalToken        string `json:"final_reduction_token,omitempty"`
+		ContinuationToken string `json:"continuation_token,omitempty"`
+		JobState          string `json:"job_state"`
+	}{view, recoveryToken, finalToken, continuation, jobState})
 }

@@ -22,6 +22,7 @@ type podcastSummaryResponse struct {
 // proof of provider billing. The rejected attempt (including Attempted) remains
 // immutable private history; only the new work owns a new dispatch marker.
 type podcastSummaryRecovery struct {
+	Continuation    *continuationConsent   `json:"continuation,omitempty"`
 	Final           *finalReductionConsent `json:"final_reduction,omitempty"`
 	Token           string                 `json:"token"`
 	AcceptedAt      time.Time              `json:"accepted_at"`

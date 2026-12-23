@@ -240,6 +240,19 @@ func (p *podcastService) process(parent context.Context, job podcastJob) {
 			}
 		}
 	}()
+	if hasContinuation(job) {
+		if job.Summary == nil || job.Summary.State != "pending" || len(job.SummaryWork.Responses) != 0 {
+			return
+		}
+		prior := continuationCheckpoint(job)
+		job.continuationPrior = &prior
+		if err := p.summarizeImport(ctx, &job); errors.Is(err, errPodcastClaimInvalid) {
+			return
+		}
+		stopContinuation(&job)
+		p.settleJob(job)
+		return
+	}
 	if finalReduction(job) {
 		// Only this invocation can acknowledge its own write-ahead transition.
 		phase := "pending"

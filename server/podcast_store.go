@@ -60,6 +60,7 @@ type podcastJob struct {
 	authorization     *batchRecoveryRequest
 	authorizedBatches [][]podcastTranslationItem
 	priorSeal         string
+	continuationPrior *string
 	reductionPhase    *string // worker-local; update takes a value copy
 }
 type podcastStoredJob struct {
@@ -460,6 +461,10 @@ func (s *podcastStore) mutate(owner, id, action string, now time.Time) (podcastJ
 				if !podcastActive(j.State) {
 					return errors.New("job is not active")
 				}
+				if hasContinuation(storedPodcast(*j)) {
+					burnContinuation(j)
+					break
+				}
 				if finalReduction(storedPodcast(*j)) {
 					burnFinalReduction(j)
 					break
@@ -542,8 +547,20 @@ func (s *podcastStore) claim(now time.Time) (podcastJob, error) {
 				changed = true
 				continue
 			}
-			if finalReduction(storedPodcast(*j)) {
-				if !validFinalReduction(d, storedPodcast(*j), true) {
+			candidate := storedPodcast(*j)
+			// A missing consent marker must not downgrade an unknown replacement
+			// to the ordinary summary queue, which can resume automatically.
+			if !hasContinuation(candidate) && !hasFinalReduction(candidate) && priorSummaryUnknown(candidate) {
+				return errors.New("unverified summary replacement")
+			}
+			if finalReduction(candidate) || hasContinuation(candidate) {
+				if hasContinuation(candidate) {
+					if j.State != "queued" || !validContinuation(d, candidate) {
+						burnContinuation(j)
+						changed = true
+						continue
+					}
+				} else if !validFinalReduction(d, candidate, true) {
 					burnFinalReduction(j)
 					changed = true
 					continue
@@ -720,7 +737,11 @@ func (s *podcastStore) update(job podcastJob) error {
 		for i := range d.Jobs {
 			j := &d.Jobs[i]
 			if j.ID == job.ID && j.Owner == job.Owner && j.Claim == job.Claim && job.Claim != "" && podcastActive(j.State) {
-				if finalReduction(storedPodcast(*j)) && !validReductionUpdate(d, storedPodcast(*j), job) {
+				current := storedPodcast(*j)
+				if hasContinuation(current) != hasContinuation(job) || hasContinuation(current) && !validContinuationUpdate(d, current, job) {
+					return errPodcastClaimInvalid
+				}
+				if finalReduction(current) && !validReductionUpdate(d, current, job) {
 					return errPodcastClaimInvalid
 				}
 				// Even within a claim, a stale checkpoint cannot overwrite an intent.
@@ -750,6 +771,9 @@ func (s *podcastStore) update(job podcastJob) error {
 				d.Jobs[i] = podcastStoredJob{TranslationGrantClaimed: j.TranslationGrantClaimed && podcastActive(job.State), podcastJob: job, Journal: job.Journal, Owner: job.Owner, Lease: job.Lease, Claim: job.Claim, Resume: job.Resume, ResumePending: job.ResumePending, SummaryWork: job.SummaryWork}
 				if err := s.write(d); err != nil {
 					return err
+				}
+				if job.continuationPrior != nil {
+					*job.continuationPrior = continuationCheckpoint(job)
 				}
 				if job.reductionPhase != nil {
 					*job.reductionPhase = job.Summary.State
