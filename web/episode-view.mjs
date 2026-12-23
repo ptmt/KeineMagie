@@ -165,8 +165,14 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
  }
  const analysisURL=()=>`/v1/learning/episodes/${encodeURIComponent(job.id)}/analysis`;
  const finalCandidate=()=>job?.state==='failed'&&job.error_code==='provider_outcome_uncertain'&&job.translation_pending===true&&job.summary?.state==='attention'&&job.summary.error_code==='summary_outcome_unknown';
- const recoveryCandidate=()=>finalCandidate()||(job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_invalid_output');
- const offerToken=offer=>finalCandidate()?offer.final_reduction_token:offer.recovery_token;
+ const continuationCandidate=()=>job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_outcome_unknown'&&!job.summary.result;
+ const recoveryCandidate=()=>finalCandidate()||continuationCandidate()||(job?.state==='completed'&&job.summary?.state==='attention'&&job.summary.error_code==='summary_invalid_output');
+ const offerToken=offer=>{
+  if(!offer)return null;
+  if(!continuationCandidate())return finalCandidate()?offer.final_reduction_token:offer.recovery_token;
+  if(offer.job_state!=='completed'||offer.state!=='attention'||offer.error_code!=='summary_outcome_unknown'||offer.result!=null||offer.recovery_token!=null||offer.final_reduction_token!=null)return null;
+  return typeof offer.continuation_token==='string'?offer.continuation_token:null;
+ };
  const recoveryEligible=()=>recoveryCandidate()&&recoveryAvailable===true;
  async function createSummary(recovery=false){
   if(summaryCreateBlocked||!(recovery?recoveryEligible():summaryCreationEligible(job)))return;
@@ -177,9 +183,12 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
 	   const offer=await request('summary-recovery-offer',path);
 	   if(!sameView())return;
 	   if(!/^[a-f0-9]{64}$/.test(offerToken(offer)||'')){recoveryAvailable=false;draw();return;}
-	   if(!globalThis.confirm(t(finalCandidate()?'summaryFinalConsent':'summaryRecoveryConsent')))return;
+	   const continuation=continuationCandidate(),final=finalCandidate();
+	   if(!globalThis.confirm(t(continuation?'summaryContinuationConsent':final?'summaryFinalConsent':'summaryRecoveryConsent')))return;
 	   if(!sameView())return;
-	   body=finalCandidate()?{final_reduction_token:offer.final_reduction_token,accept_additional_usage:true,confirm_duplicate_quota:true}:{recovery_token:offer.recovery_token,accept_additional_usage:true};
+	   const field=continuation?'continuation_token':final?'final_reduction_token':'recovery_token';
+	   body={[field]:offer[field],accept_additional_usage:true};
+	   if(continuation||final)body.confirm_duplicate_quota=true;
 	  }
 	  const saved=await request('summary',path,{method:'POST',body});
    if(epoch!==run||job?.id!==id)return;
@@ -255,8 +264,10 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
   else if(phase==='loading')summary.append(node('p',t('loading')));
   else {
    const state=job.summary?.state, pending=summaryRunning(job), stopped=summaryAdmissionStopped(job);
-   const status=node('p',pending?t('summaryRunning'):stopped?t('summaryStopped'):t('notGenerated'));status.setAttribute('role','status');summary.append(status);
-   if(state==='attention'){
+   if(state!=='attention'){const status=node('p',pending?t('summaryRunning'):stopped?t('summaryStopped'):t('notGenerated'));status.setAttribute('role','status');summary.append(status);}
+   if(continuationCandidate()){
+    if(!summaryCreateError&&!recoveryReadFailed&&recoveryAvailable!==false)summary.append(node('p',t(recoveryEligible()?'summaryContinuationAvailable':'loading')));
+   }else if(state==='attention'){
     const key=finalCandidate()&&recoveryEligible()&&!summaryCreateBlocked
      ?'summaryFinalAvailable':summaryCreateFailureKey({code:job.summary.error_code});
     summary.append(node('p',t(key==='summaryCreateUnknown'?'summaryAttention':key),'error-text'));
@@ -266,7 +277,7 @@ export function createEpisodeView({api,unauthorized,refresh,openProfile=()=>{}})
    if(summaryCreateError)summary.append(node('p',t(summaryCreateError),'error-text'));
    if(learning.analysis==='error')summary.append(node('p',analysisError||t('error'),'error-text'),button(t('retry'),load));
    const uncertain=['summary_outcome_unknown','summary_invalid_output'].includes(job.summary?.error_code);
-   if(recoveryEligible())summary.append(button(t('summaryRecover'),()=>createSummary(true),summaryCreateBlocked,'episode-summary-recover'));
+   if(recoveryEligible())summary.append(button(t(continuationCandidate()?'summaryContinue':'summaryRecover'),()=>createSummary(true),summaryCreateBlocked,'episode-summary-recover'));
    if(!pending&&!uncertain)summary.append(button(t(state==='attention'||stopped?'summaryContinue':'summaryCreate'),createSummary,summaryCreateBlocked||!summaryCreationEligible(job)));
   }host.append(summary);
   const vocabulary=section('vocabulary',t('vocabulary'));if(learning.vocabulary==='loaded'&&!items.length)vocabulary.append(node('p',t('emptyVocabulary'),'muted'));else if(learning.vocabulary!=='loaded'&&!items.length){vocabulary.append(node('p',t(learning.vocabulary==='error'?'error':'loading'),'muted'));if(learning.vocabulary==='error')vocabulary.append(button(t('retry'),load));}

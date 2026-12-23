@@ -40,6 +40,10 @@ try:
       if(config.postError)throw Object.assign(new Error('synthetic admission error'),config.postError);
       return {state:'pending'};
      }
+     if(path.endsWith('/summary')&&config.continuation){
+      config.reads=(config.reads||0)+1;
+      return {job_state:'completed',state:'attention',error_code:'summary_outcome_unknown',continuation_token:(config.reads===1?'b':'c').repeat(64),...(config.changed&&config.reads>1?{job_state:'queued'}:{})};
+     }
      if(path.endsWith('/summary')&&config.final)return {state:'attention',error_code:'summary_outcome_unknown',final_reduction_token:'f'.repeat(64)};
      if(path.endsWith('/summary')){if(config.noOffer)return {state:'attention',error_code:'summary_invalid_output'};config.offerReads=(config.offerReads||0)+1;if(config.offerReads===1){if(config.statusError)throw new Error('synthetic status failure');if(config.deferStatus)return await new Promise(resolve=>{window.resolveStatus=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}if(config.offerError)throw Object.assign(new Error('synthetic offer'),config.offerError);if(config.deferOffer)return await new Promise(resolve=>{window.resolveOffer=resolve});return {state:'attention',error_code:'summary_invalid_output',recovery_token:'a'.repeat(64)};}
      if(path.endsWith('/analysis')){if(config.getError)throw Object.assign(new Error('synthetic GET'),config.getError);return {state:'pending'};}
@@ -143,6 +147,25 @@ try:
    page.once('dialog',lambda dialog:dialog.accept());action.click()
    assert page.evaluate('posts()')==before+1
    assert page.evaluate("calls.filter(c=>c.method==='POST').at(-1).body")=={'final_reduction_token':'f'*64,'confirm_duplicate_quota':True,'accept_additional_usage':True}
+   before=page.evaluate('posts()')
+   partial={'summary':{'state':'attention','error_code':'summary_outcome_unknown'}}
+   for language in ['de','ru','es','fr','en']:
+    page.evaluate('(lang)=>setLanguage(lang)',language)
+    copy=page.evaluate('(lang)=>messages[lang]',language)
+    mount(partial,{'continuation':True})
+    assert action.count()==1 and action.is_enabled() and action.inner_text()==copy['summaryContinue'], language
+    assert copy['notGenerated'] not in summary.inner_text() and copy['summaryOutcomeUnknown'] not in summary.inner_text()
+    dialogs=[]
+    page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
+    action.click()
+    assert dialogs==[copy['summaryContinuationConsent']] and page.evaluate('posts()')==before
+   mount(partial,{'continuation':True,'changed':True})
+   action.click()
+   assert not action.count() and page.evaluate('posts()')==before
+   mount(partial,{'continuation':True})
+   page.once('dialog',lambda dialog:dialog.accept());action.click()
+   assert page.evaluate('posts()')==before+1
+   assert page.evaluate("calls.filter(c=>c.method==='POST').at(-1).body")=={'continuation_token':'c'*64,'confirm_duplicate_quota':True,'accept_additional_usage':True}
    before=page.evaluate('posts()');mount(config={'refreshError':True})
    assert page.evaluate('posts()')==before,'mount must never POST'
    page.locator('#episode-summary button:enabled').click();page.get_by_text('Creating summary…',exact=True).wait_for()
@@ -284,6 +307,7 @@ try:
      elif path=='/v1/podcasts':body={'items':[{**app_job,'segments':[]}],'worker_available':True}
      elif path in ['/v1/translations','/v1/podcasts/subscriptions']:body={'items':[]}
      elif path=='/v1/podcasts/'+app_job['id']:body=app_job
+     elif path.endswith('/summary') and app_job['state']=='completed' and app_job['summary'].get('error_code')=='summary_outcome_unknown':body={**app_job['summary'],'job_state':'completed','continuation_token':'b'*64}
      elif path.endswith('/summary') and app_job['summary'].get('error_code')=='summary_outcome_unknown':body={**app_job['summary'],'final_reduction_token':'f'*64}
      elif path.endswith('/summary'):body={'state':'attention','error_code':'summary_invalid_output',**({'recovery_token':'a'*64} if app_offer else {})}
      elif path.endswith('/analysis'):body={'state':'pending'}
@@ -347,6 +371,20 @@ try:
     app_page.locator('#episode-summary-recover:enabled').click()
    assert dialogs==[page.evaluate('messages.ru.summaryFinalConsent')]
    assert not [c for c in app_calls if c[0]=='POST'],'final reduction cancel cannot POST'
+   app_job={**app_job,**partial,'state':'completed','translation_pending':False,'error_code':'','coverage':{'recognized_segments':1264,'translated_segments':1264},'segments':[{'text':f'Quelle {i}','translation':f'Текст {i}','start':i,'end':i+1} for i in range(1264)]}
+   app_page.set_viewport_size({'width':1280,'height':650})
+   app_page.goto(ORIGIN+'/#podcasts')
+   app_page.get_by_role('link',name='Synthetic live summary',exact=True).click()
+   action=app_page.locator('#episode-summary-recover:enabled');action.wait_for()
+   assert page.evaluate('messages.ru.summaryContinuationAvailable') in app_page.locator('#episode-summary').inner_text()
+   if os.environ.get('SUMMARY_SCREENSHOT_DIR'):
+    app_page.screenshot(path=str(Path(os.environ['SUMMARY_SCREENSHOT_DIR'])/f'continuation-{engine}.png'))
+   dialogs=[]
+   app_page.once('dialog',lambda dialog:(dialogs.append(dialog.message),dialog.dismiss()))
+   with app_page.expect_event('dialog',timeout=5000):
+    action.click()
+   assert dialogs==[page.evaluate('messages.ru.summaryContinuationConsent')]
+   assert not [c for c in app_calls if c[0]=='POST'],'continuation cancel cannot POST'
    assert not app_errors,app_errors
    app_page.close()
    receipts.append({'engine':engine,'synthetic_only':True,'posts':page.evaluate('posts()'),'page_errors':errors,'full_app_locales':5,'keyboard_cancel_focus_locales':5,'full_app_keyboard_cancel_focus_locales':5,'stale_view_cases':6,'offer_failure_focus':True,'moved_focus_preserved':True,'explicit_accept_posts':1,'app_posts':0})

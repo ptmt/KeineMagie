@@ -70,6 +70,13 @@ for(const [language,text] of Object.entries({
  es:'Se desconoce el resultado anterior. Si confirmas, solo se repetirá el último paso del resumen. Podrías pagar dos veces. La traducción seguirá en pausa.',
  fr:'Le résultat précédent est inconnu. Si vous confirmez, seule la dernière étape du résumé sera répétée. Une double facturation est possible. La traduction restera en pause.'
 }))episodeMessages[language].summaryFinalAvailable=text;
+for(const [language,[available,consent]] of Object.entries({
+ en:['The summary stopped partway through. You can continue from the last saved step.','Continue the summary? This may use several AI requests. The last request may be charged twice. Your translation won’t be repeated.'],
+ de:['Die Zusammenfassung wurde unterbrochen. Du kannst beim letzten gespeicherten Schritt fortfahren.','Zusammenfassung fortsetzen? Das kann mehrere KI-Anfragen erfordern. Die letzte Anfrage könnte doppelt berechnet werden. Die Übersetzung bleibt unverändert.'],
+ ru:['Краткое Содержание не готово. Можно продолжить с последнего сохранённого шага.','Продолжить с сохранённого места? На это может уйти несколько запросов к ИИ. За последний запрос квота может списаться повторно. Переводить заново не будем.'],
+ es:['El resumen se interrumpió. Puedes continuar desde el último paso guardado.','¿Continuar el resumen? Puede requerir varias solicitudes a la IA. La última podría cobrarse dos veces. No se repetirá la traducción.'],
+ fr:['Le résumé a été interrompu. Vous pouvez reprendre à la dernière étape enregistrée.','Reprendre le résumé ? Plusieurs requêtes à l’IA peuvent être nécessaires. La dernière risque d’être facturée deux fois. La traduction ne sera pas relancée.']
+}))Object.assign(episodeMessages[language],{summaryContinuationAvailable:available,summaryContinuationConsent:consent});
 for(const [language,values] of Object.entries({
  en:['The model response failed automatic format or citation checks. The transcript and translations are saved.','Another attempt is unavailable. This needs technical investigation, not a check from you.','Could not read the summary retry status. No request was sent.','Refresh status'],
  de:['Die Modellantwort hat die automatische Format- oder Zitatprüfung nicht bestanden. Transkript und Übersetzungen sind gespeichert.','Ein weiterer Versuch ist nicht verfügbar. Das erfordert eine technische Untersuchung, keine Prüfung durch dich.','Der Wiederholungsstatus konnte nicht geladen werden. Keine Anfrage wurde gesendet.','Status aktualisieren'],
