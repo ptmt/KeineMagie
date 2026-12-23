@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -413,11 +415,25 @@ func (p *providerService) learningGenerate(ctx context.Context, token, model str
 	if e = ctx.Err(); e != nil {
 		return "", e
 	}
+	client := p.client
+	if len(summaryOnly) > 0 && summaryOnly[0] {
+		// Client.Timeout includes streaming the entire result. Give the worker
+		// a separate bound without changing interactive calls or parent cancellation.
+		client = &http.Client{Transport: client.Transport, CheckRedirect: client.CheckRedirect, Jar: client.Jar, Timeout: 3 * time.Minute}
+	}
 	admissionStarted = true
 	if e = consume(time.Now()); e != nil {
 		return "", e
 	}
-	resp, e := p.client.Do(req)
+	started := time.Now()
+	resp, e := client.Do(req)
+	if len(summaryOnly) > 0 && summaryOnly[0] {
+		defer func() {
+			if err != nil {
+				logSummaryFailure(resp, err, time.Since(started))
+			}
+		}()
+	}
 	if e != nil {
 		return "", e
 	}
@@ -427,6 +443,32 @@ func (p *providerService) learningGenerate(ctx context.Context, token, model str
 	}
 	return readPodcastTranslationSSE(resp.Body)
 }
+
+// Do not log request/response data or error strings. Observing an error
+// after admission is not evidence that a replacement would be free.
+func logSummaryFailure(resp *http.Response, err error, elapsed time.Duration) {
+	status, cause := 0, "transport"
+	if resp != nil {
+		status, cause = resp.StatusCode, "stream"
+	}
+	var timeout net.Error
+	var failure *podcastFailure
+	switch {
+	case errors.Is(err, context.Canceled):
+		cause = "canceled"
+	case errors.As(err, &timeout) && timeout.Timeout():
+		cause = "timeout"
+	case resp != nil && status != http.StatusOK:
+		cause = "http"
+	case errors.As(err, &failure):
+		switch failure.Code {
+		case "provider_refused", "provider_incomplete", "provider_failed":
+			cause = failure.Code
+		}
+	}
+	log.Printf("podcast summary: cause=%s status=%d elapsed_ms=%d", cause, status, elapsed.Milliseconds())
+}
+
 func learningResultIDs(r learningResult, allowed map[int]bool) {
 	for _, p := range r.Narrative {
 		for _, c := range p.Citations {
