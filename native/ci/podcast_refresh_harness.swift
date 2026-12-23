@@ -17,32 +17,82 @@ import KeineMagieCore
     await model.refreshPodcasts()
     let job = try #require(model.podcasts.jobs.first)
     #expect(job.finalReductionCandidate && !job.canRetry && !job.canCreateSummary)
-    let stale = try #require(try await model.finalConsent(job))
+    let stale = try #require(try await model.summaryConsent(job))
     model.resetSessionContent()
     await model.refreshPodcasts()
-    await model.confirmFinal(stale) // same job ID after content reset cannot reuse the old consent
-    _ = try #require(try await model.finalConsent(job)) // canceled
-    let consent = try #require(try await model.finalConsent(job))
-    await model.confirmFinal(consent)
-    await model.confirmFinal(consent)
+    await model.confirmSummary(stale) // same job ID after content reset cannot reuse the old consent
+    _ = try #require(try await model.summaryConsent(job)) // canceled
+    let consent = try #require(try await model.summaryConsent(job))
+    await model.confirmSummary(consent)
+    await model.confirmSummary(consent)
     let saved = try #require(model.podcasts.jobs.first)
     #expect(saved.state == "failed" && saved.translationPending == true)
     #expect(saved.summary?.state == "completed" && saved.summary?.result?.narrative.isEmpty == false)
     #expect(saved.segments.map(\.text) == job.segments.map(\.text))
     #expect(saved.segments.map(\.translation) == job.segments.map(\.translation))
-    #expect(try await model.finalConsent(job) == nil)
+    #expect(try await model.summaryConsent(job) == nil)
+}
+
+@Test @MainActor func podcastSummaryConsentIsSingleUseEvenAfterRefusalOrLostReply() async throws {
+    for code in ["summary_outcome_unknown", "summary_invalid_output"] {
+        let gate = FeedRefreshGate()
+        gate.summaryCode = code
+        let model = try await gate.model()
+        await model.refreshPodcasts()
+        let job = try #require(model.podcasts.jobs.first)
+        _ = try #require(try await model.summaryConsent(job)) // discover
+        _ = try #require(try await model.summaryConsent(job)) // cancel
+        #expect(gate.summaryPosts == 0)
+        gate.summaryCode = code == "summary_outcome_unknown" ? "summary_invalid_output" : "summary_outcome_unknown"
+        #expect(try await model.summaryConsent(job) == nil) // mismatched offer
+        gate.summaryCode = code
+        for status in [409, 0] {
+            gate.status = status
+            let consent = try #require(try await model.summaryConsent(job))
+            let posts = gate.summaryPosts, reads = gate.libraryReads
+            await model.confirmSummary(consent)
+            await model.confirmSummary(consent)
+            #expect(gate.summaryPosts == posts + 1)
+            #expect(gate.libraryReads == reads + 1)
+        }
+    }
 }
 
 @MainActor final class FeedRefreshGate {
     var requests: [URLRequest] = []
     var hold = true
     var status = 200
+    var summaryCode: String?
+    var summaryPosts = 0
+    var summaryReads = 0
+    var libraryReads = 0
     var recovery = false
     var recoveryCause = "gateway"
     var release: CheckedContinuation<Void, Never>?
     let reads = PodcastReadGate()
     func send(_ request: URLRequest) async throws -> AuthResponse {
         requests.append(request)
+        if let summaryCode, request.url!.path == "/v1/podcasts" {
+            libraryReads += 1
+            let json = #"{"items":[{"id":"synthetic-job-000000001","url":"https://audio.example/raw.mp3","source_language":"de","target_language":"ru","state":"completed","progress":100,"summary":{"state":"attention","error_code":"\#(summaryCode)"},"segments":[{"text":"a","translation":"b","start":0,"end":1}]}],"worker_available":true}"#
+            return AuthResponse(data: Data(json.utf8), status: 200)
+        }
+        if let summaryCode, request.url!.path.hasSuffix("/summary") {
+            let key = summaryCode == "summary_outcome_unknown" ? "continuation_token" : "recovery_token"
+            if request.httpMethod == "GET" {
+                summaryReads += 1
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer synthetic")
+                #expect(request.cachePolicy == .reloadIgnoringLocalCacheData)
+                let token = String(repeating: String(summaryReads), count: 64)
+                let json = #"{"job_state":"completed","state":"attention","error_code":"\#(summaryCode)","\#(key)":"\#(token)"}"#
+                return AuthResponse(data: Data(json.utf8), status: 200)
+            }
+            summaryPosts += 1
+            let body = try JSONSerialization.jsonObject(with: #require(request.httpBody)) as? NSDictionary
+            #expect(body?[key] as? String == String(repeating: String(summaryReads), count: 64))
+            if status == 0 { throw URLError(.networkConnectionLost) }
+            return AuthResponse(data: Data(), status: status)
+        }
         if recovery, request.url!.path == "/v1/podcasts" {
             let json = #"{"items":[{"id":"synthetic-job-000000001","url":"https://audio.example/raw.mp3","source_language":"de","target_language":"ru","state":"failed","progress":50,"translation_pending":true,"translation_recovery":{"token":"a","blocked":[{"batch_id":"b","positions":[0],"cause":"\#(recoveryCause)"}],"continue_batches":\#(recoveryCause == "gateway" ? 1 : 0),"historical_uncertainty":\#(recoveryCause == "historical_uncertainty")},"segments":[{"text":"a","start":0,"end":1}]}],"worker_available":true}"#
             let body = status == 200 ? json.replacingOccurrences(of: #"[{"batch_id":"b","positions":[0],"cause":"gateway"}]"#, with: "[]") : json

@@ -4,9 +4,9 @@ import KeineMagieCore
 
 /// Explicit synthetic episode UI data. Never contacts a provider or production.
 actor SimulatorEpisodeReviewFixture {
-    private var finalReads = 0
-    private var finalQueued = false
-    private var finalSaved = false
+    private var summaryReads = 0
+    private var summaryQueued = false
+    private var summarySaved = false
     private var canceled = false
     private var validations = 0
     func send(_ request: URLRequest, mode: String) async throws -> AuthResponse? {
@@ -29,17 +29,22 @@ actor SimulatorEpisodeReviewFixture {
             return try response([:])
         }
         let final = mode == "episode-review-summary-final"
-        if final, path == "/v1/learning/episodes/synthetic-episode-review/summary" {
+        let continuation = mode == "episode-review-summary-continuation"
+        let recovery = mode == "episode-review-summary-recovery"
+        let code = recovery ? "summary_invalid_output" : "summary_outcome_unknown"
+        if final || continuation || recovery, path == "/v1/learning/episodes/synthetic-episode-review/summary" {
+            let key = final ? "final_reduction_token" : recovery ? "recovery_token" : "continuation_token"
             if request.httpMethod == "GET" {
-                finalReads += 1
-                return try response(["job_state": "failed", "state": "attention", "error_code": "summary_outcome_unknown",
-                                     "final_reduction_token": String(repeating: String(finalReads), count: 64)])
+                summaryReads += 1
+                return try response(["job_state": final ? "failed" : "completed", "state": "attention", "error_code": code,
+                                     key: String(repeating: String(summaryReads), count: 64)])
             }
-            guard request.httpMethod == "POST", !finalSaved, finalReads == 3,
+            var expected: [String: Any] = [key: String(repeating: "3", count: 64), "accept_additional_usage": true]
+            if !recovery { expected["confirm_duplicate_quota"] = true }
+            guard request.httpMethod == "POST", !summarySaved, !summaryQueued, summaryReads == 3,
                   let body = request.httpBody, let json = try JSONSerialization.jsonObject(with: body) as? NSDictionary,
-                  json == ["final_reduction_token": String(repeating: "3", count: 64), "accept_additional_usage": true,
-                           "confirm_duplicate_quota": true] as NSDictionary else { return try response([:], status: 409) }
-            finalQueued = true
+                  json == expected as NSDictionary else { return try response([:], status: 409) }
+            summaryQueued = true
             return try response(["job_state": "queued", "state": "pending"], status: 202)
         }
         if path == "/v1/podcasts" {
@@ -66,7 +71,7 @@ actor SimulatorEpisodeReviewFixture {
             }
             if summaryMode && mode != "episode-review-summary-empty" {
                 var summary: [String: Any] = ["state": mode == "episode-review-summary-running" ? "pending" : "attention"]
-                if mode == "episode-review-summary-attention" { summary["error_code"] = "summary_outcome_unknown" }
+                if mode == "episode-review-summary-attention" || continuation || recovery { summary["error_code"] = code }
                 if final {
                     job["state"] = "failed"
                     job["error_code"] = "provider_outcome_uncertain"
@@ -74,12 +79,12 @@ actor SimulatorEpisodeReviewFixture {
                     job["segments"] = segments.map { $0.filter { $0.key != "translation" } }
                     summary["error_code"] = "summary_outcome_unknown"
                 }
-                if finalQueued {
-                    finalQueued = false
-                    finalSaved = true
+                if summaryQueued {
+                    summaryQueued = false
+                    summarySaved = true
                     job["state"] = "queued"
                     summary = ["state": "pending"]
-                } else if mode == "episode-review-summary-ready" || finalSaved {
+                } else if mode == "episode-review-summary-ready" || summarySaved {
                     summary = ["state": "completed", "result": ["narrative": [["text": "Синтетическое краткое содержание (Synthetic passage 0).", "citations": [["segment_id": 0, "quote": "Synthetic passage 0", "start": 0, "end": 8]]]], "topics": [], "recommendations": []]]
                 }
                 if mode == "episode-review-summary-stopped" {

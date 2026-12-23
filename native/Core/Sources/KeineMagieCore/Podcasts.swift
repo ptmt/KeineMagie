@@ -143,14 +143,28 @@ public struct PodcastJob: Codable, Sendable, Identifiable {
         translationPending == true && translationRecovery == nil && summary?.state == "attention" &&
         summary?.errorCode == "summary_outcome_unknown" && summary?.result == nil
     }
+    public var summaryRetryKind: SummaryRetryKind? {
+        if finalReductionCandidate { return .finalReduction }
+        guard state == "completed", !isPreparationSummary, translationPending != true,
+              translationRecovery == nil, summary?.state == "attention", summary?.result == nil,
+              hasTranslatedSource else { return nil }
+        switch summary?.errorCode {
+        case "summary_outcome_unknown": return .continuation
+        case "summary_invalid_output": return .recovery
+        default: return nil
+        }
+    }
     /// Presentation eligibility only; the server validates its private checkpoint and identity.
     public var canCreateSummary: Bool {
         guard summary?.uncertain != true,
               !["generating", "completed"].contains(summary?.state ?? ""),
               !active,
               state == "completed" || (state == "failed" && errorCode == "provider_outcome_uncertain"),
-              !segments.isEmpty else { return false }
-        return segments.allSatisfy {
+              hasTranslatedSource else { return false }
+        return true
+    }
+    private var hasTranslatedSource: Bool {
+        !segments.isEmpty && segments.allSatisfy {
             !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             !($0.translation ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
@@ -349,18 +363,31 @@ public struct PodcastLibrary: Codable, Sendable {
     enum CodingKeys: String, CodingKey { case items; case workerAvailable = "worker_available" }
 }
 // Kept separate from text APIClient: no access to another client's private token.
-public struct FinalReductionOffer: Sendable {
+public enum SummaryRetryKind: String, Sendable, CaseIterable {
+    case finalReduction = "final_reduction_token"
+    case continuation = "continuation_token"
+    case recovery = "recovery_token"
+}
+
+public struct SummaryRetryOffer: Sendable {
     public let jobID: String
+    public let kind: SummaryRetryKind
     fileprivate let token: String
 
     static func decode(_ data: Data, id: String) throws -> Self? {
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              json["job_state"] as? String == "failed", json["state"] as? String == "attention",
-              json["error_code"] as? String == "summary_outcome_unknown", json["result"] == nil,
-              json["recovery_token"] == nil, let token = json["final_reduction_token"] as? String,
-              token.utf8.count == 64, token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
-        else { return nil }
-        return Self(jobID: id, token: token)
+              json["state"] as? String == "attention", json["result"] == nil else { return nil }
+        let kind: SummaryRetryKind
+        switch (json["job_state"] as? String, json["error_code"] as? String) {
+        case ("failed", "summary_outcome_unknown"): kind = .finalReduction
+        case ("completed", "summary_outcome_unknown"): kind = .continuation
+        case ("completed", "summary_invalid_output"): kind = .recovery
+        default: return nil
+        }
+        guard SummaryRetryKind.allCases.allSatisfy({ $0 == kind || json[$0.rawValue] == nil }),
+              let token = json[kind.rawValue] as? String, token.utf8.count == 64,
+              token.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else { return nil }
+        return Self(jobID: id, kind: kind, token: token)
     }
 }
 
@@ -596,21 +623,21 @@ public struct PodcastAPI: Sendable {
         }
         return value
     }
-    public func finalReductionOffer(id: String) async throws -> FinalReductionOffer? {
+    public func summaryRetryOffer(id: String) async throws -> SummaryRetryOffer? {
         var request = try summaryRequest(id: id)
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
-        return try FinalReductionOffer.decode(await send(request), id: id)
+        return try SummaryRetryOffer.decode(await send(request), id: id)
     }
-    func confirmedFinalRequest(_ offer: FinalReductionOffer) throws -> URLRequest {
+    func confirmedSummaryRequest(_ offer: SummaryRetryOffer) throws -> URLRequest {
         var request = try summaryRequest(id: offer.jobID, create: true)
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "final_reduction_token": offer.token, "accept_additional_usage": true, "confirm_duplicate_quota": true
-        ])
+        var body: [String: Any] = [offer.kind.rawValue: offer.token, "accept_additional_usage": true]
+        if offer.kind != .recovery { body["confirm_duplicate_quota"] = true }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
     }
-    public func confirmFinalReduction(_ offer: FinalReductionOffer) async throws {
-        _ = try await send(confirmedFinalRequest(offer))
+    public func confirmSummaryRetry(_ offer: SummaryRetryOffer) async throws {
+        _ = try await send(confirmedSummaryRequest(offer))
     }
     public func createSummary(id: String) async throws -> PodcastSummary {
         try JSONDecoder().decode(PodcastSummary.self, from: await send(summaryRequest(id: id, create: true)))

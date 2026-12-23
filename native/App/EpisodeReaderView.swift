@@ -1,57 +1,67 @@
 import SwiftUI
 import KeineMagieCore
 
-private struct FinalReductionButton: View {
+private struct SummaryRetryButton: View {
     let job: PodcastJob
+    let kind: SummaryRetryKind
     let model: AppModel
-    @State private var available = false
-    @State private var failed = false
+    private enum Status { case checking, available, unavailable, submitting, unconfirmed }
+    @State private var status = Status.checking
     @State private var request = UUID()
-    @State private var checking = false
-    @State private var consent: AppModel.FinalConsent?
+    @State private var confirming = false
+    @State private var consent: AppModel.SummaryConsent?
     @State private var presented = false
 
+    private var action: LocalizedStringKey {
+        kind == .finalReduction ? "episode.summary.final.action" : "episode.summary.retry.action"
+    }
+    private var warning: LocalizedStringKey {
+        switch kind {
+        case .finalReduction: "episode.summary.final.warning"
+        case .continuation: "episode.summary.retry.continuation"
+        case .recovery: "episode.summary.retry.recovery"
+        }
+    }
     var body: some View {
         VStack(alignment: .leading) {
-            if available {
-                Button("episode.summary.final.action") { checking = true; request = UUID() }
-                    .frame(minHeight: 44).disabled(checking)
-                    .accessibilityIdentifier("episode-final-reduction")
-            } else if failed {
+            switch status {
+            case .available:
+                Button(action) { confirming = true; request = UUID() }
+                    .frame(minHeight: 44).disabled(confirming)
+                    .accessibilityIdentifier(kind == .finalReduction ? "episode-final-reduction" : "episode-summary-retry")
+            case .unavailable, .unconfirmed:
+                Text(LocalizedStringKey(status == .unconfirmed ? "episode.summary.retry.unconfirmed" : "episode.summary.retry.unavailable"))
+                    .foregroundStyle(.secondary)
                 Button("episode.summary.final.unavailable") { request = UUID() }
                     .frame(minHeight: 44)
+            case .checking, .submitting: ProgressView()
             }
         }
         .task(id: request) {
-            let requested = checking
-            if failed {
+            let requested = confirming
+            if status == .unavailable || status == .unconfirmed {
+                status = .checking
                 await model.refreshPodcasts()
                 guard !Task.isCancelled else { return }
             }
-            do {
-                let offer = try await model.finalConsent(job)
-                guard !Task.isCancelled else { return }
-                available = offer != nil
-                failed = false
-                if requested, let offer { consent = offer; presented = true }
-                if requested && offer == nil { await model.refreshPodcasts() }
-            } catch {
-                guard !Task.isCancelled else { return }
-                available = false; failed = true
-            }
-            if requested { checking = false }
+            let offer = try? await model.summaryConsent(job)
+            guard !Task.isCancelled else { return }
+            confirming = false
+            status = offer == nil ? .unavailable : .available
+            if requested, let offer { consent = offer; presented = true }
+            if requested && offer == nil { await model.refreshPodcasts() }
         }
-        .alert("episode.summary.final.action", isPresented: $presented, presenting: consent) { value in
+        .alert(action, isPresented: $presented, presenting: consent) { value in
             Button("podcast.cancel", role: .cancel) { consent = nil }
             Button("episode.summary.final.confirm") {
-                consent = nil; available = false; failed = false
+                consent = nil; status = .submitting
                 Task {
-                    await model.confirmFinal(value)
-                    // If the original row survives, expose only a read-only status check.
-                    failed = true
+                    await model.confirmSummary(value)
+                    // A surviving attention row is not proof of acceptance or refusal.
+                    status = .unconfirmed
                 }
             }
-        } message: { _ in Text("episode.summary.final.warning") }
+        } message: { _ in Text(warning) }
     }
 }
 
@@ -87,7 +97,10 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
     }
     private var issue: Issue? {
         let passage = section == "transcript" ? model.passageErrors[job.id] : nil
-        let load = section == "transcript" ? nil : model.learningErrors[job.id]
+        // The durable summary state replaces a prior create error, including after a lost reply.
+        let error = model.learningErrors[job.id]
+        let hasSummaryStatus = job.summary?.state == "attention" || job.summary?.result != nil || job.active
+        let load = section == "transcript" || (hasSummaryStatus && error == AppL10n.text("episode.summary.attention")) ? nil : error
         guard failure != nil || actionFailure != nil || passage != nil || load != nil else { return nil }
         return Issue(status: failure, detail: job.error, code: job.errorCode, attempts: job.attempts,
                      offer: job.translationRecovery, action: actionFailure,
@@ -350,13 +363,18 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
                     if job.active && job.summary != nil {
                         Text("episode.summary.running").foregroundStyle(.secondary)
                     } else {
-                        Text(learning?.analysis == nil ? "episode.not.loaded" : "episode.not.generated").foregroundStyle(.secondary)
-                        if job.summary?.state == "attention", model.learningErrors[job.id] != AppL10n.text("episode.summary.attention") {
-                            Text("episode.summary.attention").foregroundStyle(.secondary)
-                        }
-                        if job.finalReductionCandidate, model.session.canWrite, self.section == "summary" {
-                            FinalReductionButton(job: job, model: model)
-                                .id("\(model.session.generation)-\(job.id)-\(job.sourceVersion ?? "")")
+                        if job.summary?.state == "attention" {
+                            if job.summary?.errorCode == "summary_outcome_unknown" {
+                                Text("episode.summary.retry.unknown").foregroundStyle(.secondary)
+                            } else {
+                                Text("episode.summary.attention").foregroundStyle(.secondary)
+                            }
+                            if let kind = job.summaryRetryKind, model.session.canWrite, self.section == "summary" {
+                                SummaryRetryButton(job: job, kind: kind, model: model)
+                                    .id("\(model.session.generation)-\(job.id)-\(job.sourceVersion ?? "")-\(kind.rawValue)")
+                            }
+                        } else {
+                            Text(learning?.analysis == nil ? "episode.not.loaded" : "episode.not.generated").foregroundStyle(.secondary)
                         }
                         if job.canCreateSummary, model.session.canWrite {
                             Button("episode.summary.create") {

@@ -53,9 +53,13 @@ final class ImportSummaryUITests: XCTestCase {
         }
     }
 
-    @MainActor func testFinalReduction() {
+    @MainActor func testFinalReduction() { verifyRetry("final") }
+    @MainActor func testCompletedSummaryContinuation() { verifyRetry("continuation") }
+    @MainActor func testCompletedSummaryRecovery() { verifyRetry("recovery") }
+
+    @MainActor private func verifyRetry(_ mode: String) {
         let app = XCUIApplication()
-        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "episode-review-summary-final"
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "episode-review-summary-" + mode
         app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
         app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
         app.launch()
@@ -66,13 +70,19 @@ final class ImportSummaryUITests: XCTestCase {
         let summary = app.navigationBars.buttons["Краткое Содержание"]
         XCTAssertTrue(summary.waitForExistence(timeout: 3))
         summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let retry = app.buttons["episode-final-reduction"]
+        let retry = app.buttons[mode == "final" ? "episode-final-reduction" : "episode-summary-retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["episode-summary-create"].exists)
+        XCTAssertFalse(app.staticTexts["Ещё не создано."].exists)
+        XCTAssertFalse(app.staticTexts["Сохранённые данные не загружены"].exists)
+        XCTAssertTrue(app.staticTexts[mode == "recovery" ? "Не удалось завершить краткое содержание." : "Результат не сохранён. Неизвестно, завершилась ли попытка."].exists)
         retry.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "повторно")).firstMatch.exists)
+        XCTAssertEqual(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "повторно")).firstMatch.exists, mode != "recovery")
+        if mode != "final" {
+            XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "квоту")).firstMatch.exists)
+        }
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.lifetime = .keepAlways; add(shot)
         alert.buttons["Отменить"].tap()
         XCTAssertTrue(retry.waitForExistence(timeout: 3))
@@ -120,13 +130,18 @@ final class ImportSummaryUITests: XCTestCase {
                 let summary = app.navigationBars.buttons["Краткое Содержание"]
                 XCTAssertTrue(summary.waitForExistence(timeout: 3))
                 summary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-                let expected = state == "ready" ? "Синтетическое краткое содержание (Synthetic passage 0)." : state == "running" ? "Создаётся краткое содержание…" : state == "attention" ? "Не удалось завершить краткое содержание." : "Создать краткое содержание"
+                let expected = state == "ready" ? "Синтетическое краткое содержание (Synthetic passage 0)." : state == "running" ? "Создаётся краткое содержание…" : state == "attention" ? "Результат не сохранён. Неизвестно, завершилась ли попытка." : "Создать краткое содержание"
                 let text = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", expected)).firstMatch
                 XCTAssertTrue(summary.isSelected)
                 XCTAssertTrue(app.navigationBars.firstMatch.frame.contains(summary.frame))
                 XCTAssertGreaterThanOrEqual(summary.frame.height, 44)
                 reveal(text, in: app)
                 if state == "attention" || state == "running" { XCTAssertFalse(app.buttons["episode-summary-create"].exists) }
+                if state == "attention" && !large {
+                    XCTAssertTrue(app.buttons["Проверить статус"].waitForExistence(timeout: 5))
+                    XCTAssertFalse(app.buttons["episode-summary-retry"].exists)
+                    XCTAssertFalse(app.staticTexts["Ещё не создано."].exists)
+                }
                 if state == "empty" {
                     XCTAssertTrue(app.buttons["episode-summary-create"].isEnabled)
                     XCTAssertGreaterThanOrEqual(app.buttons["episode-summary-create"].frame.height, 44)

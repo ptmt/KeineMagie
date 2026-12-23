@@ -9,6 +9,19 @@ NATIVE = Path(__file__).resolve().parents[1]
 LOCALES = {'de', 'en', 'ru', 'es', 'fr'}
 
 class FinalReductionTests(unittest.TestCase):
+    def test_summary_retry(self):
+        catalog = json.loads((NATIVE / 'App/Localizable.xcstrings').read_text())['strings']
+        view = (NATIVE / 'App/EpisodeReaderView.swift').read_text()
+        for suffix in ('action', 'unknown', 'continuation', 'recovery', 'unavailable', 'unconfirmed'):
+            key = 'episode.summary.retry.' + suffix
+            self.assertIn(key, view)
+            entries = catalog[key]['localizations']
+            self.assertEqual(set(entries), LOCALES)
+            for entry in entries.values():
+                value = entry['stringUnit']['value']
+                self.assertTrue(value.strip())
+                self.assertNotIn('%', value)
+
     def test_native_confirmation(self):
         catalog = json.loads((NATIVE / 'App/Localizable.xcstrings').read_text())['strings']
         view = (NATIVE / 'App/EpisodeReaderView.swift').read_text()
