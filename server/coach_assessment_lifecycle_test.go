@@ -100,6 +100,66 @@ func answerInput() coachInput {
 	return coachInput{RequestID: "check", Action: "answer", TurnID: "one", Text: "Ich warte auf den Bus.", Locale: "en"}
 }
 
+func TestCoachSituationalGeneration(t *testing.T) {
+	f := newAssessmentFixture(t)
+	s := coachSource{ID: "translation:original", Text: "Ich warte auf den Bus.", Language: "de"}
+	const prompt = "At a bus stop, politely tell a colleague you are waiting for the bus and ask them to wait too."
+	f.reply = func(r *http.Request) (string, error) {
+		var req struct{ Instructions string }
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Fatal(err)
+		}
+		for _, part := range []string{"short_rephrase", "complete sentence", "situation", "addressee", "communicative goal", "tone", "original meaning"} {
+			if !strings.Contains(req.Instructions, part) {
+				t.Errorf("missing generation requirement: %s", part)
+			}
+		}
+		b, _ := json.Marshal(coachResult{Kind: "short_rephrase", Prompt: prompt, Message: "Reply in German.", Quote: s.Text, SourceID: s.ID, Target: "grammar.case", Answers: []string{"Ich warte auf den Bus. Warten Sie bitte mit mir."}, IncorrectAnswers: []string{}, Explanation: "Use a polite request."})
+		return accountTranslationSSE(string(b), true, "response.completed"), nil
+	}
+	got, err := f.cfg.provider.coachGenerate(context.Background(), "synthetic", []coachSource{s}, nil, coachInput{Action: "more", Locale: "en"}, nil)
+	if err != nil || got.Prompt != prompt || got.Quote != s.Text || f.calls.Load() != 1 {
+		t.Fatal("situational exercise not preserved", err)
+	}
+}
+
+func TestCoachSituationalAssessment(t *testing.T) {
+	f := newAssessmentFixture(t)
+	const prompt = "At a bus stop, politely tell a colleague you are waiting for the bus and ask them to wait too."
+	if err := f.cfg.coachStore(f.owner).transaction(true, func(d *coachData) error {
+		x := d.Turns[0].Result
+		x.Prompt = prompt
+		x.Answers = []string{"Ich warte auf den Bus. Warten Sie bitte mit mir."}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	in := answerInput()
+	in.Text = "Ich warte gerade auf den Bus. Könnten Sie auch warten?"
+	f.reply = func(r *http.Request) (string, error) {
+		var req struct {
+			Instructions string
+			Input        []struct{ Content string }
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Input) != 1 {
+			t.Fatal("invalid assessment request", err)
+		}
+		data := req.Input[0].Content
+		if !strings.Contains(data, prompt) || !strings.Contains(data, in.Text) || strings.Contains(data, "Warten Sie bitte mit mir") {
+			t.Fatal("lost the task or answer, or sent the answer key")
+		}
+		for _, criterion := range []string{"short_rephrase", "original meaning", "communicative goal", "tone", "addressee", "grammar", "valid alternative"} {
+			if !strings.Contains(req.Instructions, criterion) {
+				t.Errorf("missing assessment criterion: %s", criterion)
+			}
+		}
+		return accountTranslationSSE(`{"verdict":"correct","corrected_answer":"`+in.Text+`","explanation":"Polite alternative.","uncertainty_reason":""}`, true, "response.completed"), nil
+	}
+	if w := f.call(in); w.Code != 200 || f.calls.Load() != 1 || !strings.Contains(w.Body.String(), "Polite alternative.") {
+		t.Fatal("alternative assessment not returned", w.Code)
+	}
+}
+
 func TestAssessmentStrictResultsAndInfrastructureSeparation(t *testing.T) {
 	for _, tc := range []struct {
 		name, raw, verdict string

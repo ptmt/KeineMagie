@@ -8,6 +8,56 @@ import (
 	"testing"
 )
 
+func TestCoachMoreAlternatesStrictKindBeyondRecentChat(t *testing.T) {
+	f := newAssessmentFixture(t)
+	if err := f.cfg.coachStore(f.owner).transaction(true, func(d *coachData) error {
+		d.Turns[0].Attempt = &coachAttempt{Outcome: "correct", AssessmentState: "completed"}
+		for _, id := range []string{"a", "b", "c", "d", "e", "f", "g"} {
+			d.Turns = append(d.Turns, coachTurn{ID: id, State: "completed", Result: &coachResult{Kind: "clarification", Message: "OK"}})
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"cloze", "short_rephrase"} {
+		f.reply = func(r *http.Request) (string, error) {
+			var req struct {
+				Instructions string
+				Text         struct {
+					Format struct {
+						Schema struct {
+							Properties map[string]struct{ Enum []string }
+						}
+					}
+				}
+			}
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatal(err)
+			}
+			choices := req.Text.Format.Schema.Properties["kind"].Enum
+			if len(choices) != 1 || choices[0] != kind || !strings.Contains(req.Instructions, "Return only kind "+kind) {
+				t.Errorf("wanted only %s, got %v", kind, choices)
+			}
+			x := coachResult{Kind: kind, Message: "Try this.", Prompt: "Ich warte ___ den Bus.", Target: "grammar.case", Quote: "Ich warte auf den Bus.", SourceID: "translation:original", Answers: []string{"auf"}, IncorrectAnswers: []string{}, Explanation: "Use auf."}
+			if kind == "short_rephrase" {
+				x.Prompt, x.Answers = "Tell your colleague politely: Ich warte auf den Bus.", []string{"Ich warte gerade auf den Bus."}
+			}
+			b, _ := json.Marshal(x)
+			return accountTranslationSSE(string(b), true, "response.completed"), nil
+		}
+		in := coachInput{Action: "more", RequestID: kind, Locale: "en", Language: "de"}
+		if w := f.call(in); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		if w := f.call(coachInput{Action: "skip", TurnID: kind, RequestID: "skip-" + kind, Locale: "en"}); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	if f.calls.Load() != 2 {
+		t.Fatal("unexpected generation count", f.calls.Load())
+	}
+}
+
 func TestCoachMoreUsesDifferentSavedContext(t *testing.T) {
 	f := newAssessmentFixture(t)
 	if e := f.cfg.coachStore(f.owner).transaction(true, func(d *coachData) error {
