@@ -6,10 +6,18 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestCoachMoreAlternatesStrictKindBeyondRecentChat(t *testing.T) {
 	f := newAssessmentFixture(t)
+	if err := f.cfg.learningStore(f.owner).transaction(func(d *learningData) error {
+		d.Profiles["de"] = learningProfile{Language: "de", CEFR: "B2"}
+		d.Profiles["ru"] = learningProfile{Language: "ru", CEFR: "A1"}
+		return nil
+	}, true); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.cfg.coachStore(f.owner).transaction(true, func(d *coachData) error {
 		d.Turns[0].Attempt = &coachAttempt{Outcome: "correct", AssessmentState: "completed"}
 		for _, id := range []string{"a", "b", "c", "d", "e", "f", "g"} {
@@ -34,6 +42,9 @@ func TestCoachMoreAlternatesStrictKindBeyondRecentChat(t *testing.T) {
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 				t.Fatal(err)
 			}
+			if !strings.Contains(req.Instructions, "self-assessed B2") || !strings.Contains(req.Instructions, "operation") {
+				t.Errorf("missing course difficulty")
+			}
 			choices := req.Text.Format.Schema.Properties["kind"].Enum
 			if len(choices) != 1 || choices[0] != kind || !strings.Contains(req.Instructions, "Return only kind "+kind) {
 				t.Errorf("wanted only %s, got %v", kind, choices)
@@ -55,6 +66,65 @@ func TestCoachMoreAlternatesStrictKindBeyondRecentChat(t *testing.T) {
 	}
 	if f.calls.Load() != 2 {
 		t.Fatal("unexpected generation count", f.calls.Load())
+	}
+}
+
+func TestCoachMoreKnownGapAndRequestedReview(t *testing.T) {
+	for _, action := range []string{"more", "message"} {
+		t.Run(action, func(t *testing.T) {
+			f := newAssessmentFixture(t)
+			if err := f.cfg.coachStore(f.owner).transaction(true, func(d *coachData) error {
+				last := d.Turns[0]
+				last.Attempt = &coachAttempt{Outcome: "skipped"}
+				d.Turns = nil
+				for _, object := range []string{"dich", "ihn", "sie"} {
+					prompt := "Ich warte ___ " + object + "."
+					d.Turns = append(d.Turns, coachTurn{ID: object, Language: "de", State: "completed", Result: &coachResult{Kind: "cloze", Prompt: prompt, Quote: strings.Replace(prompt, "___", "auf", 1), SourceID: "translation:original"}, Attempt: &coachAttempt{Answer: "auf", At: time.Now().Add(-time.Hour), AssessmentState: "completed", Outcome: "correct", Assessment: &coachAssessment{Verdict: "correct"}}})
+				}
+				d.Turns = append(d.Turns, last)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			in := coachInput{Action: action, Locale: "ru", Language: "de", RequestID: "known-" + action}
+			if action == "message" {
+				in.Text = "Хочу повторить auf"
+			}
+			f.reply = func(r *http.Request) (string, error) {
+				var req struct {
+					Instructions string
+					Input        []struct{ Content string }
+				}
+				if e := json.NewDecoder(r.Body).Decode(&req); e != nil {
+					t.Fatal(e)
+				}
+				var payload struct {
+					Avoid    []string `json:"avoid_gaps"`
+					Question string
+				}
+				if e := json.Unmarshal([]byte(req.Input[0].Content), &payload); e != nil {
+					t.Fatal(e)
+				}
+				x := coachResult{Kind: "short_rephrase", Message: "Try this.", Prompt: "Politely tell a colleague you are waiting for the bus.", Target: "grammar.case", SourceID: "translation:original", Quote: "Ich warte auf den Bus.", Answers: []string{"Ich warte gerade auf den Bus."}, IncorrectAnswers: []string{}, Explanation: "Use auf."}
+				if action == "more" {
+					if strings.Join(payload.Avoid, ",") != "auf" || !strings.Contains(req.Instructions, "Return only kind short_rephrase") {
+						t.Fatal("known gap not protected")
+					}
+				} else {
+					if len(payload.Avoid) != 0 || payload.Question != in.Text || strings.Contains(req.Instructions, "Return only kind") {
+						t.Fatal("explicit review overridden")
+					}
+					x.Kind = "cloze"
+					x.Prompt = "Ich warte ___ den Bus."
+					x.Answers = []string{"auf"}
+				}
+				b, _ := json.Marshal(x)
+				return accountTranslationSSE(string(b), true, "response.completed"), nil
+			}
+			if w := f.call(in); w.Code != 200 || f.calls.Load() != 1 {
+				t.Fatal(w.Code, f.calls.Load())
+			}
+		})
 	}
 }
 
