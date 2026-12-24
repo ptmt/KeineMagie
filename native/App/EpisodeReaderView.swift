@@ -506,16 +506,16 @@ struct EpisodeReaderView<Header: View, Recovery: View>: View {
                 }
             case nil: EmptyView()
             }
-        }.buttonStyle(.borderless).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
+        }.buttonStyle(.borderless).padding(.horizontal, 16)
             .onChange(of: state.tool) { _, value in editing = value != nil }
     }
     private var transcript: some View {
         VStack(spacing: 0) {
+            transcriptTools
+            Divider()
             ScrollViewReader { proxy in
                 List {
                     scrollingHeader
-                    // Keep the full remaining reader viewport scrollable at every text size.
-                    transcriptTools
                     if let returnSection { Button("episode.return") { section = returnSection; self.returnSection = nil }.frame(minHeight: 44) }
                     if visible.lowerBound > 0 { Button("episode.previous.segments") { selected = max(0, visible.lowerBound - 70) }.frame(minHeight: 44) }
                     ForEach(job.readingUnits.filter { $0.segmentIDs.contains(where: visible.contains) }, id: \.segmentIDs) { unit in

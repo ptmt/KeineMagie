@@ -121,7 +121,7 @@ final class ActiveReaderPlayerUITests: XCTestCase {
         let start = try elapsed(app)
         let list = app.collectionViews.firstMatch
         let initialTop = large ? app.navigationBars.firstMatch.frame.maxY : app.staticTexts["podcast-detail-title"].frame.maxY
-        XCTAssertLessThanOrEqual(list.frame.minY, initialTop + 16)
+        XCTAssertLessThanOrEqual(list.frame.minY, initialTop + (large ? 106 : 60))
         XCTAssertGreaterThanOrEqual(list.frame.maxY, bottom(app) - 16, "List must fill available height above actual player")
         XCTAssertLessThanOrEqual(app.otherElements["dictation-player"].frame.height, 48.000001)
         capture(app, "active-\(family)-\(large ? "largest" : "normal")-initial")
@@ -133,7 +133,7 @@ final class ActiveReaderPlayerUITests: XCTestCase {
             }
             XCTAssertGreaterThan(app.windows.firstMatch.frame.width, app.windows.firstMatch.frame.height)
             try playing(app)
-            XCTAssertLessThanOrEqual(list.frame.minY, app.navigationBars.firstMatch.frame.maxY + 16)
+            XCTAssertLessThanOrEqual(list.frame.minY, app.navigationBars.firstMatch.frame.maxY + 106)
             XCTAssertGreaterThanOrEqual(list.frame.maxY, bottom(app) - 16)
             capture(app, "active-\(family)-largest-landscape")
             XCUIDevice.shared.orientation = .portrait
@@ -172,7 +172,7 @@ final class ActiveReaderPlayerUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(last.frame.minY, app.navigationBars.firstMatch.frame.maxY)
         XCTAssertLessThanOrEqual(last.frame.maxY, bottom(app))
         XCTAssertLessThanOrEqual(translation.frame.maxY, bottom(app))
-        XCTAssertFalse(search.isHittable, "Header/tools scroll away with the reader")
+        XCTAssertTrue(search.isHittable, "Search remains pinned above the final passage")
         try playing(app)
         capture(app, "active-\(family)-\(large ? "largest" : "normal")-final")
         let retainedY = translation.frame.minY

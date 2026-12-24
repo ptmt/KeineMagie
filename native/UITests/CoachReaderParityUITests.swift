@@ -30,20 +30,27 @@ final class CoachReaderParityUITests: XCTestCase {
         let list = app.collectionViews.firstMatch
         let title = app.staticTexts["podcast-detail-title"]
         capture(app, "reader-normal-initial")
-        XCTAssertLessThanOrEqual(list.frame.minY, title.frame.maxY + 16,
-                                 "Transcript's native List must start just below compact header, with tools in its flow")
+        let search = app.buttons["episode-open-search"]
+        XCTAssertLessThanOrEqual(search.frame.minY, title.frame.maxY + 16)
+        XCTAssertEqual(list.frame.minY, search.frame.maxY, accuracy: 2)
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
-        // A genuine drag must move the controls out of the reading viewport.
+        let tools = [app.buttons["episode-open-time"], app.sliders["episode-timeline"], app.buttons["episode-open-search"]]
+        let positions = tools.map { $0.frame.midY }
+        let first = app.staticTexts["Synthetic passage 0"]
+        XCTAssertTrue(first.isHittable)
         list.swipeUp(velocity: .slow)
         capture(app, "reader-normal-scrolled")
-        XCTAssertFalse(app.buttons["episode-open-search"].isHittable,
-                       "Tools must scroll with the transcript instead of reserving half the screen")
+        XCTAssertFalse(first.isHittable)
+        for (control, y) in zip(tools, positions) {
+            XCTAssertTrue(control.isHittable)
+            XCTAssertEqual(control.frame.midY, y, accuracy: 1)
+        }
     }
     @MainActor func testLargestTextAndRotationKeepFullViewport() {
         let app = open(large: true)
         let list = app.collectionViews.firstMatch
         capture(app, "reader-largest-initial")
-        XCTAssertLessThanOrEqual(list.frame.minY, app.navigationBars.firstMatch.frame.maxY + 16)
+        XCTAssertLessThanOrEqual(list.frame.minY, app.navigationBars.firstMatch.frame.maxY + 106)
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
         XCUIDevice.shared.orientation = .landscapeLeft
         let landscape = expectation(for: NSPredicate { _, _ in
@@ -60,7 +67,7 @@ final class CoachReaderParityUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(item.frame.height, 44)
             XCTAssertEqual(item.isSelected, name == "Transcript")
         }
-        XCTAssertLessThanOrEqual(list.frame.minY, app.navigationBars.firstMatch.frame.maxY + 16)
+        XCTAssertLessThanOrEqual(list.frame.minY, app.navigationBars.firstMatch.frame.maxY + 106)
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
     }
 }
@@ -80,9 +87,9 @@ extension CoachReaderParityUITests {
         let title = app.staticTexts["podcast-detail-title"]
         capture(app, "actual-long-\(family)-\(large ? "largest" : "normal")-initial")
         let top = large ? app.navigationBars.firstMatch.frame.maxY : title.frame.maxY
-        XCTAssertLessThanOrEqual(list.frame.minY, top + 16)
+        XCTAssertLessThanOrEqual(list.frame.minY, top + (large ? 106 : 60))
         XCTAssertGreaterThanOrEqual(list.frame.maxY, app.tabBars.firstMatch.frame.minY - 16)
-        // Reach the tools by a real list gutter gesture at maximum text size.
+        // Tools stay available above the list at maximum text size.
         let search = app.buttons["episode-open-search"]
         for _ in 0..<12 {
             if search.exists && search.frame.minY >= app.navigationBars.firstMatch.frame.maxY && search.frame.maxY < app.tabBars.firstMatch.frame.minY { break }

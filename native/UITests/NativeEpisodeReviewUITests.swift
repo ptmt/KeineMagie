@@ -198,14 +198,9 @@ final class NativeEpisodeReviewUITests: XCTestCase {
         let passage = app.staticTexts["Synthetic passage 75"]
         XCTAssertTrue(passage.isHittable)
         let search = app.textFields["episode-search"]
-        let list = app.collectionViews.firstMatch
-        for _ in 0..<30 {
-            if search.exists && search.frame.minY >= list.frame.minY && search.frame.maxY <= list.frame.maxY { break }
-            list.swipeDown(velocity: .fast)
-        }
         XCTAssertTrue(search.isHittable)
         XCTAssertEqual(search.value as? String, "passage 75")
-        // Tools share the List now. Return to the retained match through its real action.
+        // Jump again without scrolling back up to find the search controls.
         app.buttons["episode-next-match"].tap()
         XCTAssertTrue(passage.waitForExistence(timeout: 5))
         XCTAssertTrue(passage.isHittable)
