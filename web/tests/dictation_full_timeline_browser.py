@@ -47,9 +47,11 @@ with tempfile.TemporaryDirectory(prefix='full-timeline-',dir=os.environ['TMPDIR'
      assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
      assert page.locator('.dictation-timeline').evaluate('(e)=>e.scrollHeight<=e.clientHeight+1')
      return rows
-    assert_full() # RED: old current/next slice omits later sentences.
+    expect(page.locator('.dictation-preview [lang=de]')).to_have_text(text)
+    expect(page.locator('.dictation-timeline')).to_have_count(0)
     assert not page.evaluate('calls.some(c=>c.method==="POST")')
     page.get_by_role('button',name='Prepare audio',exact=True).click();expect(page.get_by_role('button',name='Play',exact=True)).to_be_enabled()
+    assert_full()
     page.evaluate('window.savedRows=Array.from(document.querySelectorAll(".dictation-timeline li"))')
     page.get_by_role('button',name='Play',exact=True).click()
     page.wait_for_function('events.filter(e=>e.event==="ended").length===1')
@@ -58,11 +60,21 @@ with tempfile.TemporaryDirectory(prefix='full-timeline-',dir=os.environ['TMPDIR'
     assert page.evaluate('savedRows.every((e,i)=>e===document.querySelectorAll(".dictation-timeline li")[i])')
     assert_full()
     # Reach a middle fragment using only the real manual Next and natural ended.
-    for _ in range(3):
+    first_group=page.locator('.dictation-sentence details').first
+    for part in range(3):
      before=page.evaluate('events.filter(e=>e.event==="ended").length')
      page.get_by_role('button',name='Next',exact=True).click()
      page.wait_for_function('(n)=>events.filter(e=>e.event==="ended").length===n',arg=before+2,timeout=20000)
      expect(page.get_by_role('button',name='Next',exact=True)).to_be_enabled();assert_full()
+     assert first_group.evaluate('e=>e.open') == (part < 2)
+     if part==2:
+      toggle=page.locator('.dictation-outline-toggle')
+      toggle.click()
+      first_group.locator('summary').click()
+      expect(first_group.locator('.dictation-fragment.is-complete')).to_have_count(2)
+      expect(first_group.locator('.dictation-fragment').first).to_be_visible()
+      first_group.locator('summary').click()
+      toggle.click()
     before_play=page.evaluate('events.filter(e=>e.event==="play").length')
     page.get_by_role('button',name='Next',exact=True).click()
     page.wait_for_function('(n)=>events.filter(e=>e.event==="play").length===n',arg=before_play+1)

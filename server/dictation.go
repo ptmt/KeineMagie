@@ -13,6 +13,7 @@ import (
 )
 
 type dictationRecord struct {
+	PreviewRussian        string                      `json:"preview_russian,omitempty"`
 	Pacing                *dictationPacing            `json:"pacing,omitempty"`
 	PacingHistory         *dictationPacingHistory     `json:"pacing_history,omitempty"`
 	PacingMutation        string                      `json:"pacing_mutation,omitempty"`
@@ -114,6 +115,7 @@ func dictationFind(d *dictationData, id string) *dictationRecord {
 	return nil
 }
 func dictationPublic(v dictationRecord, list bool) dictationRecord {
+	v.PreviewRussian = ""
 	v.PacingHistory = nil // Archived source/ledger must never leak the answer.
 	v.Plan = append([]dictationSegment{}, v.Plan...)
 	if !v.Checked && !v.Assisted || list {
@@ -271,6 +273,10 @@ func (cfg *serverConfig) dictationHTTP(w http.ResponseWriter, r *http.Request, o
 	}
 	if len(parts) > 2 {
 		writeError(w, 404, "not found")
+		return
+	}
+	if action == "preview" && (r.Method == "GET" || r.Method == "POST") {
+		cfg.dictationPreview(w, r, owner, id)
 		return
 	}
 	if action == "check" && r.Method == "POST" {

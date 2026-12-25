@@ -39,7 +39,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  optionsHeader.append(optionsTitle,closeOptions);optionsDialog.append(optionsHeader,optionsBody);
  let optionsOwner=null,optionsTrigger=null;
  optionsDialog.addEventListener('keydown',event=>{if(event.key!=='Tab')return;const controls=[...optionsDialog.querySelectorAll('button,select,input,summary')].filter(control=>!control.disabled&&!control.hidden&&control.getClientRects().length);const index=controls.indexOf(document.activeElement);event.preventDefault();controls[(index+(event.shiftKey?-1:1)+controls.length)%controls.length]?.focus();});
- optionsDialog.addEventListener('close',()=>{optionsOwner=null;if(optionsTrigger?.isConnected)optionsTrigger.focus({preventScroll:true});});
+ optionsDialog.addEventListener('close',()=>{optionsOwner=null;if(optionsTrigger?.isConnected&&document.activeElement!==practice.querySelector('textarea'))optionsTrigger.focus({preventScroll:true});});
  const spendFooter=el('footer');spendFooter.className='dictation-spend';
  list.className='dictation-library';host.className='dictation-page';host.replaceChildren(header,notice,list,practice,dialog,optionsDialog,spendFooter);
  function renderSpend(){spendFooter.hidden=!session;spendFooter.textContent='';if(!session)return;const s=speechSpend,known=s?.scope==='owner_attributed_speech_receipts'&&Number.isSafeInteger(s.reported_micro_usd)&&s.reported_micro_usd>=0;const amount=known?new Intl.NumberFormat(locale(),{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:6}).format(s.reported_micro_usd/1000000):l('spend.unknown');spendFooter.textContent=l('spend.monthly',{amount})+(s?.month?' · '+s.month+' UTC':'');if(s?.unsettled_reservations>0)spendFooter.textContent+=' · '+l('spend.unsettled',{n:s.unsettled_reservations});spendFooter.title=l('spend.scope');}
@@ -125,49 +125,191 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   await journal.edit(id,{pending_pacing:null,step:0});if(e!==epoch)return;
   const rebased=await journal.rebase(id,value);if(e!==epoch)return;record=rebased;render();
  }
- function pacingUI(v,panel){
-  const phases=pacingPhases(v),key=JSON.stringify([epoch,v.id,v.plan,locale()]);
-  const label=p=>{const segment=v.plan[p.steps[0]];return l(p.kind==='whole'?'pacing.intro':p.kind==='final'?'Optional final reading':'pacing.fragment',{n:segment.sentence&&segment.fragment?`${segment.sentence}.${segment.fragment}`:p.fragment})};
-  // Keep every actual phase and its DOM identity, independent of the cursor.
-  // The document scrolls; there is no window, collapsed history or nested viewport.
-  if(timelineView?.key!==key){
-   const timeline=el('ol'),rows=[];timeline.className='dictation-timeline';timeline.setAttribute('aria-label',l('pacing.plan'));
-   for(let i=0;i<phases.length;){
-    const segment=v.plan[phases[i].steps[0]],group=segment.sentence&&segment.fragment?segment.sentence:null;
-    let end=i+1;
-    if(group)while(end<phases.length&&v.plan[phases[end].steps[0]].sentence===group&&v.plan[phases[end].steps[0]].fragment)end++;
-    const multiple=group&&end-i>1;
-    let parent=timeline;
-    if(multiple){
-     const item=el('li'),heading=el('span',l('pacing.sentence',{n:group})),children=el('ol');
-     item.className='dictation-sentence';children.className='dictation-fragments';item.append(heading,children);timeline.append(item);parent=children;
-    }
-    for(;i<end;i++){
-     const p=phases[i],s=v.plan[p.steps[0]],row=el('li'),name=el('span'),status=el('span');
-     const displayTitle=multiple?`${s.sentence}.${s.fragment}`:group?l('pacing.sentence',{n:group}):label(p);
-     row.dataset.timelinePhase=String(p.steps[0]);status.className='dictation-now';row.append(name,status);parent.append(row);rows.push({row,name,status,group:multiple,displayTitle});
-    }
-   }
-   timelineView={key,timeline,rows};
+ // Keep the reading out of the draft journal and the assisted-reveal flow.
+ let preview=null,previewClosed=null;
+ function canPreview(v){
+  return v?.language==='de'&&v.id!==previewClosed&&!v.checked&&!v.assisted&&!v.draft&&
+   !v.ready.length&&!v.replays&&!v.playback?.active&&!v.playback?.whole_starts&&
+   !v.playback?.listens?.length&&conflict?.id!==v.id;
+ }
+ function clearPreview(){
+  if(!preview)return;
+  previewClosed=preview.id;
+  preview.controller.abort();
+  preview=null;
+ }
+ function showPreview(v,panel){
+  if(preview?.id!==v.id){
+   const node=el('div'),source=el('div'),target=el('div');
+   node.className='dictation-preview';
+   target.setAttribute('aria-live','polite');
+   node.append(source,target);
+   preview={id:v.id,node,source,target,controller:new AbortController()};
+   void loadPreview(preview);
+  }else paintPreview(preview);
+  panel.append(preview.node);
+ }
+ function paintPreview(view){
+  const {source,target,text,translation,message}=view;
+  const original=el('p',text||l(message||'Loading…'));
+  if(text)original.lang='de';
+  source.replaceChildren(el('h2',l('Original')+' · Deutsch'),original);
+  const result=el('p',translation||l(message||'Loading…'));
+  if(translation)result.lang='ru';
+  target.replaceChildren(el('h2',l('preview.translation')+' · Русский'),result);
+  target.hidden=!!message&&!text;
+  if(message&&message!=='preview.translating'){
+   const retry=button(l('preview.retry'),()=>loadPreview(view));
+   (text?target:source).append(retry);
   }
-  const view=timelineView;panel.append(view.timeline);
+ }
+ async function loadPreview(view){
+  const path='/'+view.id+'/preview',signal=view.controller.signal;
+  view.message='';
+  paintPreview(view);
+  try{
+   const value=await request(path,{signal});
+   if(signal.aborted)return;
+   if(typeof value.text!=='string'||!value.text.trim())throw Error('Missing preview');
+   view.text=value.text;
+   view.translation=value.translation;
+   if(!view.translation&&value.can_translate){
+    view.message='preview.translating';
+    paintPreview(view);
+    const translated=await request(path,{method:'POST',body:{},signal});
+    if(signal.aborted)return;
+    if(typeof translated.translation!=='string'||!translated.translation.trim())throw Error('Missing translation');
+    view.translation=translated.translation;
+   }
+   view.message=view.translation?'':'preview.connect';
+  }catch(err){
+   if(signal.aborted)return;
+   if(err.status===401){unauthorized(err);return}
+   view.message=view.text?'preview.failed':'preview.unavailable';
+  }
+  paintPreview(view);
+ }
+ // Scroll only the plan, leaving the writing position and focus undisturbed.
+ function showCurrentPhase(view){
+  const current=view.rows[view.current];
+  if(!current||!view.scroll.clientHeight)return;
+  const target=current.group&&!current.group.details.open?current.group.heading:current.row;
+  const box=view.scroll.getBoundingClientRect(),row=target.getBoundingClientRect();
+  if(row.top<box.top||row.bottom>box.bottom)view.scroll.scrollTop+=row.top-box.top-(box.height-row.height)/2;
+ }
+ // A compact plan may still be closed when its desktop column appears.
+ globalThis.matchMedia?.('(max-width: 700px)').addEventListener('change',()=>{
+  if(timelineView)showCurrentPhase(timelineView);
+ });
+ function makeOutline(v,phases,key){
+  const outline=el('aside'),title=el('h2',l('pacing.plan')),scroll=el('div'),timeline=el('ol');
+  const currentName=el('strong'),currentState=el('span'),rows=[],groups=[];
+  const view={key,outline,scroll,rows,groups,currentName,currentState};
+  const toggle=button('',()=>{
+   const open=toggle.getAttribute('aria-expanded')!=='true';
+   toggle.setAttribute('aria-expanded',String(open));
+   if(open)showCurrentPhase(view);
+  });
+  outline.className='dictation-outline';
+  outline.setAttribute('aria-label',l('pacing.plan'));
+  toggle.className='dictation-outline-toggle';
+  toggle.setAttribute('aria-expanded','false');
+  const planLabel=el('span',l('pacing.plan')+' · ');
+  planLabel.className='sr-only';
+  toggle.append(planLabel,currentName,currentState);
+  scroll.className='dictation-outline-scroll';
+  scroll.id='dictation-outline-steps';
+  toggle.setAttribute('aria-controls',scroll.id);
+  timeline.className='dictation-timeline';
+  timeline.setAttribute('aria-label',l('pacing.plan'));
+  scroll.append(timeline);
+  outline.append(title,toggle,scroll);
+
+  // Only consecutive fragments with sentence provenance can share a parent.
+  // Single-fragment sentences and legacy flat plans need just one row.
+  for(let i=0;i<phases.length;){
+   const segment=v.plan[phases[i].steps[0]],sentence=segment.sentence&&segment.fragment?segment.sentence:null;
+   let end=i+1;
+   if(sentence)while(end<phases.length){
+    const next=v.plan[phases[end].steps[0]];
+    if(next.sentence!==sentence||!next.fragment)break;
+    end++;
+   }
+   let group=null,parent=timeline;
+   if(end-i>1){
+    const item=el('li'),details=el('details'),heading=el('summary'),count=el('span');
+    const name=l('pacing.sentence',{n:sentence});
+    item.className='dictation-sentence';
+    count.className='dictation-fragment-count';
+    heading.append(el('span',name),count);
+    parent=el('ol');
+    parent.className='dictation-fragments';
+    details.append(heading,parent);
+    item.append(details);
+    timeline.append(item);
+    group={details,heading,count,name,start:i,end};
+    groups.push(group);
+   }
+   for(;i<end;i++){
+    const p=phases[i],s=v.plan[p.steps[0]],row=el('li'),name=el('span'),status=el('span');
+    const fragment=sentence?s.sentence+'.'+s.fragment:p.fragment;
+    const label=l(p.kind==='whole'?'pacing.intro':p.kind==='final'?'Optional final reading':'pacing.fragment',{n:fragment});
+    const displayTitle=sentence&&!group?l('pacing.sentence',{n:sentence}):label;
+    row.dataset.timelinePhase=String(p.steps[0]);
+    name.textContent=displayTitle;
+    row.append(name,status);
+    parent.append(row);
+    rows.push({row,status,group,displayTitle,label});
+   }
+  }
+  return view;
+ }
+ function pacingUI(v,workspace){
+  const key=JSON.stringify([epoch,v.id,v.plan,locale()]);
+  if(timelineView?.key!==key)timelineView=makeOutline(v,pacingPhases(v),key);
+  const view=timelineView;
+  workspace.append(view.outline);
   function update(){
    const phases=pacingPhases(v),step=policyStep(v),index=Math.max(0,phases.findIndex(p=>p.steps.includes(step))),next=pacingNeedsNext(v)&&!policy.waiting&&selectedManualStep!==v.id+':'+v.playback.cursor;
    const current=next?Math.max(0,index-1):index;
+   const changed=view.current!==current;
+   const activeGroup=view.rows[current].group;
+   for(const group of view.groups){
+    const total=group.end-group.start;
+    const done=phases.slice(group.start,group.end).filter(p=>p.complete).length;
+    group.count.textContent=done+' / '+total;
+    group.heading.className=group===activeGroup?'has-current':done===total?'has-completed':'';
+    if(changed){
+     if(group===activeGroup)group.details.open=true;
+     else if(group===view.rows[view.current]?.group)group.details.open=false;
+    }
+   }
+   view.current=current;
    phases.forEach((p,i)=>{
-    const {row,name,status,group,displayTitle}=view.rows[i],active=i===current;
+    const {row,status,group,displayTitle,label}=view.rows[i],active=i===current;
     row.className=(p.complete?'is-complete ':'')+(active?'is-current ':'')+(group?'dictation-fragment':'');
     const state=active?(v.checked?l(p.complete?'pacing.completed':'pacing.current'):v.pending_stop?l('pacing.stopPending'):next?l('pacing.writing'):v.playback?.active?.intent==='extra'?l('pacing.extra'):policy.waiting?l('pacing.gap',{n:v.pacing.gap_seconds}):p.fragment&&v.playback?.active?l('pacing.repeat',{n:p.steps.indexOf(step)+1,total:p.steps.length}):l('pacing.current')):l(p.complete?'pacing.completed':'pacing.upcoming');
     const progress=p.fragment?l('pacing.progress',{n:p.completed,total:p.steps.length}):'';
-    name.textContent=(p.complete?'✓ ':'')+displayTitle;row.setAttribute('aria-label',[...new Set([displayTitle,label(p),state,progress].filter(Boolean))].join(' · '));
+    row.setAttribute('aria-label',[...new Set([displayTitle,label,state,progress].filter(Boolean))].join(' · '));
     status.className=active?'dictation-now':'dictation-phase-status';
-    status.textContent=active?' · '+state:p.completed>0&&!p.complete?' · '+progress:'';
-    if(active)row.setAttribute('aria-current','step');else row.removeAttribute('aria-current');
+    status.textContent=active?state:p.completed>0&&!p.complete?progress:'';
+    if(active){
+     row.setAttribute('aria-current','step');
+     view.currentName.textContent=group?group.name+' · '+displayTitle:displayTitle;
+     view.currentState.textContent=state;
+    }else row.removeAttribute('aria-current');
    });
+   if(changed)showCurrentPhase(view);
   }
-  update();return update;
+  return update;
  }
- function render(){const scroll=record?.id===renderedAttempt?[globalThis.scrollX??0,globalThis.scrollY??0]:null;renderedAttempt=record?.id??null;const oldDraft=practice.querySelector('textarea'),focused=!!oldDraft&&document.activeElement===oldDraft,selection=oldDraft?[oldDraft.selectionStart,oldDraft.selectionEnd]:null;const optionFocus=optionsDialog.contains(document.activeElement)?document.activeElement.dataset.optionFocus:null;const openDetails=[...optionsBody.querySelectorAll('details[open]')].map(e=>e.className);if(optionsDialog.open&&optionsOwner!==record?.id)optionsDialog.close();optionsTitle.textContent=l('More options');closeOptions.setAttribute('aria-label',l('Close'));renderStatus();list.replaceChildren();practice.replaceChildren();list.hidden=!!record;practice.hidden=!record;
+ function render(){
+  const outlineFocus=timelineView?.outline.contains(document.activeElement)?document.activeElement:null;
+  const scroll=record?.id===renderedAttempt?[globalThis.scrollX??0,globalThis.scrollY??0]:null;renderedAttempt=record?.id??null;const oldDraft=practice.querySelector('textarea'),focused=!!oldDraft&&document.activeElement===oldDraft,selection=oldDraft?[oldDraft.selectionStart,oldDraft.selectionEnd]:null;const optionFocus=optionsDialog.contains(document.activeElement)?document.activeElement.dataset.optionFocus:null;const openDetails=[...optionsBody.querySelectorAll('details[open]')].map(e=>e.className);if(optionsDialog.open&&optionsOwner!==record?.id)optionsDialog.close();optionsTitle.textContent=l('More options');closeOptions.setAttribute('aria-label',l('Close'));renderStatus();
+  const priorOutline=timelineView,outlineTop=priorOutline?.scroll.scrollTop;
+  list.replaceChildren();practice.replaceChildren();list.hidden=!!record;practice.hidden=!record;
+  if(preview&&(record?.id!==preview.id||!canPreview(record)))clearPreview();
+  if(record?.id!==previewClosed)previewClosed=null;
   if(!record){
    activeAttemptMenu=null;optionsBody.replaceChildren();optionsTrigger=null;
    if(session&&error&&!hydrating)list.append(refresh);
@@ -175,9 +317,9 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
    if(session&&loaded&&!items.length&&!loading&&!hydrating&&!error&&!Object.keys(journal.entries()).length&&!Object.keys(journal.recoveries()).length&&!hasCreation)list.append(el('p',l('No dictations yet.')),el('p',l('dictation.onboarding')),button(l('Add text'),openAdd));
    if(session&&!hydrating&&hasCreation){const resume=button((savedForm.title?savedForm.title+' · ':'')+l('Draft'),openAdd);resume.disabled=busy;list.append(resume);}
    for(const [id,recovery] of Object.entries(journal.recoveries())){const row=el('div');row.append(el('p',l('Deleted on another device. Your draft is available to export.')+' '+recovery.title),button(l('Export draft'),()=>exportDraft(recovery.title,recovery.draft)),button(l('Dismiss recovery'),async()=>{const e=epoch;await journal.clearRecovery(id);if(e===epoch)render();}));list.append(row);}for(const v of items){const row=button('',()=>openSaved(v.id));row.className='dictation-card';row.append(el('strong',v.title));const metadata=libraryMetadata(v);if(metadata)row.append(el('small',metadata));const lifecycle=libraryLifecycle(v);if(lifecycle)row.append(lifecycle);list.append(row);}return;}
-  const v=record;const back=button(l('History'),async()=>{if(busy)return;const e=epoch;stop();try{await save();}catch{return}if(e!==epoch)return;record=null;await load();render();});back.className='dictation-back';back.setAttribute('aria-label',l('History'));practice.append(back);const heading=el('div');heading.className='dictation-heading';heading.append(el('h1',v.title));practice.append(heading);
+  const v=record;const back=button(l('History'),async()=>{if(busy)return;const e=epoch;stop();try{await save();}catch{return}if(e!==epoch)return;record=null;await load();render();});back.className='dictation-back';back.setAttribute('aria-label',l('History'));const nav=el('div');nav.className='dictation-nav';nav.append(back);practice.append(nav);const heading=el('div');heading.className='dictation-heading';heading.append(el('h1',v.title));practice.append(heading);
   const again=button(l('New attempt'),async()=>{if(busy)return;const e=epoch;stop();try{await save();}catch{return}if(e!==epoch)return;let id;try{id=await journal.reserveAttempt(v.id,2)}catch{if(e===epoch){error=l('Could not save. Retry.');renderStatus()}return}if(e!==epoch)return;const value=await run(()=>request('/'+v.id+'/attempts',{method:'POST',body:{id,...(journal.attemptPolicy(v.id)?{playback_policy_version:journal.attemptPolicy(v.id)}:{})}}),v.id);if(e!==epoch)return;if(value){await journal.clearAttempt(v.id);if(e!==epoch)return;accept(value);render();}});
-  const remove=button(l('Delete attempt'),async()=>{if(busy)return;if(!confirm(l('Delete this attempt and its draft?')))return;const e=epoch;stop();try{await save();}catch{return}if(e!==epoch)return;const value=await run(()=>request('/'+v.id,{method:'DELETE',body:{revision:record.revision}}),v.id);if(e!==epoch)return;if(value){await journal.remove(v.id);if(e!==epoch)return;record=null;await load();if(e===epoch)render();}});again.disabled=remove.disabled=busy;const attemptMenu=el('div'),attemptSummary=button('•••',()=>{optionsOwner=record.id;optionsDialog.showModal();closeOptions.focus();});activeAttemptMenu=attemptMenu;optionsTrigger=attemptSummary;attemptSummary.setAttribute('aria-label',l('More options'));attemptSummary.setAttribute('aria-haspopup','dialog');heading.append(attemptSummary);
+  const remove=button(l('Delete attempt'),async()=>{if(busy)return;if(!confirm(l('Delete this attempt and its draft?')))return;const e=epoch;stop();try{await save();}catch{return}if(e!==epoch)return;const value=await run(()=>request('/'+v.id,{method:'DELETE',body:{revision:record.revision}}),v.id);if(e!==epoch)return;if(value){await journal.remove(v.id);if(e!==epoch)return;record=null;await load();if(e===epoch)render();}});again.disabled=remove.disabled=busy;const attemptMenu=el('div'),attemptSummary=button('•••',()=>{optionsOwner=record.id;optionsDialog.showModal();closeOptions.focus();});activeAttemptMenu=attemptMenu;optionsTrigger=attemptSummary;attemptSummary.setAttribute('aria-label',l('More options'));attemptSummary.setAttribute('aria-haspopup','dialog');nav.append(attemptSummary);
   const playbackOptions=el('section'),assistanceOptions=el('section'),attemptActions=el('section');
   playbackOptions.className=assistanceOptions.className='dictation-option-section';attemptActions.className='dictation-option-section dictation-option-danger';
   playbackOptions.append(el('h3',l('Practice mode')));assistanceOptions.append(el('h3',l('assessment.context')));
@@ -187,11 +329,31 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   const modes=el('div');modes.className='dictation-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label',l('Practice mode'));for(const [key,label]of [['whole','Whole text'],['sentences','By sentences']]){const b=button(l(label),()=>{if(!busy)void transition(key)});b.dataset.optionFocus='mode-'+key;b.setAttribute('aria-pressed',String(v.mode===key));b.disabled=v.checked||busy;modes.append(b);}playbackOptions.append(modes);
   const segment=v.plan[supportedPolicy(v)?policyStep(v):v.mode==='whole'?0:v.step];
   const stage={whole:'Listen, then write',sentence:'Listen to the sentence',chunk:'Listen to this part',sentence_repeat:'Listen to the sentence again',final:'Optional final reading'};
-  const panel=el('div');panel.className='dictation-work';panel.setAttribute('aria-label',l(v.mode==='whole'?'Whole text':'By sentences'));practice.append(panel);
-  const hint=el('aside');hint.className='dictation-hint';hint.id='dictation-mode-hint';hint.setAttribute('aria-label',l('Hint'));hint.append(el('p',l((v.playback_policy_version===2&&v.mode==='sentences'?'pacing.hint':(supportedPolicy(v)?'dictation.policy.hint.':'dictation.hint.')+v.mode),{n:v.pacing?.repeats})));if(!v.checked&&v.playback_policy_version!==2)panel.append(hint);
-  const instruction=el('p',v.checked?l('Checked'):l(stage[segment.kind]));instruction.className='dictation-step';if(v.checked||(v.mode==='sentences'&&v.playback_policy_version!==2))panel.append(instruction);
-  if(v.mode==='sentences'&&v.playback_policy_version!==2)panel.append(el('small',l(supportedPolicy(v)?'dictation.policy.step':'step',{n:supportedPolicy(v)?policyStep(v):v.step+1,total:supportedPolicy(v)?v.plan.length-1:v.plan.length})));
-  const updatePacing=v.playback_policy_version===2&&v.mode==='sentences'?pacingUI(v,panel):()=>{};
+  const reading=canPreview(v);
+  const outlined=!reading&&v.playback_policy_version===2&&v.mode==='sentences';
+  const workspace=el('div'),panel=outlined?el('div'):workspace;
+  workspace.className='dictation-work';
+  workspace.setAttribute('aria-label',l(v.mode==='whole'?'Whole text':'By sentences'));
+  practice.append(workspace);
+  const updatePacing=outlined?pacingUI(v,workspace):()=>{};
+  if(outlined){
+   panel.className='dictation-writing';
+   workspace.append(panel);
+   if(priorOutline===timelineView)timelineView.scroll.scrollTop=outlineTop;
+  }
+  if(reading){
+   showPreview(v,panel);
+   assistanceOptions.append(button(l('preview.write'),()=>{
+    if(busy)return;
+    optionsDialog.close();
+    clearPreview();
+    render();
+    practice.querySelector('textarea').focus();
+   }));
+  }
+  const hint=el('aside');hint.className='dictation-hint';hint.id='dictation-mode-hint';hint.setAttribute('aria-label',l('Hint'));hint.append(el('p',l((v.playback_policy_version===2&&v.mode==='sentences'?'pacing.hint':(supportedPolicy(v)?'dictation.policy.hint.':'dictation.hint.')+v.mode),{n:v.pacing?.repeats})));if(!reading&&!v.checked&&v.playback_policy_version!==2)panel.append(hint);
+  const instruction=el('p',v.checked?l('Checked'):l(stage[segment.kind]));instruction.className='dictation-step';if(v.checked||(!reading&&v.mode==='sentences'&&v.playback_policy_version!==2))panel.append(instruction);
+  if(!reading&&v.mode==='sentences'&&v.playback_policy_version!==2)panel.append(el('small',l(supportedPolicy(v)?'dictation.policy.step':'step',{n:supportedPolicy(v)?policyStep(v):v.step+1,total:supportedPolicy(v)?v.plan.length-1:v.plan.length})));
   if(!v.checked&&!v.playback?.active){
    if(v.playback_policy_version!==2){const upgrade=button(l('pacing.upgrade'),()=>configurePacing());upgrade.disabled=busy;playbackOptions.append(upgrade);}
    else if(!v.playback?.listens?.length){const settings=el('div');settings.className='dictation-pacing-settings';const repeats=el('select');repeats.dataset.optionFocus='repeats';repeats.setAttribute('aria-label',l('pacing.repeats'));for(const n of [2,3]){const option=el('option',l('pacing.times',{n}));option.value=n;option.selected=n===v.pacing.repeats;repeats.append(option)}const label=el('label'),long=el('input');long.dataset.optionFocus='gap';long.type='checkbox';long.checked=v.pacing.gap_seconds===8;long.disabled=repeats.disabled=busy;label.append(long,el('span',l('pacing.long')));repeats.onchange=()=>configurePacing(Number(repeats.value),long.checked?8:3);long.onchange=()=>configurePacing(Number(repeats.value),long.checked?8:3);const repeatLabel=el('label',l('pacing.repeats'));repeatLabel.className='dictation-option-field';repeatLabel.append(repeats);settings.append(repeatLabel,label);playbackOptions.append(settings);}
@@ -202,6 +364,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   if(recoveryBlocked)panel.append(el('p',l('dictation.audio.recovery')));
   const action=button('',async event=>{
    if(busy||event?.detail>1)return;
+   if(reading){clearPreview();render();}
    if(v.playback_policy_version===2&&(record.pending_stop||policy.active)){await policy.explicitStop();return}
    if(v.playback_policy_version===2&&pacingNeedsNext(v)&&!cached&&selectedManualStep!==v.id+':'+v.playback.cursor){selectedManualStep=v.id+':'+v.playback.cursor;render();return}
    if(supportedPolicy(v)){if(cached){error='';await policy.play();return}const id=v.id,assets=policyAssets(v).filter(asset=>!v.ready.includes(asset));flight=new AbortController();const signal=flight.signal;await run(async()=>{for(const index of assets){await prepareAudio(id,index,signal);if(record?.id===id)record.ready=[...new Set([...record.ready,index])];}return true},null,'Audio preparation failed. Try again.');void refreshSpend();render();return;}
@@ -217,19 +380,21 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   if(v.playback_policy_version===2&&v.mode==='sentences'&&!v.checked){const completed=pacingPhases(v).filter(p=>p.fragment&&p.complete&&p.steps.at(-1)<v.playback.cursor).at(-1);if(completed){extraReplay=button(l('Replay'),async()=>{if(busy||policy.working||policy.active||record.pending_stop)return;await policy.play(completed.steps[0])});extraReplay.className='dictation-extra-replay';extraReplay.setAttribute('aria-label',l('pacing.extraReplay'));}}
   const cancelAudio=button(l('Cancel'),()=>{flight?.abort();stop();updatePlayer();});cancelAudio.setAttribute('aria-label',l('Cancel preparation'));cancelAudio.className='dictation-cancel';controls.append(cancelAudio);
   const disclosure=el('details');disclosure.className='dictation-disclosure';const audioInfo=el('summary');audioInfo.dataset.optionFocus='audio-details';audioInfo.setAttribute('aria-label',l('Audio details'));audioInfo.append(el('span',l('Audio details')));disclosure.append(audioInfo,el('p',l('dictation.paid.notice')),el('p',l('dictation.budget.notice')));if(v.mode==='whole'&&!supportedPolicy(v))disclosure.append(el('p',l('readings',{n:v.replays})));playbackOptions.append(disclosure);
-  if(!supportedPolicy(v)&&!v.checked&&v.mode==='sentences'&&v.step<v.plan.length-1){const next=button(l('Next'),()=>{if(!busy)void transition('next')});next.className='dictation-next';panel.append(next);}
-  const draft=el('textarea');draft.rows=4;draft.value=v.draft;draft.maxLength=2400;draft.spellcheck=false;draft.autocomplete='off';draft.setAttribute('aria-label',l('What you heard'));if(supportedPolicy(v)){const progress=el('p');progress.className='dictation-playback-status';progress.setAttribute('role','status');const count=v.playback?.whole_starts||0;progress.textContent=l('dictation.listens',{n:count,total:4});if(!v.playback?.active&&count>=4)progress.textContent+=' · '+l('dictation.limit');(v.playback_policy_version===2&&count<4?disclosure:panel).append(progress);const stamp=el('small');const stampTime=()=>{const seconds=Math.floor(audio.currentTime||0),duration=Math.floor(audio.duration||0);stamp.textContent=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} / ${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}`;};stampTime();audio.ontimeupdate=stampTime;(v.playback_policy_version===2?disclosure:panel).append(stamp);}
+  if(!reading&&!supportedPolicy(v)&&!v.checked&&v.mode==='sentences'&&v.step<v.plan.length-1){const next=button(l('Next'),()=>{if(!busy)void transition('next')});next.className='dictation-next';panel.append(next);}
+  const draft=el('textarea');draft.rows=4;draft.value=v.draft;draft.maxLength=2400;draft.spellcheck=false;draft.autocomplete='off';draft.setAttribute('aria-label',l('What you heard'));if(v.playback_policy_version===2&&!v.checked)draft.placeholder=l('What you heard');if(!reading&&supportedPolicy(v)){const progress=el('p');progress.className='dictation-playback-status';progress.setAttribute('role','status');const count=v.playback?.whole_starts||0;progress.textContent=l('dictation.listens',{n:count,total:4});if(!v.playback?.active&&count>=4)progress.textContent+=' · '+l('dictation.limit');(v.playback_policy_version===2&&count<4?disclosure:panel).append(progress);const stamp=el('small');const stampTime=()=>{const seconds=Math.floor(audio.currentTime||0),duration=Math.floor(audio.duration||0);stamp.textContent=`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')} / ${Math.floor(duration/60)}:${String(duration%60).padStart(2,'0')}`;};stampTime();audio.ontimeupdate=stampTime;(v.playback_policy_version===2?disclosure:panel).append(stamp);}
   if(!v.checked&&v.playback_policy_version!==2)draft.setAttribute('aria-describedby',hint.id);draft.disabled=checking||v.checked||(busy&&!v.playback_policy_version);
   const check=button(l('Check'),async()=>{if(busy||checking||!record.draft.trim())return;const e=epoch,complete=completeAttempts.get(v.id)===true;checking=true;renderStatus();stop();try{await save();}catch{if(e===epoch){checking=false;renderStatus();}return}if(e!==epoch)return;
-   const revision=record.revision;let reading=false;
-   const poll=setInterval(async()=>{if(reading||e!==epoch)return;reading=true;try{await recoverAssessment(v.id,e)}finally{reading=false}},700);
+   const revision=record.revision;let polling=false;
+   const poll=setInterval(async()=>{if(polling||e!==epoch)return;polling=true;try{await recoverAssessment(v.id,e)}finally{polling=false}},700);
    try{const value=await run(()=>request('/'+v.id+'/check',{method:'POST',body:{revision,hybrid:true,complete,locale:locale()}}),v.id);if(value){accept(value);render();}else if(e===epoch)await recoverAssessment(v.id,e);}finally{clearInterval(poll);if(e===epoch){checking=false;renderStatus();}}
   });
   updatePlayer=()=>{if(record?.id!==v.id)return;updatePacing();if(extraReplay)extraReplay.disabled=busy||policy.working||policy.active||!!record.pending_stop;const preparing=busy&&!!flight;action.textContent=l(preparing?'Preparing audio…':!cached?'Prepare audio':!audio.paused&&playback?.id===v.id?'Pause':audio.ended&&mediaAttempt?.id===v.id&&mediaAttempt?.asset===segment.asset?'Replay':'Play');if(supportedPolicy(v)){const active=v.playback?.active;action.textContent=l(preparing?'Preparing audio…':!cached?'Prepare audio':policy.waiting?'dictation.pause':!audio.paused?'dictation.listening':active?'dictation.resume':segment.kind==='final'?'Optional final reading':'Play');action.disabled=v.checked||busy||policy.working||policy.waiting||!audio.paused||(!active&&((policyStep(v)===0||segment.kind==='final')&&v.playback?.whole_starts>=4||segment.kind==='final'&&v.playback?.final_used));}else action.disabled=busy;if(v.playback_policy_version===2){const stopping=record.pending_stop||policy.active;action.textContent=l(stopping?(record.pending_stop?'pacing.retryStop':'Stop'):preparing?'Preparing audio…':pacingNeedsNext(v)&&selectedManualStep!==v.id+':'+v.playback.cursor?'Next':!cached?'Prepare audio':v.playback?.active?'dictation.resume':segment.kind==='final'?'Optional final reading':'Play');if(stopping)action.disabled=busy||policy.stopping;action.disabled=action.disabled||!!record.pending_pacing;}if(recoveryBlocked)action.disabled=true;action.setAttribute('aria-busy',String(preparing));action.className=(v.playback_policy_version===2||!record?.draft?.trim())&&!v.checked?'dictation-primary':'';cancelAudio.hidden=!preparing;speed.hidden=preparing;speed.disabled=busy;back.disabled=again.disabled=remove.disabled=reveal.disabled=busy;for(const b of modes.children)b.disabled=busy||v.checked||!!record.pending_stop||!!record.pending_pacing||(supportedPolicy(v)&&policy.working);check.disabled=checking||busy||!!record?.pending_stop||!!record?.pending_pacing||!record?.draft?.trim();check.className=record?.draft?.trim()?'dictation-primary':'';};
-  draft.oninput=()=>{record.draft=draft.value;updatePlayer();void journal.edit(record.id,{draft:draft.value}).catch(()=>{error=l('Could not save. Retry.');renderStatus();});dirty++;clearTimeout(timer);timer=setTimeout(()=>save().catch(()=>{}),500)};const inputHeader=el('div');inputHeader.className='dictation-input-header';panel.append(draft);if(!v.checked){const completeLabel=el('label'),complete=el('input');complete.dataset.optionFocus='complete';complete.type='checkbox';complete.checked=completeAttempts.get(v.id)===true;complete.onchange=()=>completeAttempts.set(v.id,complete.checked);completeLabel.className='dictation-complete-choice';completeLabel.append(complete,el('span',l('assessment.finished')));if(extraReplay)playbackOptions.append(extraReplay);inputHeader.append(check);assistanceOptions.append(completeLabel);panel.append(inputHeader);const checkInfo=el('details');checkInfo.className='dictation-assessment-context';checkInfo.append(el('summary',l('assessment.context')),el('p',l('assessment.budget')));assistanceOptions.append(checkInfo);}
+  draft.oninput=()=>{record.draft=draft.value;updatePlayer();void journal.edit(record.id,{draft:draft.value}).catch(()=>{error=l('Could not save. Retry.');renderStatus();});dirty++;clearTimeout(timer);timer=setTimeout(()=>save().catch(()=>{}),500)};const inputHeader=el('div');inputHeader.className='dictation-input-header';
+  if(!reading)panel.append(draft);
+  if(!reading&&!v.checked){const completeLabel=el('label'),complete=el('input');complete.dataset.optionFocus='complete';complete.type='checkbox';complete.checked=completeAttempts.get(v.id)===true;complete.onchange=()=>completeAttempts.set(v.id,complete.checked);completeLabel.className='dictation-complete-choice';completeLabel.append(complete,el('span',l('assessment.finished')));if(extraReplay)playbackOptions.append(extraReplay);inputHeader.append(check);assistanceOptions.append(completeLabel);panel.append(inputHeader);const checkInfo=el('details');checkInfo.className='dictation-assessment-context';checkInfo.append(el('summary',l('assessment.context')),el('p',l('assessment.budget')));assistanceOptions.append(checkInfo);}
   const actions=el('div');actions.className='dictation-answer-actions';
   const reveal=button(l('Show original'),async()=>{if(busy)return;const focused=attemptMenu.contains(document.activeElement),restoreFocus=()=>{if(focused)closeOptions.focus({preventScroll:true});};if(v.checked){originalVisible=v.id;render();restoreFocus();return;}if(!confirm(l('Showing the original counts as help for this attempt. Continue?')))return;const e=epoch;try{await save();}catch{return}if(e!==epoch)return;const value=await run(()=>request('/'+v.id+'/reveal',{method:'POST',body:{revision:record.revision}}),v.id);if(value){accept(value);originalVisible=v.id;render();}if(e===epoch&&record?.id===v.id)restoreFocus();});
-  if(!(v.text&&(v.assisted||originalVisible===v.id)))assistanceOptions.append(reveal);panel.append(actions);
+  if(!reading&&!(v.text&&(v.assisted||originalVisible===v.id)))assistanceOptions.append(reveal);panel.append(actions);
   if(v.text&&(v.assisted||originalVisible===v.id)){const original=el('pre',v.text);original.className='dictation-original';panel.append(el('h3',l('Original')),original);}
   updatePlayer();
   if(v.checked){
@@ -237,6 +402,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
    else{practice.append(el('p',l('Exact text comparison, not a language-level assessment.')));if(!v.differences?.length)practice.append(el('p',l('Matches the original.')));for(const kind of ['missing','extra','substitution','case','punctuation']){const group=(v.differences||[]).filter(d=>d.kind===kind);if(!group.length)continue;const details=el('details');details.append(el('summary',`${l(kind)} · ${group.length}`),el('p',group.map(d=>`${d.original||'—'} → ${d.written||'—'}`).join(' · ')));practice.append(details);}}
    again.className='dictation-primary';practice.append(again);
   }
+  if(outlineFocus?.isConnected&&outlineFocus.getClientRects().length)outlineFocus.focus({preventScroll:true});
   if(selection)draft.setSelectionRange(...selection);
   if(focused&&!draft.disabled)draft.focus({preventScroll:true});
   again.dataset.optionFocus='new';remove.dataset.optionFocus='delete';reveal.dataset.optionFocus='reveal';if(extraReplay)extraReplay.dataset.optionFocus='extra';let optionIndex=0;for(const control of attemptMenu.querySelectorAll('button,select,input,summary')){if(!control.dataset.optionFocus)control.dataset.optionFocus='other-'+optionIndex;optionIndex++;}

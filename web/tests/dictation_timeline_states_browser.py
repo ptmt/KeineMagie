@@ -7,7 +7,7 @@ repo=Path(__file__).resolve().parents[2]
 out=Path(os.environ.get('DICTATION_TIMELINE_STATES_EVIDENCE',repo/'docs/evidence/dictation-full-timeline'));out.mkdir(parents=True,exist_ok=True)
 results=[]
 with sync_playwright() as pw:
- for engine in ['chromium','webkit']:
+ for engine in os.environ.get('TIMELINE_ENGINES','chromium,webkit').split(','):
   browser=getattr(pw,engine).launch()
   for variant in ['mapped','flat','mixed']:
    plan=[dict(kind='whole',asset=0)]
@@ -43,12 +43,23 @@ with sync_playwright() as pw:
     if phase=='final-ended':assert 'is-complete' in rows.last.get_attribute('class')
     draft=page.locator('.dictation-work textarea')
     if phase=='middle' and variant=='mapped':
+     toggle=page.locator('.dictation-outline-toggle')
+     expect(toggle).to_contain_text('Sentence 2 · Fragment 2.5')
+     expect(toggle).to_contain_text('Play 2 of 3')
+     toggle.click()
+     expect(page.locator('.dictation-timeline [aria-current]')).to_be_in_viewport()
+     assert page.locator('.dictation-sentence details').evaluate_all('(groups)=>groups.map(g=>g.open)') == [False,True,False]
+     toggle.click()
      draft.focus();draft.evaluate('(e)=>e.setSelectionRange(3,8)');page.evaluate('window.savedRows=Array.from(document.querySelectorAll(".dictation-timeline li"));window.beforeY=scrollY;fixtureController.localize()')
      assert page.evaluate('savedRows.every((e,i)=>e===document.querySelectorAll(".dictation-timeline li")[i])')
      assert page.evaluate('document.activeElement.selectionStart===3&&document.activeElement.selectionEnd===8')
      assert page.evaluate('Math.abs(scrollY-beforeY)<1')
      for width in [390,1100]:
       page.set_viewport_size(dict(width=width,height=900))
+      if width==1100:
+       expect(toggle).to_be_hidden()
+       expect(page.locator('.dictation-timeline')).to_be_visible()
+       assert page.locator('.dictation-outline').bounding_box()['x'] < draft.bounding_box()['x']
       for theme in ['light','dark']:
        page.emulate_media(color_scheme=theme);page.wait_for_timeout(350)
        if theme=='dark':
