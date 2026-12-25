@@ -55,6 +55,8 @@ type coachResult struct {
 	Explanation      string   `json:"explanation"`
 }
 type coachInput struct {
+	AllowClarification bool `json:"allow_clarification,omitempty"`
+
 	Image           string `json:"image,omitempty"`
 	normalizedImage string
 	TimeZone        string `json:"time_zone,omitempty"`
@@ -71,18 +73,19 @@ type coachInput struct {
 	Locale          string `json:"locale"`
 }
 type coachAttempt struct {
-	ID              string           `json:"id"`
-	Answer          string           `json:"answer"`
-	Outcome         string           `json:"outcome"`
-	OriginalOutcome string           `json:"original_outcome"`
-	Assisted        bool             `json:"assisted"`
-	At              time.Time        `json:"at"`
-	ReviewedAt      *time.Time       `json:"reviewed_at,omitempty"`
-	Excluded        bool             `json:"excluded"`
-	AssessmentState string           `json:"assessment_state,omitempty"`
-	Assessment      *coachAssessment `json:"assessment,omitempty"`
-	AssessmentError string           `json:"assessment_error,omitempty"`
-	Sent            bool             `json:"sent,omitempty"`
+	ID                 string           `json:"id"`
+	Answer             string           `json:"answer"`
+	Outcome            string           `json:"outcome"`
+	OriginalOutcome    string           `json:"original_outcome"`
+	Assisted           bool             `json:"assisted"`
+	At                 time.Time        `json:"at"`
+	ReviewedAt         *time.Time       `json:"reviewed_at,omitempty"`
+	Excluded           bool             `json:"excluded"`
+	AssessmentState    string           `json:"assessment_state,omitempty"`
+	Assessment         *coachAssessment `json:"assessment,omitempty"`
+	AssessmentError    string           `json:"assessment_error,omitempty"`
+	Sent               bool             `json:"sent,omitempty"`
+	AllowClarification bool             `json:"allow_clarification,omitempty"`
 }
 
 type coachTurn struct {

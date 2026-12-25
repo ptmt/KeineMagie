@@ -7,7 +7,7 @@ test('context translation highlights only literal target without interpreting ma
  f.controller.identity(f.session);await f.show();
  assert.equal(f.messages.querySelector('.coach-prompt').textContent,prompt);
  assert.equal(f.messages.querySelector('.coach-prompt').querySelector('strong')?.textContent,'abholen');
- const composer=f.host.querySelector('textarea');assert.equal(composer.placeholder,'Your answer','the composer answers the open exercise');assert.equal(composer.getAttribute('lang'),null);
+ const composer=f.host.querySelector('textarea');assert.equal(composer.placeholder,'Answer or ask…','the composer answers the open exercise');assert.equal(composer.getAttribute('lang'),null);
  assert.equal(f.messages.querySelector('input'),null,'no second input inside the transcript');
 });
 test('pending entry exposes cancellation and cancel wins over a late entry response',async()=>{
@@ -105,7 +105,7 @@ test('Coach offers a separate grounded spoken exercise with text fallback',async
  const f=fixture({snapshot:{turns:[{id:'original',state:'completed',kind:'short_rephrase',prompt:'Explain your original intention.',message:'Use a full sentence.'}],observations:[]}});
  f.controller.identity(f.session);await f.show();
  const button=f.host.querySelector('.coach-spoken-entry');assert.ok(button,'explicit spoken exercise entry');assert.equal(button.dataset.spokenTurn,'original');
- assert.equal(f.host.querySelector('textarea').placeholder,'Your answer','text fallback is the composer');
+ assert.equal(f.host.querySelector('textarea').placeholder,'Answer or ask…','text fallback is the composer');
 });
 
 test('spoken intent offers closed privacy disclosure without requests',async()=>{
@@ -183,25 +183,31 @@ test('latest failed turn offers an inline retry that requests another exercise',
  const before=f.requests.length;await retry.onclick();await f.flush();
  assert.equal(f.requests.slice(before).find(r=>r.body?.action==='more')?.body.action,'more');
 });
-test('one composer: answers the open exercise, Ask switches to chat and keeps both drafts',async()=>{
- const f=fixture({snapshot:{turns:[{id:'task',state:'completed',kind:'cloze',language:'de',prompt:'Dann ___ ich nach Hause.',message:'Fill in the missing auxiliary verb.',clue:'Before the championship.'}],observations:[]}});
+test('one composer sends natural questions with exercise context and no mode switch',async()=>{
+ const task={id:'task',state:'completed',kind:'cloze',language:'de',prompt:'Dann ___ ich nach Hause.',message:'Fill in the missing auxiliary verb.',clue:'Before the championship.'};
+ const data={turns:[task],observations:[]};
+ const f=fixture({request:async(_,options)=>{
+  const body=options?.body;
+  if(body?.action==='answer')data.turns.push({id:body.request_id,state:'completed',kind:'clarification',text:body.text,message:'Consider the direction of movement.'});
+  return structuredClone(data);
+ }});
  f.controller.identity(f.session);await f.show();
- const composer=f.host.querySelector('textarea'),chip=label=>f.host.querySelector('.coach-composer-chips').querySelectorAll('button').find(b=>b.textContent===label);
- assert.equal(composer.getAttribute('lang'),'de');assert.equal(composer.className,'coach-target');
+ const composer=f.host.querySelector('textarea');
+ assert.equal(composer.getAttribute('lang'),'de');
  assert.equal(f.messages.querySelector('.coach-prompt').getAttribute('lang'),'de');
  assert.ok(f.messages.querySelector('.coach-clue').className.includes('coach-support'));
- composer.value='bin';composer.oninput();
- chip('Ask a question').onclick();await f.flush();
- assert.equal(composer.placeholder,'Message');assert.equal(composer.value,'');assert.equal(composer.getAttribute('lang'),null);
  composer.value='Why haben?';composer.oninput();
- chip('Back to the exercise').onclick();await f.flush();
- assert.equal(composer.placeholder,'Your answer');assert.equal(composer.value,'bin','answer draft survives');
- chip('Ask a question').onclick();await f.flush();assert.equal(composer.value,'Why haben?','message draft survives');
- void f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
- assert.equal(f.requests.at(-1).body.action,'message');
- chip('Back to the exercise').onclick();await f.flush();
- void f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
- assert.equal(f.requests.at(-1).body.action,'answer');assert.equal(f.requests.at(-1).body.text,'bin');assert.equal(f.requests.at(-1).body.turn_id,'task');
+ composer.dispatch('keydown',{key:'Escape',preventDefault(){}});
+ assert.equal(composer.value,'Why haben?');
+ await f.host.querySelector('form').onsubmit({preventDefault(){}});await f.flush();
+ const body=f.requests.at(-1).body;
+ assert.equal(body.allow_clarification,true);
+ assert.equal(body.turn_id,'task');
+ assert.equal(body.text,'Why haben?');
+ assert.equal(composer.value,'');
+ assert.equal(f.messages.querySelector('.coach-assessment'),null);
+ assert.match(f.messages.textContent,/Why haben.*Consider/);
+ assert.equal(f.host.querySelector('.coach-spoken-entry').dataset.spokenTurn,'task');
 });
 test('same-day readiness/localization/background refresh never adds daily admission',async()=>{
  const f=fixture({snapshot});f.controller.identity(f.session);await f.show();

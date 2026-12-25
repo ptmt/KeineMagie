@@ -19,7 +19,7 @@ class Chat(Handler):
  def do_POST(self):
   if self.path!='/v1/learning/coach': return self.mutate()
   body=json.loads(self.rfile.read(int(self.headers['Content-Length']))); CALLS.append(body)
-  if body['action']=='message': GATE.wait(10)
+  if body['action']=='answer': GATE.wait(10)
   if body['action']=='cancel': GATE.set()
   try: return self.reply(D)
   except (BrokenPipeError,ConnectionResetError): pass
@@ -38,7 +38,7 @@ try:
    page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
    page.goto(f'http://127.0.0.1:{server.server_port}/#coach')
    draft=page.locator('#coach-input');shell=page.locator('.coach-composer-shell');plus=page.locator('.coach-menu-trigger')
-   expect(page.locator('.coach-prompt')).to_be_visible();page.get_by_role('button',name='Ask a question',exact=True).click()
+   expect(page.locator('.coach-prompt')).to_be_visible()
    expect(draft).to_be_enabled();expect(page.get_by_role('button',name='Stop',exact=True)).to_have_count(0)
    draft.fill('Discussion draft ä🙂');draft.focus();page.wait_for_timeout(100)
    stem=f'{engine}-{width}-{theme}'
@@ -48,8 +48,8 @@ try:
    assert shell.evaluate("e=>getComputedStyle(e).outlineStyle")=='solid','Composer retains visible keyboard focus'
    assert draft.evaluate("e=>parseFloat(getComputedStyle(e).paddingLeft)")>=8
    before=len(mutations());page.keyboard.press('Enter');page.wait_for_timeout(200)
-   assert len(mutations())==before+1, 'Enter must send once via existing message action'
-   assert mutations()[-1]['action']=='message' and mutations()[-1]['text']=='Discussion draft ä🙂'
+   assert len(mutations())==before+1, 'Enter must send once via one contextual reply'
+   assert mutations()[-1]['action']=='answer' and mutations()[-1]['allow_clarification'] and mutations()[-1]['text']=='Discussion draft ä🙂'
    expect(draft).to_have_value('');expect(draft).to_be_focused()
    before=len(mutations());draft.fill('ab🙂cde');draft.evaluate('e=>e.setSelectionRange(2,5)')
    page.keyboard.press('Meta+Enter')

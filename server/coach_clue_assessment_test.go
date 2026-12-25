@@ -82,7 +82,7 @@ func TestCoachClueAssessmentUsesVisibleMeaningNotHiddenAnswer(t *testing.T) {
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(accountTranslationSSE(string(b), true, "response.completed")))}, nil
 			})}}
 			turn := coachTurn{Language: "de", Result: &coachResult{Kind: "cloze", Prompt: "Ich mache ein ___ bei euch.", Clue: "a period of practical work experience", ClueKind: "gloss", ClueLanguage: "en", Answers: []string{"Praktikum"}}, Attempt: &coachAttempt{Answer: "  Traineeship  "}}
-			got, e := p.coachAssessGenerate(context.Background(), "synthetic", coachSource{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}, turn, "en")
+			got, e := p.coachAssessGenerate(context.Background(), "synthetic", coachSource{ID: "translation:fixture", Language: "de", Text: "Ich mache ein Praktikum bei euch."}, turn, "en", nil)
 			if e != nil || got.Verdict != verdict || calls != 1 {
 				t.Fatal(got, e, calls)
 			}

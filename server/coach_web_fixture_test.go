@@ -29,12 +29,18 @@ func TestCoachWebParityFixture(t *testing.T) {
 	cfg.httpClient = &http.Client{Transport: transportFunc(func(r *http.Request) (*http.Response, error) {
 		result := `{"models":[{"slug":"gpt-6.1-terra","visibility":"list"}]}`
 		if !strings.Contains(r.URL.Path, "models") {
-			calls.Add(1)
+			call := calls.Add(1)
 			var wire map[string]any
 			json.NewDecoder(r.Body).Decode(&wire)
 			schema := wire["text"].(map[string]any)["format"].(map[string]any)["name"]
-			if schema == "coach_assessment" {
+			if schema == "coach_assessment" && strings.Contains(wire["input"].([]any)[0].(map[string]any)["content"].(string), `"learner_answer":"What does euch mean?"`) {
+				result = accountTranslationSSE(`{"verdict":"clarification","corrected_answer":"","explanation":"Here euch means you in the plural.","uncertainty_reason":""}`, true, "response.completed")
+			} else if schema == "coach_assessment" {
 				result = accountTranslationSSE(`{"verdict":"correct","corrected_answer":"Praktikum","explanation":"Synthetic: the answer matches the stated work-experience meaning.","uncertainty_reason":""}`, true, "response.completed")
+			} else if call == 4 {
+				result = accountTranslationSSE(`{"message":"Fill in the missing article.","kind":"cloze","prompt":"Ich mache ___ Praktikum bei euch.","target":"grammar.gender_article","source_id":"translation:fixture","quote":"Ich mache ein Praktikum bei euch.","answers":["ein"],"incorrect_answers":[],"explanation":"Praktikum is neuter.","target_text":"","answer_language":"","clue":"","clue_kind":"","clue_language":""}`, true, "response.completed")
+			} else if call == 5 {
+				result = accountTranslationSSE(`{"message":"Fill in the missing preposition.","kind":"cloze","prompt":"Ich mache ein Praktikum ___ euch.","target":"verb_government.preposition_case","source_id":"translation:fixture","quote":"Ich mache ein Praktikum bei euch.","answers":["bei"],"incorrect_answers":[],"explanation":"Bei takes the dative.","target_text":"","answer_language":"","clue":"","clue_kind":"","clue_language":""}`, true, "response.completed")
 			} else {
 				result = accountTranslationSSE(`{"message":"Complete the sentence.","kind":"cloze","prompt":"Ich mache ein ___ bei euch.","target":"vocabulary.word_choice","source_id":"translation:fixture","quote":"Ich mache ein Praktikum bei euch.","answers":["Praktikum"],"incorrect_answers":[],"explanation":"A period of practical work experience.","target_text":"","answer_language":"","clue":"a period of practical work experience","clue_kind":"gloss","clue_language":"en"}`, true, "response.completed")
 			}

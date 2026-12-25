@@ -45,7 +45,7 @@ export function createCoachState(api,changed,unauthorized,locale,{readTimeout=80
   }
   state.error='';changed();
   try{
-   const value=await api.request('/v1/learning/coach',{method:'POST',csrf:session.csrf_token,body:{action,text,turn_id,request_id,locale:locale(),owner_id:owner,...(photo||{}),...(action==='entry'?{time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone}:{})},signal:cancel?undefined:controller.signal});
+   const value=await api.request('/v1/learning/coach',{method:'POST',csrf:session.csrf_token,body:{action,text,turn_id,request_id,locale:locale(),owner_id:owner,...(photo||{}),...(action==='answer'?{allow_clarification:true}:{}),...(action==='entry'?{time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone}:{})},signal:cancel?undefined:controller.signal});
    if(version!==epoch)return false;
    // A cancel response dominates a late original request response.
    if(cancel){epoch++;controller?.abort();state.busy=false;state.pendingID=null;read=null;}

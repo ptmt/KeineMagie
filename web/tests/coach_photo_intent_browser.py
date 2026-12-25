@@ -40,13 +40,11 @@ try:
      if urlsplit(r.request.url).hostname=='127.0.0.1' or r.request.url.startswith(f'blob:http://127.0.0.1:{server.server_port}/'):r.continue_()
      else:escaped.append(r.request.url);r.abort()
     page.route('**/*',route);page.add_init_script("localStorage.setItem('keinemagie:interface-language:v1','en')")
-    page.goto(f'http://127.0.0.1:{server.server_port}/#coach');field=page.locator('#coach-input');expect(field).to_have_attribute('placeholder','Your answer');page.wait_for_timeout(800)
+    page.goto(f'http://127.0.0.1:{server.server_port}/#coach');field=page.locator('#coach-input');expect(field).to_have_attribute('placeholder','Answer or ask…');page.wait_for_timeout(800)
     field.fill('  auf  ')
-    page.get_by_role('button',name='Ask a question',exact=True).click();field.fill('  Photo question 🙂 e\u0301  ')
-    page.get_by_role('button',name='Back to the exercise',exact=True).click();expect(field).to_have_value('  auf  ')
     before=len(calls)
     page.locator('#coach input[type=file]').last.set_input_files({'name':'synthetic.png','mimeType':'image/png','buffer':buf.getvalue()})
-    preview=page.locator('.coach-photo-preview img');expect(preview).to_be_visible();expect(field).to_have_attribute('placeholder','Message');expect(field).to_have_value('  Photo question 🙂 e\u0301  ')
+    preview=page.locator('.coach-photo-preview img');expect(preview).to_be_visible();expect(field).to_have_attribute('placeholder','Message');field.fill('  Photo question 🙂 e\u0301  ')
     assert len(calls)==before,'selection must not upload'
     assert preview.evaluate('(i)=>i.complete && i.naturalWidth===100')
     page.screenshot(path=str(out/f'{engine}-{scenario}-before.png'),full_page=True)
@@ -54,7 +52,7 @@ try:
      page.wait_for_timeout(300);page.reload();expect(preview).to_be_visible();expect(field).to_have_value('  Photo question 🙂 e\u0301  ')
     if scenario=='remove':
      page.get_by_role('button',name='Remove photo',exact=True).click();expect(preview).to_have_count(0);expect(field).to_have_value('  auf  ')
-     page.get_by_role('button',name='Check',exact=True).click();page.wait_for_timeout(300)
+     page.get_by_role('button',name='Send',exact=True).click();page.wait_for_timeout(300)
      posted=[c for c in calls if c['action'] not in ['entry','seen']];assert len(posted)==1 and posted[0]['action']=='answer' and posted[0]['text']=='  auf  ' and not posted[0].get('image')
     elif scenario=='owner':
      # Exercise the app's public foreground session validation and identity change.
@@ -76,7 +74,7 @@ try:
       cancels=[c for c in calls if c['action']=='cancel'];assert len(cancels)==1 and cancels[0]['turn_id']==posted[0]['request_id']
      else:expect(preview).to_have_count(0)
      if scenario!='cancel':
-      expect(field).to_have_value('  auf  ');expect(field).to_have_attribute('placeholder','Your answer')
+      expect(field).to_have_value('  auf  ');expect(field).to_have_attribute('placeholder','Answer or ask…')
     assert not errors,errors
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     page.screenshot(path=str(out/f'{engine}-{scenario}-after.png'),full_page=True)

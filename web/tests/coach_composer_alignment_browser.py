@@ -76,10 +76,10 @@ try:
    draft.fill('\n'.join(['Discussion draft']*12)); assert draft.bounding_box()['height']==140; assert draft.evaluate('e=>e.scrollHeight>e.clientHeight'); expect(draft).to_be_focused()
    draft.fill('Discussion draft ä🙂'); assert draft.bounding_box()['height']==44
    send_box=send.bounding_box()
-   page.locator('.coach-exercise input').fill('auf'); page.get_by_role('button',name='Check',exact=True).click()
+   draft.fill('auf'); page.get_by_role('button',name='Send',exact=True).click()
    stop=page.get_by_role('button',name='Stop',exact=True);expect(stop).to_be_enabled(); assert stop.bounding_box()==send_box
    page.screenshot(path=str(out/f'{engine}-{width}-{theme}-stop-full.png'));shell.screenshot(path=str(out/f'{engine}-{width}-{theme}-stop-crop.png'))
-   stop.click();expect(stop).to_have_count(0);expect(draft).to_have_value('Discussion draft ä🙂')
+   draft.fill('Discussion draft ä🙂');stop.click();expect(stop).to_have_count(0);expect(draft).to_have_value('Discussion draft ä🙂')
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth');page.close()
   browser.close()
  (out/'receipt.json').write_text(json.dumps({'engine':engine,'synthetic':True,'measurements':receipts,'failures':failures,'errors':errors},indent=2))
