@@ -171,6 +171,7 @@ final class AppModel {
     private(set) var coachPendingID: String?
     /// The action behind `coachBusy`; lets the view keep a fast background entry quiet.
     private(set) var coachAction: String?
+    private(set) var continuedCoachAttempts: Set<String> = []
     @ObservationIgnored private var coachPrivacyTask: Task<Void, Never>?
     private struct CoachPhotoCache: Codable {
         let kind: String
@@ -267,6 +268,7 @@ final class AppModel {
     private func scopeCoach() {
         let scope = session.serverURL + "\u{0}" + (session.user?.id ?? "")
         guard coachOwnerScope != scope else { return }
+        continuedCoachAttempts.removeAll()
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
         coachSourceNavigation = nil; coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil
@@ -379,11 +381,12 @@ final class AppModel {
             if !learningFailure(error) { coachError = AppL10n.text("coach.sourceMissing") }
         }
     }
-    func sendCoach(_ action: String, text: String = "", turnID: String = "", preserveDraft: Bool = false) {
+    func sendCoach(_ action: String, text: String = "", turnID: String = "", preserveDraft: Bool = false, automaticAfter: String? = nil) {
         guard session.canWrite else { return }
         scopeCoach()
         guard session.canWrite, !coachBusy || action == "cancel" else { return }
-        guard action != "entry" || coachForeground else { return }
+        let requiresForeground = action == "entry" || automaticAfter != nil
+        guard !requiresForeground || coachForeground else { return }
         guard let client = try? podcastAPI() else { return }
         let version = session.generation
         coachEpoch += 1
@@ -416,7 +419,15 @@ final class AppModel {
         coachPendingID = ["entry", "message", "practice", "more", "explain", "progress", "answer", "recheck"].contains(action) ? input.requestID : nil
         if ["answer", "recheck"].contains(action) { coach = coach?.pendingAssessment(input) }
         coachTask = Task { [self] in
-            defer { if epoch == coachEpoch { coachBusy = false; coachPendingID = nil; coachAction = nil; coachTask = nil } }
+            var continuation: (attemptID: String, turnID: String)?
+            defer {
+                if epoch == coachEpoch {
+                    coachBusy = false; coachPendingID = nil; coachAction = nil; coachTask = nil
+                    if let continuation, version == session.generation, coachForeground, session.canWrite, !Task.isCancelled {
+                        sendCoach("more", turnID: continuation.turnID, automaticAfter: continuation.attemptID)
+                    }
+                }
+            }
             do {
                 if ["answer", "recheck"].contains(action), cacheEnabled {
                     guard let snapshot = coach, let lease = cacheSession() else {
@@ -434,7 +445,8 @@ final class AppModel {
                         return
                     }
                 }
-                guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.canWrite, action != "entry" || coachForeground else { return }
+                guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.canWrite, !requiresForeground || coachForeground else { return }
+                if let automaticAfter, !continuedCoachAttempts.insert(automaticAfter).inserted { return }
                 if input.image != nil {
                     try persistCoachPhoto()
                     expireCoachPhotos()
@@ -459,6 +471,10 @@ final class AppModel {
                     coachDraft = ""; if input.image != nil { coachPhoto = nil }
                 }
                 if let data = try? JSONEncoder().encode(coach) { await persist(data, dataset: "coach") }
+                if action != "recheck", let next = coach?.continuation(after: input),
+                   !continuedCoachAttempts.contains(next.attemptID) {
+                    continuation = next
+                }
             } catch {
                 guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.phase == .signedIn else { return }
                 if !learningFailure(error) { coachError = AppL10n.text((error as? CoachServiceError)?.message ?? "coach.error.unknown") }
@@ -1337,8 +1353,7 @@ final class AppModel {
         case .success(let status):
             provider = status
             if status.connected { bootstrap = nil }
-            providerDiagnostic = status.connected && status.status == "catalog_unavailable"
-                ? AppL10n.text("chatgpt.catalog.unavailable") : nil
+            providerDiagnostic = nil
         case .failure(let error):
             if case APIError.http(401) = error { session.rejectUnauthorized(); resetSessionContent(); return }
             providerDiagnostic = AppL10n.text("chatgpt.status.unavailable")
@@ -1567,6 +1582,7 @@ final class AppModel {
         let previousDirection = outbox.direction
         outbox = TranslationOutbox(); outbox.direction = previousDirection; outboxScope = nil
         dictationChecking.removeAll();dictationDrafts.reset(); dictationHydratedGeneration = nil
+        continuedCoachAttempts.removeAll()
         coachReadOnlyRecovery = false
         coachEpoch += 1; coachReadID = nil; coachTask?.cancel(); coachTask = nil
         coachSourceNavigation = nil; coachLoaded = false; coach = nil; coachError = nil; coachBusy = false; coachPendingID = nil; coachAction = nil; coachDraft = ""; coachPhoto = nil; coachHydratedGeneration = nil; coachOwnerScope = nil

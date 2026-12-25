@@ -1,5 +1,33 @@
 import XCTest
 final class DictationUITests: XCTestCase {
+ @MainActor func testReadingAndWritingWithoutAudio() {
+  continueAfterFailure = false
+  let app = XCUIApplication()
+  app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "dictation-reading"
+  app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
+  app.launchArguments = ["-AppleLanguages","(en)","-AppleLocale","en_US"]
+  app.launch()
+  let tab = app.buttons.matching(identifier: "Dictation").firstMatch
+  XCTAssertTrue(tab.waitForExistence(timeout: 10))
+  tab.tap()
+  let rows = app.buttons.matching(identifier: "dictation-row")
+  XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 8))
+  XCTAssertTrue(rows.element(boundBy: 1).label.contains("87 words · 1:14"))
+  shot(app, "library")
+  rows.firstMatch.tap()
+  XCTAssertTrue(app.staticTexts["dictation-preview-translation"].waitForExistence(timeout: 8))
+  XCTAssertFalse(app.buttons["dictation-check"].exists)
+  shot(app, "reading")
+  XCTAssertEqual(app.buttons["dictation-manual-transport"].label, "Prepare audio")
+  app.startWritingDictation()
+  XCTAssertFalse(app.buttons["dictation-check"].isEnabled)
+  XCTAssertFalse(app.staticTexts["dictation-preview-source"].exists)
+  XCTAssertTrue(app.buttons["dictation-camera"].exists)
+  shot(app, "writing")
+  app.expandListeningPlan()
+  XCTAssertTrue(app.staticTexts["Sentence 1"].waitForExistence(timeout: 3))
+  shot(app, "plan")
+ }
  @MainActor func testRealLocalWholeAndSentenceAudio() throws {
   let path="/Users/tinyserve/.hermes/cache/scratch/dictation-camera-player/fixture/fixture.json"
   guard let data=FileManager.default.contents(atPath:path),let info=try JSONSerialization.jsonObject(with:data) as? [String:String],let token=info["native"] else { throw XCTSkip("Start explicit local Go fixture first") }
@@ -44,6 +72,7 @@ final class DictationUITests: XCTestCase {
   let title="Relaunch "+UUID().uuidString.prefix(8)
   app.textFields["dictation-title"].tap();app.textFields["dictation-title"].typeText(String(title))
   app.textViews["dictation-original"].tap();app.textViews["dictation-original"].typeText("Heute scheint die Sonne.");app.buttons["dictation-create"].tap()
+  app.startWritingDictation()
   let draft=app.textFields["dictation-draft"].exists ? app.textFields["dictation-draft"] : app.textViews["dictation-draft"]
   XCTAssertTrue(draft.waitForExistence(timeout:10));draft.tap();draft.typeText("Pending last character Z")
   app.terminate();app.launch();XCTAssertTrue(app.tabBars.buttons["Dictation"].waitForExistence(timeout:10));app.tabBars.buttons["Dictation"].tap()
@@ -109,4 +138,22 @@ final class DictationUITests: XCTestCase {
   return app
  }
  @MainActor private func shot(_ app:XCUIApplication,_ name:String){let a=XCTAttachment(screenshot:app.screenshot());a.name=name;a.lifetime = .keepAlways;add(a)}
+}
+
+extension XCUIApplication {
+ @MainActor func startWritingDictation() {
+  let app = self
+  XCTAssertTrue(app.buttons["dictation-manual-transport"].waitForExistence(timeout: 10))
+  if app.buttons["dictation-check"].exists { return }
+  app.buttons["dictation-menu"].tap()
+  let write = app.buttons["dictation-write"]
+  XCTAssertTrue(write.waitForExistence(timeout: 5))
+  for _ in 0..<4 where !write.isHittable { app.swipeUp() }
+  write.tap()
+  XCTAssertTrue(app.buttons["dictation-check"].waitForExistence(timeout: 5))
+ }
+ @MainActor func expandListeningPlan() {
+  let toggle = buttons["dictation-plan-toggle"]
+  if toggle.exists { toggle.tap() }
+ }
 }

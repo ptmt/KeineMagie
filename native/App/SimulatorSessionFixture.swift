@@ -99,6 +99,7 @@ actor SimulatorSessionFixture {
     private var coachArrivalSeenVersion = ""
     private var coachProgressShown = false
     private var coachEntryCount = 0
+    private var coachNextID: String?
     private var coachActionJournal: [String] = []
     private var balancedSourceStarted = false
     private var balancedReplacementOwner = false
@@ -476,6 +477,29 @@ actor SimulatorSessionFixture {
         if mode == "translation-outbox-lostack", request.url?.path == "/v1/translations", request.httpMethod == "POST" { throw URLError(.networkConnectionLost) }
         if mode == "translation-outbox-401", request.url?.path == "/v1/translations", request.httpMethod == "POST" { return AuthResponse(data: Data(), status: 401) }
         if mode == "translation-outbox-status", request.url?.path == "/v1/auth/session", validations > 0 { try await Task.sleep(for: .seconds(15)) }
+        if mode == "dictation-reading", let path = request.url?.path, path.hasPrefix("/v1/learning/dictations") {
+            func response(_ value: [String: Any]) throws -> AuthResponse {
+                AuthResponse(data: try JSONSerialization.data(withJSONObject: value), status: 200)
+            }
+            if path.hasSuffix("/preview") {
+                return try response(["text": "Heute fährt der letzte Zug um acht Uhr.",
+                                     "translation": request.httpMethod == "POST" ? "Сегодня последний поезд отправляется в восемь часов." : "",
+                                     "can_translate": true])
+            }
+            var item: [String: Any] = ["id":"station", "title":"Am Bahnhof", "language":"de", "created":"2026-12-24T11:00:00Z",
+                "mode":"sentences", "step":0, "replays":0, "draft":"", "revision":1, "checked":false, "assisted":false,
+                "plan":[], "ready":[], "playback_policy_version":2, "word_count":8, "lifecycle_stage":"added"]
+            if path.hasSuffix("/station") {
+                item["playback"] = ["revision":0, "cursor":0, "whole_starts":0, "final_used":false]
+                item["plan"] = [["kind":"whole","asset":0], ["kind":"sentence","asset":1,"sentence":1,"fragment":1],
+                                ["kind":"sentence_repeat","asset":1,"sentence":1,"fragment":1], ["kind":"final","asset":0]]
+                return try response(item)
+            }
+            var other = item
+            other["id"] = "market"; other["title"] = "Auf dem Wochenmarkt"; other["word_count"] = 87
+            other["lifecycle_stage"] = "started"; other["audio_duration_seconds"] = 74.2
+            return try response(["items":[item,other], "tts_available":true, "languages":["de"]])
+        }
         if mode == "dictation-empty", request.url?.path == "/v1/learning/dictations", request.httpMethod == "GET" {
             return AuthResponse(data: Data(#"{"items":[],"tts_available":true,"languages":["de"]}"#.utf8), status: 200)
         }
@@ -634,6 +658,7 @@ actor SimulatorSessionFixture {
                     return AuthResponse(data: Data(), status: 503)
                 }
                 if action.action == "progress" { coachProgressShown = true }
+                if mode == "coach-next", action.action == "more", action.text.isEmpty { coachNextID = "next" }
                 if action.action == "answer" && mode == "coach-assessment" {
                     let delay = ProcessInfo.processInfo.environment["KM_SIMULATOR_COACH_CHECK_CAPTURE"] == "1" ? 6 : 2
                     try await Task.sleep(for: .seconds(delay))
@@ -696,6 +721,11 @@ actor SimulatorSessionFixture {
             }
             if coachProgressShown { turns.append(["id":"synthetic-progress", "text":"My progress", "state":"completed", "at":"now", "assisted":false, "language":"", "kind":"clarification", "message":"Synthetic progress: 4 translations; 2 Coach answers, 1 correct. Repeat preposition case. 3 vocabulary entries; 2 saved podcast passages. Dictation unavailable. Activity is not mastery."]) }
             var quick: [[String: String]] = coachAnswered ? [["action":"explain", "turn_id":"synthetic-coach"], ["action":"more", "turn_id":""], ["action":"progress", "turn_id":""]] : [["action":"reveal", "turn_id":"synthetic-coach"], ["action":"progress", "turn_id":""]]
+            if let coachNextID {
+                turns.append(["id":coachNextID, "state":"completed", "text":"", "language":"de", "assisted":false,
+                              "kind":"cloze", "prompt":"Wir fahren ___ dem Zug."])
+                quick = [["action":"progress", "turn_id":""]]
+            }
             if ProcessInfo.processInfo.environment["KM_SIMULATOR_COACH_ALL_ACTIONS"] == "1" {
                 quick = ["reveal", "progress", "explain", "more", "practice"].map { ["action": $0, "turn_id": "synthetic-coach"] }
             }

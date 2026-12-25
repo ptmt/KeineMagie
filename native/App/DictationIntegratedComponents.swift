@@ -8,6 +8,10 @@ func dictationText(_ key: String, _ values: [String:String] = [:]) -> String {
 struct DictationPacingTimeline: View {
     let record: DictationRecord
     let waiting: Bool
+    @State private var expanded = false
+    @State private var openSentences: Set<Int> = []
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     private var anchors: [Int] { record.plan.indices.filter { record.plan[$0].kind != "sentence_repeat" } }
     private func steps(_ anchor: Int) -> [Int] {
         let end=anchors.first(where:{$0 > anchor}) ?? record.plan.count
@@ -33,6 +37,9 @@ struct DictationPacingTimeline: View {
         if anchor == 0 { return AppL10n.text("pacing.intro") }
         if record.plan[anchor].kind == "final" { return AppL10n.text("Optional final reading") }
         let segment = record.plan[anchor]
+        if let sentence = segment.sentence, groups.first(where: { $0.contains(anchor) })?.count == 1 {
+            return dictationText("pacing.sentence", ["n": String(sentence)])
+        }
         let number = segment.sentence.flatMap { sentence in segment.fragment.map { "\(sentence).\($0)" } } ?? String(anchors.firstIndex(of:anchor) ?? 1)
         return dictationText("pacing.fragment",["n":number])
     }
@@ -89,33 +96,100 @@ struct DictationPacingTimeline: View {
         else if completedCount(anchor) > 0 && !complete(anchor) { Text(progress(anchor)).font(.caption).foregroundStyle(quietColor) }
     }
     var body: some View {
-        VStack(alignment:.leading,spacing:8) {
-            ForEach(groups,id:\.first) { group in
-                let anchor = group[0]
-                let segment = record.plan[anchor]
-                if let sentence = segment.sentence, segment.fragment != nil {
-                    let heading = dictationText("pacing.sentence",["n":String(sentence)])
-                    if group.count == 1 {
-                        row(anchor,displayTitle:heading)
-                    } else {
-                        VStack(alignment:.leading,spacing:4) {
-                            Text(heading).fontWeight(.medium).foregroundStyle(quietColor)
-                            DictationFragmentFlow {
-                                ForEach(group,id:\.self) { child in
-                                    row(child,displayTitle:"\(sentence).\(record.plan[child].fragment!)")
-                                }
-                            }.padding(.leading,22)
+        VStack(alignment: .leading, spacing: 8) {
+            if sizeClass == .regular && !typeSize.isAccessibilitySize {
+                Text("pacing.plan").font(.headline)
+                listeningPlan(maxHeight: 420)
+            } else {
+                DisclosureGroup(isExpanded: $expanded) {
+                    listeningPlan(maxHeight: 210).padding(.top, 8)
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        if expanded {
+                            Text("pacing.plan").font(.headline)
+                        } else {
+                            Text(title(current)).font(.subheadline.weight(.semibold))
+                            Text(status(current)).font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                } else { row(anchor) }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel(Text("pacing.plan"))
+                    .accessibilityValue(title(current) + " · " + status(current))
+                }
+                .tint(.primary)
+                .accessibilityIdentifier("dictation-plan-toggle")
             }
-        }.font(.subheadline).accessibilityElement(children:.contain)
-            .accessibilityIdentifier("dictation-pacing-timeline")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.quaternary.opacity(0.25), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("dictation-pacing-timeline")
+        .onChange(of: current, initial: true) { previous, next in
+            for group in groups where group.count > 1 {
+                if group.contains(next) { openSentences.insert(group[0]) }
+                else if group.contains(previous) { openSentences.remove(group[0]) }
+            }
+        }
+    }
+
+    // Keep the draft and controls within reach even for long recordings.
+    private func listeningPlan(maxHeight: CGFloat) -> some View {
+        ViewThatFits(in: .vertical) {
+            plan.fixedSize(horizontal: false, vertical: true)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    plan
+                }
+                .onChange(of: current, initial: true) { _, step in
+                    let anchor = groups.first(where: { $0.contains(step) })?.first ?? step
+                    proxy.scrollTo(anchor, anchor: .center)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: maxHeight, alignment: .topLeading)
+    }
+
+    private var plan: some View {
+        VStack(alignment:.leading,spacing:8) {
+            ForEach(groups, id: \.first) { group in
+                let anchor = group[0]
+                Group {
+                    let segment = record.plan[anchor]
+                    if let sentence = segment.sentence, segment.fragment != nil {
+                        let heading = dictationText("pacing.sentence",["n":String(sentence)])
+                        if group.count == 1 {
+                            row(anchor,displayTitle:heading)
+                        } else {
+                            DisclosureGroup(isExpanded: Binding(
+                                get: { openSentences.contains(anchor) },
+                                set: { if $0 { openSentences.insert(anchor) } else { openSentences.remove(anchor) } }
+                            )) {
+                                DictationFlow {
+                                    ForEach(group,id:\.self) { child in
+                                        row(child,displayTitle:"\(sentence).\(record.plan[child].fragment!)")
+                                    }
+                                }.padding(.vertical, 6)
+                            } label: {
+                                HStack {
+                                    Text(heading).fontWeight(.medium)
+                                    Spacer()
+                                    Text(verbatim: "\(group.filter(complete).count)/\(group.count)").monospacedDigit().font(.caption)
+                                }.foregroundStyle(group.contains(current) ? Color.primary : quietColor)
+                                    .frame(minHeight: 44)
+                            }
+                            .accessibilityIdentifier("dictation-sentence-\(sentence)")
+                        }
+                    } else { row(anchor) }
+                }.id(anchor)
+            }
+        }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 /// Noninteractive text phases wrap at their measured Dynamic Type size.
-private struct DictationFragmentFlow: Layout {
+struct DictationFlow: Layout {
+    var spacing: CGFloat = 16
     private func frames(width:CGFloat, subviews:Subviews) -> [CGRect] {
         var frames:[CGRect] = [], x:CGFloat = 0, y:CGFloat = 0, height:CGFloat = 0
         for view in subviews {
@@ -123,12 +197,12 @@ private struct DictationFragmentFlow: Layout {
             let size = view.sizeThatFits(ProposedViewSize(width:min(width,ideal.width),height:nil))
             if x > 0 && x + size.width > width { x = 0; y += height + 6; height = 0 }
             frames.append(CGRect(origin:CGPoint(x:x,y:y),size:size))
-            x += size.width + 16; height = max(height,size.height)
+            x += size.width + spacing; height = max(height,size.height)
         }
         return frames
     }
     func sizeThatFits(proposal:ProposedViewSize,subviews:Subviews,cache:inout ()) -> CGSize {
-        let width = proposal.width ?? subviews.reduce(CGFloat(0)) { $0 + $1.sizeThatFits(.unspecified).width + 16 }
+        let width = proposal.width ?? subviews.reduce(CGFloat(0)) { $0 + $1.sizeThatFits(.unspecified).width + spacing }
         let frames = frames(width:width,subviews:subviews)
         return CGSize(width:width,height:frames.map(\.maxY).max() ?? 0)
     }

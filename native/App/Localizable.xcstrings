@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "de",
   "strings" : {
+    "preview.write": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ohne Audio schreiben"}}, "en": {"stringUnit": {"state": "translated", "value": "Write without audio"}}, "ru": {"stringUnit": {"state": "translated", "value": "Писать без аудио"}}, "es": {"stringUnit": {"state": "translated", "value": "Escribir sin audio"}}, "fr": {"stringUnit": {"state": "translated", "value": "Écrire sans audio"}}}},
+    "preview.translation": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Übersetzung"}}, "en": {"stringUnit": {"state": "translated", "value": "Translation"}}, "ru": {"stringUnit": {"state": "translated", "value": "Перевод"}}, "es": {"stringUnit": {"state": "translated", "value": "Traducción"}}, "fr": {"stringUnit": {"state": "translated", "value": "Traduction"}}}},
+    "preview.translating": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Übersetzung mit ChatGPT läuft…"}}, "en": {"stringUnit": {"state": "translated", "value": "Translating with ChatGPT…"}}, "ru": {"stringUnit": {"state": "translated", "value": "Перевод с помощью ChatGPT…"}}, "es": {"stringUnit": {"state": "translated", "value": "Traduciendo con ChatGPT…"}}, "fr": {"stringUnit": {"state": "translated", "value": "Traduction avec ChatGPT…"}}}},
+    "preview.connect": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Verbinde ChatGPT für die Übersetzung."}}, "en": {"stringUnit": {"state": "translated", "value": "Connect ChatGPT to see the translation."}}, "ru": {"stringUnit": {"state": "translated", "value": "Подключите ChatGPT, чтобы увидеть перевод."}}, "es": {"stringUnit": {"state": "translated", "value": "Conecta ChatGPT para ver la traducción."}}, "fr": {"stringUnit": {"state": "translated", "value": "Connectez ChatGPT pour voir la traduction."}}}},
+    "preview.unavailable": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Vorschau nicht verfügbar."}}, "en": {"stringUnit": {"state": "translated", "value": "Preview unavailable."}}, "ru": {"stringUnit": {"state": "translated", "value": "Предпросмотр недоступен."}}, "es": {"stringUnit": {"state": "translated", "value": "Vista previa no disponible."}}, "fr": {"stringUnit": {"state": "translated", "value": "Aperçu indisponible."}}}},
+    "preview.failed": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Übersetzung nicht verfügbar."}}, "en": {"stringUnit": {"state": "translated", "value": "Translation unavailable."}}, "ru": {"stringUnit": {"state": "translated", "value": "Перевод недоступен."}}, "es": {"stringUnit": {"state": "translated", "value": "Traducción no disponible."}}, "fr": {"stringUnit": {"state": "translated", "value": "Traduction indisponible."}}}},
+    "preview.retry": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Erneut versuchen"}}, "en": {"stringUnit": {"state": "translated", "value": "Try again"}}, "ru": {"stringUnit": {"state": "translated", "value": "Повторить"}}, "es": {"stringUnit": {"state": "translated", "value": "Reintentar"}}, "fr": {"stringUnit": {"state": "translated", "value": "Réessayer"}}}},
+    "pacing.plan": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ablauf"}}, "en": {"stringUnit": {"state": "translated", "value": "Listening plan"}}, "ru": {"stringUnit": {"state": "translated", "value": "План прослушивания"}}, "es": {"stringUnit": {"state": "translated", "value": "Plan de escucha"}}, "fr": {"stringUnit": {"state": "translated", "value": "Plan d’écoute"}}}},
+    "dictation.lifecycle.added": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Hinzugefügt"}}, "en": {"stringUnit": {"state": "translated", "value": "Added"}}, "ru": {"stringUnit": {"state": "translated", "value": "Добавлен"}}, "es": {"stringUnit": {"state": "translated", "value": "Añadido"}}, "fr": {"stringUnit": {"state": "translated", "value": "Ajouté"}}}},
+    "dictation.lifecycle.ready": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Audio bereit"}}, "en": {"stringUnit": {"state": "translated", "value": "Audio ready"}}, "ru": {"stringUnit": {"state": "translated", "value": "Аудио готово"}}, "es": {"stringUnit": {"state": "translated", "value": "Audio listo"}}, "fr": {"stringUnit": {"state": "translated", "value": "Audio prêt"}}}},
+    "dictation.lifecycle.started": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Begonnen"}}, "en": {"stringUnit": {"state": "translated", "value": "In progress"}}, "ru": {"stringUnit": {"state": "translated", "value": "Начат"}}, "es": {"stringUnit": {"state": "translated", "value": "En curso"}}, "fr": {"stringUnit": {"state": "translated", "value": "En cours"}}}},
+    "dictation.lifecycle.completed": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Abgeschlossen"}}, "en": {"stringUnit": {"state": "translated", "value": "Completed"}}, "ru": {"stringUnit": {"state": "translated", "value": "Завершён"}}, "es": {"stringUnit": {"state": "translated", "value": "Completado"}}, "fr": {"stringUnit": {"state": "translated", "value": "Terminé"}}}},
+    "dictation.words.one": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "{n} Wort"}}, "en": {"stringUnit": {"state": "translated", "value": "{n} word"}}, "ru": {"stringUnit": {"state": "translated", "value": "{n} слово"}}, "es": {"stringUnit": {"state": "translated", "value": "{n} palabra"}}, "fr": {"stringUnit": {"state": "translated", "value": "{n} mot"}}}},
+    "dictation.words.few": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "{n} Wörter"}}, "en": {"stringUnit": {"state": "translated", "value": "{n} words"}}, "ru": {"stringUnit": {"state": "translated", "value": "{n} слова"}}, "es": {"stringUnit": {"state": "translated", "value": "{n} palabras"}}, "fr": {"stringUnit": {"state": "translated", "value": "{n} mots"}}}},
+    "dictation.words.many": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "{n} Wörter"}}, "en": {"stringUnit": {"state": "translated", "value": "{n} words"}}, "ru": {"stringUnit": {"state": "translated", "value": "{n} слов"}}, "es": {"stringUnit": {"state": "translated", "value": "{n} palabras"}}, "fr": {"stringUnit": {"state": "translated", "value": "{n} mots"}}}},
+    "dictation.words.other": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "{n} Wörter"}}, "en": {"stringUnit": {"state": "translated", "value": "{n} words"}}, "ru": {"stringUnit": {"state": "translated", "value": "{n} слова"}}, "es": {"stringUnit": {"state": "translated", "value": "{n} palabras"}}, "fr": {"stringUnit": {"state": "translated", "value": "{n} mots"}}}},
   "episode.summary.retry.action": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Erneut versuchen"}}, "en": {"stringUnit": {"state": "translated", "value": "Retry summary"}}, "ru": {"stringUnit": {"state": "translated", "value": "Повторить попытку"}}, "es": {"stringUnit": {"state": "translated", "value": "Reintentar el resumen"}}, "fr": {"stringUnit": {"state": "translated", "value": "Réessayer le résumé"}}}},
   "episode.summary.retry.unknown": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Kein Ergebnis gespeichert. Ob der letzte Versuch abgeschlossen wurde, ist unklar."}}, "en": {"stringUnit": {"state": "translated", "value": "No summary was saved. It’s unclear whether the last attempt finished."}}, "ru": {"stringUnit": {"state": "translated", "value": "Результат не сохранён. Неизвестно, завершилась ли попытка."}}, "es": {"stringUnit": {"state": "translated", "value": "No se guardó el resumen. No sabemos si terminó el último intento."}}, "fr": {"stringUnit": {"state": "translated", "value": "Aucun résumé enregistré. On ignore si la dernière tentative a abouti."}}}},
   "episode.summary.retry.continuation": {"extractionState": "manual", "localizations": {"de": {"stringUnit": {"state": "translated", "value": "Ein Versuch ab dem letzten gespeicherten Schritt kann mehrere KI-Anfragen erfordern. Sie verbrauchen Kontingent, für dieselbe Arbeit möglicherweise erneut."}}, "en": {"stringUnit": {"state": "translated", "value": "One retry from saved progress may make several AI requests. They use your quota and may count the same work twice."}}, "ru": {"stringUnit": {"state": "translated", "value": "Одна попытка с места остановки может потребовать нескольких запросов к ИИ. Они расходуют квоту, в том числе повторно за ту же работу."}}, "es": {"stringUnit": {"state": "translated", "value": "Un intento desde el último paso guardado puede requerir varias solicitudes de IA. Consumen cuota y el mismo trabajo podría descontarse dos veces."}}, "fr": {"stringUnit": {"state": "translated", "value": "Une reprise à partir des étapes enregistrées peut nécessiter plusieurs requêtes IA. Elles consomment votre quota et le même travail peut être décompté deux fois."}}}},
@@ -6560,41 +6576,6 @@
         }
       }
     },
-    "chatgpt.catalog.unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verbindung gespeichert. Modellliste derzeit nicht verfügbar. Du kannst eine Übersetzung versuchen."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection saved. Model list is currently unavailable. You can try a translation."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Подключение сохранено. Список моделей сейчас недоступен. Можно попробовать перевод."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conexión guardada. La lista de modelos no está disponible ahora. Puedes intentar traducir."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connexion enregistrée. La liste des modèles est indisponible pour le moment. Tu peux essayer une traduction."
-          }
-        }
-      }
-    },
     "chatgpt.status.unavailable": {
       "extractionState": "manual",
       "localizations": {
@@ -9196,31 +9177,31 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gespeicherte Übersetzungen, markierte Podcaststellen, Diktatvorlagen und Wortschatz mit echten Quellsätzen. Persönliche Modellaufrufe teilen das Tageslimit von 100."
+            "value": "Gespeicherte Übersetzungen, markierte Podcaststellen, Diktatvorlagen und Wortschatz mit echten Quellsätzen. Coach-Anfragen zählen zum gemeinsamen Tageslimit von 100."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved translations, starred podcast passages, dictation reference texts and vocabulary with real source sentences. Personal model calls share the daily limit of 100."
+            "value": "Saved translations, starred podcast passages, dictation reference texts and vocabulary with real source sentences. Coach requests count toward the shared daily limit of 100."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохранённые переводы, избранные фрагменты подкастов, исходные тексты диктантов и словарь с реальными предложениями. Личные запросы к модели используют общий лимит 100 в день."
+            "value": "Сохранённые переводы, избранные фрагменты подкастов, исходные тексты диктантов и словарь с реальными предложениями. Запросы к тренеру входят в общий лимит 100 запросов в день."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traducciones guardadas, pasajes favoritos, textos de dictado y vocabulario con frases originales reales. Las llamadas personales comparten el límite diario de 100."
+            "value": "Traducciones guardadas, pasajes favoritos, textos de dictado y vocabulario con frases originales reales. Las solicitudes al entrenador cuentan para el límite diario compartido de 100."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traductions enregistrées, passages favoris, textes de dictée et vocabulaire avec des phrases sources réelles. Les appels personnels partagent la limite de 100 par jour."
+            "value": "Traductions enregistrées, passages favoris, textes de dictée et vocabulaire avec des phrases sources réelles. Les demandes au coach comptent dans la limite commune de 100 par jour."
           }
         }
       }

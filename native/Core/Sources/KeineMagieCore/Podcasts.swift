@@ -408,7 +408,7 @@ public struct PodcastAPI: Sendable {
     }
     public func dictationRequest(id: String = "", action: String = "", method: String = "GET", body: Data? = nil) throws -> URLRequest {
         guard id.isEmpty || id.range(of: "^[A-Za-z0-9_-]{1,80}$", options: .regularExpression) != nil,
-              action.isEmpty || ["check", "cancel-assessment", "pacing", "reveal", "attempts", "playback"].contains(action) || action.range(of: "^audio/(0|[1-9][0-9]{0,2})$", options: .regularExpression) != nil else { throw APIError.invalidResponse }
+              action.isEmpty || ["check", "cancel-assessment", "pacing", "reveal", "attempts", "playback", "preview"].contains(action) || action.range(of: "^audio/(0|[1-9][0-9]{0,2})$", options: .regularExpression) != nil else { throw APIError.invalidResponse }
         var r = try request(method: method)
         r.url = endpoint.url(path: "v1/learning/dictations" + (id.isEmpty ? "" : "/" + id) + (action.isEmpty ? "" : "/" + action))
         r.cachePolicy = .reloadIgnoringLocalCacheData
@@ -431,6 +431,17 @@ public struct PodcastAPI: Sendable {
         let data = try await send(dictationRequest())
         try Task.checkCancellation()
         return try JSONDecoder().decode(DictationHistory.self, from: data)
+    }
+    public func dictationPreview(id: String, translate: Bool = false) async throws -> DictationPreview {
+        guard !id.isEmpty else { throw APIError.invalidResponse }
+        try Task.checkCancellation()
+        let request = try dictationRequest(id: id, action: "preview", method: translate ? "POST" : "GET",
+                                            body: translate ? Data("{}".utf8) : nil)
+        let data = try await send(request)
+        try Task.checkCancellation()
+        let value = try JSONDecoder().decode(DictationPreview.self, from: data)
+        guard !value.text.isEmpty, !translate || !value.translation.isEmpty else { throw APIError.invalidResponse }
+        return value
     }
     public func deleteDictation(id: String, revision: Int) async throws {
         _ = try await send(dictationRequest(id: id, method: "DELETE", body: JSONEncoder().encode(["revision":revision])))

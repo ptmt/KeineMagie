@@ -222,6 +222,22 @@ final class CoachUITests: XCTestCase {
         XCTAssertEqual(composer.value as? String, "keep my draft")
         shot(app, "coach-contextual-progress-release")
     }
+    @MainActor func testSkipContinuesWithoutOpeningMenu() {
+        let app = XCUIApplication()
+        app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "coach-next"
+        app.launchEnvironment["KM_SIMULATOR_CACHE_NAMESPACE"] = UUID().uuidString
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Coach"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Coach"].tap()
+        let skip = app.buttons["coach-skip-synthetic-coach"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 8))
+        skip.tap()
+        XCTAssertTrue(app.textFields["coach-answer-next"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Skipped"].exists)
+        shot(app, "coach-next")
+    }
+
     @MainActor func testContextualAIAssessmentPendingAndCorrection() {
         let app = XCUIApplication()
         app.launchEnvironment["KM_SIMULATOR_SESSION_FIXTURE"] = "coach-assessment"

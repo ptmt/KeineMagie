@@ -13,7 +13,6 @@ struct ChatGPTConnectionView: View {
                     }
                 } else if model.provider?.connected == true {
                     Label("ChatGPT verbunden", systemImage: "checkmark.circle")
-                    if let selected = model.provider?.selectedModel { Text(verbatim: selected).font(.caption.monospaced()) }
                     Button("ChatGPT trennen", role: .destructive) { Task { await model.disconnectChatGPT() } }.disabled(model.busy)
                     Text("Die lokale Trennung versucht auch den ChatGPT-Widerruf. Bei Netzwerkfehlern zusätzlich in den ChatGPT-Einstellungen trennen.").font(.caption)
                 } else {

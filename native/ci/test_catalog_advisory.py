@@ -1,4 +1,4 @@
-"""Catalog diagnostics are localized, secondary, and settings-scoped."""
+"""Settings show account connectivity without model details."""
 import json
 from pathlib import Path
 import unittest
@@ -13,16 +13,17 @@ class CatalogAdvisoryTests(unittest.TestCase):
         self.assertIn('model.providerDiagnostic', settings)
         self.assertIn('.accessibilityIdentifier("provider-diagnostic")', settings)
         self.assertNotIn('model.providerDiagnostic', translator)
+        self.assertNotIn('selectedModel', settings)
+        self.assertNotIn('chatgpt.catalog.unavailable', (ROOT/'App/AppModel.swift').read_text())
         diagnostic = settings.split('if let diagnostic = model.providerDiagnostic')[1].split('}')[0]
         self.assertIn('.foregroundStyle(.secondary)', diagnostic)
         self.assertNotIn('ErrorNotice', diagnostic)
 
     def test_localized_diagnostics_do_not_prescribe_reconnection(self):
         strings = json.loads((ROOT/'App/Localizable.xcstrings').read_text())['strings']
-        for key in ('chatgpt.catalog.unavailable', 'chatgpt.status.unavailable'):
-            self.assertIn(key, strings)
-            self.assertEqual(set(strings[key]['localizations']), {'de','en','ru','es','fr'})
-            english = strings[key]['localizations']['en']['stringUnit']['value']
-            self.assertNotIn('reconnect', english.lower())
+        self.assertNotIn('chatgpt.catalog.unavailable', strings)
+        messages = strings['chatgpt.status.unavailable']['localizations']
+        self.assertEqual(set(messages), {'de','en','ru','es','fr'})
+        self.assertNotIn('reconnect', messages['en']['stringUnit']['value'].lower())
 
 if __name__ == '__main__': unittest.main()

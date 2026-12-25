@@ -89,3 +89,26 @@ import KeineMagieCore
     while model.coachBusy { await Task.yield() }
     #expect(feedback.count == 3)
 }
+
+@Test @MainActor func completedAnswerAdvancesOnceAndEntryDoesNotDuplicate() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = DailyCoachGate(), model = try await gate.model(root)
+    gate.cached = gate.cached.replacingOccurrences(of: #""observations":[]"#, with: #""observations":[],"actions":[{"action":"more","turn_id":""}]"#)
+    model.coachForeground = true
+    await model.loadCoach()
+    model.sendCoach("answer", text: "auf", turnID: "exercise")
+    while model.coachBusy { await Task.yield() }
+    #expect(gate.actions.map(\.action) == ["answer", "more"])
+    #expect(gate.actions.last?.text == "")
+    model.sendCoach("entry")
+    while model.coachBusy { await Task.yield() }
+    #expect(gate.actions.map(\.action) == ["answer", "more", "entry"])
+    let reopened = try await gate.model(root)
+    reopened.coachForeground = true
+    await reopened.loadCoach()
+    #expect(gate.actions.count == 3)
+    reopened.sendCoach("entry")
+    while reopened.coachBusy { await Task.yield() }
+    #expect(gate.actions.suffix(2).map(\.action) == ["entry", "more"])
+}

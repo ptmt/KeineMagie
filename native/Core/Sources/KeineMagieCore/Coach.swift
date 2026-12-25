@@ -81,12 +81,13 @@ public struct CoachTurn: Codable, Sendable, Identifiable {
 }
 extension CoachTurn {
     public var isVisible: Bool { isOffer != true && kind != "nudge" }
+    fileprivate static func timestamp(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value)) ?? (try? Date.ISO8601FormatStyle().parse(value))
+    }
     /// Display-only rolling day. Unknown/future dates remain visible; never erase data.
     public func isRecent(now: Date = Date()) -> Bool {
-        let dates = [at, attempt?.at, attempt?.reviewedAt].compactMap { value -> Date? in
-            guard let value else { return nil }
-            return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value)) ?? (try? Date.ISO8601FormatStyle().parse(value))
-        }
+        let dates = [at, attempt?.at, attempt?.reviewedAt].compactMap(Self.timestamp)
         guard let latest = dates.max() else { return true }
         return latest >= now.addingTimeInterval(-86400)
     }
@@ -136,6 +137,30 @@ public struct CoachSnapshot: Codable, Sendable {
     enum CodingKeys: String, CodingKey { case actions, turns, observations, model, resetAt = "reset_at" }
 }
 extension CoachSnapshot {
+    /// Only a confirmed submission or a visible entry may continue practice.
+    public func continuation(after input: CoachAction) -> (attemptID: String, turnID: String)? {
+        guard let next = quickActions.first(where: { $0.action == "more" }),
+              !turns.contains(where: { $0.state == "pending" || $0.attempt?.assessmentState == "pending" }),
+              let turn = turns.last(where: { $0.isVisible && $0.kind != "clarification" }),
+              turn.state == "completed", turn.prompt?.isEmpty == false,
+              let attempt = turn.attempt, !attempt.id.isEmpty, attempt.localRequest == nil else { return nil }
+        let skipped = attempt.outcome == "skipped" && attempt.assessmentState == nil
+        switch input.action {
+        case "answer", "skip":
+            guard turn.id == input.turnID, attempt.id == input.requestID,
+                  input.action == "skip" ? skipped : attempt.assessmentState == "completed" else { return nil }
+        case "entry":
+            guard skipped || attempt.assessmentState == "completed" else { return nil }
+            // Questions asked before submission follow their exercise in storage.
+            if let last = turns.last(where: \.isVisible), last.id != turn.id {
+                guard let asked = CoachTurn.timestamp(last.at),
+                      let answered = CoachTurn.timestamp(attempt.at), answered >= asked else { return nil }
+            }
+        default: return nil
+        }
+        return (attempt.id, next.turnID)
+    }
+
     /// Local display/cache only. Server assessment remains authoritative.
     public func pendingAssessment(_ input: CoachAction) -> CoachSnapshot {
         guard ["answer", "recheck"].contains(input.action), let index = turns.firstIndex(where: { $0.id == input.turnID }) else { return self }

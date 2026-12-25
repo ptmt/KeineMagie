@@ -451,7 +451,10 @@ private struct CoachTurnView: View {
     let turn: CoachTurn
     @State private var confirmRecheck = false
     private var writable: Bool { model.session.canWrite && !model.coachBusy }
-    private var masked: Bool { turn.masksAnswer(latestID: model.coach?.turns.last(where: \.isVisible)?.id) }
+    private var masked: Bool {
+        if let attempt = turn.attempt, model.continuedCoachAttempts.contains(attempt.id) { return false }
+        return turn.masksAnswer(latestID: model.coach?.turns.last(where: \.isVisible)?.id)
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let kind = turn.kind, !["clarification", "nudge"].contains(kind), let prompt = turn.prompt {

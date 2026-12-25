@@ -2,12 +2,26 @@ import Foundation
 public struct DictationSegment: Codable, Sendable { public let kind: String; public let asset: Int; public let text: String?; public let sentence: Int?; public let fragment: Int? }
 public struct DictationDifference: Codable, Sendable { public let kind: String; public let original: String; public let written: String }
 public enum DictationEvent: Sendable { case whole, sentences, next, ended, pause }
+public struct DictationPreview: Decodable, Sendable {
+    public let text: String
+    public let translation: String
+    public let canTranslate: Bool
+    enum CodingKeys: String, CodingKey { case text, translation, canTranslate = "can_translate" }
+}
 public struct DictationRecord: Codable, Sendable, Identifiable {
+ public var lifecycleStage: String?
+ public var wordCount: Int?
+ public var audioDurationSeconds: Double?
+ public var canPreview: Bool {
+    language == "de" && !checked && !assisted && draft.isEmpty && ready.isEmpty && replays == 0 &&
+    playback?.active == nil && (playback?.wholeStarts ?? 0) == 0 && playback?.listens?.isEmpty != false
+ }
 	public var pacing: DictationPacing?
  public var playbackPolicyVersion: Int?
  public var playback: DictationPlayback?
  public var assessment: DictationAssessmentReceipt?
  enum CodingKeys: String, CodingKey {
+  case lifecycleStage = "lifecycle_stage", wordCount = "word_count", audioDurationSeconds = "audio_duration_seconds"
   case assessment, id, title, language, created, text, mode, step, replays, draft, revision, checked, assisted, plan, ready, differences
   case playbackPolicyVersion = "playback_policy_version", playback, pacing
  }

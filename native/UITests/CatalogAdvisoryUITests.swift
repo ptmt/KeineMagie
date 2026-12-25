@@ -14,7 +14,7 @@ final class CatalogAdvisoryUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
-    @MainActor func testCatalogFailureIsSettingsOnlyAndTypingCanTranslate() {
+    @MainActor func testCatalogFailureKeepsSettingsConnectedAndTypingCanTranslate() {
         let app = launch("translation-catalog-unavailable")
         let editor = app.textViews["translator-input"]
         let submit = app.buttons["translator-submit"]
@@ -35,12 +35,11 @@ final class CatalogAdvisoryUITests: XCTestCase {
         screenshot(app, "catalog-translation-completed")
         app.buttons["Settings"].tap()
         app.buttons["ChatGPT"].tap()
-        let diagnostic = app.staticTexts["provider-diagnostic"]
-        XCTAssertTrue(diagnostic.waitForExistence(timeout: 8))
-        XCTAssertTrue(diagnostic.label.contains("Connection saved."))
-        XCTAssertTrue(app.buttons["Disconnect ChatGPT"].exists)
+        XCTAssertTrue(app.buttons["Disconnect ChatGPT"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.staticTexts["provider-diagnostic"].exists)
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'model'")).firstMatch.exists)
         XCTAssertFalse(app.staticTexts[oldWarning].exists)
-        screenshot(app, "catalog-settings-advisory")
+        screenshot(app, "settings-connected")
     }
     @MainActor func testTimeoutIsAdvisoryAndActualFailureRemainsInQueue() {
         let timeout = launch("translation-catalog-timeout")

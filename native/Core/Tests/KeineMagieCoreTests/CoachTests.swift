@@ -2,6 +2,29 @@ import XCTest
 @testable import KeineMagieCore
 
 final class CoachTests: XCTestCase {
+    func testContinuationRequiresConfirmedLatestExerciseAndServerPermission() throws {
+        let raw = #"{"turns":[{"id":"one","text":"","state":"completed","assisted":false,"language":"de","kind":"cloze","prompt":"Ich ___","attempt":{"id":"a","answer":"bin","outcome":"correct","original_outcome":"correct","assisted":false,"at":"2026-12-24T11:00:00.123Z","excluded":false,"assessment_state":"completed"}}],"observations":[],"model":"fixture","actions":[{"action":"more","turn_id":""}]}"#
+        let entry = CoachAction(action: "entry", locale: "en")
+        let snapshot = try JSONDecoder().decode(CoachSnapshot.self, from: Data(raw.utf8))
+        XCTAssertEqual(snapshot.continuation(after: entry)?.attemptID, "a")
+        for action in ["recheck", "cancel", "answer", "skip", "seen"] {
+            XCTAssertNil(snapshot.continuation(after: CoachAction(action: action, turnID: "one", locale: "en")))
+        }
+        for state in ["pending", "failed", "canceled"] {
+            let invalid = raw.replacingOccurrences(of: #""assessment_state":"completed""#, with: #""assessment_state":"\#(state)""#)
+            XCTAssertNil(try JSONDecoder().decode(CoachSnapshot.self, from: Data(invalid.utf8)).continuation(after: entry))
+        }
+        var saved = snapshot
+        saved.actions = []
+        XCTAssertNil(saved.continuation(after: entry))
+        for (time, expected) in [("10:00", true), ("12:00", false)] {
+            var chat = snapshot
+            let later = #"{"id":"two","text":"why","state":"completed","kind":"clarification","at":"2026-12-24T\#(time):00Z","language":"de","assisted":false}"#
+            chat.turns.append(try JSONDecoder().decode(CoachTurn.self, from: Data(later.utf8)))
+            XCTAssertEqual(chat.continuation(after: entry) != nil, expected)
+        }
+    }
+
     func testServerActionsAndLegacyFallback() throws {
         let empty = try JSONDecoder().decode(CoachSnapshot.self, from: Data(#"{"turns":[],"observations":[],"model":"gpt-6.1-terra"}"#.utf8))
         XCTAssertEqual(empty.quickActions.map(\.action), ["practice"])

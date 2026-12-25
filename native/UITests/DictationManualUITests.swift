@@ -31,6 +31,7 @@ final class DictationManualUITests:XCTestCase {
         let title=app.textFields["dictation-title"];XCTAssertTrue(title.waitForExistence(timeout:5));title.tap();title.typeText(titlePrefix+" "+UUID().uuidString.prefix(5))
         let original=app.textViews["dictation-original"];original.tap();original.typeText(source)
         app.buttons["dictation-create"].tap()
+        app.startWritingDictation()
         XCTAssertTrue(app.descendants(matching:.any).matching(identifier:"dictation-pacing-timeline").firstMatch.waitForExistence(timeout:10))
         return app
     }
@@ -256,6 +257,8 @@ final class DictationManualUITests:XCTestCase {
     @MainActor func testCompactFragmentsGeometry() throws {
         continueAfterFailure = false
         let app = try launch(titlePrefix:"Compact", theme:ProcessInfo.processInfo.environment["KM_COMPACT_THEME"], source:"Die kleine Katze schläft, weil sie sehr müde ist. Der Hund wartet. Heute lesen wir. Morgen gehen wir. Danach essen wir. Später ruhen wir. Dann kommt Anna. Jetzt trinken wir. Am Abend schlafen wir.")
+        app.expandListeningPlan()
+        app.buttons["dictation-sentence-1"].tap()
         defer { app.terminate() }
         shot(app,"compact-fragments-preview")
         XCTAssertFalse(app.staticTexts["Fragment 2.1"].exists,"A singleton must merge into its sentence, not add a child row")
@@ -273,6 +276,8 @@ final class DictationManualUITests:XCTestCase {
         let locale=env["KM_COMPACT_LOCALE"] ?? "en"
         let large=env["KM_COMPACT_LARGE"] == "1"
         let app=try launch(locale:locale,large:large,titlePrefix:"CompactMany",theme:env["KM_COMPACT_THEME"],source:"Heute lesen wir; morgen gehen wir; danach essen wir; später ruhen wir; dann kommt Anna; jetzt trinken wir; am Abend schlafen wir; am Morgen laufen wir. Der Hund wartet. Heute lesen wir. Morgen gehen wir. Danach essen wir. Später ruhen wir. Dann kommt Anna. Jetzt trinken wir. Am Abend schlafen wir.")
+        app.expandListeningPlan()
+        app.buttons["dictation-sentence-1"].tap()
         defer {app.terminate()}
         let first=app.staticTexts["1.1"]
         for n in 1...8 {
@@ -294,6 +299,7 @@ final class DictationManualUITests:XCTestCase {
     @MainActor func testCompactSingletonPartialStopKeepsProgress() throws {
         continueAfterFailure = false
         let app=try launch(titlePrefix:"TimelinePartial",source:"Der Hund wartet. Die Katze schläft.")
+        app.expandListeningPlan()
         defer {app.terminate()}
         let transport=app.buttons["dictation-manual-transport"]
         transport.tap();wait(transport,"label == 'Play' AND enabled == true")
@@ -314,6 +320,7 @@ final class DictationManualUITests:XCTestCase {
     @MainActor func testEntirePlanBeforeAndAfterMiddlePlayback() throws {
         continueAfterFailure = false
         let app=try launch(titlePrefix:"FullTimeline",source:"Heute bleiben wir zu Hause. Morgen gehen wir spazieren. Danach besuchen wir Freunde. Am Abend lesen wir. Später trinken wir Tee. Zum Schluss schlafen wir.")
+        app.expandListeningPlan()
         defer { app.terminate() }
         func fullPlan() {
             for n in 1...6 { XCTAssertTrue(app.staticTexts["Sentence \(n)"].exists,"Full plan must retain fragment \(n) before and after current") }
@@ -332,6 +339,8 @@ final class DictationManualUITests:XCTestCase {
     }
     @MainActor func testManualNextExtraReplayAndProgressiveHybrid() throws {
         let app=try launch(titlePrefix:"Timeline")
+        app.expandListeningPlan()
+        app.buttons["dictation-sentence-1"].tap()
         let transport=app.buttons["dictation-manual-transport"]
         XCTAssertTrue(transport.waitForExistence(timeout:5))
         XCTAssertEqual(transport.label,"Prepare audio")

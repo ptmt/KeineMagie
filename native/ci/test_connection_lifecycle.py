@@ -960,6 +960,7 @@ final class JournalProbe: @unchecked Sendable {
     await model.refreshTranslator()
     #expect(model.provider?.connected == true)
     #expect(model.provider?.selectedModel == "")
+    #expect(model.providerDiagnostic == nil)
     #expect(model.translatorError == nil, "Auxiliary catalog failure must not become a red translation error")
     #expect(gate.translationRequests.isEmpty)
     model.draft = "Synthetic typed draft"

@@ -6,6 +6,7 @@ struct DictationView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var phase
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @Binding var showAdd: Bool
     @Binding var showSettings: Bool
     @Binding var path: [String]
@@ -19,7 +20,8 @@ struct DictationView: View {
         let attempt: String
         let generation: Int
     }
-    private enum OptionsAction { case reveal, delete, newAttempt, replay(Int) }
+    private enum OptionsAction { case reveal, write, delete, newAttempt, replay(Int) }
+    @State private var readingDismissed: String?
     @State private var options: OptionsPresentation?
     @State private var pendingOptionsAction: (OptionsPresentation, OptionsAction)?
     @State private var revealTarget: OptionsPresentation?
@@ -87,8 +89,11 @@ struct DictationView: View {
 
                     ForEach(items) { item in
                         Button { if let cached = model.dictationDrafts.record(item.id) { record = cached; path = [cached.id] }; perform { api, current in let value = try await api.dictation(id: item.id); if current() { try accept(value) } } } label: {
-                            VStack(alignment: .leading) { Text(item.title); Text(AppL10n.text(item.checked ? "Checked" : "In progress")).font(.caption).foregroundStyle(.secondary) }
-                        }.accessibilityIdentifier("dictation-row")
+                            DictationLibraryCard(item: item)
+                        }.buttonStyle(.plain)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                        .accessibilityIdentifier("dictation-row")
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if model.session.canWrite && !busy && !saving && !deleting.contains(item.id) {
                                 // No destructive role: keep the row until server acknowledgement.
@@ -112,7 +117,10 @@ struct DictationView: View {
                         if let spend=speechSpend, spend.unsettledReservations > 0 {Text(dictationText("spend.unsettled",["n":String(spend.unsettledReservations)]))}
                         Text("spend.scope")
                     }.font(.caption2).foregroundStyle(.secondary).accessibilityIdentifier("dictation-speech-spend")
-                }.refreshable { load(); await task?.value }
+                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
+                }.listStyle(.plain).scrollContentBackground(.hidden)
+                .background(Color(uiColor: .systemGroupedBackground))
+                .refreshable { load(); await task?.value }
                 .navigationTitle("feature.dictation")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar(.visible, for: .navigationBar)
@@ -142,7 +150,7 @@ struct DictationView: View {
         .onChange(of: path) { old, next in
             if let id = next.last, record?.id != id { record = model.dictationDrafts.record(id) }
             if !old.isEmpty && next.isEmpty {
-                draftFocused = false
+                draftFocused = false; readingDismissed = nil
                 options = nil; pendingOptionsAction = nil; revealTarget = nil
                 photo = nil
                 // Back/swipe-back never waits on the network; the local draft was
@@ -163,7 +171,7 @@ struct DictationView: View {
         .onChange(of: phase) { _, next in if next != .active { save() } }
         .onChange(of: record?.id) { _, id in
             options=nil; pendingOptionsAction=nil; revealTarget=nil
-            photo = nil;completeAttempt=false
+            photo = nil;completeAttempt=false; readingDismissed = nil
             if let record { playbackSession.select(record, model:model) };originalVisible=nil
             path = id.map { [$0] } ?? []
         }
@@ -261,82 +269,118 @@ struct DictationView: View {
             }
         }
     }
+    private func isReading(_ value: DictationRecord) -> Bool {
+        value.id != readingDismissed && value.canPreview && model.dictationDrafts.conflict(value.id) == nil
+    }
     private func practice(_ value: DictationRecord) -> some View {
-        ScrollViewReader { proxy in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                if value.playbackPolicyVersion != 2 { DictationRules(record:value) }
-                if value.playbackPolicyVersion == 2 {
-                    DictationPacingTimeline(record:value,waiting:policyPlayer?.waiting == true)
-                }
-                if !value.checked {
-                        Button {
-                            if preparing { playbackSession.interrupt() } else if playbackSession.canStop { playbackSession.stop() } else { playbackSession.activate() }
-                        } label: { Text(AppL10n.text(preparing ? "Cancel preparation" : playbackSession.canStop ? "Stop" : playbackSession.label)).frame(maxWidth:.infinity,minHeight:44) }
-                        .buttonStyle(.borderedProminent).tint(.primary)
-                        .foregroundStyle(Color(uiColor: .systemBackground))
-                        .disabled(busy || saving || (!preparing && !playbackSession.canStop && playbackSession.disabled))
-                        .accessibilityIdentifier("dictation-manual-transport")
-                }
-                if let failure = playbackSession.error { Text(failure).font(.footnote).foregroundStyle(.secondary) }
-                if value.assisted { Text("With hint · assisted").font(.caption) }
-                if value.segment != nil {
-                    if value.supportsPlaybackPolicy {
-                        Text(AppL10n.text("dictation.listens").replacingOccurrences(of:"{n}",with:String(value.playback?.wholeStarts ?? 0)).replacingOccurrences(of:"{total}",with:"4")).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("dictation-starts")
-                        if value.mode == "sentences" && value.playbackPolicyVersion != 2 {Text(AppL10n.text("dictation.policy.step").replacingOccurrences(of:"{n}",with:String(value.policyStep)).replacingOccurrences(of:"{total}",with:String(max(1,value.plan.count-1)))).font(.caption).foregroundStyle(.secondary)}
+        let reading = isReading(value)
+        let outlined = !reading && value.playbackPolicyVersion == 2 && value.mode == "sentences" && !value.plan.isEmpty
+        let wide = outlined && sizeClass == .regular && !textSize.isAccessibilitySize
+        let layout = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 24))
+                          : AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+        return ScrollViewReader { proxy in
+            ScrollView {
+                layout {
+                    if outlined {
+                        DictationPacingTimeline(record: value, waiting: policyPlayer?.waiting == true)
+                            .frame(width: wide ? 260 : nil).id(value.id)
                     }
-                    if value.supportsPlaybackPolicy && (value.playback?.wholeStarts ?? 0) >= 4 {Text("dictation.limit").font(.footnote).foregroundStyle(.secondary)}
-                    if value.playbackPolicyVersion == nil && !value.checked && value.mode == "sentences" && value.step < value.plan.count - 1 { Button("Next") { transition(.next) }.disabled(busy || saving).accessibilityIdentifier("dictation-next") }
-                }
-                TextField("", text: Binding(get:{record?.draft ?? ""},set:{ draft in
-                    editDraft(draft)
-                }),axis:.vertical).lineLimit((textSize.isAccessibilitySize ? 2 : 4)...14).focused($draftFocused).autocorrectionDisabled().textInputAutocapitalization(.never).padding(12).background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius:8)).overlay(RoundedRectangle(cornerRadius:8).stroke(.quaternary,lineWidth:1)).disabled(value.checked || (busy && !preparing)).accessibilityLabel("What you heard").accessibilityIdentifier("dictation-draft").id("dictation-draft-field")
-                if !value.checked {
-                    HStack {
-                        Button {
-                            draftFocused = false
-                            cancelTransport()
-                            photo = PhotoPresentation(context: DictationPhotoInsertion(generation: model.session.generation, attempt: value.id))
-                        } label: { Image(systemName:"camera").font(.system(size:22)).frame(width:44,height:44).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text("dictation.camera.title", tableName:"DictationCamera"))
-                            .accessibilityIdentifier("dictation-camera")
-                            .disabled(busy || model.dictationDrafts.conflict(value.id) != nil)
-                        Spacer()
-                        Button("Check") { action("check") }.buttonStyle(.borderedProminent).controlSize(.large).tint(.primary).foregroundStyle(Color(uiColor:.systemBackground)).frame(minHeight:44).disabled(value.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || busy || saving).accessibilityIdentifier("dictation-check")
-                    }.dynamicTypeSize(...DynamicTypeSize.xxxLarge).id("dictation-draft-header")
-                }
-                if let server = model.dictationDrafts.conflict(value.id) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Draft conflict").font(.headline)
-                        Text("Your draft").font(.caption); Text(value.draft).textSelection(.enabled)
-                        Text("Server draft").font(.caption); Text(server.draft).textSelection(.enabled)
-                        ShareLink("Export draft", item: value.draft)
-                        HStack {
-                            Button("Rebase my draft") { do { try model.dictationDrafts.rebase(value.id);record=model.dictationDrafts.record(value.id);save() } catch { self.error=AppL10n.text("Not saved. Retry before leaving.") } }.disabled(server.checked)
-                            Button("Use server draft") { do { try model.dictationDrafts.useServer(value.id);record=model.dictationDrafts.record(value.id) } catch { self.error=AppL10n.text("Not saved. Retry before leaving.") } }
+                    VStack(alignment: .leading, spacing: 16) {
+                        if reading {
+                            DictationReadingView(attempt: value.id, active: isSelected && path.last == value.id &&
+                                phase == .active && model.session.canWrite && !busy && !deleting.contains(value.id))
+                                .id(value.id)
+                        } else if value.playbackPolicyVersion != 2 {
+                            DictationRules(record: value)
                         }
-                    }.accessibilityIdentifier("dictation-conflict")
-                }
-                if let text = value.text, value.assisted || originalVisible == value.id { Text("Original").font(.headline); Text(text).textSelection(.enabled).accessibilityIdentifier("dictation-revealed") }
-                if let receipt=value.assessment {
-                    DictationAssessmentView(receipt:receipt,recover:{recoverAssessment()},cancel:{recoverAssessment(cancel:true)})
-                } else if value.checked {
-                    Text("Exact text comparison, not a language-level assessment.").font(.caption)
-                    if value.differences?.isEmpty != false { Text("Matches the original.") }
-                    ForEach(Array((value.differences ?? []).enumerated()), id: \.offset) { _, d in Text(verbatim: "\(AppL10n.text(d.kind)): \(d.original.isEmpty ? "—" : d.original) → \(d.written.isEmpty ? "—" : d.written)").font(.callout) }
-                }
-                if busy && !preparing { ProgressView() }
-                if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
-            }.padding()
-        }.scrollDismissesKeyboard(.interactively)
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
-            // The explicit Check lives below the answer. Keep it and the last
-            // editable line above the keyboard without adding a keyboard toolbar.
-            if draftFocused { proxy.scrollTo("dictation-draft-header", anchor: .bottom) }
-        }
+                        if !value.checked { transport(value, reading: reading) }
+                        if let failure = playbackSession.error { Text(failure).font(.footnote).foregroundStyle(.secondary) }
+                        if value.assisted { Text("With hint · assisted").font(.caption) }
+                        if !reading && value.segment != nil {
+                            if value.supportsPlaybackPolicy {
+                                Text(AppL10n.text("dictation.listens").replacingOccurrences(of:"{n}",with:String(value.playback?.wholeStarts ?? 0)).replacingOccurrences(of:"{total}",with:"4")).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("dictation-starts")
+                                if value.mode == "sentences" && value.playbackPolicyVersion != 2 {Text(AppL10n.text("dictation.policy.step").replacingOccurrences(of:"{n}",with:String(value.policyStep)).replacingOccurrences(of:"{total}",with:String(max(1,value.plan.count-1)))).font(.caption).foregroundStyle(.secondary)}
+                            }
+                            if value.supportsPlaybackPolicy && (value.playback?.wholeStarts ?? 0) >= 4 {Text("dictation.limit").font(.footnote).foregroundStyle(.secondary)}
+                            if value.playbackPolicyVersion == nil && !value.checked && value.mode == "sentences" && value.step < value.plan.count - 1 { Button("Next") { transition(.next) }.disabled(busy || saving).accessibilityIdentifier("dictation-next") }
+                        }
+                        if !reading { writingArea(value) }
+                        if let server = model.dictationDrafts.conflict(value.id) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Draft conflict").font(.headline)
+                                Text("Your draft").font(.caption); Text(value.draft).textSelection(.enabled)
+                                Text("Server draft").font(.caption); Text(server.draft).textSelection(.enabled)
+                                ShareLink("Export draft", item: value.draft)
+                                HStack {
+                                    Button("Rebase my draft") { do { try model.dictationDrafts.rebase(value.id);record=model.dictationDrafts.record(value.id);save() } catch { self.error=AppL10n.text("Not saved. Retry before leaving.") } }.disabled(server.checked)
+                                    Button("Use server draft") { do { try model.dictationDrafts.useServer(value.id);record=model.dictationDrafts.record(value.id) } catch { self.error=AppL10n.text("Not saved. Retry before leaving.") } }
+                                }
+                            }.accessibilityIdentifier("dictation-conflict")
+                        }
+                        if let text = value.text, value.assisted || originalVisible == value.id { Text("Original").font(.headline); Text(text).textSelection(.enabled).accessibilityIdentifier("dictation-revealed") }
+                        if let receipt=value.assessment {
+                            DictationAssessmentView(receipt:receipt,recover:{recoverAssessment()},cancel:{recoverAssessment(cancel:true)})
+                        } else if value.checked {
+                            Text("Exact text comparison, not a language-level assessment.").font(.caption)
+                            if value.differences?.isEmpty != false { Text("Matches the original.") }
+                            ForEach(Array((value.differences ?? []).enumerated()), id: \.offset) { _, d in Text(verbatim: "\(AppL10n.text(d.kind)): \(d.original.isEmpty ? "—" : d.original) → \(d.written.isEmpty ? "—" : d.written)").font(.callout) }
+                        }
+                        if busy && !preparing { ProgressView() }
+                        if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxWidth: 920, alignment: .leading).padding()
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                if draftFocused { proxy.scrollTo("dictation-draft-header", anchor: .bottom) }
+            }
         }
     }
+
+    private func transport(_ value: DictationRecord, reading: Bool) -> some View {
+        let label = preparing ? "Cancel preparation" : playbackSession.canStop ? "Stop" : playbackSession.label
+        let symbol = preparing ? "xmark" : playbackSession.canStop ? "stop.fill" : label == "Next" ? "forward.end.fill" : "play.fill"
+        return Button {
+            if reading { readingDismissed = value.id }
+            if preparing { playbackSession.interrupt() }
+            else if playbackSession.canStop { playbackSession.stop() }
+            else { playbackSession.activate() }
+        } label: {
+            Label(AppL10n.text(label), systemImage: symbol)
+                .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.borderedProminent).tint(.primary)
+        .foregroundStyle(Color(uiColor: .systemBackground))
+        .disabled(busy || saving || (!preparing && !playbackSession.canStop && playbackSession.disabled))
+        .accessibilityIdentifier("dictation-manual-transport")
+    }
+
+    @ViewBuilder private func writingArea(_ value: DictationRecord) -> some View {
+        TextField("", text: Binding(get: { record?.draft ?? "" }, set: editDraft),
+                  prompt: Text("What you heard"), axis: .vertical)
+            .lineLimit((textSize.isAccessibilitySize ? 2 : 4)...14)
+            .focused($draftFocused).autocorrectionDisabled().textInputAutocapitalization(.never)
+            .padding(14).background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(.quaternary))
+            .disabled(value.checked || (busy && !preparing))
+            .accessibilityLabel("What you heard").accessibilityIdentifier("dictation-draft")
+        if !value.checked {
+            HStack {
+                Button {
+                    draftFocused = false
+                    cancelTransport()
+                    photo = PhotoPresentation(context: DictationPhotoInsertion(generation: model.session.generation, attempt: value.id))
+                } label: { Image(systemName:"camera").font(.system(size:22)).frame(width:44,height:44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("dictation.camera.title", tableName:"DictationCamera"))
+                    .accessibilityIdentifier("dictation-camera")
+                    .disabled(busy || model.dictationDrafts.conflict(value.id) != nil)
+                Spacer()
+                Button("Check") { action("check") }.buttonStyle(.borderedProminent).controlSize(.large).tint(.primary).foregroundStyle(Color(uiColor:.systemBackground)).frame(minHeight:44).disabled(value.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || busy || saving).accessibilityIdentifier("dictation-check")
+            }.dynamicTypeSize(...DynamicTypeSize.xxxLarge).id("dictation-draft-header")
+        }
+    }
+
     private func attemptMenu(_ value: DictationRecord) -> some View {
         Button {
             options = OptionsPresentation(attempt: value.id, generation: model.session.generation)
@@ -357,6 +401,9 @@ struct DictationView: View {
         pendingOptionsAction = nil
         guard optionsAreCurrent(context), let value = record else { return }
         switch action {
+        case .write:
+            readingDismissed = value.id
+            draftFocused = true
         case .reveal:
             if value.checked { originalVisible = value.id }
             else { revealTarget = context; confirmReveal = true }
@@ -422,10 +469,13 @@ struct DictationView: View {
             }
         }
         Section("dictation.options.assistance") {
-            if !value.checked {
+            if isReading(value) {
+                Button("preview.write") { queueOptionsAction(.write, context: presentation) }
+                    .accessibilityIdentifier("dictation-write")
+            } else if !value.checked {
                 Toggle("assessment.finished", isOn:$completeAttempt).disabled(busy).accessibilityIdentifier("dictation-complete")
             }
-            if !(value.text != nil && (value.assisted || originalVisible == value.id)) {
+            if !isReading(value) && !(value.text != nil && (value.assisted || originalVisible == value.id)) {
                 Button("Show original") { queueOptionsAction(.reveal, context:presentation) }
                     .disabled(busy || saving).accessibilityIdentifier("dictation-reveal")
             }

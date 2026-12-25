@@ -62,6 +62,7 @@ final class DictationCameraUITests: XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout:5));title.tap();title.typeText("Photo answer")
         app.textViews["dictation-original"].tap();app.textViews["dictation-original"].typeText("Heute scheint die Sonne.")
         app.buttons["dictation-create"].tap()
+        app.startWritingDictation()
         return app
     }
     @MainActor private func screenshot(_ app:XCUIApplication,_ name:String) {
