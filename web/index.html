@@ -111,14 +111,22 @@
       <div class="prompt-actions"><button id="delete-prompt" type="button" class="quiet-button" hidden>Löschen</button><button id="save-prompt" disabled type="submit" class="small-button">Speichern</button></div>
     </form>
   </dialog>
-  <dialog id="account-dialog" aria-labelledby="account-title">
+  <dialog id="account-dialog" aria-labelledby="account-title" autofocus>
     <div class="dialog-heading"><h2 id="account-title">Anmelden</h2><button id="close-account" class="close-button" aria-label="Dialog schließen"><span aria-hidden="true">×</span></button></div>
     <label class="account-language" for="interface-language-account" hidden><span>Sprache</span><select id="interface-language-account" data-interface-language><option value="de" lang="de">Deutsch</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option></select></label>
-        <div id="connection-notice" hidden><span id="connection-title"></span><span id="connection-detail" class="sr-only"></span><button id="connection-action" type="button" class="quiet-button" hidden><img id="connection-action-art" src="/apple-sign-in-de.png" width="320" height="48" alt="Mit Apple anmelden" hidden><span id="connection-action-label">Anmelden</span></button></div>
+    <div id="connection-notice" hidden>
+      <span id="connection-title" role="status"></span><span id="connection-detail" class="sr-only"></span>
+      <button id="connection-action" type="button" class="quiet-button" hidden>Erneut prüfen</button>
+    </div>
     <div id="sign-in-options" class="sign-in-options">
       <button id="apple-login" class="apple-button" aria-label="Mit Apple anmelden" disabled><img src="/apple-sign-in-de.png" width="320" height="48" alt="Mit Apple anmelden"></button>
       <div class="signin-feedback">
-        <button id="pair-browser" class="pair-button" disabled>Mit iPhone anmelden</button>
+        <button id="pair-browser" class="pair-button" disabled>
+          <svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <rect x="3" y="1" width="12" height="18" rx="3"/><path d="M8 3.5h2M7.5 16.5h3"/>
+          </svg>
+          <span>Mit iPhone anmelden</span>
+        </button>
         <div id="apple-login-progress" class="apple-login-progress" role="status" aria-live="polite" hidden><span class="signin-spinner" aria-hidden="true"></span><span id="apple-login-progress-label">Apple-Anmeldung wird geöffnet …</span></div>
       </div>
       <div id="browser-pairing" hidden><p>Keine Magie auf deinem angemeldeten iPhone öffnen → Browser verbinden. Nur diesen eigenen Browser bestätigen. Der Code gilt fünf Minuten.</p><output id="pairing-code" aria-live="polite"></output><p id="pairing-status" role="status"></p></div>

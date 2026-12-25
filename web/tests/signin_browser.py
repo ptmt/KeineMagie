@@ -1,5 +1,5 @@
 """Shipped assets with local synthetic APIs only; never contacts Apple or real accounts.
-Run: <playwright-python> web/tests/signin_browser.py [locale|pending|recovery|all]
+Run: <playwright-python> web/tests/signin_browser.py [locale|options|pending|entry|recovery|navigation-cancel|identity|timeout|all]
 """
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
@@ -29,12 +29,17 @@ def wait_routes(page, routes):
 
 def fixture(page):
     state = {'signed': False, 'hold_config': False, 'hold_start': False, 'config_routes': [], 'start_routes': [], 'starts': 0, 'config_calls': 0}
+    state['config'] = {'apple_available': True, 'pairing_available': True, 'csrf_token': 'synthetic-bootstrap'}
     def api(route):
         path = route.request.url.split(origin)[-1]
         if path == '/v1/web/config':
             state['config_calls'] += 1
             if state['hold_config']: state['config_routes'].append(route); return
-            return route.fulfill(json={'apple_available': True, 'pairing_available': True, 'csrf_token': 'synthetic-bootstrap'})
+            return route.fulfill(json=state['config'])
+        if path == '/v1/web/pairing/start':
+            assert route.request.method == 'POST'
+            assert route.request.headers.get('x-csrf-token') == 'synthetic-bootstrap'
+            return route.fulfill(json={'user_code': 'WXYZ-2345', 'expires_in': 300, 'interval': 3})
         if path == '/v1/web/session':
             return route.fulfill(status=200 if state['signed'] else 401, json={'user': {'id': 'synthetic-owner'}, 'csrf_token': 'synthetic-session'} if state['signed'] else {})
         if path == '/v1/auth/apple/start':
@@ -54,9 +59,11 @@ def fixture(page):
 
 def ready(page):
     page.goto(origin)
-    expect(page.locator('#connection-action')).to_be_visible()
+    expect(page.locator('#account')).to_be_visible()
     page.locator('#account').click()
     expect(page.locator('#apple-login')).to_be_enabled()
+    expect(page.locator('#account-dialog img[src^="/apple-sign-in-"]:visible')).to_have_count(1)
+    expect(page.locator('#connection-action')).to_be_hidden()
 
 case = sys.argv[1] if len(sys.argv) > 1 else 'all'
 try:
@@ -74,6 +81,10 @@ try:
                     expect(page.locator('#apple-login img')).to_have_attribute('src', f'/apple-sign-in-{locale}.png')
                     page.wait_for_function("() => document.querySelector('#apple-login img').complete && document.querySelector('#apple-login img').naturalWidth > 0")
                     check(f'{locale}/{width} touch target', page.locator('#apple-login').bounding_box()['height'] >= 44)
+                    expect(page.locator('#pair-browser')).to_be_visible()
+                    check(f'{locale}/{width} aligned sign-in choices', page.locator('#apple-login').bounding_box()['width'] == page.locator('#pair-browser').bounding_box()['width'])
+                    if locale == 'en':
+                        page.locator('#account-dialog').screenshot(path=str(ARTIFACTS/f'en-{width}-signin.png'))
                     state['hold_start'] = True
                     page.locator('#apple-login').focus(); page.keyboard.press('Enter')
                     expect(page.locator('#apple-login-progress')).to_be_visible()
@@ -94,6 +105,30 @@ try:
                     page.locator('#logout').click(); expect(page.locator('.header-language')).to_be_hidden()
                     check(f'{locale}/{width} logout retains chosen language', page.locator('html').get_attribute('lang') == 'ru')
                     context.close()
+        if case in ('options', 'all'):
+            page = browser.new_page(locale='en-US', viewport={'width': 320, 'height': 640}, color_scheme='dark')
+            state = fixture(page)
+            state['config'].update(apple_available=False, pairing_available=False)
+            page.goto(origin)
+            page.locator('#account').click()
+            expect(page.locator('#connection-action')).to_have_accessible_name('Check again')
+            expect(page.locator('#sign-in-options')).to_be_hidden()
+            state['config']['pairing_available'] = True
+            page.locator('#connection-action').click()
+            expect(page.locator('#pair-browser')).to_be_enabled()
+            expect(page.locator('#apple-login')).to_be_hidden()
+            expect(page.locator('#connection-action')).to_be_hidden()
+            page.get_by_role('button', name='Sign in with iPhone').click()
+            expect(page.locator('#pairing-code')).to_have_text('WXYZ-2345')
+            check('pairing fits narrow dialog', page.locator('#account-dialog').evaluate('(el)=>el.scrollWidth<=el.clientWidth'))
+            page.screenshot(path=str(ARTIFACTS/'en-320-pairing.png'))
+            page.keyboard.press('Escape')
+            expect(page.locator('#pairing-code')).to_be_empty()
+            check('iPhone pairing never starts Apple', state['starts'] == 0)
+            state['config'].update(apple_available=True, pairing_available=False)
+            ready(page)
+            expect(page.locator('#pair-browser')).to_be_hidden()
+            page.close()
         if case in ('pending', 'all'):
             page = browser.new_page(locale='en-US'); state = fixture(page); ready(page)
             state['hold_config'] = True
@@ -118,10 +153,11 @@ try:
             check('failure visible with retry', bool(page.locator('#account-error').inner_text()))
             page.close()
         if case in ('entry', 'all'):
-            for entry in ['#connection-action', '#podcast-signin']:
+            for entry in ['#apple-login', '#podcast-signin']:
                 page = browser.new_page(locale='en-US'); state = fixture(page); ready(page)
-                page.locator('#close-account').click()
-                if entry == '#podcast-signin': page.locator('a[href="#podcasts"]').click()
+                if entry == '#podcast-signin':
+                    page.locator('#close-account').click()
+                    page.locator('a[href="#podcasts"]').click()
                 state['hold_config'] = True
                 page.locator(entry).click()
                 expect(page.locator('#apple-login-progress')).to_be_visible(timeout=1000)

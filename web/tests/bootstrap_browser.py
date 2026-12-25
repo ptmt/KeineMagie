@@ -20,7 +20,7 @@ try:
   assert page.locator('#main').is_visible()
   fallback=browser.new_page(locale='en-US',viewport={'width':390,'height':844})
   fallback.route('**/bootstrap.js',lambda route:route.abort())
-  fallback.goto(ns['origin']);fallback.wait_for_function("document.querySelector('#connection-action').hidden===false")
+  fallback.goto(ns['origin']);fallback.wait_for_function("document.querySelector('#header-account').dataset.identityKnown==='true'")
   assert fallback.locator('#main').is_visible()
   assert fallback.locator('#translate').inner_text()=='Translate'
   assert fallback.locator('html').get_attribute('lang')=='en'

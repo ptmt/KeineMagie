@@ -19,10 +19,11 @@ test('minimal translator keeps accessible controls and history without enrichmen
   assert.doesNotMatch(js, /\$\('(?:idioms|patterns|vocabulary|model-note)'\)/);
 });
 
-test('initial HTML is locked before scripts resolve and offers official in-place Apple sign-in', () => {
+test('initial HTML is locked before scripts resolve and offers one Apple sign-in button in the account dialog', () => {
  for (const id of ['source-text','language-direction','swap','clear','add-prompt','translate']) assert.match(html,new RegExp(`<[^>]+id="${id}"[^>]*\\sdisabled(?:\\s|>)`),id);
- assert.match(html, /id="connection-action"[^>]*>[\s\S]*?src="\/apple-sign-in-de.png"/);
- assert.match(html, /id="connection-action-art"[^>]*hidden/);
+ const dialog = html.match(/<dialog id="account-dialog"[\s\S]*?<\/dialog>/)[0];
+ assert.equal(dialog.match(/src="\/apple-sign-in-de.png"/g).length, 1);
+ assert.match(dialog, /id="apple-login"[^>]*disabled><img src="\/apple-sign-in-de.png"/);
 });
 
 test('header contains real section routes with honest unavailable pages', () => {

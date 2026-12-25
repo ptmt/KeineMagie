@@ -13,11 +13,11 @@ try:
   for mode in ['light','dark']:
    for width in [320,390,768,1440]:
     page=browser.new_page(locale='ru-RU',viewport={'width':width,'height':844},color_scheme=mode)
-    start=time.monotonic();page.goto(ns['origin']);page.wait_for_function("!document.querySelector('#connection-action').hidden")
+    start=time.monotonic();page.goto(ns['origin']);page.locator('#account').wait_for()
     ready=round((time.monotonic()-start)*1000,1)
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     assert page.locator('#translate').bounding_box()['y']+44<844
-    assert page.locator('#connection-action').bounding_box()['y']<page.locator('#source-text').bounding_box()['y']
+    assert page.locator('#account').bounding_box()['y']<page.locator('#source-text').bounding_box()['y']
     metrics=page.evaluate('''() => {
      const rgb=s=>s.match(/[\\d.]+/g).slice(0,3).map(Number);
      const lum=s=>rgb(s).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);

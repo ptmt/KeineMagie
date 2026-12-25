@@ -10,8 +10,8 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch();page=browser.new_page(viewport={'width':390,'height':844},locale='en-US');errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   ns['SIGNED']=False
-  page.goto(origin);page.wait_for_function("document.querySelector('#connection-action').hidden===false")
-  assert page.locator('#connection-notice').bounding_box()['y'] < page.locator('#source-text').bounding_box()['y'],'guest invitation precedes input'
+  page.goto(origin);page.locator('#account').wait_for()
+  assert page.locator('#account').bounding_box()['y'] < page.locator('#source-text').bounding_box()['y'],'guest invitation precedes input'
   assert page.locator('#translate').bounding_box()['y']+page.locator('#translate').bounding_box()['height']<844,'primary in initial mobile viewport'
   assert page.locator('#translate').inner_text()=='Translate','no decorative arrow'
   assert page.locator('.section-nav a').count()==4

@@ -420,11 +420,12 @@ function renderConnection() {
   $('learning-profile').hidden=!signedIn;
   setText('account-label', signedIn ? 'Profil' : identityKnown ? 'Anmelden' : 'Konto öffnen');
   setText('account-title', signedIn ? 'Dein Konto' : 'Anmelden');
-  $('sign-in-options').hidden = signedIn;
+  const canSignIn = config?.apple_available === true || config?.pairing_available === true;
+  $('sign-in-options').hidden = signedIn || !canSignIn;
   $('signed-in-account').hidden = !signedIn;
   $('provider-section').hidden = !signedIn;
   $('retry-session').hidden = !signedIn;
-  $('apple-login').hidden = signedIn || config?.apple_available === false;
+  $('apple-login').hidden = signedIn || config?.apple_available !== true;
   $('apple-login').disabled = applePending || checking || config?.apple_available !== true;
   $('apple-login').setAttribute('aria-busy', String(applePending));
   $('apple-login-progress').hidden = !applePending;
@@ -438,30 +439,21 @@ function renderConnection() {
   setText('provider-status', signedIn ? (providerError ? 'Verbindung konnte nicht geprüft werden' : providerFlight || !session.provider ? 'Verbindung wird geprüft …' : modelUnavailable ? 'Verbunden · Modell nicht verfügbar' : session?.provider?.connected === true ? 'Verbunden' : 'Nicht verbunden') : '');
   if (!signedIn || session?.provider?.connected === true) clearBootstrap();
   setText('provider-detail', !signedIn ? '' : providerError ? providerError : !session.provider ? 'Der Status deines persönlichen ChatGPT-Kontos wird geladen.' : modelUnavailable ? catalogWarning : session?.provider?.connected === true ? 'Dein persönliches ChatGPT-Konto ist verbunden.' : config?.chatgpt_connect_available === true ? 'Verbinde dein eigenes ChatGPT-Konto für Übersetzungen.' : 'Die persönliche ChatGPT-Verbindung ist hier noch nicht verfügbar.');
-  // Advisory only: background checks never insert a loading row or gate a POST.
-  $('connection-notice').hidden = signedIn || (!sessionError && (checking || !identityKnown));
-  $('connection-action').hidden = checking;
-  const appleSignIn = !checking && !sessionError && !signedIn && config?.apple_available === true;
-  $('connection-action').classList.toggle('apple-button', appleSignIn);
-  $('connection-action-art').hidden = !appleSignIn;
-  $('connection-action-label').hidden = appleSignIn;
+  const showNotice = !signedIn && (!!sessionError || !canSignIn);
+  $('connection-notice').hidden = !showNotice;
+  $('connection-action').hidden = !showNotice || checking;
   $('translation-form').classList.toggle('sign-in-required', !signedIn);
-  setText('connection-action-label', modelUnavailable || providerError ? 'Erneut prüfen' : signedIn ? 'Konto öffnen' : 'Anmelden');
   setText('connection-detail', modelUnavailable ? catalogWarning : '');
-  if (sessionError) { setText('connection-title', sessionError); setText('connection-action-label', 'Erneut prüfen'); }
+  if (sessionError) setText('connection-title', sessionError);
   else if (checking) setText('connection-title', 'Sitzung wird geprüft …');
   else if (providerError) setText('connection-title', providerError);
   else if (providerFlight || phase === 'provider-loading') setText('connection-title', 'ChatGPT-Verbindung wird geprüft …');
   else if (phase === 'ready') setText('connection-title', 'Bereit zum Übersetzen');
   else if (modelUnavailable) setText('connection-title', 'ChatGPT verbunden · Modell nicht verfügbar.');
   else if (signedIn) setText('connection-title', 'ChatGPT im Konto verbinden.');
-  else if (!config) {
-    setText('connection-title', 'Anmeldung nicht erreichbar.');
-    setText('connection-action-label', 'Erneut prüfen');
-  } else if (!config.apple_available && !config.pairing_available) {
-    setText('connection-title', 'Anmeldung noch nicht verfügbar.');
-    setText('connection-action-label', 'Erneut prüfen');
-  } else setText('connection-title', 'Melde dich an, um zu übersetzen.');
+  else if (!config) setText('connection-title', 'Anmeldung nicht erreichbar.');
+  else if (!canSignIn) setText('connection-title', 'Anmeldung noch nicht verfügbar.');
+  else setText('connection-title', 'Melde dich an, um zu übersetzen.');
   updateInput();
 }
 function errorMessage(error) {
@@ -533,7 +525,7 @@ function restore({force = true, refreshProvider = false, replace = false} = {}) 
     } catch (error) {
       if (run !== generation || sessionFlight !== task) return;
       sessionError = 'Sitzung konnte nicht geprüft werden. Bitte erneut versuchen.';
-      setText('account-error', sessionError);
+      if (session?.user?.id) setText('account-error', sessionError);
     } finally {
       if (sessionFlight === task) {
         sessionFlight = null; checking = false; renderConnection(); renderRoute();
@@ -689,12 +681,12 @@ function openAppleSignIn() {
   $('account-dialog').showModal();
   if (!session?.user?.id && config?.apple_available === true) $('apple-login').click();
 }
-$('connection-action').addEventListener('click', () => { if (sessionError || providerError || readiness(session) === 'model-unavailable') return recheckConnection(); if (!config || (!config.apple_available && !config.pairing_available && !session?.user?.id)) return restore(); openAppleSignIn(); if (session?.user?.id && !session.provider) void loadProvider(); });
 function resetAccountDialog() { profileActivity?.clear();if(profileActivityDisclosure)profileActivityDisclosure.open=false;accountRun++; cancelAppleLogin(); clearBootstrap(); clearPairing(); setText('account-error', ''); renderConnection(); }
 $('close-account').addEventListener('click', () => { resetAccountDialog(); $('account-dialog').close(); });
 $('account-dialog').addEventListener('cancel', resetAccountDialog);
 $('account-dialog').addEventListener('close', resetAccountDialog);
 async function recheckConnection() { await restore({refreshProvider:true}); await providerFlight; }
+$('connection-action').addEventListener('click', recheckConnection);
 $('retry-session').addEventListener('click', recheckConnection);
 $('pair-browser').addEventListener('click', async () => {
  clearPairing(); const run = pairingRun;
@@ -794,8 +786,6 @@ function renderBootstrapExpiry() { const expires=Number($('bootstrap-expiry').da
 document.querySelectorAll('[data-interface-language]').forEach(select=>select.addEventListener('change',()=>{
   if(!setInterfaceLanguage(select.value))return;
   applyInterfaceLanguage(); renderStyles(); updateInput(); renderBootstrapExpiry();
-  const appleArt=!checking&&!sessionError&&!session?.user?.id&&config?.apple_available===true;
-  $('connection-action').classList.toggle('apple-button',appleArt);$('connection-action-art').hidden=!appleArt;$('connection-action-label').hidden=appleArt;
   document.querySelectorAll('[data-history-date]').forEach(el=>{const date=new Date(el.dataset.historyDate);el.textContent=el.dataset.direction+(Number.isNaN(date.valueOf())?'':` · ${date.toLocaleString(getInterfaceLanguage(),{dateStyle:'medium',timeStyle:'short'})}`);});
   followup.localize(); podcasts.localize();coach.localize();dictation.localize();renderLearningProfile();
   document.title=`Keine Magie · ${document.querySelector('.section-nav [aria-current="page"]').textContent}`;

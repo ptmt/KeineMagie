@@ -104,7 +104,7 @@ test('provider transport failure is unknown, retry recovers, and true HTTP 401 c
  assert.equal(el('provider-status').textContent,'Verbindung konnte nicht geprüft werden');
  assert.equal(el('provider-section').hidden,false);assert.equal(el('provider-connect').disabled,true);
  assert.match(el('connection-title').textContent,/konnte nicht geprüft/);
- h.provider({connected:true,status:'connected',selected_model:'offered-model'});await el('connection-action').click();
+ h.provider({connected:true,status:'connected',selected_model:'offered-model'});await el('retry-session').click();
  assert.equal(el('provider-status').textContent,'Verbunden');
  h.provider({},401);await el('retry-session').click();assert.equal(el('provider-section').hidden,true);
  assert.equal(el('podcast-content').children.length,0);
@@ -147,7 +147,7 @@ test('guest and unresolved sessions disable translator controls and reject synth
  await el('translation-form').dispatch('submit');
  assert.equal(h.calls.some(c=>c.path==='/v1/translations'&&c.options.method==='POST'),false);
  assert.equal(el('provider-section').hidden,true);
- await el('connection-action').click();assert.equal(el('account-dialog').open,true);
+ await el('account').click();assert.equal(el('account-dialog').open,true);
 });
 
 test('rechecking preserves only same-account drafts, blocks stale handlers and logout clears private text', async () => {
@@ -235,6 +235,8 @@ test('guest dialog exposes only sign-in and secondary pairing; authenticated acc
   assert.equal(el('provider-section').hidden, true);
   assert.equal(el('signed-in-account').hidden, true);
   assert.equal(el('retry-session').hidden, true);
+  assert.equal(el('connection-notice').hidden, true);
+  assert.equal(el('connection-action').hidden, true);
   assert.equal(el('sign-in-options').hidden, false);
   assert.equal(el('apple-login').hidden, false);
   assert.equal(el('provider-detail').textContent, '');
@@ -281,7 +283,7 @@ test('catalog unavailable stays advisory, permits server-authorized submits and 
   assert.equal(el('connection-title').textContent, 'ChatGPT verbunden · Modell nicht verfügbar.');
   assert.match(el('connection-detail').textContent, /erneut prüfen/i);
   assert.doesNotMatch(el('connection-title').textContent + el('connection-detail').textContent, /neu verbinden|trennen/i);
-  assert.equal(el('connection-action-label').textContent, 'Erneut prüfen');
+  assert.equal(el('connection-action').hidden, true);
   assert.equal(el('provider-connect').disabled, true);
   assert.equal(el('provider-bootstrap').hidden, true);
   assert.equal(el('refresh-history').disabled, false);
@@ -293,7 +295,7 @@ test('catalog unavailable stays advisory, permits server-authorized submits and 
   await el('refresh-history').click();
   assert.equal(el('history-list').children.length, 1);
   h.provider({ connected: true, status: 'connected', message: 'ChatGPT connected', models: [{ slug: 'offered-model', display_name: 'Offered model' }], selected_model: 'offered-model' });
-  await el('connection-action').click();
+  await el('retry-session').click();
   assert.equal(el('connection-notice').hidden, true);
   assert.equal(el('translate').disabled, false);
   assert.equal(el('result').textContent, saved.translation);
