@@ -87,7 +87,7 @@ with sync_playwright() as p:
             page.go_forward();page.wait_for_timeout(60);check(page.locator('#translator').is_visible() and page.evaluate('scrollY')==0,'Forward returns without fragment jump')
             if outcome=='error':
                 page.locator('#account').click();check(page.locator('#provider-detail').inner_text()!='','provider error actionable in settings')
-                check(page.locator('#retry-session').is_visible(),'settings retry visible');page.locator('#close-account').click()
+                check(page.locator('#retry-session').is_visible(),'settings retry visible');page.locator('#profile-back').click()
         check(page.evaluate('document.documentElement.scrollWidth<=innerWidth'),'no horizontal overflow')
         check(not posts,'no inference or mutation')
         if width==390 and outcome in ['error','guest']:page.screenshot(path=str(OUT/f'{tag}-settled.png'))

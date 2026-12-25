@@ -100,7 +100,7 @@ try:
             expect(page.locator('#source-text')).to_have_value('')
             check(f'{width} owner replacement clears private draft', page.locator('#source-text').input_value() == '')
             page.locator('#account').click(); page.locator('#logout').click()
-            expect(page.locator('#account-dialog')).not_to_be_visible()
+            expect(page.locator('#profile')).to_be_hidden()
             expect(page.locator('.header-language')).to_be_hidden()
             check(f'{width} logout retains stable header', localized == geometry(page))
             state['status'] = 503; page.reload()
@@ -110,7 +110,7 @@ try:
             page.locator('#account').click()
             page.locator('#connection-action').click()
             expect(page.locator('.header-language')).to_be_visible()
-            page.locator('#close-account').click()
+            expect(page.locator('#account-dialog')).to_be_hidden()
             check(f'{width} cold error retry recovers', page.locator('#source-text').is_enabled())
             state['hold'] = True
             page.evaluate("window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}))")

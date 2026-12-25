@@ -16,9 +16,14 @@ Markierte Passagen: {count}|Starred passages: {count}|Отмеченные фр�
 Übersetzt {translated} / {total} Segmente|Translated {translated} / {total} segments|Переведено {translated} / {total} фрагментов|Traducidos {translated} / {total} segmentos|Traduits {translated} / {total} segments
 Markierte Passagen {count} / {total}|Starred {count} / {total} passages|Отмечено {count} / {total} фрагментов|Marcados {count} / {total} pasajes|Favoris {count} / {total} passages
 Profil|Profile|Профиль|Perfil|Profil
+Zurück|Back|Назад|Volver|Retour
+Oberflächensprache|Interface language|Язык интерфейса|Idioma de la interfaz|Langue de l’interface
+Lernsprache|Learning language|Изучаемый язык|Idioma de aprendizaje|Langue étudiée
 Lernprofil|Learning profile|Учебный профиль|Perfil de aprendizaje|Profil d’apprentissage
 Selbst eingeschätztes Sprachniveau|Self-assessed language level|Самооценка уровня языка|Nivel de idioma autoevaluado|Niveau de langue autoévalué
 Deine Auswahl ist keine automatische Einstufung. Vokabelaktivität verändert dein GER-Niveau nicht.|Your choice is not an automatic assessment. Vocabulary activity does not change your CEFR level.|Ваш выбор — не автоматическая оценка. Изучение слов не меняет ваш уровень CEFR.|Tu elección no es una evaluación automática. La actividad de vocabulario no cambia tu nivel MCER.|Votre choix n’est pas une évaluation automatique. L’activité de vocabulaire ne change pas votre niveau CECR.
+Aktivität|Activity|Активность|Actividad|Activité
+Noch keine Einschätzungen.|No assessments yet.|Оценок пока нет.|Aún no hay autoevaluaciones.|Aucune autoévaluation pour le moment.
 Bisherige Einschätzungen|Assessment history|История самооценки|Historial de autoevaluación|Historique des autoévaluations
 Unbekannt|Unknown|Неизвестно|Desconocido|Inconnu
 Profil wird geladen …|Loading profile …|Загрузка профиля …|Cargando perfil …|Chargement du profil …

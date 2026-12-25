@@ -74,7 +74,7 @@ try:
   assert page.locator('#profile-language').input_value()=='de' and page.locator('#profile-cefr').input_value()=='B1','late language response must not replace selected profile'
   page.unroute('**/v1/learning/profiles/ru')
   assert not [c for c in STATE['calls'] if c[0]=='PUT'], 'opening and locale changes never auto-save CEFR'
-  page.locator('#close-account').click()
+  page.locator('#profile-back').click()
   pending=[];hold={'next':True}
   def delay_profile(route):
    if hold['next']:
@@ -85,12 +85,12 @@ try:
   page.wait_for_timeout(100);assert pending
   STATE['owner']='second-owner';STATE['cefr']='C1';STATE['history']=[{'cefr':'C1','assessed_at':'2026-11-12T12:00:00Z'}]
   page.locator('#retry-session').click();page.wait_for_timeout(200)
-  assert page.locator('#profile-cefr').input_value()=='unknown' and page.locator('#profile-history').inner_text()==''
+  page.wait_for_function("() => document.querySelector('#profile-cefr').value === 'C1'")
   pending.pop(0).fulfill(json={'language':'de','cefr':'A1','self_assessments':[{'cefr':'A1','assessed_at':'2026-01-01T00:00:00Z'}]})
   page.wait_for_timeout(100)
-  assert page.locator('#profile-cefr').input_value()=='unknown' and 'A1' not in page.locator('#profile-history').inner_text(), 'late prior-owner GET must never revive history'
+  assert page.locator('#profile-cefr').input_value()=='C1' and 'A1' not in page.locator('#profile-history').inner_text(), 'late prior-owner GET must never revive history'
   hold['next']=True
-  page.locator('#close-account').click();page.locator('#account').click();page.wait_for_timeout(100);assert pending
+  page.locator('#profile-back').click();page.locator('#account').click();page.wait_for_timeout(100);assert pending
   page.locator('#logout').click()
   pending.pop(0).fulfill(json={'language':'de','cefr':'C2','self_assessments':[{'cefr':'C2','assessed_at':'2026-01-01T00:00:00Z'}]})
   page.wait_for_timeout(100)

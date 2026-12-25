@@ -46,17 +46,17 @@ try:
   page.locator('.episode-citation').first.click();assert page.evaluate('document.activeElement.id')=='episode-segment-2012'
   page.locator('#episode-tab-recommendations').click()
   page.get_by_role('button',name='B1 · Change in profile',exact=True).click()
-  page.locator('#profile-cefr:enabled').wait_for();assert page.locator('#account-dialog').evaluate('(e)=>e.open')
+  page.locator('#profile-cefr:enabled').wait_for();assert page.locator('#profile').is_visible() and page.locator('#account-dialog').is_hidden()
   assert page.evaluate('document.activeElement.id')=='profile-cefr'
   page.select_option('#profile-cefr','B2');page.wait_for_function("()=>document.querySelector('#profile-cefr').value==='B2'&&!document.querySelector('#profile-cefr').disabled")
   assert STATE['cefr']=='B2' and [c for c in STATE['calls'] if c[0]=='PUT']
   assert page.locator('.profile-history').count()==1 and not page.locator('.profile-history').evaluate('(e)=>e.open')
   assert 'T10:00:00Z' not in page.locator('.profile-history').inner_text()
-  page.locator('#close-account').click();page.locator('#account').click();page.locator('#profile-cefr:enabled').wait_for();assert page.locator('#profile-cefr').input_value()=='B2'
-  page.locator('#close-account').click()
+  page.locator('#profile-back').click();page.locator('#account').click();page.locator('#profile-cefr:enabled').wait_for();assert page.locator('#profile-cefr').input_value()=='B2'
+  page.locator('#profile-back').click()
   STATE['profile_error']=True;page.locator('#account').click();page.get_by_text('Could not save or load profile.',exact=True).wait_for();assert page.locator('#episode-summary').count()==1
-  page.locator('#close-account').click();STATE['profile_error']=False
-  page.locator('#account').click();page.locator('#profile-cefr:enabled').wait_for();page.locator('#close-account').click()
+  page.locator('#profile-back').click();STATE['profile_error']=False
+  page.locator('#account').click();page.locator('#profile-cefr:enabled').wait_for();page.locator('#profile-back').click()
   for width in [320,390,768,1440]:
    page.set_viewport_size({'width':width,'height':844});page.get_by_role('tab',name='Transcript',exact=True).click();page.wait_for_timeout(100)
    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width

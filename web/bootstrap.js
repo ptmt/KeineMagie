@@ -40,7 +40,7 @@
  window.keineMagieBootstrap=Object.freeze({handoff});
 
  // Resolve the section before first paint so a deep link never flashes the translator.
- const routes=['translator','dictation','podcasts','coach'];
+ const routes=['translator','dictation','podcasts','coach','profile'];
  const hash=location.hash.slice(1).split('/')[0];
  const route=!location.hash&&/^\/podcasts\/episodes\//.test(location.pathname)?'podcasts':routes.includes(hash)?hash:'translator';
  document.documentElement.dataset.route=route;
@@ -61,7 +61,7 @@
   if(el.matches('main>section')&&routes.includes(el.id)&&!el.dataset.routed){el.dataset.routed='';el.hidden=el.id!==route;}
   if(el.matches('.section-nav a')&&!el.dataset.routed){el.dataset.routed='';if(el.hash==='#'+route)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');}
  }}
- Object.assign(copy, {Standard:['Standard','Default','Обычный','Predeterminado','Par défaut'],Freundlich:['Freundlich','Friendly','Дружелюбный','Amable','Amical'],Formell:['Formell','Formal','Официальный','Formal','Formel']});
+ Object.assign(copy, {Profil:['Profil','Profile','Профиль','Perfil','Profil'],Standard:['Standard','Default','Обычный','Predeterminado','Par défaut'],Freundlich:['Freundlich','Friendly','Дружелюбный','Amable','Amical'],Formell:['Formell','Formal','Официальный','Formal','Formel']});
  function episodeShell(){
   if(!(!location.hash&&/^\/podcasts\/episodes\//.test(location.pathname))&&!/^#podcasts\/job\/[A-Za-z0-9_-]+$/.test(location.hash))return;
   const content=document.getElementById('podcast-content'),template=document.getElementById('episode-public-shell');

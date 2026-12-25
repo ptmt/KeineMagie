@@ -215,7 +215,8 @@ try:
             page.locator('#apple-login').click(); wait_routes(page, state['start_routes'])
             state['signed'] = True
             page.locator('#retry-session').evaluate('(el)=>el.click()')
-            expect(page.locator('#signed-in-account')).to_be_visible()
+            expect(page.locator('#account-dialog')).to_be_hidden()
+            expect(page.locator('#account-label')).to_have_text('Profile')
             check('new authenticated identity clears pending sign-in', page.locator('#apple-login').get_attribute('aria-busy') == 'false' and page.locator('#apple-login-progress').is_hidden())
             state['start_routes'].pop().fulfill(json={'authorization_url': 'https://appleid.apple.com/auth/authorize?synthetic=old-identity'})
             page.wait_for_timeout(200)

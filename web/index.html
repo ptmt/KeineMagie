@@ -82,6 +82,46 @@
       <div class="coach-messages" aria-hidden="true"><div class="coach-skeleton" data-key="skeleton" aria-hidden="true"><span></span><span class="coach-user"></span><span></span></div></div>
       <p class="coach-status" role="status"></p><form class="coach-composer" aria-hidden="true"><div class="coach-composer-shell"><button type="button" class="coach-menu-trigger" disabled tabindex="-1">+</button><textarea id="coach-input" rows="1" disabled tabindex="-1"></textarea><button type="submit" disabled tabindex="-1">↑</button></div></form>
     </section>
+    <section id="profile" aria-labelledby="profile-heading" tabindex="-1" hidden>
+      <header class="profile-heading">
+        <button id="profile-back" type="button" aria-label="Zurück">
+          <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+        </button>
+        <h1 id="profile-heading">Profil</h1>
+      </header>
+      <p id="profile-session" role="status">Sitzung wird geprüft …</p>
+      <button id="profile-signin" class="primary-button" hidden>Anmelden</button>
+      <div class="profile-grid">
+        <section id="learning-profile" class="account-section" hidden aria-labelledby="profile-title">
+          <h2 id="profile-title">Lernprofil</h2>
+          <label for="profile-language">Lernsprache</label><select id="profile-language"><option value="de">Deutsch</option><option value="ru">Русский</option></select>
+          <label for="profile-cefr">Selbst eingeschätztes Sprachniveau</label><select id="profile-cefr" aria-describedby="profile-help" disabled><option value="unknown">Unbekannt</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select>
+          <p id="profile-help" class="muted">Deine Auswahl ist keine automatische Einstufung. Vokabelaktivität verändert dein GER-Niveau nicht.</p>
+          <p id="profile-error" role="status" class="error-text"></p><button id="profile-retry" class="quiet-button" hidden>Erneut versuchen</button>
+          <details class="profile-history">
+            <summary id="profile-history-label">Bisherige Einschätzungen</summary>
+            <p id="profile-history-empty" class="muted" hidden>Noch keine Einschätzungen.</p>
+            <ol id="profile-history"></ol>
+          </details>
+          <details id="profile-activity-disclosure"><summary id="profile-activity-toggle">Aktivität</summary><div id="profile-activity" class="profile-activity-host"></div></details>
+        </section>
+        <div class="profile-settings">
+          <section id="signed-in-account" class="account-section" aria-labelledby="settings-title" hidden>
+            <h2 id="settings-title">Dein Konto</h2>
+            <label class="account-language" for="interface-language-account" hidden><span>Oberflächensprache</span><select id="interface-language-account" data-interface-language><option value="de" lang="de">Deutsch</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option></select></label>
+            <div class="profile-row"><span id="apple-status"></span><button id="logout" class="quiet-button" hidden>Abmelden</button></div>
+          </section>
+          <section id="provider-section" class="account-section" aria-labelledby="provider-title" hidden>
+            <div class="profile-row"><h2 id="provider-title">ChatGPT</h2><span id="provider-status" role="status"></span></div>
+            <p id="provider-detail" class="muted"></p>
+            <button id="provider-connect" class="small-button" disabled>Continue with ChatGPT</button>
+            <div id="provider-bootstrap" hidden><p>Auf deinem Desktop im KeineMagie-Projekt ausführen:</p><code>cd server &amp;&amp; go run . connect</code><p>Server-Adresse und diesen kurzlebigen Einmalcode nur im lokalen Programm eingeben. Das Programm öffnet die offizielle ChatGPT-Zustimmung.</p><label for="bootstrap-code">Einmalcode</label><input id="bootstrap-code" readonly autocomplete="off" spellcheck="false"><p id="bootstrap-expiry" class="muted"></p></div>
+            <button id="retry-session" class="quiet-button" hidden>Verbindung erneut prüfen</button>
+          </section>
+        </div>
+      </div>
+      <p id="settings-error" role="status" class="error-text"></p>
+    </section>
   </main>
   <template id="episode-public-shell">
     <article class="episode-reader episode-public-shell" aria-busy="true">
@@ -113,7 +153,6 @@
   </dialog>
   <dialog id="account-dialog" aria-labelledby="account-title" autofocus>
     <div class="dialog-heading"><h2 id="account-title">Anmelden</h2><button id="close-account" class="close-button" aria-label="Dialog schließen"><span aria-hidden="true">×</span></button></div>
-    <label class="account-language" for="interface-language-account" hidden><span>Sprache</span><select id="interface-language-account" data-interface-language><option value="de" lang="de">Deutsch</option><option value="en" lang="en">English</option><option value="ru" lang="ru">Русский</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option></select></label>
     <div id="connection-notice" hidden>
       <span id="connection-title" role="status"></span><span id="connection-detail" class="sr-only"></span>
       <button id="connection-action" type="button" class="quiet-button" hidden>Erneut prüfen</button>
@@ -131,22 +170,7 @@
       </div>
       <div id="browser-pairing" hidden><p>Keine Magie auf deinem angemeldeten iPhone öffnen → Browser verbinden. Nur diesen eigenen Browser bestätigen. Der Code gilt fünf Minuten.</p><output id="pairing-code" aria-live="polite"></output><p id="pairing-status" role="status"></p></div>
     </div>
-    <section id="signed-in-account" class="account-section" hidden><p id="apple-status"></p><button id="logout" class="quiet-button" hidden>Abmelden</button></section>
-    <section id="learning-profile" class="account-section" hidden aria-labelledby="profile-title">
-      <h3 id="profile-title">Lernprofil</h3>
-      <details id="profile-activity-disclosure"><summary id="profile-activity-toggle">Aktivität</summary><div id="profile-activity" class="profile-activity-host"></div></details>
-      <label for="profile-language">Sprache</label><select id="profile-language"><option value="de">Deutsch</option><option value="ru">Русский</option></select>
-      <label for="profile-cefr">Selbst eingeschätztes Sprachniveau</label><select id="profile-cefr" disabled><option value="unknown">Unbekannt</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option><option>C2</option></select>
-      <p id="profile-help" class="muted">Deine Auswahl ist keine automatische Einstufung. Vokabelaktivität verändert dein GER-Niveau nicht.</p>
-      <details class="profile-history"><summary id="profile-history-label">Bisherige Einschätzungen</summary><ol id="profile-history"></ol></details>
-      <p id="profile-error" role="status" class="error-text"></p><button id="profile-retry" class="quiet-button" hidden>Erneut versuchen</button>
-    </section>
-    <section id="provider-section" class="account-section" hidden>
-      <h3>ChatGPT</h3><p id="provider-status"></p><p id="provider-detail" class="muted"></p><button id="provider-connect" class="small-button" disabled>Continue with ChatGPT</button>
-      <div id="provider-bootstrap" hidden><p>Auf deinem Desktop im KeineMagie-Projekt ausführen:</p><code>cd server &amp;&amp; go run . connect</code><p>Server-Adresse und diesen kurzlebigen Einmalcode nur im lokalen Programm eingeben. Das Programm öffnet die offizielle ChatGPT-Zustimmung.</p><label for="bootstrap-code">Einmalcode</label><input id="bootstrap-code" readonly autocomplete="off" spellcheck="false"><p id="bootstrap-expiry" class="muted"></p></div>
-    </section>
     <p id="account-error" role="status" class="error-text"></p>
-    <button id="retry-session" class="quiet-button" hidden>Verbindung erneut prüfen</button>
   </dialog>
 </body>
 </html>

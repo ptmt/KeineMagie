@@ -202,15 +202,13 @@ $('delete-prompt').addEventListener('click', () => {
   catch { setText('prompt-error', 'Löschen nicht möglich. Bitte den Browser-Speicher prüfen.'); }
 });
 
-// Activity stays in the existing account, loaded only by explicit disclosure.
+// Fetch the month only when the user expands Activity on the profile screen.
 const profileActivityHost=$('profile-activity');
 const profileActivityDisclosure=$('profile-activity-disclosure');
 let profileActivity=null;
 function renderProfileActivity(){
- const label={en:'Activity',de:'Aktivität',ru:'Активность',es:'Actividad',fr:'Activité'}[getInterfaceLanguage().split('-')[0]]||'Activity';
- if($('profile-activity-toggle'))$('profile-activity-toggle').textContent=label;
- if(profileActivityDisclosure?.open&&$('account-dialog').open&&session?.user?.id){
-  profileActivity??=mountCoachActivity({host:profileActivityHost,api,locale:getInterfaceLanguage,document,mode:'month',active:()=>!document.hidden&&$('account-dialog').open&&profileActivityDisclosure.open});
+ if(profileActivityDisclosure?.open&&activeSection==='profile'&&session?.user?.id){
+  profileActivity??=mountCoachActivity({host:profileActivityHost,api,locale:getInterfaceLanguage,document,mode:'month',active:()=>!document.hidden&&activeSection==='profile'&&profileActivityDisclosure.open});
   profileActivity.sync(session.user.id);
  }
 }
@@ -227,7 +225,8 @@ function renderLearningProfile(){
  $('profile-language').value=profileLanguage;
  $('profile-language').disabled=profileLoading;
  $('profile-cefr').disabled=profileLoading||!profileValue;
- if(profileValue)$('profile-cefr').value=profileValue.cefr;
+ $('profile-cefr').value=profileValue?.cefr ?? 'unknown';
+ $('profile-history-empty').hidden=profileLoading||profileFailed||!profileValue||!!profileValue.self_assessments?.length;
  $('profile-retry').hidden=profileLoading||!profileFailed;
  $('profile-history').replaceChildren();
  for(const entry of profileValue?.self_assessments||[]){const li=document.createElement('li'),date=new Date(entry.assessed_at),time=document.createElement('time');time.dateTime=entry.assessed_at;time.textContent=Number.isNaN(date.valueOf())?'':date.toLocaleString(getInterfaceLanguage(),{dateStyle:'medium',timeStyle:'short'});li.append(document.createTextNode((entry.cefr==='unknown'?t('Unbekannt'):entry.cefr)+' · '),time);$('profile-history').append(li);}
@@ -246,14 +245,27 @@ async function loadLearningProfile({cefr,focus=false}={}){
   profileValue=value;profileOwner=owner;setText('profile-error','');
   if(cefr!==undefined)window.dispatchEvent(new CustomEvent('learning-profile-changed',{detail:{language}}));
  }catch(error){if(valid()){if(error.status===401)handleUnauthorized(error);else {profileFailed=true;setText('profile-error','Profil konnte nicht gespeichert oder geladen werden.');}}}
- finally{if(valid()){profileLoading=false;renderLearningProfile();if(focus&&$('account-dialog').open&&document.activeElement===focusOrigin)$('profile-cefr').focus({preventScroll:true});}}
+ finally{if(valid()){profileLoading=false;renderLearningProfile();if(focus&&activeSection==='profile'&&document.activeElement===focusOrigin)$('profile-cefr').focus({preventScroll:true});}}
 }
-function openLearningProfile(language='de'){
- if(!['de','ru'].includes(language))language='de';
- if(profileLanguage!==language){profileValue=null;profileLanguage=language;}
- $('account-dialog').showModal();void loadLearningProfile({focus:true});
- if(session?.user?.id&&!session.provider)void loadProvider();
+function openLearningProfile(language) {
+  if (!session?.user?.id) { $('account-dialog').showModal(); return; }
+  if (activeSection === 'profile') return;
+  if (language && language !== profileLanguage) {
+    profileLanguage = language === 'ru' ? 'ru' : 'de';
+    profileValue = null;
+  }
+  window.history.pushState({profileReturn:true}, '', '#profile');
+  renderRoute(true, !!language);
+  window.scrollTo({top:0, left:0, behavior:'instant'});
 }
+function leaveProfile() {
+  if (window.history.state?.profileReturn) { window.history.back(); return; }
+  // Direct profile links have no known in-app history entry.
+  window.history.replaceState(null, '', '#translator');
+  routeNavigation();
+}
+$('profile-back').addEventListener('click', leaveProfile);
+$('profile-signin').addEventListener('click', () => $('account-dialog').showModal());
 $('profile-language').addEventListener('change',()=>{profileLanguage=$('profile-language').value;profileValue=null;void loadLearningProfile();});
 $('profile-cefr').addEventListener('change',()=>void loadLearningProfile({cefr:$('profile-cefr').value}));
 $('profile-retry').addEventListener('click',()=>void loadLearningProfile());
@@ -276,7 +288,7 @@ const dictation = lazySection('dictation', () => import('./dictation.mjs').then(
   () => mountDictation({host:$('dictation'),api,locale:getInterfaceLanguage,unauthorized:handleUnauthorized})));
 const sectionLinks = [...document.querySelectorAll('.section-nav a')];
 let activeSection = 'translator';
-function renderRoute(focus = false) {
+function renderRoute(focus = false, focusLevel = false) {
   // Legacy reader fragments belong to the episode, not the application router.
   const legacy=/^#(?:episode-)?(summary|vocabulary|words|recommendations|transcript)$/.exec(location.hash);
   if(legacy&&episodeLocation(location.pathname,'')){
@@ -288,21 +300,36 @@ function renderRoute(focus = false) {
   if (location.hash === '#main') return;
   const effectiveHash = episodeLocation(location.pathname, location.hash) ? '#podcasts' : location.hash;
   const selected = sectionLinks.find(link => link.hash === effectiveHash || (link.hash === '#podcasts' && effectiveHash.startsWith('#podcasts/'))) || sectionLinks[0];
-  const next = selected.hash.slice(1);
+  const showProfile = effectiveHash === '#profile';
+  const next = showProfile ? 'profile' : selected.hash.slice(1);
+  const changed = next !== activeSection;
+  if (changed && activeSection === 'profile') {
+    profileActivity?.clear();
+    profileActivityDisclosure.open = false;
+    accountRun++;
+    clearBootstrap();
+    setText('settings-error', '');
+  }
+  $('profile').hidden = !showProfile;
+  if (showProfile) $('account').setAttribute('aria-current', 'page');
+  else $('account').removeAttribute('aria-current');
   if (document.documentElement) document.documentElement.dataset.route = next;
   for (const link of sectionLinks) {
-    $(link.hash.slice(1)).hidden = link !== selected;
-    if (link === selected) link.setAttribute('aria-current', 'page');
+    $(link.hash.slice(1)).hidden = showProfile || link !== selected;
+    if (!showProfile && link === selected) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  document.title = `Keine Magie · ${selected.textContent}`;
+  document.title = `Keine Magie · ${showProfile ? t('Profil') : selected.textContent}`;
   if (focus && $('account-dialog').open) {
     // Native fragment navigation may move focus outside an open modal.
     if (!$('account-dialog').contains(document.activeElement)) $('close-account').focus({ preventScroll: true });
-  } else if (focus && next !== activeSection) $(next).focus({ preventScroll: true });
+  } else if (focus && changed) $(next).focus({ preventScroll: true });
   activeSection = next;
   coach.route();dictation.route();focusCoachTranslation();
-  if (session?.user?.id && !session.provider && next === 'translator') void loadProvider();
+  if (showProfile && session?.user?.id && (changed || profileOwner !== session.user.id)) {
+    void loadLearningProfile({focus:focusLevel});
+  }
+  if (session?.user?.id && !session.provider && (next === 'translator' || (showProfile && changed))) void loadProvider();
   if (!checking || session?.user?.id) podcasts.route(location.hash);
   else podcasts.pause();
 }
@@ -320,7 +347,7 @@ for (const link of [...sectionLinks, document.querySelector('.wordmark')]) {
 function routeNavigation() {
   renderRoute(true);
   // Reader/skip-link fragments retain their own scrolling semantics.
-  if (sectionLinks.some(link => link.hash === location.hash)) window.scrollTo({top:0, left:0, behavior:'instant'});
+  if (location.hash === '#profile' || sectionLinks.some(link => link.hash === location.hash)) window.scrollTo({top:0, left:0, behavior:'instant'});
 }
 window.addEventListener('hashchange', routeNavigation);
 window.addEventListener('popstate', routeNavigation);
@@ -419,7 +446,14 @@ function renderConnection() {
   if(profileOwner&&profileOwner!==session?.user?.id)resetLearningProfile();
   $('learning-profile').hidden=!signedIn;
   setText('account-label', signedIn ? 'Profil' : identityKnown ? 'Anmelden' : 'Konto öffnen');
-  setText('account-title', signedIn ? 'Dein Konto' : 'Anmelden');
+  setText('account-title', 'Anmelden');
+  if (signedIn) {
+    $('account').removeAttribute('aria-haspopup');
+    if ($('account-dialog').open) $('account-dialog').close();
+  } else $('account').setAttribute('aria-haspopup', 'dialog');
+  $('profile-session').hidden = signedIn || (!checking && !sessionError);
+  setText('profile-session', sessionError || 'Sitzung wird geprüft …');
+  $('profile-signin').hidden = signedIn || checking;
   const canSignIn = config?.apple_available === true || config?.pairing_available === true;
   $('sign-in-options').hidden = signedIn || !canSignIn;
   $('signed-in-account').hidden = !signedIn;
@@ -433,6 +467,8 @@ function renderConnection() {
   $('pair-browser').hidden = signedIn || config?.pairing_available !== true;
   $('pair-browser').disabled = applePending || checking || config?.pairing_available !== true;
   $('logout').hidden = !signedIn;
+  $('provider-connect').hidden = session?.provider?.connected === true;
+  $('provider-status').classList.toggle('connected', phase === 'ready' && !providerError && !providerFlight);
   $('provider-connect').disabled = checking || !!providerFlight || !!providerError || !signedIn || !session?.provider || config?.chatgpt_connect_available !== true || session?.provider?.connected === true;
   $('refresh-history').disabled = checking || !signedIn;
   setText('apple-status', signedIn ? 'Mit Apple angemeldet' : '');
@@ -473,7 +509,7 @@ async function loadProvider() {
   if (!session?.user?.id) return;
   if (providerFlight) return providerFlight;
   const run = generation, owner = session.user.id;
-  providerError = ''; setText('account-error', '');
+  providerError = ''; setText('settings-error', '');
   const task = (async () => {
     try {
       const provider = await boundedRead('/v1/provider');
@@ -483,7 +519,7 @@ async function loadProvider() {
     } catch (error) {
       if (run !== generation || owner !== session?.user?.id) return;
       handleUnauthorized(error);
-      if (session) { providerError = 'ChatGPT-Verbindung konnte nicht geprüft werden. Bitte erneut prüfen.'; setText('account-error', providerError); }
+      if (session) providerError = 'ChatGPT-Verbindung konnte nicht geprüft werden. Bitte erneut prüfen.';
     } finally {
       if (providerFlight === task) providerFlight = null;
       if (run === generation) renderConnection();
@@ -500,6 +536,7 @@ function restore({force = true, refreshProvider = false, replace = false} = {}) 
   const priorUser = session?.user?.id;
   checking = true; sessionError = ''; renderConnection();
   setText('account-error', '');
+  setText('settings-error', '');
   const run = generation;
   const readController = new AbortController(); sessionController = readController;
   const task = Promise.resolve().then(async () => {
@@ -521,11 +558,11 @@ function restore({force = true, refreshProvider = false, replace = false} = {}) 
       validatedAt = Date.now();
       checking = false; renderConnection();
       // Neither history nor external model discovery is identity validation.
-      if (session?.user?.id) { void loadHistory(); if (refreshProvider || (!session.provider && (activeSection === 'translator' || $('account-dialog').open))) void loadProvider(); }
+      if (session?.user?.id) { void loadHistory(); if (refreshProvider || (!session.provider && (activeSection === 'translator' || activeSection === 'profile'))) void loadProvider(); }
     } catch (error) {
       if (run !== generation || sessionFlight !== task) return;
       sessionError = 'Sitzung konnte nicht geprüft werden. Bitte erneut versuchen.';
-      if (session?.user?.id) setText('account-error', sessionError);
+      if (session?.user?.id) setText('settings-error', sessionError);
     } finally {
       if (sessionFlight === task) {
         sessionFlight = null; checking = false; renderConnection(); renderRoute();
@@ -675,13 +712,13 @@ $('copy').addEventListener('click', async () => {
   } catch { if (run === generation && record === item) status('Kopieren fehlgeschlagen. Bitte erneut versuchen.', true); }
 });
 $('refresh-history').addEventListener('click', loadHistory);
-$('account').addEventListener('click', () => openLearningProfile(profileLanguage));
-$('editor-sign-in')?.addEventListener('click', () => openLearningProfile(profileLanguage));
+$('account').addEventListener('click', () => openLearningProfile());
+$('editor-sign-in')?.addEventListener('click', () => openLearningProfile());
 function openAppleSignIn() {
   $('account-dialog').showModal();
   if (!session?.user?.id && config?.apple_available === true) $('apple-login').click();
 }
-function resetAccountDialog() { profileActivity?.clear();if(profileActivityDisclosure)profileActivityDisclosure.open=false;accountRun++; cancelAppleLogin(); clearBootstrap(); clearPairing(); setText('account-error', ''); renderConnection(); }
+function resetAccountDialog() { cancelAppleLogin(); clearPairing(); setText('account-error', ''); renderConnection(); }
 $('close-account').addEventListener('click', () => { resetAccountDialog(); $('account-dialog').close(); });
 $('account-dialog').addEventListener('cancel', resetAccountDialog);
 $('account-dialog').addEventListener('close', resetAccountDialog);
@@ -750,18 +787,18 @@ $('apple-login').addEventListener('click', async () => {
 $('provider-connect').addEventListener('click', async () => {
   if (!session?.user?.id || checking || providerFlight || providerError || !session.provider || session.provider.connected === true || config?.chatgpt_connect_available !== true) return;
   const run = generation;
-  const dialogRun = accountRun;
+  const profileRun = accountRun;
   $('provider-connect').disabled = true;
-  setText('account-error', '');
+  setText('settings-error', '');
   try {
     const value = await startProviderConnection(api, session.csrf_token);
-    if (run !== generation || dialogRun !== accountRun || !session?.user?.id || !$('account-dialog').open) return;
+    if (run !== generation || profileRun !== accountRun || !session?.user?.id || activeSection !== 'profile') return;
     clearBootstrap();
     $('bootstrap-code').value = value.bootstrap_token;
     $('provider-bootstrap').hidden = false;
     $('bootstrap-expiry').dataset.expires = String(Date.now() + value.expires_in * 1000); renderBootstrapExpiry();
     bootstrapTimer = setTimeout(clearBootstrap, value.expires_in * 1000);
-  } catch (error) { if (run !== generation || dialogRun !== accountRun) return; handleUnauthorized(error); setText('account-error', errorMessage(error)); }
+  } catch (error) { if (run !== generation || profileRun !== accountRun) return; handleUnauthorized(error); setText('settings-error', errorMessage(error)); }
   finally { renderConnection(); }
 });
 $('logout').addEventListener('click', async () => {
@@ -773,8 +810,8 @@ $('logout').addEventListener('click', async () => {
     await api.request('/v1/web/logout', { method: 'POST', csrf });
     try { await api.request('/v1/web/session'); throw new Error('Session still active'); }
     catch (error) { if (error.status !== 401) throw error; }
-    status('Abgemeldet.'); $('account-dialog').close();
-  } catch { setText('account-error', 'Lokale Inhalte entfernt, aber der Server-Widerruf ist nicht bestätigt. Bitte Verbindung erneut prüfen und nochmals abmelden.'); }
+    status('Abgemeldet.'); if (activeSection === 'profile') leaveProfile();
+  } catch { setText('settings-error', 'Lokale Inhalte entfernt, aber der Server-Widerruf ist nicht bestätigt. Bitte Verbindung erneut prüfen und nochmals abmelden.'); }
 });
 window.addEventListener('pagehide', () => cancelAppleLogin({leaving:true}));
 window.addEventListener('pageshow', event => { cancelAppleLogin(); if (event.persisted) { restore({replace:true}); } else renderConnection(); });
@@ -788,7 +825,7 @@ document.querySelectorAll('[data-interface-language]').forEach(select=>select.ad
   applyInterfaceLanguage(); renderStyles(); updateInput(); renderBootstrapExpiry();
   document.querySelectorAll('[data-history-date]').forEach(el=>{const date=new Date(el.dataset.historyDate);el.textContent=el.dataset.direction+(Number.isNaN(date.valueOf())?'':` · ${date.toLocaleString(getInterfaceLanguage(),{dateStyle:'medium',timeStyle:'short'})}`);});
   followup.localize(); podcasts.localize();coach.localize();dictation.localize();renderLearningProfile();
-  document.title=`Keine Magie · ${document.querySelector('.section-nav [aria-current="page"]').textContent}`;
+  document.title=`Keine Magie · ${activeSection === 'profile' ? t('Profil') : document.querySelector('.section-nav [aria-current="page"]').textContent}`;
 }));
 
 
@@ -822,6 +859,8 @@ function mountPodcasts({api, account, unauthorized}) {
   async function openRoute(hash) {
     recoveryDialog?.close();
     episodeView?.routeChanged?.();
+    // Keep the mounted reader and its drafts for Back, but stop background work.
+    if (hash === '#profile') { routeKey = null; library.pause(); return; }
     const permalink=episodeLocation(location.pathname,hash);
     const key=`${session?.user?.id||''}:${location.pathname}:${hash}`;
     if(routeFlight&&routeKey===key)return routeFlight;

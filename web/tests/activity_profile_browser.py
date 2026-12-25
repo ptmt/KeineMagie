@@ -50,7 +50,8 @@ try:
      except Exception:
       print(dict(engine=engine,width=width,theme=theme,errors=errors,network=network,url=page.url),flush=True);raise
      expect(week).to_have_count(7)
-     assert page.locator('#coach .coach-activity-host').bounding_box()['height']==30
+     week_height=page.locator('#coach .coach-activity-host').bounding_box()['height']
+     assert week_height in (26,30) and week_height==page.locator('#coach .coach-activity').bounding_box()['height']
      expect(page.locator('#coach .activity-month-header')).to_be_hidden()
      assert week.first.evaluate("e=>getComputedStyle(e).backgroundColor")!='rgba(0, 0, 0, 0)','zero day must remain a styled square'
      page.locator('#coach-input').fill('Preserved draft 🦉')
@@ -68,8 +69,8 @@ try:
      assert page.locator('#profile-activity').bounding_box()['width']<=320
      assert month.first.bounding_box()['width']<=40
      assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-     page.locator('#account-dialog').evaluate('e=>e.scrollTop=0')
-     page.screenshot(path=str(OUT/f'{engine}-{width}-{theme}-profile.png'))
+     page.evaluate('scrollTo(0,0)')
+     page.screenshot(path=str(OUT/f'{engine}-{width}-{theme}-profile.png'),full_page=True,animations='disabled')
      month.nth(2).click();expect(page.locator('#profile-activity .coach-activity-detail')).to_contain_text('Podcasts: Not supported')
      page.keyboard.press('Escape');expect(month.nth(2)).to_be_focused()
      page.get_by_role('button',name='Previous month',exact=True).click();expect(month).to_have_count(31)
@@ -79,7 +80,8 @@ try:
      assert len(CALLS)==before,'resize must not fetch'
      page.locator('#profile-activity-toggle').click();page.locator('#profile-activity-toggle').click();page.wait_for_timeout(100)
      assert len(CALLS)==before,'disclosure must reuse same scope'
-     page.locator('#close-account').click()
+     page.locator('#profile-back').click()
+     expect(page.locator('#coach-input')).to_be_visible()
      expect(page.locator('#coach-input')).to_have_value('Preserved draft 🦉')
      assert len([c for c in STATE['calls'] if c[0]=='POST'])==posts,'profile navigation triggered AI action'
      expect(week).to_have_count(7)

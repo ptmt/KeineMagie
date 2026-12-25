@@ -21,7 +21,7 @@ try:
   ns['SIGNED']=True
   page.goto(origin+'/#translator');page.reload();page.locator('#source-text:enabled').wait_for();page.locator('#add-prompt').click();page.locator('#prompt-name').fill('Draft');page.locator('#prompt-instructions').fill('Keep this')
   page.locator('#close-prompt').click();page.locator('.style-chip').first.focus();page.locator('.style-chip').first.evaluate('(e)=>window.styleNode=e')
-  page.locator('#account').click();page.locator('#retry-session').click();page.locator('#close-account').click();page.wait_for_timeout(100)
+  page.locator('#account').click();page.locator('#retry-session').click();page.locator('#profile-back').click();page.wait_for_timeout(100)
   assert page.evaluate('window.styleNode===document.querySelector(".style-chip")'),'unchanged identity retains style controls'
   page.locator('#add-prompt').click();page.locator('#prompt-name').fill('Draft');page.locator('#prompt-instructions').fill('Keep this')
   page.route('**/v1/web/session',lambda r:(time.sleep(.4),r.fulfill(json={'user':{'id':'fixture-owner'},'csrf_token':'fixture-csrf'})))
@@ -43,7 +43,7 @@ try:
   page.wait_for_timeout(200)
   assert page.evaluate('window.savedQuote===document.querySelector(".episode-quote input")'),'same DOM input across notifications'
   before=len(calls);page.select_option('#interface-language-header','ru');assert len(calls)==before
-  page.locator('#account').click();page.locator('#retry-session').click();page.locator('#close-account').click();page.wait_for_timeout(600)
+  page.locator('#account').click();page.locator('#retry-session').click();page.locator('#profile-back').click();page.wait_for_timeout(600)
   assert page.evaluate('window.savedQuote===document.querySelector(".episode-quote input")')
   assert page.locator('.episode-quote').first.evaluate('(e)=>e.open')
   page.route('**/v1/learning/profiles/de',lambda r:r.fulfill(status=503,json={}))

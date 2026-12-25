@@ -54,9 +54,15 @@ export async function harness({deferSession, deferHistory, deferProvider, config
     return { value:'', remove(){}, closest(){return null;}, prepend(...children){this.children.unshift(...children);}, insertBefore(child,before){this.children.splice(Math.max(0,this.children.indexOf(before)),0,child);}, getBoundingClientRect(){return {top:0,bottom:800,height:800};}, querySelectorAll(){return [];}, hasAttribute(){return false;}, classList:{toggle(){},add(){}}, dataset:{}, attributes:[], childNodes:[], children: [], replaceChildren(){this.children=[];},getAttribute(){return null;},removeAttribute(){},append(...children) { this.children.push(...children); }, setAttribute() {}, addEventListener(type, fn) { listeners[type] = fn; }, async click() { await listeners.click?.(); } };
   };
   const events = {}, location = {hash:'#podcasts',origin:'https://fixture.invalid'};
+  const navigation = {
+    state:null,
+    pushState(state, _, hash) { this.previous = location.hash; this.state = state; location.hash = hash; },
+    replaceState(state, _, hash) { this.state = state; location.hash = hash; },
+    back() { this.state = null; location.hash = this.previous; events.popstate(); }
+  };
   const document = {hidden:false, addEventListener(type,fn){events[type]=fn;}, getElementById:id=>nodes.get(id), querySelector:()=>({addEventListener(){}}), querySelectorAll:selector=>selector==='.section-nav a'?links:[], createElement};
   i18n.setInterfaceLanguage('de');
-  vm.runInNewContext(app, {createProfileSync, readLegacyProfiles, ...core, ...episode, ...i18n, mountDictation:()=>({identity(){},route(){}}), reconcileDOM(target,next){target.children=next.children;}, registerStaticInterface(){}, createEpisodeView:options=>createEpisodeView({...options,document}), mountCoach:options=>mountCoach({...options,document}), mountTranslatorFollowup:options=>mountTranslatorFollowup({...options,document}), createAPI:()=>core.createAPI(fetch), document, window:{scrollTo(){},addEventListener(type,fn){events[type]=fn;}, localStorage:storage}, crypto:{randomUUID:()=> 'fixture-id'}, location, setTimeout:()=>1, clearTimeout(){}, AbortController, AbortSignal, console});
+  vm.runInNewContext(app, {createProfileSync, readLegacyProfiles, ...core, ...episode, ...i18n, mountDictation:()=>({identity(){},route(){}}), reconcileDOM(target,next){target.children=next.children;}, registerStaticInterface(){}, createEpisodeView:options=>createEpisodeView({...options,document}), mountCoach:options=>mountCoach({...options,document}), mountTranslatorFollowup:options=>mountTranslatorFollowup({...options,document}), createAPI:()=>core.createAPI(fetch), document, window:{history:navigation,scrollTo(){},addEventListener(type,fn){events[type]=fn;}, localStorage:storage}, crypto:{randomUUID:()=> 'fixture-id'}, location, setTimeout:()=>1, clearTimeout(){}, AbortController, AbortSignal, console});
   const settle = () => new Promise(resolve=>setImmediate(resolve));
   await settle();
   return {nodes, calls, settle, storage, events, document, location, signIn(value, id=userID){signedIn=value;userID=id;}, provider(value, status=200){provider=value;providerHTTPStatus=status;}, history(value){items=value;}, defer(fn){deferConnect=fn;}};
@@ -242,7 +248,7 @@ test('guest dialog exposes only sign-in and secondary pairing; authenticated acc
   assert.equal(el('provider-detail').textContent, '');
   assert.doesNotMatch(el('connection-detail').textContent, /ChatGPT/);
   h.signIn(true); await el('retry-session').click();
-  assert.equal(el('account-title').textContent, 'Dein Konto');
+  assert.equal(el('account-label').textContent, 'Profil');
   assert.equal(el('provider-section').hidden, false);
   assert.equal(el('sign-in-options').hidden, true);
   await el('account').click(); await el('provider-connect').click();
@@ -255,12 +261,12 @@ test('guest dialog exposes only sign-in and secondary pairing; authenticated acc
   assert.equal(el('provider-bootstrap').hidden, true);
 });
 
-test('late provider bootstrap cannot repopulate a closed and reopened dialog', async () => {
+test('late provider bootstrap cannot repopulate a profile after navigating away and back', async () => {
   const h = await harness(); const el = id => h.nodes.get(id);
   h.signIn(true); await el('retry-session').click(); await el('account').click();
   let resolve; h.defer(()=>new Promise(done=>{resolve=done;}));
   const pending = el('provider-connect').click(); await h.settle();
-  await el('close-account').click(); await el('account').click();
+  await el('profile-back').click(); await el('account').click();
   resolve({bootstrap_token:'STALE-SYNTHETIC',expires_in:300}); await pending;
   assert.equal(el('bootstrap-code').value, '');
   assert.equal(el('provider-bootstrap').hidden, true);
