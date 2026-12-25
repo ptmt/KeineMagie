@@ -139,6 +139,19 @@ with Server(('127.0.0.1', 0), Coach) as server, sync_playwright() as p:
             expect(page.locator('.coach-spoken-dialog')).to_be_visible()
             page.keyboard.press('Escape')
             expect(page.locator('.coach-spoken-dialog')).to_be_hidden()
+
+            # A saved answer can outlive the page that submitted it. Daily entry
+            # returns history unchanged when the day's prompt was already claimed.
+            data, calls = snapshot(), []
+            yesterday = (date.today() - timedelta(days=1)).isoformat() + 'T12:00:00Z'
+            data['turns'][-1].update(at=yesterday, attempt=dict(
+                id='saved', at=yesterday, answer='den', assessment_state='completed', outcome='correct'))
+            data['actions'] = [dict(action='more', turn_id='')]
+            page.reload()
+            expect(page.locator('.coach-prompt').last).to_have_text('Wir warten ___ den nächsten Zug.')
+            expect(draft).to_have_attribute('placeholder', 'Answer or ask…')
+            expect(page.locator('.coach-skip')).to_have_count(1)
+            assert [b['action'] for b in calls if b['action'] != 'seen'] == ['entry', 'more']
             assert not errors, errors
             page.close()
         print('PASS: answer, feedback, auto-next, composer hover and source menu at four viewport sizes')

@@ -25,12 +25,23 @@ try:
         expect(page.locator('dialog[open]')).to_have_count(0)
         expect(page.locator('#profile-cefr')).to_be_enabled()
         expect(page.locator('#provider-connect')).to_be_hidden()
+        page.route('**/v1/provider', lambda route: route.fulfill(json={
+            'connected': True, 'status': 'catalog_unavailable', 'selected_model': '',
+            'message': 'Model catalog unavailable'
+        }))
+        with page.expect_response('**/v1/provider'):
+            page.locator('#retry-session').click()
+        expect(page.locator('#provider-status')).to_have_class('connected')
+        expect(page.locator('#provider-detail')).to_be_hidden()
+        expect(page.locator('#provider-connect')).to_be_hidden()
+        connected = dict(de='Verbunden', es='Conectado', fr='Connecté', ru='Подключено', en='Connected')
         for width, theme in [(1280, 'light'), (390, 'dark'), (320, 'light'), (768, 'light')]:
             page.set_viewport_size(dict(width=width, height=844))
             page.emulate_media(color_scheme=theme)
             for locale in ['de', 'es', 'fr', 'ru', 'en']:
                 page.select_option('#interface-language-account', locale)
                 expect(page.locator('#interface-language-header')).to_have_value(locale)
+                expect(page.locator('#provider-status')).to_have_text(connected[locale])
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (width, locale)
             expect(page).to_have_title('Keine Magie · Profile')
             if directory := os.getenv('EVIDENCE_DIR'):

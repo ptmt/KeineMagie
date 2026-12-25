@@ -102,21 +102,16 @@ Speichern nicht möglich. Name (1–60 Zeichen), Anweisungen (1–1.000 Zeichen)
 Löschen nicht möglich. Bitte den Browser-Speicher prüfen.|Could not delete. Check browser storage.|Не удалось удалить. Проверьте хранилище браузера.|No se pudo eliminar. Comprueba el almacenamiento del navegador.|Suppression impossible. Vérifiez le stockage du navigateur.
 Wird übersetzt …|Translating …|Переводим …|Traduciendo …|Traduction en cours …
 Übersetzen|Translate|Перевести|Traducir|Traduire
-Dein ChatGPT-Konto ist verbunden, aber der Modellkatalog ist gerade nicht verfügbar. Bitte die Verbindung erneut prüfen. Eine neue Verbindung ist dafür nicht erforderlich.|Your ChatGPT account is connected, but the model catalog is unavailable. Check the connection again; reconnecting is not required.|Ваш аккаунт ChatGPT подключён, но каталог моделей сейчас недоступен. Проверьте подключение ещё раз; подключать заново не требуется.|Tu cuenta ChatGPT está conectada, pero el catálogo de modelos no está disponible. Comprueba de nuevo; no hace falta reconectar.|Votre compte ChatGPT est connecté, mais le catalogue des modèles est indisponible. Revérifiez la connexion ; inutile de la recréer.
 Mit Apple angemeldet|Signed in with Apple|Вход выполнен с Apple|Sesión iniciada con Apple|Connecté avec Apple
 Verbindung konnte nicht geprüft werden|Could not check connection|Не удалось проверить подключение|No se pudo comprobar la conexión|Impossible de vérifier la connexion
 Verbindung wird geprüft …|Checking connection …|Проверка подключения …|Comprobando conexión …|Vérification de la connexion …
-Verbunden · Modell nicht verfügbar|Connected · model unavailable|Подключено · модель недоступна|Conectado · modelo no disponible|Connecté · modèle indisponible
 Verbunden|Connected|Подключено|Conectado|Connecté
 Nicht verbunden|Not connected|Не подключено|No conectado|Non connecté
 Der Status deines persönlichen ChatGPT-Kontos wird geladen.|Loading your personal ChatGPT account status.|Загрузка статуса вашего личного аккаунта ChatGPT.|Cargando el estado de tu cuenta personal de ChatGPT.|Chargement du statut de votre compte ChatGPT personnel.
-Dein persönliches ChatGPT-Konto ist verbunden.|Your personal ChatGPT account is connected.|Ваш личный аккаунт ChatGPT подключён.|Tu cuenta personal de ChatGPT está conectada.|Votre compte ChatGPT personnel est connecté.
 Verbinde dein eigenes ChatGPT-Konto für Übersetzungen.|Connect your own ChatGPT account for translations.|Подключите свой аккаунт ChatGPT для переводов.|Conecta tu propia cuenta ChatGPT para traducir.|Connectez votre propre compte ChatGPT pour traduire.
 Die persönliche ChatGPT-Verbindung ist hier noch nicht verfügbar.|Personal ChatGPT connection is not available here yet.|Подключение личного ChatGPT здесь пока недоступно.|La conexión personal de ChatGPT aún no está disponible aquí.|La connexion ChatGPT personnelle n’est pas encore disponible ici.
 Erneut prüfen|Check again|Проверить снова|Volver a comprobar|Revérifier
 Konto öffnen|Open account|Открыть аккаунт|Abrir cuenta|Ouvrir le compte
-Bereit zum Übersetzen|Ready to translate|Можно переводить|Listo para traducir|Prêt à traduire
-ChatGPT verbunden · Modell nicht verfügbar.|ChatGPT connected · model unavailable.|ChatGPT подключён · модель недоступна.|ChatGPT conectado · modelo no disponible.|ChatGPT connecté · modèle indisponible.
 ChatGPT im Konto verbinden.|Connect ChatGPT in your account.|Подключите ChatGPT в аккаунте.|Conecta ChatGPT en tu cuenta.|Connectez ChatGPT dans votre compte.
 Anmeldung nicht erreichbar.|Sign-in cannot be reached.|Сервис входа недоступен.|No se puede acceder al inicio de sesión.|Connexion inaccessible.
 Anmeldung noch nicht verfügbar.|Sign-in is not available yet.|Вход пока недоступен.|Inicio de sesión aún no disponible.|Connexion pas encore disponible.

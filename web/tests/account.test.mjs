@@ -272,7 +272,7 @@ test('late provider bootstrap cannot repopulate a profile after navigating away 
   assert.equal(el('provider-bootstrap').hidden, true);
 });
 
-test('catalog unavailable stays advisory, permits server-authorized submits and preserves history', async () => {
+test('catalog outage leaves account connected, permits server-authorized submits and preserves history', async () => {
   const h = await harness(); const el = id => h.nodes.get(id);
   const provider = { connected: true, status: 'catalog_unavailable', message: 'ChatGPT connection saved; model catalog unavailable. Check the connection again.', models: [], selected_model: '' };
   const saved = { id: 'saved-fixture', created_at: '2026-01-01T12:00:00Z', text: 'Hallo', source_language: 'de', target_language: 'ru', translation: 'Test-only saved translation', idioms: [], patterns: [], vocabulary: [] };
@@ -283,12 +283,12 @@ test('catalog unavailable stays advisory, permits server-authorized submits and 
   assert.equal(el('translate').disabled, false);
   await el('translation-form').dispatch('submit');
   assert.equal(h.calls.some(c => c.path === '/v1/translations' && c.options.method === 'POST'), true);
-  assert.equal(el('provider-status').textContent, 'Verbunden · Modell nicht verfügbar');
-  assert.match(el('provider-detail').textContent, /verbunden.*Modellkatalog.*nicht verfügbar/s);
-  assert.equal(el('connection-notice').hidden, true); // auxiliary diagnostics stay in account settings
-  assert.equal(el('connection-title').textContent, 'ChatGPT verbunden · Modell nicht verfügbar.');
-  assert.match(el('connection-detail').textContent, /erneut prüfen/i);
-  assert.doesNotMatch(el('connection-title').textContent + el('connection-detail').textContent, /neu verbinden|trennen/i);
+  assert.equal(el('provider-status').textContent, 'Verbunden');
+  assert.equal(el('provider-detail').textContent, '');
+  assert.equal(el('provider-detail').hidden, true);
+  assert.equal(el('connection-notice').hidden, true);
+  assert.equal(el('connection-title').textContent, 'Verbunden');
+  assert.equal(el('connection-detail').textContent, '');
   assert.equal(el('connection-action').hidden, true);
   assert.equal(el('provider-connect').disabled, true);
   assert.equal(el('provider-bootstrap').hidden, true);
@@ -302,6 +302,8 @@ test('catalog unavailable stays advisory, permits server-authorized submits and 
   assert.equal(el('history-list').children.length, 1);
   h.provider({ connected: true, status: 'connected', message: 'ChatGPT connected', models: [{ slug: 'offered-model', display_name: 'Offered model' }], selected_model: 'offered-model' });
   await el('retry-session').click();
+  assert.equal(el('provider-status').textContent, 'Verbunden');
+  assert.equal(el('provider-detail').hidden, true);
   assert.equal(el('connection-notice').hidden, true);
   assert.equal(el('translate').disabled, false);
   assert.equal(el('result').textContent, saved.translation);

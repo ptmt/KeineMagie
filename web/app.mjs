@@ -5,7 +5,7 @@ import { createProfileSync, readLegacyProfiles } from './profile-sync.mjs';
 import { mountTranslatorFollowup } from './translator-followup.mjs';
 import { mountCoachActivity } from './coach-activity.mjs';
 import { t, interfaceCatalog, getInterfaceLanguage, setInterfaceLanguage, bindInterfaceText, unbindInterfaceText, applyInterfaceLanguage, registerStaticInterface } from './i18n.mjs';
-import { artworkSource, artworkImage, createLazySection, summaryAdmissionStopped, translationRecovery, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, readiness, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
+import { artworkSource, artworkImage, createLazySection, summaryAdmissionStopped, translationRecovery, podcastRecovery, copyText, reconcileDOM, latestPodcastEpisodes, createPodcasts, podcastRoute, podcastError, isActive, apiID, createAPI, inputPayload, swapDraft, validDirection, startProviderConnection, startBrowserPairing, startAppleLogin, promptStore, translationPresets } from './core.mjs';
 
 const $ = id => document.getElementById(id);
 const api = createAPI();
@@ -436,9 +436,8 @@ function renderConnection() {
   $('header-account').dataset.identityKnown = String(identityKnown || !!sessionError);
   const applePending = !!appleAttempt;
   document.querySelectorAll('.header-language, .account-language').forEach(control => { control.hidden = !signedIn; });
-  const phase = readiness(session);
-  const modelUnavailable = phase === 'model-unavailable';
-  const catalogWarning = 'Dein ChatGPT-Konto ist verbunden, aber der Modellkatalog ist gerade nicht verfügbar. Bitte die Verbindung erneut prüfen. Eine neue Verbindung ist dafür nicht erforderlich.';
+  const connected = session?.provider?.connected === true;
+  const checkingProvider = !!providerFlight || !session?.provider;
   $('account-indicator').classList.toggle('connected', signedIn);
   $('account-indicator').hidden = !signedIn;
   const invite = $('editor-sign-in');
@@ -467,25 +466,32 @@ function renderConnection() {
   $('pair-browser').hidden = signedIn || config?.pairing_available !== true;
   $('pair-browser').disabled = applePending || checking || config?.pairing_available !== true;
   $('logout').hidden = !signedIn;
-  $('provider-connect').hidden = session?.provider?.connected === true;
-  $('provider-status').classList.toggle('connected', phase === 'ready' && !providerError && !providerFlight);
-  $('provider-connect').disabled = checking || !!providerFlight || !!providerError || !signedIn || !session?.provider || config?.chatgpt_connect_available !== true || session?.provider?.connected === true;
+  $('provider-connect').hidden = connected;
+  $('provider-status').classList.toggle('connected', connected && !providerError && !checkingProvider);
+  $('provider-connect').disabled = checking || checkingProvider || !!providerError || !signedIn || config?.chatgpt_connect_available !== true || connected;
   $('refresh-history').disabled = checking || !signedIn;
   setText('apple-status', signedIn ? 'Mit Apple angemeldet' : '');
-  setText('provider-status', signedIn ? (providerError ? 'Verbindung konnte nicht geprüft werden' : providerFlight || !session.provider ? 'Verbindung wird geprüft …' : modelUnavailable ? 'Verbunden · Modell nicht verfügbar' : session?.provider?.connected === true ? 'Verbunden' : 'Nicht verbunden') : '');
-  if (!signedIn || session?.provider?.connected === true) clearBootstrap();
-  setText('provider-detail', !signedIn ? '' : providerError ? providerError : !session.provider ? 'Der Status deines persönlichen ChatGPT-Kontos wird geladen.' : modelUnavailable ? catalogWarning : session?.provider?.connected === true ? 'Dein persönliches ChatGPT-Konto ist verbunden.' : config?.chatgpt_connect_available === true ? 'Verbinde dein eigenes ChatGPT-Konto für Übersetzungen.' : 'Die persönliche ChatGPT-Verbindung ist hier noch nicht verfügbar.');
+  const providerStatus = providerError ? 'Verbindung konnte nicht geprüft werden'
+    : checkingProvider ? 'Verbindung wird geprüft …'
+    : connected ? 'Verbunden' : 'Nicht verbunden';
+  setText('provider-status', signedIn ? providerStatus : '');
+  if (!signedIn || connected) clearBootstrap();
+  const providerDetail = !signedIn ? '' : providerError || (
+    checkingProvider ? 'Der Status deines persönlichen ChatGPT-Kontos wird geladen.'
+    : connected ? ''
+    : config?.chatgpt_connect_available === true ? 'Verbinde dein eigenes ChatGPT-Konto für Übersetzungen.'
+    : 'Die persönliche ChatGPT-Verbindung ist hier noch nicht verfügbar.');
+  setText('provider-detail', providerDetail);
+  $('provider-detail').hidden = !providerDetail;
   const showNotice = !signedIn && (!!sessionError || !canSignIn);
   $('connection-notice').hidden = !showNotice;
   $('connection-action').hidden = !showNotice || checking;
   $('translation-form').classList.toggle('sign-in-required', !signedIn);
-  setText('connection-detail', modelUnavailable ? catalogWarning : '');
   if (sessionError) setText('connection-title', sessionError);
   else if (checking) setText('connection-title', 'Sitzung wird geprüft …');
   else if (providerError) setText('connection-title', providerError);
-  else if (providerFlight || phase === 'provider-loading') setText('connection-title', 'ChatGPT-Verbindung wird geprüft …');
-  else if (phase === 'ready') setText('connection-title', 'Bereit zum Übersetzen');
-  else if (modelUnavailable) setText('connection-title', 'ChatGPT verbunden · Modell nicht verfügbar.');
+  else if (signedIn && checkingProvider) setText('connection-title', 'ChatGPT-Verbindung wird geprüft …');
+  else if (connected) setText('connection-title', 'Verbunden');
   else if (signedIn) setText('connection-title', 'ChatGPT im Konto verbinden.');
   else if (!config) setText('connection-title', 'Anmeldung nicht erreichbar.');
   else if (!canSignIn) setText('connection-title', 'Anmeldung noch nicht verfügbar.');

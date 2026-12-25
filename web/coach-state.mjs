@@ -22,9 +22,13 @@ export function createCoachState(api,changed,unauthorized,locale,{readTimeout=80
  const state={value:null,error:'',busy:false,pendingID:null,action:'',
  identity(next){const id=next?.user?.id||null;if(id!==owner){epoch++;controller?.abort();readController?.abort();readController=null;read=null;controller=null;state.value=null;state.error='';state.busy=false;state.pendingID=null;state.action='';owner=id;}session=next;changed();},
  get signedIn(){return !!owner;},
- async load(){if(!owner||read||state.busy)return;const version=epoch,id=Symbol(),current=new AbortController();read=id;readController=current;
-  try{const value=await boundedOperation(()=>api.request('/v1/learning/coach',{signal:current.signal,onResponse:({status})=>{if(status===401)throw Object.assign(new Error('Authentication required'),{status:401});}}),{signal:current.signal,timeout:readTimeout});if(version===epoch){state.value=value;state.error='';}}
-  catch(error){if(version===epoch){state.error=errorKey(error);if(error.status===401)unauthorized(error);}}
+ async load(){if(!owner||read||state.busy)return false;const version=epoch,id=Symbol(),current=new AbortController();read=id;readController=current;
+  try{
+   const value=await boundedOperation(()=>api.request('/v1/learning/coach',{signal:current.signal,onResponse:({status})=>{if(status===401)throw Object.assign(new Error('Authentication required'),{status:401});}}),{signal:current.signal,timeout:readTimeout});
+   if(version!==epoch)return false;
+   state.value=value;state.error='';return true;
+  }
+  catch(error){if(version===epoch){state.error=errorKey(error);if(error.status===401)unauthorized(error);}return false;}
   finally{current.abort();if(readController===current)readController=null;if(version===epoch&&read===id){read=null;changed();}}
  },
  async seen(turn){
