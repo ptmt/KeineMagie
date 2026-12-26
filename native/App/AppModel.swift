@@ -488,6 +488,27 @@ final class AppModel {
                 }
             } catch {
                 guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.phase == .signedIn else { return }
+                // A definitive rejection cannot own a pending receipt. Keep uncertain
+                // transport failures and recovery of earlier requests separate.
+                if let retry, !recoveringAssessment, (error as? CoachServiceError)?.status == 409,
+                   var restored = coach,
+                   let index = restored.turns.firstIndex(where: { $0.id == turnID }),
+                   restored.turns[index].attempt?.id == input.requestID {
+                    restored.turns[index].attempt = retry
+                    coach = restored
+                    coachError = AppL10n.text("coach.error.conflict")
+                    if let data = try? JSONEncoder().encode(restored) { await persist(data, dataset: "coach") }
+                    guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.canWrite else { return }
+                    do {
+                        let latest = try await client.coach()
+                        guard !Task.isCancelled, version == session.generation, epoch == coachEpoch, session.canWrite else { return }
+                        coach = latest.preservingUnacknowledged(from: restored)
+                        if let data = try? JSONEncoder().encode(coach) { await persist(data, dataset: "coach") }
+                    } catch {
+                        if version == session.generation, epoch == coachEpoch { _ = learningFailure(error) }
+                    }
+                    return
+                }
                 if !learningFailure(error) { coachError = AppL10n.text((error as? CoachServiceError)?.message ?? "coach.error.unknown") }
             }
         }

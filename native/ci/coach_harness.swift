@@ -274,6 +274,26 @@ extension CoachGate {
     #expect(gate.calls == ["GET"])
 }
 
+@Test @MainActor func coachRejectedRecheckNeverSurvivesRefresh() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = CoachGate()
+    gate.bodyOverride = try gate.snapshot(attemptID: "prior")
+    let model = try await gate.model(root)
+    await model.loadCoach()
+    gate.status = 409
+    model.sendCoach("recheck", turnID: "saved", expectedAttemptID: "prior")
+    while model.coachBusy { await Task.yield() }
+    #expect(model.coach?.turns.first?.attempt?.id == "prior")
+    gate.status = 200
+    gate.bodyOverride = try gate.snapshot(attemptID: "other")
+    let relaunched = try await gate.model(root)
+    await relaunched.loadCoach()
+    #expect(relaunched.coach?.turns.count == 1)
+    #expect(relaunched.coach?.turns.first?.attempt?.id == "other")
+    #expect(gate.actions.count == 1)
+}
+
 @Test @MainActor func coachUnreceivedRecheckKeepsIdentityUntilMatchingAcknowledgement() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
