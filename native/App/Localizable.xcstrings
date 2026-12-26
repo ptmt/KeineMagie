@@ -5508,31 +5508,99 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Assessment unavailable. Your answer is saved; no skill evidence added."
+          "value": "Assessment unavailable"
         }
       },
       "de": {
         "stringUnit": {
           "state": "translated",
-          "value": "Prüfung nicht verfügbar. Antwort gespeichert; keine neue Beobachtung."
+          "value": "Prüfung nicht verfügbar"
         }
       },
       "ru": {
         "stringUnit": {
           "state": "translated",
-          "value": "Проверка недоступна. Ответ сохранён; данные о навыке не изменены."
+          "value": "Проверка недоступна"
         }
       },
       "es": {
         "stringUnit": {
           "state": "translated",
-          "value": "Evaluación no disponible. Respuesta guardada; sin nuevas observaciones."
+          "value": "Evaluación no disponible"
         }
       },
       "fr": {
         "stringUnit": {
           "state": "translated",
-          "value": "Évaluation indisponible. Réponse enregistrée ; aucune observation ajoutée."
+          "value": "Évaluation indisponible"
+        }
+      }
+    }
+  },
+  "coach.assessment.saved": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Your answer is saved. No skill evidence was added."
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Deine Antwort ist gespeichert. Keine neue Beobachtung wurde hinzugefügt."
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ответ сохранён. Данные о навыке не изменились."
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Tu respuesta se ha guardado. No se añadieron observaciones."
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ta réponse est enregistrée. Aucune observation ajoutée."
+        }
+      }
+    }
+  },
+  "coach.assessment.retry": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Retry checking"
+        }
+      },
+      "de": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Erneut prüfen"
+        }
+      },
+      "ru": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Повторить проверку"
+        }
+      },
+      "es": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Volver a comprobar"
+        }
+      },
+      "fr": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Relancer la vérification"
         }
       }
     }

@@ -54,9 +54,18 @@ class CoachCompactTests(unittest.TestCase):
         self.assertNotIn('$0.action != "reveal"', bubble)
         self.assertIn('Text("coach.hint")', bubble)
         self.assertNotIn('Text(LocalizedStringKey("coach.target.', bubble)
+    def test_answer_group_recovery(self):
+        view = (ROOT/'App/CoachView.swift').read_text()
+        self.assertIn('Divider()', view.split('CoachTurnView(turn: turn)', 1)[0].split('CoachTurn.historyWindow', 1)[1])
+        attempt = view.split('if let attempt = turn.attempt, !masked {', 1)[1]
+        self.assertIn('Text("coach.answerPlaceholder")', attempt.split('Text(attempt.answer)', 1)[0])
+        self.assertEqual(attempt.count('model.sendCoach("recheck"'), 1)
+        self.assertIn('model.sendCoach("recheck"', attempt.split('.confirmationDialog(', 1)[1])
+
     def test_native_labels_have_five_locales(self):
         strings = json.loads((ROOT/'App/Localizable.xcstrings').read_text())['strings']
-        for key in ['coach.earlier','coach.latest','coach.awaiting','coach.unanswered','coach.working','coach.ambiguous']:
+        for key in ['coach.earlier','coach.latest','coach.awaiting','coach.unanswered','coach.working','coach.ambiguous',
+                    'coach.answerPlaceholder','coach.assessment.failed','coach.assessment.saved','coach.assessment.retry']:
             self.assertEqual(set(strings[key]['localizations']), {'de','en','ru','es','fr'})
         self.assertEqual(strings['coach.ambiguous']['localizations']['ru']['stringUnit']['value'], 'Не могу уверенно проверить')
 

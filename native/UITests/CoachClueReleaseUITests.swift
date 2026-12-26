@@ -21,15 +21,19 @@ final class CoachClueReleaseUITests: XCTestCase {
         app.buttons["coach-check-stable-word"].tap()
         XCTAssertTrue(app.buttons["coach-stop"].waitForExistence(timeout: 3))
         XCTAssertTrue(clue.exists)
-        XCTAssertTrue(app.staticTexts["coach-feedback"].waitForExistence(timeout: 15))
+        let retry = app.buttons["Retry checking"]
+        guard retry.waitForExistence(timeout: 15) else { return XCTFail("Missing visible retry") }
+        XCTAssertTrue(retry.isHittable)
+        XCTAssertLessThan(retry.frame.maxY, app.textFields["coach-composer"].frame.minY)
+        XCTAssertTrue(app.staticTexts["Assessment unavailable"].exists)
+        XCTAssertTrue(app.staticTexts["Your answer is saved. No skill evidence was added."].exists)
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Your answer").count, 2)
         XCTAssertEqual(app.staticTexts["coach-submitted-stable-word"].label, "  Traineeship  ")
         XCTAssertTrue(clue.exists)
         capture(app, "clue-checked")
-        let recheck = app.buttons["Check again with AI"]
-        XCTAssertTrue(recheck.waitForExistence(timeout: 5))
-        recheck.tap()
-        app.buttons.matching(identifier: "Check again with AI").allElementsBoundByIndex.last!.tap()
-        let confirmation = app.buttons.matching(identifier: "Check again with AI").allElementsBoundByIndex.last!
+        retry.tap()
+        let confirmation = app.buttons["Check again with AI"]
+        XCTAssertFalse(app.buttons["coach-stop"].exists)
         XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
         confirmation.tap()
         XCTAssertTrue(app.buttons["coach-stop"].waitForExistence(timeout: 3))
@@ -37,6 +41,7 @@ final class CoachClueReleaseUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Recheck kept the exact answer and clue."].waitForExistence(timeout: 15))
         XCTAssertEqual(app.staticTexts["coach-submitted-stable-word"].label, "  Traineeship  ")
         XCTAssertTrue(clue.exists)
+        XCTAssertFalse(retry.exists)
         capture(app, "clue-rechecked")
     }
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {

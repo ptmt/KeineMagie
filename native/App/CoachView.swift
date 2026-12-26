@@ -105,7 +105,12 @@ struct CoachView: View {
                             .multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.vertical, 48)
                     }
-                    ForEach(CoachTurn.historyWindow(model.coach?.turns ?? [], now: historyNow, earlierLimit: showEarlier, pinnedID: pinnedTurnID)) { turn in
+                    let history = CoachTurn.historyWindow(model.coach?.turns ?? [], now: historyNow, earlierLimit: showEarlier, pinnedID: pinnedTurnID)
+                    let firstExerciseID = history.first(where: \.isExercise)?.id
+                    ForEach(history) { turn in
+                        if turn.isExercise, turn.id != firstExerciseID {
+                            Divider().padding(.vertical, 6).accessibilityHidden(true)
+                        }
                         if !turn.text.isEmpty { HStack { Spacer(minLength: 32); VStack(alignment: .trailing) {
                             Text(turn.text)
                             if let data = turn.image?.bytes(), let image = UIImage(data: data) {
@@ -399,6 +404,13 @@ private struct CoachSkeletonView: View {
     }
 }
 
+private extension CoachTurn {
+    var isExercise: Bool {
+        guard let kind, !["clarification", "nudge"].contains(kind) else { return false }
+        return prompt != nil
+    }
+}
+
 private struct CoachAssistantBubble: ViewModifier {
     var unread = false
     var status = "neutral"
@@ -457,7 +469,7 @@ private struct CoachTurnView: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if let kind = turn.kind, !["clarification", "nudge"].contains(kind), let prompt = turn.prompt {
+            if turn.isExercise, let prompt = turn.prompt {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(highlightedPrompt(prompt)).font(CoachType.target(.title3)).textSelection(.enabled)
                         .modifier(CoachQuoteRule())
@@ -500,10 +512,14 @@ private struct CoachTurnView: View {
                 if !attempt.answer.isEmpty {
                     HStack {
                         Spacer(minLength: 32)
-                        Text(attempt.answer).font(.body).textSelection(.enabled)
-                            .padding(14).foregroundStyle(CoachPalette.onColor)
-                            .background(CoachPalette.user, in: RoundedRectangle(cornerRadius: 18))
-                            .accessibilityIdentifier("coach-submitted-" + turn.id)
+                        VStack(alignment: .trailing, spacing: 4) {
+                            Text("coach.answerPlaceholder").font(.caption.weight(.medium))
+                                .foregroundStyle(CoachPalette.secondary)
+                            Text(attempt.answer).font(.body).textSelection(.enabled)
+                                .padding(14).foregroundStyle(CoachPalette.onColor)
+                                .background(CoachPalette.user, in: RoundedRectangle(cornerRadius: 18))
+                                .accessibilityIdentifier("coach-submitted-" + turn.id)
+                        }.accessibilityElement(children: .contain)
                     }
                 }
                 if attempt.assessmentState == "pending", model.coachError == nil {
@@ -520,6 +536,9 @@ private struct CoachTurnView: View {
                                     .accessibilityIdentifier("coach-feedback")
                             }.font(.callout.weight(.semibold))
                         }
+                        if attempt.assessmentState == "failed" {
+                            Text("coach.assessment.saved").font(.callout)
+                        }
                         if let assessment = attempt.assessment, !assessment.correctedAnswer.isEmpty {
                             Text(assessment.correctedAnswer).font(CoachType.target(.body)).textSelection(.enabled)
                                 .accessibilityIdentifier("coach-correction")
@@ -530,7 +549,15 @@ private struct CoachTurnView: View {
                                 .accessibilityIdentifier("coach-explanation")
                         }
                         if attempt.assisted { Text("coach.assisted").font(.caption) }
-                        if attempt.canRecheck {
+                        if attempt.canRecheck, attempt.assessmentState == "failed" {
+                            Button { confirmRecheck = true } label: {
+                                Label("coach.assessment.retry", systemImage: "arrow.clockwise")
+                                    .font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .buttonStyle(.borderedProminent).controlSize(.large)
+                            .tint(CoachPalette.user).foregroundStyle(CoachPalette.onColor)
+                            .disabled(!writable)
+                        } else if attempt.canRecheck {
                             Menu { Button("coach.assessment.recheck") { confirmRecheck = true } } label: {
                                 Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
                             }.accessibilityLabel("coach.assessment.recheck").disabled(!writable)

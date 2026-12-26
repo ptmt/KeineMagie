@@ -48,6 +48,18 @@ actor SimulatorCoachStableFixture {
         if let attempt { current["attempt"] = attempt }
         let archived: [String: Any] = ["id":"stable-archive", "text":"", "state":"completed", "at":"2020-01-01T00:00:00Z", "language":"de", "assisted":false, "kind":"clarification", "message":"Archived synthetic conversation remains collapsed."]
         var turns = [archived, current]
+        if ProcessInfo.processInfo.environment["KM_COACH_STABLE_CLUE"] == "1" {
+            let now = ISO8601DateFormatter().string(from: Date())
+            let previous: [String: Any] = [
+                "id": "previous", "text": "", "state": "completed", "at": now, "language": "de",
+                "assisted": false, "kind": "cloze", "prompt": "Wir fahren ___ Berlin.", "answer_reveals": 1,
+                "attempt": ["id": "previous-answer", "answer": "nach", "outcome": "correct",
+                            "original_outcome": "correct", "assisted": false, "excluded": false,
+                            "at": now, "assessment_state": "completed"]
+            ]
+            current["at"] = now
+            turns = [previous, current]
+        }
         if discussion { turns.append(["id":"stable-discussion", "text":"Discussion draft", "state":"completed", "at":ISO8601DateFormatter().string(from: Date()), "language":"de", "assisted":false, "kind":"clarification", "message":"Synthetic discussion response, not an answer check."]) }
         return AuthResponse(data: try JSONSerialization.data(withJSONObject: ["turns":turns, "observations":[], "model":"synthetic-only", "actions":[["action":"progress", "turn_id":""], ["action":"reveal", "turn_id":"stable-word"]]]), status:200)
     }

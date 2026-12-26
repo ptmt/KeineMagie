@@ -30,7 +30,9 @@ class BoldCoachTests(unittest.TestCase):
                 rgb = tuple(map(float, values))
                 self.assertGreaterEqual(max(rgb) - min(rgb), .20, name)
                 self.assertGreaterEqual(contrast((1, 1, 1), rgb), 4.5, name)
-        self.assertEqual(source.count('.foregroundStyle(CoachPalette.onColor)'), 2)
+        messages, retry = source.split('Label("coach.assessment.retry"', 1)
+        self.assertEqual(messages.count('.foregroundStyle(CoachPalette.onColor)'), 2)
+        self.assertIn('.tint(CoachPalette.user).foregroundStyle(CoachPalette.onColor)', retry)
         self.assertIn('status == "success" ? CoachPalette.onColor : Color.primary', source)
 
     def test_incorrect_is_soft_adaptive_fill_with_border_and_primary_text(self):
