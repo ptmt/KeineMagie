@@ -12,7 +12,7 @@ class CoachReaderParityTests(unittest.TestCase):
         self.assertIn('Text(assessment.correctedAnswer).font(CoachType.target(.body))', source)
     def test_original_is_explicit_menu_action_and_quote_is_decoration(self):
         source = (ROOT/'App/CoachView.swift').read_text()
-        block = source.split('if let source = turn.sourceReference {', 1)[1].split('if masked {', 1)[0]
+        block = source.split('if let source = turn.sourceReference,', 1)[1].split('if masked {', 1)[0]
         self.assertIn('Menu {', block)
         self.assertIn('Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }', block)
         self.assertIn('coach-source-menu-', block)

@@ -16,20 +16,13 @@ class CoachCompactTests(unittest.TestCase):
         self.assertIn('coach-stop', bubble)
         self.assertNotIn('CoachSourceView', bubble)
         # Source navigation is available after an answer (or an explicit reveal).
-        self.assertIn('''if let source = turn.sourceReference {
-                        Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources").font(.caption).foregroundStyle(CoachPalette.secondary)
-                        if (turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked) {
-                            Menu {
-                                Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
-                                    .accessibilityIdentifier("coach-source-" + turn.id)
-                            } label: {
-                                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
-                            }
-                            .accessibilityLabel(Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources"))
-                            .accessibilityIdentifier("coach-source-menu-" + turn.id)
-                            .disabled(!writable)
-                        }
-                    }''', bubble)
+        source = bubble.split('if let source = turn.sourceReference,', 1)[1].split('if masked {', 1)[0]
+        self.assertIn('(turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked)', source)
+        self.assertIn('Button("coach.openSource")', source.split('Menu {', 1)[1])
+        label = source.split('} label: {', 1)[1]
+        self.assertIn('Text(LocalizedStringKey(source.labelKey)', label)
+        self.assertIn('coach-source-menu-', label)
+        self.assertNotIn('"ellipsis"', label)
         feedback = bubble.split('if let attempt = turn.attempt, !masked {', 1)[1]
         self.assertIn('''if let explanation = attempt.assessment?.explanation ?? turn.explanation,
                            attempt.assessmentState == nil || attempt.assessmentState == "completed" {

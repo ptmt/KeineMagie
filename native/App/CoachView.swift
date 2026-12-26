@@ -479,22 +479,27 @@ private struct CoachTurnView: View {
                         Text(message).font(.footnote).foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
                     }
                     if let clue = turn.clue, !clue.isEmpty, turn.instructionText?.contains(clue) != true {
-                        Text(clue).font(.footnote).italic().foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
+                        Text(clue).font(.subheadline).foregroundStyle(CoachPalette.secondary).textSelection(.enabled)
                             .accessibilityIdentifier("coach-clue-" + turn.id)
                     }
-                    if let source = turn.sourceReference {
-                        Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources").font(.caption).foregroundStyle(CoachPalette.secondary)
-                        if (turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked) {
-                            Menu {
-                                Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
-                                    .accessibilityIdentifier("coach-source-" + turn.id)
-                            } label: {
-                                Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle())
+                    if let source = turn.sourceReference,
+                       (turn.sourceReveals ?? 0) > 0 || (turn.attempt != nil && !masked) {
+                        Menu {
+                            Button("coach.openSource") { Task { await model.openCoachOriginal(turn) } }
+                                .accessibilityIdentifier("coach-source-" + turn.id)
+                        } label: {
+                            HStack(spacing: 5) {
+                                Image(systemName: "link").accessibilityHidden(true)
+                                Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources")
+                                Image(systemName: "chevron.down").font(.caption2.bold()).accessibilityHidden(true)
                             }
-                            .accessibilityLabel(Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources"))
-                            .accessibilityIdentifier("coach-source-menu-" + turn.id)
-                            .disabled(!writable)
+                            .font(.footnote.weight(.medium))
+                            .frame(minHeight: 44).contentShape(Rectangle())
                         }
+                        .accessibilityLabel(Text(LocalizedStringKey(source.labelKey), tableName: "CoachSources"))
+                        .accessibilityIdentifier("coach-source-menu-" + turn.id)
+                        .disabled(!writable)
+                        .padding(.vertical, -8)
                     }
                     if masked {
                         Button("coach.showAnswer") { model.sendCoach("reveal", text: "answer", turnID: turn.id) }.disabled(!writable)
@@ -590,6 +595,10 @@ private struct CoachTurnView: View {
     }
     private func highlightedPrompt(_ prompt: String) -> AttributedString {
         var text = AttributedString(prompt)
+        if let blank = text.range(of: "___") {
+            text[blank].foregroundColor = Color.accentColor
+            text[blank].font = CoachType.target(.title3).bold()
+        }
         if turn.taskKind == "context_translation", let target = turn.targetText, !target.isEmpty, let range = text.range(of: target) {
             text[range].font = CoachType.target(.title3).bold()
             text[range].underlineStyle = .single

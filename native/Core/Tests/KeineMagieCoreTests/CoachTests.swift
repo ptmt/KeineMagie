@@ -67,6 +67,10 @@ final class CoachTests: XCTestCase {
         for message in ["Fill in the missing preposition.", "Ergänze die fehlende Präposition.", "Вставьте пропущенный предлог.", "Completa la preposición que falta.", "Complète la préposition manquante."] {
             XCTAssertFalse(try turn(message).showsInstruction)
         }
+        for generic in ["Complete the sentence.", "Complete the sentence with the word that fits the meaning.", "Дополните предложение.", "Complète la phrase.", "Completa la frase."] {
+            XCTAssertFalse(try turn(generic).showsInstruction)
+        }
+        XCTAssertTrue(try turn("Complete the sentence in the past tense.").showsInstruction)
         XCTAssertTrue(try turn("Use the formal register.").showsInstruction)
         var completed = try turn("Fill this gap.")
         completed.attempt = try JSONDecoder().decode(CoachAttempt.self, from: Data(#"{"id":"a","answer":"bei","outcome":"wrong","original_outcome":"wrong","assisted":false,"at":"now","excluded":false}"#.utf8))

@@ -30,6 +30,11 @@ final class CoachClueReleaseUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "Your answer").count, 2)
         XCTAssertEqual(app.staticTexts["coach-submitted-stable-word"].label, "  Traineeship  ")
         XCTAssertTrue(clue.exists)
+        XCTAssertFalse(app.staticTexts["Complete the sentence."].exists)
+        let source = app.buttons["coach-source-menu-stable-word"]
+        XCTAssertTrue(source.exists)
+        XCTAssertGreaterThanOrEqual(source.frame.width, 80)
+        XCTAssertLessThan(source.frame.minY - clue.frame.maxY, 18)
         capture(app, "clue-checked")
         retry.tap()
         let confirmation = app.buttons["Check again with AI"]

@@ -116,7 +116,7 @@ extension CoachTurn {
     public var showsInstruction: Bool {
         guard let message = instructionText, !message.isEmpty else { return false }
         guard ["cloze", "preposition_case"].contains(kind ?? ""), prompt?.contains("___") == true else { return true }
-        let generic = #"^(fill in (the )?missing (preposition|word)|ergänze (die fehlende präposition|den satz)|вставьте пропущенн(ый предлог|ое слово)|completa la preposición que falta|complète la préposition manquante)[.!]?$"#
+        let generic = #"^(complete the sentence( with the word that fits the meaning)?|дополните предложение|completa la (frase|oración)|complète la phrase|fill in (the )?missing (preposition|word)|ergänze (die fehlende präposition|den satz)|вставьте пропущенн(ый предлог|ое слово)|completa la preposición que falta|complète la préposition manquante)[.!]?$"#
         return message.trimmingCharacters(in: .whitespacesAndNewlines).range(of: generic, options: [.regularExpression, .caseInsensitive]) == nil
     }
 }
