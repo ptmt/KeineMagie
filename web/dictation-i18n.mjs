@@ -1,5 +1,15 @@
 // Interface language never changes the German source or a learner's draft.
 const rows=[
+['article.hint','Lange Texte werden in kurze Diktate aufgeteilt. KI-Stimme.','Long texts are split into short dictations. AI voice.','Длинный текст разобьём на мини-диктанты. Голос синтезированный.','Los textos largos se dividen en dictados breves. Voz sintética.','Les longs textes sont divisés en courtes dictées. Voix de synthèse.'],
+['article.count','Diktate: {n}','Dictations: {n}','Мини-диктантов: {n}','Dictados: {n}','Dictées : {n}'],
+['article.save','Alle speichern ({n})','Save all ({n})','Сохранить все ({n})','Guardar todos ({n})','Tout enregistrer ({n})'],
+['article.room','Benötigt: {n}. Frei: {free}. Kürze den Text.','Needs {n} slots. Only {free} free. Shorten the text.','Нужно мест: {n}, свободно: {free}. Сократите текст.','Se necesitan {n} espacios. Quedan {free}. Acorta el texto.','Il faut {n} places. Il en reste {free}. Raccourcissez le texte.'],
+['article.title','Gib einen Titel ein.','Enter a title.','Введите название.','Escribe un título.','Saisissez un titre.'],
+['article.long','Füge einen kürzeren Abschnitt ein.','Paste a shorter excerpt.','Вставьте фрагмент покороче.','Pega un fragmento más corto.','Collez un extrait plus court.'],
+['preview.edit','Text bearbeiten','Edit text','Изменить текст','Editar texto','Modifier le texte'],
+['preview.changed','Text geändert. Öffne das Diktat erneut.','Text changed. Reopen this dictation.','Текст изменился. Откройте диктант заново.','El texto cambió. Vuelve a abrir el dictado.','Le texte a changé. Rouvrez la dictée.'],
+['preview.limit','Maximal 1800 Zeichen und 300 Wörter. Kürze den Text.','Use up to 1800 characters and 300 words. Shorten the text.','Сократите текст. Максимум 1800 символов и 300 слов.','Acorta el texto. Máximo 1800 caracteres y 300 palabras.','Raccourcissez le texte. Maximum 1800 caractères et 300 mots.'],
+['preview.translate','Übersetzen','Translate','Перевести','Traducir','Traduire'],
 ['preview.write','Ohne Audio schreiben','Write without audio','Писать без аудио','Escribir sin audio','Écrire sans audio'],
 ['preview.translation','Übersetzung','Translation','Перевод','Traducción','Traduction'],
 ['preview.translating','Übersetzung mit ChatGPT läuft…','Translating with ChatGPT…','Перевод с помощью ChatGPT…','Traduciendo con ChatGPT…','Traduction avec ChatGPT…'],

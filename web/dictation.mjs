@@ -15,7 +15,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  let updatePlayer=()=>{},originalVisible=null,activeAttemptMenu=null,policyView='';
  const blockedAudio=new Set();
  const audioKey=(id,asset)=>`${id}/${asset}`;
- const prepareAudio=async(id,asset,signal)=>{const key=audioKey(id,asset),e=epoch,owner=session?.user?.id;if(blockedAudio.has(key))throw Object.assign(Error(),{code:"speech_recovery_needed",status:409});try{return await request(`/${id}/audio/${asset}`,{method:"POST",body:{},signal})}catch(err){if(e===epoch&&owner===session?.user?.id&&err.code==="speech_recovery_needed")blockedAudio.add(key);throw err}};
+ const prepareAudio=async(id,asset,signal)=>{const key=audioKey(id,asset),e=epoch,owner=session?.user?.id;if(blockedAudio.has(key))throw Object.assign(Error(),{code:"speech_recovery_needed",status:409});try{return await request(`/${id}/audio/${asset}`,{method:"POST",body:{revision:record?.revision},signal})}catch(err){if(e===epoch&&owner===session?.user?.id&&err.code==="speech_recovery_needed")blockedAudio.add(key);throw err}};
  const completeAttempts=new Map();let checking=false;
  async function recoverAssessment(id,e=epoch){
   try{const value=await request('/'+id);if(e!==epoch||record?.id!==id||!value.assessment)return;
@@ -30,9 +30,12 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
  const notice=el('p');notice.setAttribute('role','status');
  const header=el('header'),title=el('h1',l('Diktat')),add=button('+',openAdd);add.setAttribute('aria-label',l('Add text'));const refresh=button(l('Refresh'),()=>load());header.append(title,add);
- const list=el('div'),practice=el('section'),dialog=el('dialog'),form=el('form'),name=el('input'),text=el('textarea'),language=el('select'),option=el('option','Deutsch');option.value='de';language.append(option);language.setAttribute('aria-label',l('Text language'));name.placeholder=l('Title');name.setAttribute('aria-label',l('Title'));name.maxLength=80;text.placeholder=l('Original text');text.setAttribute('aria-label',l('Original text'));text.maxLength=1800;text.rows=8;
- const create=el('button',l('Save text'));create.type='submit';const cancel=button(l('Cancel'),()=>dialog.close());form.append(el('h2',l('Add text')),name,language,text,el('small',l('German · up to 1800 characters / 300 words. Computer-generated voice.')),create,cancel);dialog.append(form);
- function localizeStatic(){refresh.textContent=l('Refresh');title.textContent=l('Diktat');add.setAttribute('aria-label',l('Add text'));name.placeholder=l('Title');name.setAttribute('aria-label',l('Title'));text.placeholder=l('Original text');text.setAttribute('aria-label',l('Original text'));language.setAttribute('aria-label',l('Text language'));create.textContent=l('Save text');cancel.textContent=l('Cancel');form.querySelector('h2').textContent=l('Add text');form.querySelector('small').textContent=l('German · up to 1800 characters / 300 words. Computer-generated voice.');}
+ const list=el('div'),practice=el('section'),dialog=el('dialog'),form=el('form'),name=el('input'),text=el('textarea'),language=el('select'),option=el('option','Deutsch');option.value='de';language.append(option);language.setAttribute('aria-label',l('Text language'));name.placeholder=l('Title');name.setAttribute('aria-label',l('Title'));name.maxLength=80;text.placeholder=l('Original text');text.setAttribute('aria-label',l('Original text'));text.rows=8;
+ const parts=el('div');parts.className='dictation-parts';parts.setAttribute('aria-live','polite');
+ let article=null,submitting=false;
+ dialog.className='dictation-add';
+ const create=el('button',l('Save text'));create.type='submit';const cancel=button(l('Cancel'),()=>dialog.close());form.append(el('h2',l('Add text')),name,language,text,el('small',l('article.hint')),parts,create,cancel);dialog.append(form);
+ function localizeStatic(){refresh.textContent=l('Refresh');title.textContent=l('Diktat');add.setAttribute('aria-label',l('Add text'));name.placeholder=l('Title');name.setAttribute('aria-label',l('Title'));text.placeholder=l('Original text');text.setAttribute('aria-label',l('Original text'));language.setAttribute('aria-label',l('Text language'));create.textContent=l('Save text');cancel.textContent=l('Cancel');form.querySelector('h2').textContent=l('Add text');form.querySelector('small').textContent=l('article.hint');paintParts();}
  const optionsDialog=el('dialog'),optionsHeader=el('header'),optionsTitle=el('h2'),optionsBody=el('div');
  optionsDialog.className='dictation-options';optionsDialog.setAttribute('aria-labelledby','dictation-options-title');optionsTitle.id='dictation-options-title';
  const closeOptions=button('×',()=>optionsDialog.close());closeOptions.className='dictation-options-close';
@@ -44,15 +47,86 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  list.className='dictation-library';host.className='dictation-page';host.replaceChildren(header,notice,list,practice,dialog,optionsDialog,spendFooter);
  function renderSpend(){spendFooter.hidden=!session;spendFooter.textContent='';if(!session)return;const s=speechSpend,known=s?.scope==='owner_attributed_speech_receipts'&&Number.isSafeInteger(s.reported_micro_usd)&&s.reported_micro_usd>=0;const amount=known?new Intl.NumberFormat(locale(),{style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:6}).format(s.reported_micro_usd/1000000):l('spend.unknown');spendFooter.textContent=l('spend.monthly',{amount})+(s?.month?' · '+s.month+' UTC':'');if(s?.unsettled_reservations>0)spendFooter.textContent+=' · '+l('spend.unsettled',{n:s.unsettled_reservations});spendFooter.title=l('spend.scope');}
  async function refreshSpend(){const e=epoch;try{const v=await request();if(e===epoch){speechSpend=v.speech_spend;renderSpend()}}catch{if(e===epoch){speechSpend=null;renderSpend()}}}
- function openAdd(){syncForm();dialog.showModal();}
- function syncForm(){const value=journal.form();name.value=value.title;text.value=value.text;language.value=value.language;renderStatus();}
- for(const control of [name,text,language])control.addEventListener(control===language?'change':'input',()=>{const e=epoch;void journal.editForm({title:name.value,text:text.value,language:language.value}).then(()=>{if(e===epoch)render();}).catch(()=>{if(e===epoch){error=l('Could not save. Retry.');renderStatus();}});});
- form.onsubmit=async e=>{e.preventDefault();const ownerEpoch=epoch;let body;try{if(!journal.createBody())await journal.editForm({title:name.value,text:text.value,language:language.value});if(ownerEpoch!==epoch)return;body=await journal.pendingCreate(2);}catch{if(ownerEpoch===epoch){error=l('Could not save. Retry.');renderStatus();}return}if(ownerEpoch!==epoch)return;renderStatus();const value=await run(async()=>{try{return await request('',{method:'POST',body})}catch(err){if(err.status===400&&ownerEpoch===epoch)await journal.rejectCreate(body.id);throw err}});if(ownerEpoch!==epoch)return;if(value){accept(value);await journal.finishCreate(body.id);if(ownerEpoch!==epoch)return;syncForm();dialog.close();render();}else renderStatus();};
+ function openAdd(){syncForm();dialog.showModal();planArticle();}
+ function clearParts(){
+  clearTimeout(article?.timer);article?.controller.abort();article=null;parts.replaceChildren();
+ }
+ dialog.addEventListener('close',()=>{if(!dialog.open)clearParts();});
+ function paintParts(){
+  const pending=journal.createBody(),n=article?.parts?.length,free=article?.remaining;
+  create.textContent=l(pending?.article||article?.retry?'preview.retry':n>1?'article.save':'Save text',{n});
+  create.disabled=busy||hydrating||submitting||!!(article&&!pending&&!article.retry&&(!n||n>free));
+  parts.replaceChildren();
+  if(pending?.article){parts.textContent=error||l(busy||submitting?'Working…':'Could not save. Retry.');return;}
+  if(!article)return;
+  if(!n){parts.textContent=l(article.failure||'Working…');return;}
+  if(n>free){parts.textContent=l('article.room',{n,free});return;}
+  const list=el('details');list.open=!!article.expanded;list.ontoggle=()=>{if(article&&list.isConnected)article.expanded=list.open;};list.append(el('summary',l('article.count',{n})));
+  for(const part of article.parts)list.append(el('strong',part.title),el('p',part.text));
+  parts.append(list);
+ }
+ function planArticle(){
+  clearParts();
+  if(!dialog.open||journal.createBody()||!session||
+    (text.value.length<=1800&&(text.value.match(/[\p{L}\p{N}]+/gu)||[]).length<=110)){paintParts();return;}
+  const state=article={controller:new AbortController()};
+  if(!name.value.trim()){state.failure='article.title';paintParts();return;}
+  paintParts();
+  state.timer=setTimeout(async()=>{
+   const body={id:journal.form().id,title:name.value,text:text.value,preview:true};
+   try{
+    const result=await request('/article',{method:'POST',body,signal:state.controller.signal});
+    if(state!==article)return;
+    if(!result.parts?.length||!Number.isInteger(result.remaining))throw Error();
+    state.parts=result.parts;state.remaining=result.remaining;
+   }catch(err){
+    if(state!==article)return;
+    if(err.status===401){unauthorized(err);return;}
+    state.retry=![400,413].includes(err.status);state.failure=state.retry?'Could not save. Retry.':'article.long';
+   }
+   paintParts();
+  },400);
+ }
+ function syncForm(){clearParts();const value=journal.form();name.value=value.title;text.value=value.text;language.value=value.language;renderStatus();}
+ for(const control of [name,text,language])control.addEventListener(control===language?'change':'input',()=>{planArticle();const e=epoch;void journal.editForm({title:name.value,text:text.value,language:language.value}).then(()=>{if(e===epoch)render();}).catch(()=>{if(e===epoch){error=l('Could not save. Retry.');renderStatus();}});});
+ form.onsubmit=async e=>{
+  e.preventDefault();if(submitting||create.disabled||busy)return;
+  if(article?.retry){planArticle();return;}
+  const ownerEpoch=epoch,batch=!!article;submitting=true;renderStatus();
+  try{
+   if(!journal.createBody())await journal.editForm({title:name.value,text:text.value,language:language.value});
+   if(ownerEpoch!==epoch)return;
+   const body=await journal.pendingCreate(2,batch);
+   if(ownerEpoch!==epoch)return;
+   const value=await run(async()=>{
+    try{
+     if(!body.article)return await request('',{method:'POST',body});
+     const {id,title,text}=body;
+     const result=await request('/article',{method:'POST',body:{id,title,text,preview:false}});
+     if(!result.items?.length)throw Error();
+     return result;
+    }catch(err){
+     if(ownerEpoch===epoch&&(err.status===400||(body.article&&[409,413].includes(err.status)))){
+      await journal.rejectCreate(body.id);
+      if(body.article&&ownerEpoch===epoch)planArticle();
+     }
+     throw err;
+    }
+   });
+   if(ownerEpoch!==epoch||!value)return;
+   if(!body.article)accept(value);
+   await journal.finishCreate(body.id);if(ownerEpoch!==epoch)return;
+   syncForm();dialog.close();
+   if(body.article){items=[...value.items,...items.filter(x=>!value.items.some(y=>y.id===x.id))];await load();}
+   else render();
+  }catch{if(ownerEpoch===epoch)error=l('Could not save. Retry.');}
+  finally{if(ownerEpoch===epoch){submitting=false;renderStatus();}}
+ };
  const request=(path='',options={})=>api.request(root+path,{...options,csrf:session?.csrf_token});
  const policy=createPolicyPlayer({audio,getRecord:()=>record,getOwner:()=>session?.user?.id,persistStop:async pending=>{if(!record)return;record.pending_stop=pending;await journal.edit(record.id,{pending_stop:pending,playback:record.playback});},request,changed:()=>{if(!supportedPolicy(record))return;const key=JSON.stringify([record.id,record.mode,policyStep(record),record.playback?.whole_starts,!!record.playback?.active,record.playback?.final_used,record.playback?.revision,policy.waiting,policy.working]);if(key!==policyView){policyView=key;render()}else renderStatus();},failed:err=>{error=l(err?.status===409?'dictation.playback.conflict':'dictation.continue');if(err?.status===404&&record){const asset=record.plan[policyStep(record)]?.asset;record.ready=record.ready.filter(n=>n!==asset);error=l('Saved audio unavailable. Prepare it again.');}if(err?.status===401)unauthorized(err);renderStatus();}});
  function stop(){policy.stop();mediaEpoch++;playback=null;mediaAttempt=null;audio.pause();audio.removeAttribute('src');audio.load();flight?.abort();flight=null;}
  async function run(fn,sourceID=null,failureKey='Could not save. Retry.'){if(busy||!session)return null;const e=epoch;busy=true;error='';renderStatus();try{const v=await fn();return e===epoch?v:null;}catch(err){if(e===epoch&&err.name!=='AbortError'){error=l(err.code==='speech_recovery_needed'?'dictation.audio.recovery':err.status===429&&failureKey==='Audio preparation failed. Try again.'?(err.code==='speech_budget_exhausted'?'dictation.audio.limit':'dictation.audio.busy'):err.status===409?'conflict':failureKey);if(err.status===401)unauthorized(err);if(sourceID&&err.code!=='speech_recovery_needed'&&(err.status===404||err.status===409))await inspectConflict(sourceID);}return null;}finally{if(e===epoch){busy=false;flight=null;render();}}}
- function renderStatus(){renderSpend();header.hidden=!!record;updatePlayer();refresh.disabled=!session||busy||loading||hydrating;const draft=practice.querySelector('textarea');if(draft)draft.disabled=checking||(busy&&!record?.playback_policy_version)||!!record?.checked;notice.textContent=error||(busy?(flight?'':l('Working…')):loading||hydrating?l('Loading…'):!session?l('Sign in to use Diktat.'):'');add.disabled=!session||busy||hydrating;create.disabled=busy||hydrating;for(const control of [name,text,language])control.disabled=busy||hydrating||!!journal.createBody();}
+ function renderStatus(){renderSpend();header.hidden=!!record;updatePlayer();refresh.disabled=!session||busy||loading||hydrating;const draft=practice.querySelector('textarea');if(draft)draft.disabled=checking||(busy&&!record?.playback_policy_version)||!!record?.checked;notice.textContent=error||(busy?(flight?'':l('Working…')):loading||hydrating?l('Loading…'):!session?l('Sign in to use Diktat.'):'');add.disabled=!session||busy||hydrating;paintParts();for(const control of [name,text,language])control.disabled=busy||submitting||hydrating||!!journal.createBody();}
  async function load(){if(!session||loading||record||hydrating)return;const e=epoch,readIDs=Object.keys(journal.entries());loading=true;render();try{const v=await request();if(e!==epoch)return;if(!Array.isArray(v?.items)||v.items.some(item=>!item||typeof item.id!=='string'||typeof item.title!=='string'))throw Error('invalid dictation history');items=v.items;speechSpend=v.speech_spend;loaded=true;error='';for(const id of readIDs){if(e!==epoch)return;if(!items.some(item=>item.id===id))await journal.recoverDeleted(id);}if(e!==epoch)return;if(record&&!journal.get(record.id)){record=null;conflict=null;}render();}catch(err){if(e===epoch){error=l('Could not save. Retry.');if(err.status===401)unauthorized(err);}}finally{if(e===epoch){loading=false;render();}}}
  let sourceRouteKey='';
  async function openSaved(id){
@@ -71,7 +145,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   sourceRouteKey=key;void openSaved(id);
  }
  async function save(){clearTimeout(timer);if(!record||record.checked||!session)return;const e=epoch,id=record.id;
-  try{await journal.edit(id,record);if(e!==epoch)return;await journal.flush(id);if(e===epoch&&record?.id===id){record=journal.get(id);error='';renderStatus();}}
+  try{await journal.edit(id,record);if(e!==epoch)return;const base=record.revision;await journal.flush(id);if(e===epoch&&record?.id===id){record=journal.get(id);if(preview?.id===id&&preview.revision===base)preview.revision=record.revision;error='';renderStatus();}}
   catch(err){if(e===epoch){if(err.status===409||err.status===404)await inspectConflict(id);if(e!==epoch)throw err;if(err.status!==409&&err.status!==404)error=l('Not saved. Retry before leaving.');renderStatus();if(err.status===401)unauthorized(err);}throw err;}
  }
  async function inspectConflict(id){
@@ -123,7 +197,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   const value=await run(()=>request('/'+id+'/pacing',{method:'POST',body}),id);
   if(e!==epoch||!value)return;
   await journal.edit(id,{pending_pacing:null,step:0});if(e!==epoch)return;
-  const rebased=await journal.rebase(id,value);if(e!==epoch)return;record=rebased;render();
+  const rebased=await journal.rebase(id,value);if(e!==epoch)return;record=rebased;if(preview?.id===id&&preview.revision===body.revision)preview.revision=value.revision;render();
  }
  // Keep the reading out of the draft journal and the assisted-reveal flow.
  let preview=null,previewClosed=null;
@@ -135,6 +209,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  function clearPreview(){
   if(!preview)return;
   previewClosed=preview.id;
+  preview.editor?.close();
   preview.controller.abort();
   preview=null;
  }
@@ -149,16 +224,60 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   }else paintPreview(preview);
   panel.append(preview.node);
  }
+ function editPreview(view){
+  if(busy||view!==preview||view.editor||!record)return;
+  const revision=view.revision??record.revision;
+  const modal=el('dialog'),form=el('form'),heading=el('h2'),input=el('textarea'),notice=el('p');
+  const cancel=button('',()=>modal.close()),submit=el('button');
+  modal.className='dictation-options dictation-edit';
+  heading.id='dictation-edit-title';modal.setAttribute('aria-labelledby',heading.id);
+  input.lang='de';input.value=view.text;input.required=true;
+  submit.type='submit';notice.setAttribute('role','alert');
+  form.append(heading,input,notice,cancel,submit);modal.append(form);
+  let saving=false,failure='';
+  function update(){
+   heading.textContent=l('preview.edit');input.setAttribute('aria-label',l('Original text'));
+   submit.textContent=l(saving?'Working…':'Save text');cancel.textContent=l('Cancel');
+   submit.disabled=saving||!input.value.trim()||input.value===view.text;
+   input.readOnly=saving;cancel.disabled=saving;notice.textContent=failure?l(failure):'';
+  }
+  input.oninput=()=>{failure='';update();};
+  modal.oncancel=e=>{if(saving)e.preventDefault();};
+  modal.onclose=()=>{input.value='';modal.remove();view.editor=null;view.updateEditor=null;};
+  form.onsubmit=async e=>{
+   e.preventDefault();if(saving||submit.disabled||view!==preview)return;
+   const text=input.value;
+   if([...text].length>1800){failure='preview.limit';update();return;}
+   saving=true;failure='';update();
+   try{
+    const saved=await request('/'+view.id+'/preview',{method:'PUT',body:{text,revision},signal:view.controller.signal});
+    if(view!==preview||record?.id!==view.id)return;
+    if(saved.id!==view.id||!Array.isArray(saved.plan))throw Error();
+    view.controller.abort();view.controller=new AbortController();
+    accept(saved);view.text=text;view.revision=saved.revision;view.translation='';view.message='preview.translate';
+    modal.close();render();
+   }catch(err){
+    if(view!==preview)return;
+    if(err.status===401){unauthorized(err);return;}
+    saving=false;failure=err.status===409?'preview.changed':err.status===400?'preview.limit':'Could not save. Retry.';update();
+   }
+  };
+  view.editor=modal;view.updateEditor=update;update();host.append(modal);modal.showModal();input.focus();
+ }
  function paintPreview(view){
   const {source,target,text,translation,message}=view;
   const original=el('p',text||l(message||'Loading…'));
   if(text)original.lang='de';
-  source.replaceChildren(el('h2',l('Original')+' · Deutsch'),original);
+  const heading=el('h2',l('Original')+' · Deutsch');
+  if(text)heading.append(button(l('preview.edit'),()=>editPreview(view)));
+  source.replaceChildren(heading,original);view.updateEditor?.();
   const result=el('p',translation||l(message||'Loading…'));
   if(translation)result.lang='ru';
   target.replaceChildren(el('h2',l('preview.translation')+' · Русский'),result);
   target.hidden=!!message&&!text;
-  if(message&&message!=='preview.translating'){
+  if(message==='preview.translate'){
+   result.replaceChildren(button(l('preview.translate'),()=>loadPreview(view)));
+  }else if(message&&message!=='preview.translating'){
    const retry=button(l('preview.retry'),()=>loadPreview(view));
    (text?target:source).append(retry);
   }
@@ -171,14 +290,15 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
    const value=await request(path,{signal});
    if(signal.aborted)return;
    if(typeof value.text!=='string'||!value.text.trim())throw Error('Missing preview');
-   view.text=value.text;
+   view.text=value.text;view.revision=value.revision;
    view.translation=value.translation;
    if(!view.translation&&value.can_translate){
     view.message='preview.translating';
     paintPreview(view);
-    const translated=await request(path,{method:'POST',body:{},signal});
+    const translated=await request(path,{method:'POST',body:{revision:value.revision},signal});
     if(signal.aborted)return;
     if(typeof translated.translation!=='string'||!translated.translation.trim())throw Error('Missing translation');
+    if(translated.text&&translated.text!==view.text)throw Error('Stale translation');
     view.translation=translated.translation;
    }
    view.message=view.translation?'':'preview.connect';
@@ -423,5 +543,5 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
   catch(err){if(failed.epoch!==epoch||mediaTicket!==mediaEpoch||failed.id!==record?.id||src!==audio.getAttribute('src'))return;if(err.status===401)unauthorized(err);else if(err.status===404){record.ready=record.ready.filter(asset=>asset!==failed.asset);error=l('Saved audio unavailable. Prepare it again.');render();}}
  };
  document.addEventListener('visibilitychange',()=>{if(document.hidden){policy.stop();audio.pause();playback=null;save().catch(()=>{});}});
- syncForm();render();return {identity(value){const next=value?.user?.id?value:null;const changed=session?.user?.id!==next?.user?.id;if(changed){sourceRouteKey='';epoch++;checking=false;completeAttempts.clear();blockedAudio.clear();originalVisible=null;stop();void cache.clear();lease=null;journal.reset();clearTimeout(timer);items=[];speechSpend=null;selectedManualStep=null;timelineView=null;record=null;busy=false;loading=false;loaded=false;hydrating=false;error='';conflict=null;syncForm();dialog.close();}session=next;if(changed&&next){hydrating=true;lease=cache.open(next);const e=epoch;lease.load().then(value=>{if(e!==epoch)return;if(value){journal.restore(value);syncForm();items=Object.values(value.entries).map(v=>v.local);}hydrating=false;}).catch(()=>{if(e===epoch)error=l('Could not save. Retry.');}).finally(()=>{if(e===epoch){render();if(!hydrating&&!host.hidden){void load();followSource();}}});}if(changed)render();else renderStatus();if(!host.hidden&&!record)void load();},route(){if(!host.hidden)followSource();if(host.hidden){policy.stop();audio.pause();playback=null;save().catch(()=>{});}else if(!record)void load();},localize(){localizeStatic();render();}};
+ syncForm();render();return {identity(value){const next=value?.user?.id?value:null;const changed=session?.user?.id!==next?.user?.id;if(changed){submitting=false;sourceRouteKey='';epoch++;checking=false;completeAttempts.clear();blockedAudio.clear();originalVisible=null;stop();void cache.clear();lease=null;journal.reset();clearTimeout(timer);items=[];speechSpend=null;selectedManualStep=null;timelineView=null;record=null;busy=false;loading=false;loaded=false;hydrating=false;error='';conflict=null;syncForm();dialog.close();}session=next;if(changed&&next){hydrating=true;lease=cache.open(next);const e=epoch;lease.load().then(value=>{if(e!==epoch)return;if(value){journal.restore(value);syncForm();items=Object.values(value.entries).map(v=>v.local);}hydrating=false;}).catch(()=>{if(e===epoch)error=l('Could not save. Retry.');}).finally(()=>{if(e===epoch){render();if(!hydrating&&!host.hidden){void load();followSource();}}});}if(changed)render();else renderStatus();if(!host.hidden&&!record)void load();},route(){if(!host.hidden)followSource();if(host.hidden){policy.stop();audio.pause();playback=null;save().catch(()=>{});}else if(!record)void load();},localize(){localizeStatic();render();}};
 }

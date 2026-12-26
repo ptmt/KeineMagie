@@ -22,7 +22,7 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		writeError(w, 400, "invalid audio index")
 		return
 	}
-	var text string
+	var text, source string
 	e = cfg.dictationTransaction(owner, false, func(d *dictationData) error {
 		v := dictationFind(d, id)
 		if v == nil {
@@ -31,6 +31,7 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		for _, s := range v.Plan {
 			if s.Asset == index {
 				text = s.Text
+				source = v.Text
 				return nil
 			}
 		}
@@ -62,7 +63,9 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		writeError(w, 405, "method not allowed")
 		return
 	}
-	var in struct{}
+	var in struct {
+		Revision *int `json:"revision"`
+	}
 	if !learningDecode(w, r, &in) {
 		return
 	}
@@ -83,6 +86,20 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	// An edit may have committed between the initial lookup and admission.
+	if e = cfg.dictationTransaction(owner, false, func(d *dictationData) error {
+		v := dictationFind(d, id)
+		if v == nil {
+			return errDictationMissing
+		}
+		if v.Text != source || (in.Revision != nil && *in.Revision != v.Revision) {
+			return errDictationConflict
+		}
+		return nil
+	}); e != nil {
+		dictationError(w, e)
+		return
+	}
 	// Unrecognized accounting blocks paid generation, while cached assets remain
 	// usable without changing any accounting evidence.
 	recoveryErr := dictationRecoverPrepared(root)

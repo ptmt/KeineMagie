@@ -24,6 +24,9 @@ def handle(route):
     if path == '/v1/learning/dictations':
         return route.fulfill(json=dict(items=[dict(id='preview', title=title)]))
     if path.endswith('/preview/preview'):
+        if route.request.method == 'PUT':
+            assert route.request.post_data_json == dict(text='Unter ' + source, revision=0)
+            return route.fulfill(json=dict(record, revision=1))
         if route.request.method == 'GET':
             return route.fulfill(json=dict(text=source, can_translate=True))
         return route.fulfill(json=dict(translation=translation))
@@ -46,6 +49,14 @@ with sync_playwright() as pw:
     original, translated = preview.locator('[lang=de]'), preview.locator('[lang=ru]')
     expect(original).to_have_text(source)
     expect(translated).to_have_text(translation)
+    edit = preview.get_by_role('button', name='Edit text')
+    edit.click(timeout=2000)
+    editor = page.locator('dialog[open] textarea')
+    expect(editor).to_have_value(source)
+    editor.fill('')
+    expect(page.locator('dialog[open] button[type=submit]')).to_be_disabled()
+    page.keyboard.press('Escape')
+    expect(original).to_have_text(source)
     player = page.locator('.dictation-player > button').first
     draft = page.locator('.dictation-work textarea')
     timeline = page.locator('.dictation-timeline')
@@ -70,6 +81,20 @@ with sync_playwright() as pw:
                 expect(timeline).to_have_count(0)
             if out:
                 page.locator('main').screenshot(path=f'{out}/{width}-{theme}.png', animations='disabled')
+    edit.click()
+    editor.fill('Unter ' + source)
+    editor.evaluate('e => e.setSelectionRange(2, 4)')
+    page.get_by_label('Fixture locale').evaluate("e => {e.value='ru';e.dispatchEvent(new Event('change'))}")
+    expect(editor).to_have_value('Unter ' + source)
+    assert editor.evaluate('e=>[e.selectionStart,e.selectionEnd]') == [2,4]
+    assert editor.evaluate('e=>e.closest("dialog").scrollWidth <= e.closest("dialog").clientWidth')
+    if out:
+        page.screenshot(path=f'{out}/edit.png')
+    page.locator('dialog[open] button[type=submit]').click()
+    expect(original).to_have_text('Unter ' + source)
+    expect(translated).to_have_count(0)
+    page.get_by_label('Fixture locale').select_option('en')
+    assert page.evaluate('calls.filter(c=>c.method==="PUT").length') == 1
     assert page.evaluate('calls.filter(c=>c.method==="POST").map(c=>c.path)') == ['/v1/learning/dictations/preview/preview']
     page.get_by_role('button', name='More options').click()
     expect(page.get_by_role('button', name='Show original')).to_have_count(0)

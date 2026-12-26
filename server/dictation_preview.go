@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 )
 
 // The first reading is separate from the assisted reveal during practice.
@@ -19,6 +22,91 @@ func previewAttempt(d *dictationData, id string) (*dictationRecord, error) {
 		return nil, errDictationConflict
 	}
 	return v, nil
+}
+
+func (cfg *serverConfig) editDictationPreview(w http.ResponseWriter, r *http.Request, owner, id string) {
+	w.Header().Set("Cache-Control", "no-store")
+	var in struct {
+		Text     string `json:"text"`
+		Revision *int   `json:"revision"`
+	}
+	if !learningDecode(w, r, &in) {
+		return
+	}
+	if in.Revision == nil || strings.TrimSpace(in.Text) == "" || runeCount(in.Text) > 1800 || len(dictationWords.FindAllString(in.Text, -1)) > 300 {
+		writeError(w, 400, "invalid dictation text or revision")
+		return
+	}
+	// Do not change the meaning of an asset while a producer holds its lease.
+	root := cfg.dictationRoot(owner)
+	lock, err := os.OpenFile(filepath.Join(filepath.Dir(root), "generation.lock"), os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		dictationError(w, err)
+		return
+	}
+	defer lock.Close()
+	if syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+		writeError(w, 429, "audio busy")
+		return
+	}
+	errEditTooLong := errors.New("too many sentences")
+	var out dictationRecord
+	err = cfg.dictationWrite(r, owner, func(d *dictationData) error {
+		v, err := previewAttempt(d, id)
+		if err != nil {
+			return err
+		}
+		if v.Revision != *in.Revision {
+			if v.Revision == *in.Revision+1 && v.Text == in.Text {
+				out = *v
+				return nil
+			}
+			return errDictationConflict
+		}
+		if v.Text == in.Text {
+			out = *v
+			return nil
+		}
+		// A crash between publishing a WAV and updating Ready can leave an orphan.
+		if _, err := os.Stat(filepath.Join(root, id)); !os.IsNotExist(err) {
+			return errDictationConflict
+		}
+		plan := dictationPlan(in.Text)
+		limit := 120
+		if v.PlaybackPolicyVersion == 2 {
+			if v.Pacing == nil {
+				return errDictationConflict
+			}
+			plan = dictationPacingPlan(in.Text, nil, v.Pacing.Repeats)
+			limit = 2 + 59*v.Pacing.Repeats
+		}
+		if len(plan) > limit {
+			return errEditTooLong
+		}
+		v.Text = in.Text
+		v.Plan = plan
+		v.Step = 0
+		v.PreviewRussian = ""
+		v.Revision++
+		v.MutationID = ""
+		v.Playback.Revision++
+		if v.PlaybackPolicyVersion == 2 {
+			v.Playback.Cursor = 0
+		} else {
+			v.Playback.Cursor = 1
+		}
+		out = *v
+		return nil
+	})
+	if err == errEditTooLong {
+		writeError(w, 400, "too many sentences")
+		return
+	}
+	if err != nil {
+		dictationError(w, err)
+		return
+	}
+	writeJSON(w, 200, dictationPublic(out, false))
 }
 
 func (cfg *serverConfig) savedRussian(owner, german string) string {
@@ -41,8 +129,11 @@ func (cfg *serverConfig) dictationPreview(w http.ResponseWriter, r *http.Request
 	p := cfg.provider
 	// Serialize generation with other requests for this account, then check
 	// the cache again so two open tabs do not translate the same text twice.
+	var expected struct {
+		Revision *int `json:"revision"`
+	}
 	if r.Method == "POST" {
-		if !learningDecode(w, r, &struct{}{}) {
+		if !learningDecode(w, r, &expected) {
 			return
 		}
 		unlock, err := p.lockOwner(r.Context(), owner)
@@ -52,12 +143,17 @@ func (cfg *serverConfig) dictationPreview(w http.ResponseWriter, r *http.Request
 		}
 		defer unlock()
 	}
+	var revision int
 	var text, translation string
 	err := cfg.dictationAuthorized(r, owner, false, func(d *dictationData) error {
 		v, err := previewAttempt(d, id)
 		if err != nil {
 			return err
 		}
+		if expected.Revision != nil && *expected.Revision != v.Revision {
+			return errDictationConflict
+		}
+		revision = v.Revision
 		text = v.Text
 		for _, other := range d.Items {
 			if other.Text == text && other.PreviewRussian != "" {
@@ -103,6 +199,9 @@ func (cfg *serverConfig) dictationPreview(w http.ResponseWriter, r *http.Request
 			if err != nil {
 				return err
 			}
+			if v.Text != text {
+				return errDictationConflict
+			}
 			v.PreviewRussian = translation
 			return nil
 		})
@@ -116,5 +215,5 @@ func (cfg *serverConfig) dictationPreview(w http.ResponseWriter, r *http.Request
 		c, err := p.load(owner)
 		connected = err == nil && c.AccessToken != ""
 	}
-	writeJSON(w, 200, map[string]any{"text": text, "translation": translation, "can_translate": connected})
+	writeJSON(w, 200, map[string]any{"text": text, "translation": translation, "can_translate": connected, "revision": revision})
 }

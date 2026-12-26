@@ -98,6 +98,30 @@
  .dictation-preview>div+div{border-left:0;border-top:1px solid var(--line,#dcdce0)}
 }
 
+.dictation-preview h2{min-height:28px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dictation-preview h2 button{margin:-8px 0;padding:0;min-height:44px;font-size:.875rem;text-decoration:none}
+.dictation-page dialog.dictation-edit{width:min(720px,calc(100vw - 24px))}
+.dictation-page dialog.dictation-add{width:min(620px,calc(100vw - 24px));padding:clamp(16px,4vw,28px)}
+.dictation-add form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.dictation-add :is(h2,textarea,small,.dictation-parts){grid-column:1/-1}
+.dictation-add :is(input,textarea,select){min-width:0;max-width:100%;margin:0}
+.dictation-add :is(input,select){min-height:44px;font-size:1rem;background:var(--paper);color:inherit;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.dictation-add textarea{padding:12px;min-height:145px;max-height:34dvh;font-size:1rem}
+.dictation-add small{color:var(--muted)}
+.dictation-add button[type=submit]{background:var(--ink);color:var(--paper);border-radius:8px;min-height:44px}
+.dictation-parts{overflow-wrap:anywhere;font-size:.95rem}
+.dictation-parts:empty{display:none}
+.dictation-parts details{position:static;width:100%;max-height:30dvh;overflow:auto}
+.dictation-parts summary{cursor:pointer;font-weight:600;padding:10px 0}
+.dictation-parts summary::after{content:"⌄";margin-left:8px}
+.dictation-parts details[open] summary::after{content:"⌃"}
+.dictation-parts p{white-space:pre-wrap;line-height:1.55}
+.dictation-edit form{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px}
+.dictation-edit h2,.dictation-edit p{width:100%;margin:0}
+.dictation-edit p:empty{display:none}
+.dictation-edit textarea{box-sizing:border-box;width:100%;height:min(45dvh,420px);font-size:1.05rem;line-height:1.6;padding:12px;color:inherit;background:var(--paper)}
+.dictation-edit button{min-height:44px}
+.dictation-edit button[type=submit]{background:var(--ink,#28282e);color:var(--paper,#fff);border-radius:8px}
 /* The reading preview stays full width. Only guided dictation has a plan. */
 .dictation-work:has(>.dictation-outline){
  display:grid;grid-template-columns:clamp(235px,30%,310px) minmax(0,1fr);

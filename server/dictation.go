@@ -173,6 +173,10 @@ func dictationError(w http.ResponseWriter, e error) {
 }
 func (cfg *serverConfig) dictationHTTP(w http.ResponseWriter, r *http.Request, owner string) {
 	suffix := strings.TrimPrefix(r.URL.Path, "/v1/learning/dictations")
+	if suffix == "/article" && r.Method == "POST" {
+		cfg.dictationArticle(w, r, owner)
+		return
+	}
 	parts := strings.Split(strings.Trim(suffix, "/"), "/")
 	id := parts[0]
 	if id != "" && !dictationID.MatchString(id) {
@@ -273,6 +277,10 @@ func (cfg *serverConfig) dictationHTTP(w http.ResponseWriter, r *http.Request, o
 	}
 	if len(parts) > 2 {
 		writeError(w, 404, "not found")
+		return
+	}
+	if action == "preview" && r.Method == "PUT" {
+		cfg.editDictationPreview(w, r, owner, id)
 		return
 	}
 	if action == "preview" && (r.Method == "GET" || r.Method == "POST") {

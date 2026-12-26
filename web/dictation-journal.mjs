@@ -23,7 +23,7 @@ export function createDraftJournal({persist,send}) {
   async edit(id,change){if(!entries[id])throw Error('missing draft');Object.assign(entries[id].local,change);await durable();},
   async remove(id){delete entries[id];await durable();},
   async editForm(change){if(pending)throw Error('create pending');Object.assign(form,change);await durable();},
-  async pendingCreate(policy){if(!pending)pending={...copy(form),...(policy?{playback_policy_version:policy}:{})};await durable();return copy(pending);},
+  async pendingCreate(policy,article=false){if(!pending)pending={...copy(form),...(article?{article:true}:{}),...(policy?{playback_policy_version:policy}:{})};await durable();return copy(pending);},
   async finishCreate(id){if(pending?.id!==id)return;pending=null;form={id:crypto.randomUUID(),title:'',text:'',language:'de'};await durable();},
   async rejectCreate(id){if(pending?.id!==id)return;pending=null;form={...form,id:crypto.randomUUID()};await durable();},
   async clearForm(){pending=null;form={id:crypto.randomUUID(),title:'',text:'',language:'de'};await durable();},
