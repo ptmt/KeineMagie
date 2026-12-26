@@ -236,12 +236,7 @@ func (cfg *serverConfig) dictationHTTP(w http.ResponseWriter, r *http.Request, o
 			plan = dictationPacingPlan(in.Text, nil, pacing.Repeats)
 			mode, cursor = "sentences", 0
 		}
-		maxSteps := 120
-		if policy == 2 {
-			// Preserve the existing 59-fragment bound independently of repeats.
-			maxSteps = 2 + 59*pacing.Repeats
-		}
-		if len(plan) > maxSteps {
+		if len(plan) > dictationPlanLimit(pacing) {
 			writeError(w, 400, "Too many sentences; use a shorter text.")
 			return
 		}
@@ -416,6 +411,15 @@ func (cfg *serverConfig) dictationHTTP(w http.ResponseWriter, r *http.Request, o
 	}
 	writeJSON(w, 200, dictationPublic(out, false))
 }
+
+// Legacy plans allow 120 steps. Manual plans bound fragments, not repetitions.
+func dictationPlanLimit(pacing *dictationPacing) int {
+	if pacing == nil {
+		return 120
+	}
+	return 2 + 59*pacing.Repeats
+}
+
 func dictationAssetPath(root, id string, index int) string {
 	return filepath.Join(root, id, strconv.Itoa(index)+".wav")
 }

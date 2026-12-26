@@ -60,7 +60,7 @@ func (cfg *serverConfig) dictationAttempt(w http.ResponseWriter, r *http.Request
 		if policy != 2 && source.PlaybackPolicyVersion == 2 {
 			plan = dictationPlan(source.Text)
 		}
-		if len(plan) > 120 {
+		if len(plan) > dictationPlanLimit(pacing) {
 			return errDictationConflict
 		}
 		for _, segment := range plan {

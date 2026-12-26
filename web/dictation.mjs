@@ -68,7 +68,9 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  function planArticle(){
   clearParts();
   if(!dialog.open||journal.createBody()||!session||
-    (text.value.length<=1800&&(text.value.match(/[\p{L}\p{N}]+/gu)||[]).length<=110)){paintParts();return;}
+    (text.value.length<=1800&&(text.value.match(/[\p{L}\p{N}]+/gu)||[]).length<=110&&
+     // Each possible sentence or clause break can add a fragment to the plan.
+     (text.value.match(/[.!?,;:—]/gu)||[]).length<59)){paintParts();return;}
   const state=article={controller:new AbortController()};
   if(!name.value.trim()){state.failure='article.title';paintParts();return;}
   paintParts();

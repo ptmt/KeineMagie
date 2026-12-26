@@ -11,6 +11,22 @@ func articleBody(text string, preview bool) string {
 	return string(b)
 }
 
+func TestDictationArticleRepeatShortSentences(t *testing.T) {
+	f := newAssessmentFixture(t)
+	w := dictationAssessmentCall(f, "POST", "/article", articleBody(strings.Repeat("Ja! ", 100), false))
+	var got struct{ Items []dictationRecord }
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &got) != nil || len(got.Items) != 2 {
+		t.Fatal(w.Code)
+	}
+	for i, v := range got.Items {
+		w = dictationAssessmentCall(f, "POST", "/"+v.ID+"/attempts", `{"id":"repeat_`+[]string{"first", "second"}[i]+`","playback_policy_version":2}`)
+		var attempt dictationRecord
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &attempt) != nil || len(attempt.Plan) != len(v.Plan) {
+			t.Fatalf("part %d: %d steps, HTTP %d", i, len(v.Plan), w.Code)
+		}
+	}
+}
+
 func TestDictationArticlePreview(t *testing.T) {
 	f := newAssessmentFixture(t)
 	first := strings.Repeat("Über ", 94) + "Berlin.\r\n\r\n"

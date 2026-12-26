@@ -72,15 +72,15 @@ func (cfg *serverConfig) editDictationPreview(w http.ResponseWriter, r *http.Req
 			return errDictationConflict
 		}
 		plan := dictationPlan(in.Text)
-		limit := 120
+		var pacing *dictationPacing
 		if v.PlaybackPolicyVersion == 2 {
 			if v.Pacing == nil {
 				return errDictationConflict
 			}
 			plan = dictationPacingPlan(in.Text, nil, v.Pacing.Repeats)
-			limit = 2 + 59*v.Pacing.Repeats
+			pacing = v.Pacing
 		}
-		if len(plan) > limit {
+		if len(plan) > dictationPlanLimit(pacing) {
 			return errEditTooLong
 		}
 		v.Text = in.Text

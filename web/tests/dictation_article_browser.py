@@ -18,6 +18,9 @@ def handle(route):
         return route.fulfill(json=dict(items=parts if created else []))
     if path.endswith('/article'):
         body = route.request.post_data_json
+        if body['text'] == 'Ja! ' * 100:
+            assert body['preview']
+            return route.fulfill(json=dict(parts=parts, remaining=30))
         assert body['text'] == article
         if body['preview']:
             previews.append(body)
@@ -42,6 +45,8 @@ with sync_playwright() as pw:
     title = modal.get_by_label('Title',exact=True)
     title.fill('Full')
     text = modal.locator('textarea')
+    text.fill('Ja! ' * 100)
+    expect(modal.locator('summary')).to_have_text('Dictations: 2')
     text.fill(article)
     assert text.input_value() == article, 'Article truncated'
     save = modal.locator('button[type=submit]')
