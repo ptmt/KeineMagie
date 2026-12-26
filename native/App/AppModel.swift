@@ -381,10 +381,21 @@ final class AppModel {
             if !learningFailure(error) { coachError = AppL10n.text("coach.sourceMissing") }
         }
     }
-    func sendCoach(_ action: String, text: String = "", turnID: String = "", preserveDraft: Bool = false, automaticAfter: String? = nil) {
+    func sendCoach(_ action: String, text: String = "", turnID: String = "", expectedAttemptID: String? = nil, preserveDraft: Bool = false, automaticAfter: String? = nil) {
         guard session.canWrite else { return }
         scopeCoach()
         guard session.canWrite, !coachBusy || action == "cancel" else { return }
+        let retry: CoachAttempt?
+        if action == "recheck" {
+            guard let attempt = coach?.turns.first(where: { $0.id == turnID })?.attempt,
+                  !attempt.id.isEmpty, attempt.id == expectedAttemptID, attempt.canRecheck else {
+                coachError = AppL10n.text("coach.error.conflict")
+                return
+            }
+            retry = attempt
+        } else {
+            retry = nil
+        }
         let requiresForeground = action == "entry" || automaticAfter != nil
         guard !requiresForeground || coachForeground else { return }
         guard let client = try? podcastAPI() else { return }
@@ -403,7 +414,7 @@ final class AppModel {
                 coachError = AppL10n.text("coach.photo.questionChanged")
                 return
             }
-        } else if action == "recheck", let attempt = coach?.turns.first(where: { $0.id == turnID })?.attempt, let saved = attempt.localRequest {
+        } else if let attempt = retry, let saved = attempt.localRequest {
             guard attempt.localRetryAllowed != false, saved.ownerID == nil || saved.ownerID == session.user?.id else {
                 coachError = AppL10n.text("coach.error.conflict")
                 return
@@ -411,7 +422,7 @@ final class AppModel {
             input = saved
             recoveringAssessment = true
         } else {
-            input = CoachAction(action: action, text: text, turnID: turnID, locale: ["de", "en", "ru", "es", "fr"].contains(locale) ? locale : "en", ownerID: session.user?.id, timeZone: action == "entry" ? TimeZone.current.identifier : nil)
+            input = CoachAction(action: action, text: text, turnID: turnID, locale: ["de", "en", "ru", "es", "fr"].contains(locale) ? locale : "en", ownerID: session.user?.id, timeZone: action == "entry" ? TimeZone.current.identifier : nil, expectedAttemptID: retry?.id)
         }
         if ["message", "practice", "more", "explain", "progress", "answer", "skip", "recheck"].contains(action) { coachOwnSendRevision += 1 }
         if action == "cancel" { coachTask?.cancel() }

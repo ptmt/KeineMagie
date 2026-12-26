@@ -241,7 +241,7 @@ import KeineMagieCore
     #expect(relaunched.coach?.turns.first?.attempt?.canRecheck == true)
     #expect(gate.calls == ["GET", "POST", "GET", "GET"])
     // Explicit recovery uses the same answer request, never recheck on a missing server attempt.
-    relaunched.sendCoach("recheck", turnID: "saved")
+    relaunched.sendCoach("recheck", turnID: "saved", expectedAttemptID: requestID)
     while relaunched.coachBusy { await Task.yield() }
     #expect(gate.actions.last?.action == "answer")
     #expect(gate.actions.last?.requestID == requestID)
@@ -258,6 +258,22 @@ extension CoachGate {
     }
 }
 
+@Test @MainActor func coachRejectsUnboundRecheck() async throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let gate = CoachGate()
+    gate.bodyOverride = try gate.snapshot(attemptID: "replacement")
+    let model = try await gate.model(root)
+    await model.loadCoach()
+    model.sendCoach("recheck", turnID: "saved")
+    #expect(model.coachError == "coach.error.conflict")
+    model.sendCoach("recheck", turnID: "saved", expectedAttemptID: "prior")
+    while model.coachBusy { await Task.yield() }
+    #expect(model.coach?.turns.first?.attempt?.id == "replacement")
+    #expect(model.coachError == "coach.error.conflict")
+    #expect(gate.calls == ["GET"])
+}
+
 @Test @MainActor func coachUnreceivedRecheckKeepsIdentityUntilMatchingAcknowledgement() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: root) }
@@ -266,7 +282,7 @@ extension CoachGate {
     let model = try await gate.model(root)
     await model.loadCoach()
     gate.failPost = true
-    model.sendCoach("recheck", turnID: "saved")
+    model.sendCoach("recheck", turnID: "saved", expectedAttemptID: "prior")
     while model.coachBusy { await Task.yield() }
     let requestID = try #require(model.coach?.turns.first?.attempt?.id)
     await model.loadCoach()
@@ -278,9 +294,13 @@ extension CoachGate {
     #expect(gate.actions.count == 1)
     gate.failPost = false
     gate.bodyOverride = try gate.snapshot(attemptID: requestID, state: "completed")
-    relaunched.sendCoach("recheck", turnID: "saved")
+    relaunched.sendCoach("recheck", turnID: "saved", expectedAttemptID: requestID)
     while relaunched.coachBusy { await Task.yield() }
     #expect(gate.actions.count == 2)
+    for action in gate.actions {
+        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(action)) as? [String: String]
+        #expect(body?["expected_attempt_id"] == "prior")
+    }
     #expect(gate.actions.last?.action == "recheck")
     #expect(gate.actions.last?.requestID == requestID)
     #expect(relaunched.coach?.turns.first?.attempt?.assessmentState == "completed")
@@ -308,7 +328,7 @@ extension CoachGate {
     #expect(relaunched.coach?.turns.first?.attempt?.answer == "  beim  ")
     #expect(relaunched.coach?.turns.first?.attempt?.canRecheck == true)
     // A missing server exercise cannot be reassessed. Explicit cancel remains reachable.
-    relaunched.sendCoach("recheck", turnID: "saved")
+    relaunched.sendCoach("recheck", turnID: "saved", expectedAttemptID: requestID)
     #expect(relaunched.coachError == "coach.error.conflict")
     #expect(gate.actions.count == 1)
     gate.failPost = false

@@ -136,6 +136,20 @@ extension CoachTests {
         return try JSONDecoder().decode(CoachSnapshot.self, from: JSONSerialization.data(withJSONObject: object))
     }
 
+    func testRecheckPreconditionSurvivesCacheWithoutChangingLegacyRequests() throws {
+        let prior = try recoverySnapshot(attemptID: "old", state: "canceled")
+        XCTAssertTrue(prior.turns[0].attempt?.canRecheck == true)
+        for expected in [nil, "old"] as [String?] {
+            let request = CoachAction(action: "recheck", turnID: "one", locale: "de", expectedAttemptID: expected)
+            let data = try JSONEncoder().encode(prior.pendingAssessment(request))
+            let restored = try JSONDecoder().decode(CoachSnapshot.self, from: data)
+            let replay = try XCTUnwrap(restored.turns[0].attempt?.localRequest)
+            XCTAssertEqual(replay.requestID, request.requestID)
+            let body = try JSONDecoder().decode([String: String].self, from: JSONEncoder().encode(replay))
+            XCTAssertEqual(body["expected_attempt_id"], expected)
+        }
+    }
+
     func testRecoveryPreservesPriorRecheckIdentityThroughCodingAndReads() throws {
         let prior = try recoverySnapshot(attemptID: "old")
         let request = CoachAction(requestID: "new", action: "recheck", turnID: "one", locale: "de", ownerID: "owner")

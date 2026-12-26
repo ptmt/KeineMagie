@@ -461,7 +461,7 @@ private struct CoachTurnView: View {
     @Environment(\.coachReduceMotionOverride) private var reduceMotionOverride
     private var reduceMotion: Bool { systemReduceMotion || reduceMotionOverride }
     let turn: CoachTurn
-    @State private var confirmRecheck = false
+    @State private var recheckAttemptID: String?
     private var writable: Bool { model.session.canWrite && !model.coachBusy }
     private var masked: Bool {
         if let attempt = turn.attempt, model.continuedCoachAttempts.contains(attempt.id) { return false }
@@ -554,8 +554,8 @@ private struct CoachTurnView: View {
                                 .accessibilityIdentifier("coach-explanation")
                         }
                         if attempt.assisted { Text("coach.assisted").font(.caption) }
-                        if attempt.canRecheck, attempt.assessmentState == "failed" {
-                            Button { confirmRecheck = true } label: {
+                        if attempt.canRecheck, attempt.assessmentState == "failed" || attempt.assessmentState == "canceled" {
+                            Button { recheckAttemptID = attempt.id } label: {
                                 Label("coach.assessment.retry", systemImage: "arrow.clockwise")
                                     .font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
                             }
@@ -563,7 +563,7 @@ private struct CoachTurnView: View {
                             .tint(CoachPalette.user).foregroundStyle(CoachPalette.onColor)
                             .disabled(!writable)
                         } else if attempt.canRecheck {
-                            Menu { Button("coach.assessment.recheck") { confirmRecheck = true } } label: {
+                            Menu { Button("coach.assessment.recheck") { recheckAttemptID = attempt.id } } label: {
                                 Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
                             }.accessibilityLabel("coach.assessment.recheck").disabled(!writable)
                         }
@@ -589,8 +589,13 @@ private struct CoachTurnView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .confirmationDialog("coach.assessment.confirm", isPresented: $confirmRecheck, titleVisibility: .visible) {
-            Button("coach.assessment.recheck") { model.sendCoach("recheck", turnID: turn.id) }
+        .confirmationDialog("coach.assessment.confirm", isPresented: Binding(
+            get: { recheckAttemptID != nil },
+            set: { if !$0 { recheckAttemptID = nil } }
+        ), titleVisibility: .visible, presenting: recheckAttemptID) { confirmedID in
+            Button("coach.assessment.recheck") {
+                model.sendCoach("recheck", turnID: turn.id, expectedAttemptID: confirmedID)
+            }
         }
     }
     private func highlightedPrompt(_ prompt: String) -> AttributedString {

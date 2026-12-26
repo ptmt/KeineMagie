@@ -35,6 +35,15 @@ class BoldCoachTests(unittest.TestCase):
         self.assertIn('.tint(CoachPalette.user).foregroundStyle(CoachPalette.onColor)', retry)
         self.assertIn('status == "success" ? CoachPalette.onColor : Color.primary', source)
 
+    def test_retry_captures_the_displayed_attempt_for_confirmation(self):
+        source = SOURCE.read_text()
+        before, after = source.split('Label("coach.assessment.retry"', 1)
+        self.assertIn('attempt.assessmentState == "failed" || attempt.assessmentState == "canceled"', before[-300:])
+        self.assertIn('.buttonStyle(.borderedProminent)', after[:350])
+        self.assertEqual(source.count('recheckAttemptID = attempt.id'), 2)
+        self.assertIn('presenting: recheckAttemptID', after)
+        self.assertIn('expectedAttemptID: confirmedID', after)
+
     def test_incorrect_is_soft_adaptive_fill_with_border_and_primary_text(self):
         source = SOURCE.read_text()
         line = next(line for line in source.splitlines() if 'static let incorrect =' in line)

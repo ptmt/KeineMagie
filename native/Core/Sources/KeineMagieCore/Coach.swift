@@ -10,10 +10,12 @@ public struct CoachAction: Codable, Sendable {
     public let locale: String
     public let ownerID: String?
     public let timeZone: String?
-    public init(requestID: String = UUID().uuidString, action: String, text: String = "", turnID: String = "", locale: String, ownerID: String? = nil, timeZone: String? = nil, image: String? = nil) {
+    public let expectedAttemptID: String?
+    public init(requestID: String = UUID().uuidString, action: String, text: String = "", turnID: String = "", locale: String, ownerID: String? = nil, timeZone: String? = nil, image: String? = nil, expectedAttemptID: String? = nil) {
+        self.expectedAttemptID = expectedAttemptID
         self.image = image; self.requestID = requestID; self.action = action; self.text = text; self.turnID = turnID; self.locale = locale; self.ownerID = ownerID; self.timeZone = timeZone
     }
-    enum CodingKeys: String, CodingKey { case language, image, requestID = "request_id", action, text, turnID = "turn_id", locale, ownerID = "owner_id", timeZone = "time_zone" }
+    enum CodingKeys: String, CodingKey { case language, image, requestID = "request_id", action, text, turnID = "turn_id", locale, ownerID = "owner_id", timeZone = "time_zone", expectedAttemptID = "expected_attempt_id" }
 }
 public struct CoachAssessment: Codable, Sendable {
     public let verdict: String; public let correctedAnswer: String; public let explanation: String; public let uncertaintyReason: String

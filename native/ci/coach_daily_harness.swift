@@ -85,7 +85,7 @@ import KeineMagieCore
     #expect(feedback.count == 3)
     // Explicit local receipt recovery must stay silent even if it completes.
     gate.fail = false
-    model.sendCoach("recheck",turnID:"exercise")
+    model.sendCoach("recheck",turnID:"exercise",expectedAttemptID: model.coach?.turns.first(where: { $0.id == "exercise" })?.attempt?.id)
     while model.coachBusy { await Task.yield() }
     #expect(feedback.count == 3)
 }
