@@ -96,10 +96,10 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   if(!skipped&&attempt.assessment_state!=='completed')return;
   if(turn===latest||Date.parse(attempt.at)>=Date.parse(latest.at))continuePractice(attempt);
  }
- async function sendAssessment(action,text='',turnID=''){
+ async function sendAssessment(action,text='',turnID='',expectedAttemptID){
   if(state.busy||!state.signedIn)return;
   ownSend=true;follow=true;
-  const pending=state.act(action,text,turnID);
+  const pending=state.act(action,text,turnID,action==='recheck'?{expected_attempt_id:expectedAttemptID}:null);
   const receipt=state.pendingID;
   if(action==='recheck')return pending;
   const saved=await pending;
@@ -378,11 +378,11 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
      resultBubble=el('div',undefined,'coach-bubble coach-assessment coach-'+presentation);resultBubble.dataset.key='assessment:'+turn.id;
      resultBubble.append(a.assessment_state==='pending'?(state.error?el('p',ct('coach.error.'+state.error,locale())):checking()):el(pending||a.outcome==='ambiguous'?'p':'strong',feedback));
 
-     if(a.outcome!=='skipped'&&!['pending','completed'].includes(a.assessment_state)){
-      const retryOwner=owner;
+     if(a.id&&a.outcome!=='skipped'&&!['pending','completed'].includes(a.assessment_state)){
+      const retryOwner=owner,expectedAttemptID=a.id;
       const recheck=button(ct('coach.assessment.recheck',locale()),()=>{
-       if(owner!==retryOwner||state.busy||state.value?.turns.find(t=>t.id===turn.id)?.attempt?.id!==a.id)return;
-       if(window.confirm(ct('coach.assessment.confirm',locale())))void sendAssessment('recheck','',turn.id);
+       if(owner!==retryOwner||state.busy||state.value?.turns.find(t=>t.id===turn.id)?.attempt?.id!==expectedAttemptID)return;
+       if(window.confirm(ct('coach.assessment.confirm',locale())))void sendAssessment('recheck','',turn.id,expectedAttemptID);
       });
       recheck.disabled=state.busy;
       if(['failed','canceled'].includes(a.assessment_state)){

@@ -235,6 +235,10 @@ func (cfg *serverConfig) coachAssess(w http.ResponseWriter, r *http.Request, own
 			if a == nil || a.AssessmentState == "pending" || a.AssessmentState == "completed" || a.Outcome == "skipped" {
 				return errCoachConflict
 			}
+			// Check the confirmed attempt under the write lock, after receipt replay.
+			if in.ExpectedAttemptID != "" && string(in.ExpectedAttemptID) != a.ID {
+				return errCoachConflict
+			}
 			answer = a.Answer
 			// A failed request may still be a question. Retry with its original intent options.
 			allowClarification = a.AllowClarification

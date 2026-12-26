@@ -54,8 +54,23 @@ type coachResult struct {
 	IncorrectAnswers []string `json:"incorrect_answers"`
 	Explanation      string   `json:"explanation"`
 }
+
+// Only omission opts into legacy recheck behavior. Empty or null IDs must
+// not silently disable the precondition. omitempty preserves old receipt digests.
+type coachExpectedAttemptID string
+
+func (id *coachExpectedAttemptID) UnmarshalJSON(b []byte) error {
+	var value string
+	if json.Unmarshal(b, &value) != nil || len(value) == 0 || len(value) > 128 {
+		return errors.New("invalid expected attempt ID")
+	}
+	*id = coachExpectedAttemptID(value)
+	return nil
+}
+
 type coachInput struct {
-	AllowClarification bool `json:"allow_clarification,omitempty"`
+	ExpectedAttemptID  coachExpectedAttemptID `json:"expected_attempt_id,omitempty"`
+	AllowClarification bool                   `json:"allow_clarification,omitempty"`
 
 	Image           string `json:"image,omitempty"`
 	normalizedImage string

@@ -16,6 +16,20 @@ test('source links are local, exact, and reject malformed identifiers',()=>{
  for(const id of ['translation:../foreign','passage:job:01','passage:job:-1','https://foreign','translation:'])assert.equal(coachSourceLink(id),null);
 });
 import {createCoachState} from '../coach-state.mjs';
+test('recheck requires the displayed attempt and conflict never leaves a phantom pending check',async()=>{
+ const calls=[];
+ const api={request:async(_,options)=>{calls.push(options.body);throw Object.assign(new Error(),{status:409,code:'coach_conflict'});}};
+ const state=createCoachState(api,()=>{},()=>{},()=> 'en');state.identity({user:{id:'a'}});
+ const saved={id:'saved',answer:'den',assessment_state:'failed'};
+ state.value={turns:[{id:'one',attempt:saved}]};
+ await state.act('recheck','','one',{expected_attempt_id:'older'});
+ assert.equal(calls.length,0);
+ await state.act('recheck','','one',{expected_attempt_id:'saved'});
+ assert.equal(calls.length,1);
+ assert.equal(calls[0].expected_attempt_id,'saved');
+ assert.equal(state.error,'conflict');
+ assert.deepEqual(state.value.turns[0].attempt,saved);
+});
 test('owner reset fences delayed responses and load never posts', async()=>{
  const calls=[];let resolve;const api={request:(path,options)=>{calls.push({path,options});return new Promise(r=>resolve=r)}};
  const state=createCoachState(api,()=>{},()=>{},()=> 'en');state.identity({user:{id:'a'},csrf_token:'synthetic'});const load=state.load();

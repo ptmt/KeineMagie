@@ -38,10 +38,12 @@ export function createCoachState(api,changed,unauthorized,locale,{readTimeout=80
    if(version===epoch&&owner===captured){const current=state.value?.turns.find(t=>t.id===turn.id);if(current?.message_version===turn.message_version){current.seen_version=turn.message_version;changed();}}
   }catch(error){if(version===epoch&&owner===captured&&error.status===401)unauthorized(error);} // Other failed receipts stay unread.
  },
- async act(action,text='',turn_id='',photo=null){
-  if(!owner||(state.busy&&action!=='cancel')||(photo?.owner_id&&photo.owner_id!==owner))return false;
+ async act(action,text='',turn_id='',extra=null){
+  if(!owner||(state.busy&&action!=='cancel')||(extra?.owner_id&&extra.owner_id!==owner))return false;
+  const beforeRecheck=action==='recheck'?state.value:null;
+  if(action==='recheck'&&(!extra?.expected_attempt_id||beforeRecheck?.turns.find(t=>t.id===turn_id)?.attempt?.id!==extra.expected_attempt_id))return false;
   readController?.abort();readController=null;
-  const version=++epoch,request_id=photo?.request_id||crypto.randomUUID(),cancel=action==='cancel';read=null;state.action=action;
+  const version=++epoch,request_id=extra?.request_id||crypto.randomUUID(),cancel=action==='cancel';read=null;state.action=action;
   if(cancel){controller?.abort();state.busy=true;state.pendingID=null;}
   if(!cancel){state.busy=true;controller=new AbortController();if(['entry','message','practice','more','explain','progress','answer','recheck'].includes(action))state.pendingID=request_id;}
   if(['answer','recheck'].includes(action)&&state.value){
@@ -49,12 +51,19 @@ export function createCoachState(api,changed,unauthorized,locale,{readTimeout=80
   }
   state.error='';changed();
   try{
-   const value=await api.request('/v1/learning/coach',{method:'POST',csrf:session.csrf_token,body:{action,text,turn_id,request_id,locale:locale(),owner_id:owner,...(photo||{}),...(action==='answer'?{allow_clarification:true}:{}),...(action==='entry'?{time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone}:{})},signal:cancel?undefined:controller.signal});
+   const value=await api.request('/v1/learning/coach',{method:'POST',csrf:session.csrf_token,body:{action,text,turn_id,request_id,locale:locale(),owner_id:owner,...(extra||{}),...(action==='answer'?{allow_clarification:true}:{}),...(action==='entry'?{time_zone:Intl.DateTimeFormat().resolvedOptions().timeZone}:{})},signal:cancel?undefined:controller.signal});
    if(version!==epoch)return false;
    // A cancel response dominates a late original request response.
    if(cancel){epoch++;controller?.abort();state.busy=false;state.pendingID=null;read=null;}
    state.value=value;changed();return true;
-  }catch(error){if(version===epoch){if(error.name!=='AbortError')state.error=errorKey(error);if(error.status===401)unauthorized(error);}return false;}
+  }catch(error){
+   if(version===epoch){
+    if(beforeRecheck&&error.status===409)state.value=beforeRecheck;
+    if(error.name!=='AbortError')state.error=errorKey(error);
+    if(error.status===401)unauthorized(error);
+   }
+   return false;
+  }
   finally{if(version===epoch){state.busy=false;state.pendingID=null;state.action='';controller=null;changed();}}
  }
  };return state;

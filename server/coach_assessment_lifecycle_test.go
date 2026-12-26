@@ -80,7 +80,7 @@ func (f *assessmentFixture) addTurn(t *testing.T, id string) {
 		t.Fatal(e)
 	}
 }
-func (f *assessmentFixture) call(in coachInput) *httptest.ResponseRecorder {
+func (f *assessmentFixture) call(in any) *httptest.ResponseRecorder {
 	b, _ := json.Marshal(in)
 	r := httptest.NewRequest("POST", "/v1/learning/coach", strings.NewReader(string(b)))
 	r.Header.Set("Authorization", "Bearer "+f.token)
@@ -325,6 +325,44 @@ func TestAssessmentLateCanceledResultCannotOverwriteRecheck(t *testing.T) {
 		t.Fatal(a, f.calls.Load())
 	}
 }
+func TestAssessmentRecheckTwoClientsConfirmSameAttempt(t *testing.T) {
+	f := newAssessmentFixture(t)
+	f.reply = func(*http.Request) (string, error) { return "", context.DeadlineExceeded }
+	if w := f.call(answerInput()); w.Code != 200 {
+		t.Fatal(w.Code)
+	}
+	// Both clients saw the same failure. A's retry also fails, leaving it eligible
+	// for a fresh confirmation, but not for B's delayed confirmation.
+	recheck := func(request, expected string, status int) {
+		t.Helper()
+		w := f.call(map[string]string{"request_id": request, "action": "recheck", "turn_id": "one", "locale": "en", "expected_attempt_id": expected})
+		if w.Code != status {
+			t.Fatalf("%s expected %q: got %d, want %d", request, expected, w.Code, status)
+		}
+	}
+	recheck("client-a", "check", 200)
+	quota := func() string {
+		t.Helper()
+		b, err := os.ReadFile(filepath.Join(f.cfg.provider.dir, "quotas", sessionHash(f.owner)+".json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	before := quota()
+	recheck("client-a", "check", 200)    // exact replay wins over the stale precondition
+	recheck("client-a", "client-a", 409) // same request, different precondition
+	recheck("client-b", "check", 409)
+	recheck("empty", "", 400)
+	recheck("long", strings.Repeat("x", 129), 400)
+	d := f.read(t)
+	v := coachFind(&d, "one")
+	if v.Attempt.ID != "client-a" || v.Attempt.AssessmentState != "failed" || len(v.PriorAttempts) != 1 || len(d.Receipts) != 2 || f.calls.Load() != 2 || quota() != before {
+		t.Fatal("stale confirmation changed attempt, receipts, inference or quota")
+	}
+	recheck("fresh", "client-a", 200)
+}
+
 func TestAssessmentRecheckFailureKeepsPriorEvidence(t *testing.T) {
 	f := newAssessmentFixture(t)
 	if e := f.cfg.coachStore(f.owner).transaction(true, func(d *coachData) error {

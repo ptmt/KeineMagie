@@ -79,7 +79,7 @@ with Server(('127.0.0.1', 0), Coach) as server, sync_playwright() as p:
             retry.click()
             expect(retry).to_have_count(0)
             expect(page.locator('.coach-assessment').last).to_have_class(re.compile('coach-incorrect'))
-            assert [c['turn_id'] for c in calls if c['action']=='recheck']==['ad']
+            assert [(c['turn_id'], c.get('expected_attempt_id')) for c in calls if c['action']=='recheck']==[('ad', 'saved')]
             expect(answer).to_have_text('ohne')
             assert not errors,errors
             page.close()
