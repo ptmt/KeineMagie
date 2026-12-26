@@ -50,6 +50,10 @@ func coachActions(d *coachData) []coachQuickAction {
 	if t.Result != nil && t.Result.Kind == "nudge" {
 		return append(out, coachQuickAction{"practice", ""})
 	}
+	if a := t.Attempt; a != nil && a.AssessmentState == "failed" && a.AssessmentError == "sources_unavailable" {
+		// A removed or edited source may never be checkable again.
+		return append(out, coachQuickAction{"more", ""}, coachQuickAction{"progress", ""})
+	}
 	if t.Attempt != nil && t.Attempt.AssessmentState != "" && t.Attempt.AssessmentState != "completed" {
 		return append(out, coachQuickAction{"progress", ""})
 	}

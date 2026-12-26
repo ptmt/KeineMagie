@@ -108,6 +108,43 @@ func (cfg *serverConfig) coachAssessmentSource(owner string, turn coachTurn) (co
 	return s, nil
 }
 
+// Only a standalone cloze can survive edits elsewhere in a dictation. Prove
+// the reservation belongs to this record and the same complete sentence still
+// occurs exactly once. Never rebind focused evidence, chunks or disclosures.
+func (cfg *serverConfig) coachEditedDictation(owner string, turn coachTurn) (coachSource, error) {
+	old, x := turn.Selected, turn.Result
+	var current coachSource
+	if x == nil || x.Kind != "cloze" || x.Target != "vocabulary.word_choice" || !coachMeaningfulSentence(x.Quote) {
+		return current, errCoachConflict
+	}
+	if old == nil || old.Focus != nil || old.ID != x.SourceID || old.Language != turn.Language ||
+		coachFamily(old.ID) != "dictation" || coachOrigin(old.ID) != old.ID {
+		return current, errCoachConflict
+	}
+	exact := func(text string) bool {
+		return strings.Count(text, x.Quote) == 1 && slices.Contains(dictationSentences(text), x.Quote)
+	}
+	err := cfg.dictationTransaction(owner, false, func(d *dictationData) error {
+		for _, v := range d.Items {
+			if "dictation:"+v.ID != old.ID || d.Deleted[v.ID] || v.Language != old.Language || v.Text == old.Text {
+				continue
+			}
+			original := coachSourceChunks(old.ID, old.Text, v.Language, "", v.TextID)
+			revised := coachSourceChunks(old.ID, v.Text, v.Language, "", v.TextID)
+			if len(original) != 1 || original[0].ID != old.ID || original[0].Version != old.Version || !exact(old.Text) {
+				return errCoachConflict
+			}
+			if len(revised) != 1 || revised[0].ID != old.ID || !exact(v.Text) {
+				return errCoachConflict
+			}
+			current = revised[0]
+			return nil
+		}
+		return errCoachConflict
+	})
+	return current, err
+}
+
 // A short excerpt lets Coach resolve follow-ups like "why that case?".
 // Only include visible discussion and the last checked exercise, never hidden solutions.
 func coachReplyContext(d *coachData, activeID string) []map[string]string {
@@ -276,6 +313,10 @@ func (cfg *serverConfig) coachAssess(w http.ResponseWriter, r *http.Request, own
 	defer cancel()
 	w.Header().Set("X-Coach-Phase", "sources")
 	source, e := cfg.coachAssessmentSource(owner, turn)
+	edited := errors.Is(e, errCoachConflict)
+	if edited {
+		source, e = cfg.coachEditedDictation(owner, turn)
+	}
 	if e != nil {
 		fail("sources_unavailable")
 		return
@@ -345,7 +386,15 @@ func (cfg *serverConfig) coachAssess(w http.ResponseWriter, r *http.Request, own
 		return
 	}
 	w.Header().Set("X-Coach-Phase", "inference")
-	result, e := p.coachAssessGenerate(ctx, credential.AccessToken, source, turn, in.Locale, recent)
+	// Fence admission and publication against the full current version, but
+	// never send unrelated edits or removed context to the model.
+	contextSource := source
+	if edited {
+		contextSource.Text = turn.Result.Quote
+		contextSource.Start = strings.Index(source.Text, contextSource.Text)
+		contextSource.End = contextSource.Start + len(contextSource.Text)
+	}
+	result, e := p.coachAssessGenerate(ctx, credential.AccessToken, contextSource, turn, in.Locale, recent)
 	if e != nil || ctx.Err() != nil {
 		code := "completion_unknown"
 		if errors.Is(e, errCoachResult) {
