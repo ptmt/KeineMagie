@@ -68,6 +68,18 @@ main:has(#coach:not([hidden])) {
   white-space:pre-wrap;
   line-height:1.55;
 }
+.coach-bubble + .coach-bubble:has(> .coach-exercise) {
+  border-top:1px solid var(--line);
+  padding-top:20px;
+  margin-top:4px;
+}
+.coach-answer::before {
+  content:attr(data-label);
+  display:block;
+  font:600 .8rem/1.4 system-ui,sans-serif;
+  margin-bottom:2px;
+}
+.coach-assessment > .coach-retry { display:block;margin-top:8px;min-height:44px }
 .coach-bubble p { margin:0 }
 .coach-bubble p + p { margin-top:8px }
 .coach-bubble small { display:block;color:var(--muted) }
