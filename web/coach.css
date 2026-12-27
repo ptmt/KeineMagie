@@ -266,6 +266,31 @@ main:has(#coach:not([hidden])) {
   padding:6px 0 calc(6px + env(safe-area-inset-bottom));
   z-index:2;
 }
+.coach-presets:not([hidden]) {
+  display:flex;
+  align-items:center;
+  gap:7px;
+  overflow-x:auto;
+  scrollbar-width:none;
+  padding:0 4px 3px;
+  scroll-padding-inline:4px;
+}
+.coach-page .coach-presets button {
+  flex:none;
+  white-space:nowrap;
+  min-height:44px;
+  min-width:44px;
+  padding:0 14px;
+  font-size:.9rem;
+  font-weight:500;
+  color:var(--ink);
+  border:5px solid transparent;
+  border-inline-width:0;
+  border-radius:24px;
+  background:var(--soft) padding-box;
+}
+.coach-page .coach-presets button:enabled:hover { background-color:var(--wash);color:var(--violet) }
+.coach-page .coach-presets button:focus-visible { outline-offset:-3px }
 .coach-composer-shell {
   position:relative;
   display:flex;

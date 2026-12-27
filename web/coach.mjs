@@ -121,6 +121,12 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
  });
  mic.className='coach-spoken-entry';
  const composer=form.querySelector('.coach-composer-shell')||el('div',undefined,'coach-composer-shell');composer.classList.remove('coach-composer-placeholder');composer.replaceChildren(menuTrigger,input,mic,send,quick);form.append(composer);
+ const presets=el('div',undefined,'coach-presets');presets.setAttribute('role','group');
+ presets.addEventListener('focusin',event=>{
+  const item=event.target.getBoundingClientRect(),row=presets.getBoundingClientRect();
+  if(item.left<row.left||item.right>row.right)event.target.scrollIntoView({block:'nearest',inline:'nearest'});
+ });
+ form.insertBefore(presets,composer);
  const photoPreview=el('div',undefined,'coach-photo-preview');photoPreview.hidden=true;form.prepend(photoPreview);
  const photoStorage=globalThis.indexedDB?spokenDraftStore():null;
  const photo=createPhotoDraft(preparePhoto,()=>{render();},()=>Date.now(),photoStorage,text=>{messageDraft=text;if(!composerMode){input.value=text;grow();}});
@@ -280,13 +286,30 @@ export function mountCoach({host,api,locale,unauthorized,account,document:doc=gl
   activity.sync(owner,JSON.stringify((state.value?.turns||[]).filter(t=>t.attempt?.assessment_state==='completed').map(t=>t.attempt.id)));
   summary.textContent=l(8);refresh.textContent=l(11);const composerLabel=composerMode?coachChatLabel('answerPlaceholder',locale()):l(1);input.placeholder=composerLabel;input.setAttribute('aria-label',composerLabel);send.textContent=l(2);
   input.disabled=!state.signedIn;const pending=cancelID();send.className=pending?'coach-stop':'coach-send';send.textContent=pending?'■':'↑';send.setAttribute('aria-label',pending?({en:'Stop',de:'Stoppen',ru:'Остановить',es:'Detener',fr:'Arrêter'}[locale()]||'Stop'):l(2));updateSend();
-  menuTrigger.setAttribute('aria-label',coachChatLabel('actions',locale()));quick.setAttribute('aria-label',coachChatLabel('actions',locale()));
+  presets.setAttribute('aria-label',coachChatLabel('actions',locale()));
+  const mediaLabel=photoLabel('camera',locale())+', '+photoLabel('photo',locale());
+  menuTrigger.setAttribute('aria-label',mediaLabel);quick.setAttribute('aria-label',mediaLabel);
   const focusedCommand=quick.hidden?-1:[...quick.children].indexOf(doc.activeElement);
-  quick.replaceChildren(...coachQuickActions(state.value).map(a=>{const actionOwner=owner;const b=button(a.action==='progress'?coachChatLabel('progressMenu',locale()):coachQuickLabel(a.action,locale()),async()=>{if(owner!==actionOwner||!state.signedIn||state.busy)return;closeMenu(true);ownSend=a.action!=='reveal';if(ownSend)follow=true;await state.act(a.action,a.action==='reveal'?'source':coachQuickLabel(a.action,locale()),a.turn_id);});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;return b;}));for(const key of ['camera','photo']){const actionOwner=owner;const b=button(photoLabel(key,locale()),()=>{if(owner!==actionOwner||state.busy)return;closeMenu(true);openPicker(key==='camera');});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;quick.append(b);}
+  const focusedPreset=doc.activeElement?.parentNode===presets?doc.activeElement.dataset.action:null;
+  presets.replaceChildren(...coachQuickActions(state.value).map(a=>{
+   const actionOwner=owner;
+   const b=button(a.action==='progress'?coachChatLabel('progressMenu',locale()):coachQuickLabel(a.action,locale()),async()=>{
+    if(owner!==actionOwner||!state.signedIn||state.busy||b.parentNode!==presets)return;
+    closeMenu(false);ownSend=a.action!=='reveal';if(ownSend)follow=true;
+    await state.act(a.action,a.action==='reveal'?'source':coachQuickLabel(a.action,locale()),a.turn_id);
+   });
+   b.dataset.action=a.action;b.disabled=!state.signedIn||state.busy;
+   b.addEventListener('mousedown',event=>{if(doc.activeElement===input)event.preventDefault();});
+   return b;
+  }));
+  quick.replaceChildren();
+  for(const key of ['camera','photo']){const actionOwner=owner;const b=button(photoLabel(key,locale()),()=>{if(owner!==actionOwner||state.busy)return;closeMenu(true);openPicker(key==='camera');});b.setAttribute('role','menuitem');b.tabIndex=-1;b.disabled=!state.signedIn||state.busy;quick.append(b);}
   refresh.disabled=!state.signedIn||state.busy;
   const lastExercise=[...coachVisibleTurns(state.value?.turns||[])].reverse().find(t=>t.kind&&!['clarification','nudge'].includes(t.kind));
   const activeEarlier=lastExercise&&!lastExercise.attempt&&!coachRecentTurns([lastExercise],historyNow).length?lastExercise:null;
-  if(activeEarlier){const open=button(pl('awaiting',locale()),()=>{const older=coachVisibleTurns(state.value?.turns||[]).filter(t=>!coachRecentTurns([t],historyNow).length),index=older.indexOf(activeEarlier);showEarlier=(Math.floor((older.length-index-1)/50)+1)*50;follow=false;render();[...messages.querySelectorAll('[data-turn]')].find(e=>e.dataset.turn===activeEarlier.id)?.scrollIntoView({block:'center'});});open.className='coach-active-earlier';open.setAttribute('role','menuitem');open.tabIndex=-1;open.addEventListener('click',()=>closeMenu(true));quick.append(open);}
+  if(activeEarlier){const open=button(pl('awaiting',locale()),()=>{const older=coachVisibleTurns(state.value?.turns||[]).filter(t=>!coachRecentTurns([t],historyNow).length),index=older.indexOf(activeEarlier);showEarlier=(Math.floor((older.length-index-1)/50)+1)*50;follow=false;render();[...messages.querySelectorAll('[data-turn]')].find(e=>e.dataset.turn===activeEarlier.id)?.scrollIntoView({block:'center'});});open.className='coach-active-earlier';open.dataset.action='earlier';presets.append(open);}
+  presets.hidden=!state.signedIn||!presets.children.length;
+  if(focusedPreset)[...presets.children].find(b=>b.dataset.action===focusedPreset)?.focus({preventScroll:true});
   menuTrigger.disabled=quick.children.length===0;if(!state.signedIn)closeMenu(false);if(!quick.hidden&&focusedCommand>=0)quick.children[focusedCommand]?.focus({preventScroll:true});
   status.textContent=state.error&&!state.value?.turns?.some(t=>t.attempt?.assessment_state==='pending')?ct('coach.error.'+state.error,locale()):'';
   if(state.error&&state.signedIn&&!state.busy)status.append(button(l(11),()=>state.load()));

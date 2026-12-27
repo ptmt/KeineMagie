@@ -25,15 +25,16 @@ try:
   page.goto(f'http://127.0.0.1:{server.server_port}/#coach')
   trigger=page.locator('.coach-menu-trigger');expect(trigger).to_be_visible(timeout=10000)
   draft=page.locator('#coach-input');draft.fill('Exact draft ä🙂');draft.focus();page.evaluate('document.querySelector("#coach-input").setSelectionRange(2,6)')
-  before=len(CALLS);trigger.click();menu=page.get_by_role('menu');expect(menu).to_be_visible();assert menu.get_by_role('menuitem').count()==7
-  assert len(CALLS)==before;assert page.locator('.coach-quick').count()==0
+  before=len(CALLS);trigger.click();menu=page.get_by_role('menu');expect(menu).to_be_visible();assert menu.get_by_role('menuitem').all_text_contents()==['Camera','Photo']
+  assert len(CALLS)==before;presets=page.locator('.coach-presets');expect(presets).to_be_visible()
+  assert presets.bounding_box()['y']+presets.bounding_box()['height']<=draft.bounding_box()['y']
   page.keyboard.press('Escape');expect(menu).to_be_hidden();expect(draft).to_be_focused();assert draft.input_value()=='Exact draft ä🙂'
   assert page.evaluate('document.querySelector("#coach-input").selectionStart')==2
   trigger.focus();page.keyboard.press('ArrowDown');expect(menu).to_be_visible();expect(menu.get_by_role('menuitem').first).to_be_focused();page.keyboard.press('End');expect(menu.get_by_role('menuitem').last).to_be_focused();page.keyboard.press('Escape');expect(trigger).to_be_focused()
   trigger.click();page.locator('.coach-header h1').click();expect(menu).to_be_hidden();assert len(CALLS)==before
-  trigger.click();menu.get_by_role('menuitem',name='Hint',exact=True).click();page.wait_for_timeout(200)
+  presets.get_by_role('button',name='Hint',exact=True).click();page.wait_for_timeout(200)
   assert [(x['action'],x.get('text'),x.get('turn_id')) for x in CALLS if x['action']=='reveal']==[('reveal','source','exercise')]
-  trigger.click();menu.get_by_role('menuitem',name='Progress',exact=True).click();page.wait_for_timeout(400)
+  presets.get_by_role('button',name='Progress',exact=True).click();page.wait_for_timeout(400)
   assert [(x['action'],x.get('text'),x.get('turn_id','')) for x in CALLS if x['action']=='progress']==[('progress','My progress','')]
   assert draft.input_value()=='Exact draft ä🙂'
   for locale in ['en','de','ru','es','fr']:
@@ -45,6 +46,8 @@ try:
      box=item.bounding_box();assert box['height']>=44 and box['width']>=44,box
     box=menu.bounding_box();assert box['x']>=0 and box['y']>=0 and box['x']+box['width']<=width and box['y']+box['height']<=page.viewport_size['height'],box
     page.screenshot(path=str(out/f'{locale}-{width}.png'));page.keyboard.press('Escape')
+    for item in presets.get_by_role('button').all():
+     item.focus();box=item.bounding_box();assert box['height']>=44 and box['x']>=0 and box['x']+box['width']<=width,box
   assert not errors,errors
   (out/'receipt.json').write_text(json.dumps({'locales':['en','de','ru','es','fr'],'widths':[390,1280],'actions':[{k:v for k,v in c.items() if k in ['action','text','turn_id']} for c in CALLS],'errors':errors},ensure_ascii=False,indent=2))
   print('PASS: menu, all five actions, exact payloads, preserved draft/caret, keyboard/Escape/outside click, five locales × two widths, 44px targets, no JS errors')

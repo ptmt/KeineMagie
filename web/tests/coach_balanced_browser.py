@@ -26,8 +26,7 @@ with tempfile.TemporaryDirectory(prefix='km-balanced-browser-') as work:
      page.goto(url+'/#coach')
      expect(page.locator('.coach-prompt')).to_be_visible(timeout=15000)
      assert not page.locator('[data-coach-source]').count(),'source link exposed before disclosure'
-     page.locator('.coach-menu-trigger').click()
-     page.get_by_role('menuitem',name='Hint',exact=True).click()
+     page.locator('.coach-presets').get_by_role('button',name='Hint',exact=True).click()
      link=page.locator('[data-coach-source="balanced-browser"]')
      expect(page.locator('.coach-source summary')).to_be_visible(timeout=10000)
      page.locator('.coach-source summary').click()
