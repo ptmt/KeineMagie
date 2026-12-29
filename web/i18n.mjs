@@ -37,7 +37,7 @@ Zum Inhalt|Skip to content|К содержимому|Ir al contenido|Aller au co
 Keine Magie Startseite|Keine Magie home|Главная Keine Magie|Inicio de Keine Magie|Accueil Keine Magie
 Bereiche|Sections|Разделы|Secciones|Rubriques
 Übersetzer|Translator|Переводчик|Traductor|Traducteur
-Diktat|Dictation|Диктовка|Dictado|Dictée
+Diktat|Dictation|Диктанты|Dictado|Dictée
 Podcasts|Podcasts|Подкасты|Pódcasts|Podcasts
 Coach|Coach|Тренер|Entrenador|Coach
 Anmelden|Sign in|Войти|Iniciar sesión|Se connecter

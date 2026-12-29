@@ -1,6 +1,6 @@
-/* Keep all four global destinations visible, including unavailable labels. */
-.topbar .section-nav{flex-wrap:wrap;overflow:visible}.topbar .section-nav a{min-width:0;white-space:normal;overflow-wrap:anywhere}
-@media(max-width:700px){.topbar .section-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;gap:2px}.topbar .section-nav a{min-width:0;padding-inline:2px;white-space:normal;overflow-wrap:anywhere;justify-content:center;text-align:center}.topbar .section-nav small{max-width:100%}}
+
+
+
 /* Compact episode chrome; collection creation/refresh remains on Podcasts. */
 #podcasts:has(.episode-reader)>.section-heading{display:none}
 @media(max-width:380px){.episode-reader .episode-nav{gap:0}.episode-reader .episode-nav a{font-size:12px;padding-inline:2px}}

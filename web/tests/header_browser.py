@@ -57,6 +57,21 @@ def geometry(page):
 try:
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        page = browser.new_page()
+        state, release = fixture(page)
+        page.goto(origin); held(page, state); release()
+        expect(page.locator('.header-language')).to_be_visible()
+        for locale in ['de', 'en', 'ru', 'es', 'fr']:
+            page.select_option('#interface-language-header', locale)
+            for width in [320, 360, 390, 700, 701, 768, 820, 821, 960, 961, 1280, 1440]:
+                page.set_viewport_size({'width': width, 'height': 800})
+                check(f'{width}/{locale} single navigation row', page.locator('.section-nav a').evaluate_all("""links =>
+                    links.length === 4 && new Set(links.map(a => a.offsetTop)).size === 1 && links.every(a => {
+                        const range = document.createRange(); range.selectNodeContents(a);
+                        return range.getClientRects().length === 1 && a.scrollWidth <= a.clientWidth + 1;
+                    })"""))
+        page.close()
+
         for width in [1440, 390, 320, 768]:
             context = browser.new_context(locale='en-US', viewport={'width': width, 'height': 900})
             page = context.new_page(); state, release = fixture(page)
