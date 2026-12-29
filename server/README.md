@@ -133,3 +133,9 @@ For multiarch publishing use Buildx with `--platform linux/arm64,linux/amd64` an
 ## Canonical transcript candidate
 
 The additive source/ID/provenance, summary evidence, derived legacy view and atomic block-mark contracts are in [Canonical transcript](../docs/CANONICAL-TRANSCRIPT.md). This candidate changes server/web only. It requires fencing every older writer before deployment; rolling mixed-version writes and rollback to an older binary against canonical data are unsupported. No deployment is performed by this change.
+
+## Podcast library reads
+
+`GET /v1/podcasts` returns complete jobs, including transcripts; released native apps depend on that. Clients that only render rows send `X-Podcast-View: summary`: transcripts, transcript units and summary text are omitted, counts and states stay, and results are paged (`limit` 1–50, default 50; pass `next_cursor` back as `cursor`). Open `GET /v1/podcasts/{id}` for the transcript. `worker_available` in the list is a short-lived cached hint; every admission still checks the worker itself.
+
+Static web assets are served with an `ETag` and `private, no-cache`. The reverse proxy must not replace these headers (remove the `keinemagie-nocache` middleware labels from the backend in its externally managed Compose file; tinyserve does not generate those labels).

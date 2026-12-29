@@ -55,7 +55,7 @@ check('podcasts visible while history remains pending',"document.querySelector('
 check('podcast route does not discover provider catalog',"!window.__calls.includes('/v1/provider')")
 js("document.querySelector('#account').click()");settle()
 check('account discovers catalog independently without hiding podcasts',"window.__calls.includes('/v1/provider') && document.querySelector('#podcast-content').textContent.includes('Synthetic private podcast')")
-check('unverified provider stays loading not disconnected',"document.querySelector('#provider-status').textContent==='Verbindung wird geprüft …' && !document.querySelector('#connection-title').textContent.includes('verbinden') && document.querySelector('#provider-connect').disabled")
+check('unverified provider stays blank not disconnected',"document.querySelector('#provider-status').textContent==='' && !document.querySelector('#connection-title').textContent.includes('verbinden') && document.querySelector('#provider-connect').disabled")
 js('window.__holdProvider=false;window.__releaseProvider()');settle()
 check('account provider becomes ready while history is still blocked',"document.querySelector('#provider-status').textContent==='Verbunden' && !window.__calls.includes('/v1/translations/anything') && document.querySelector('#podcast-content').textContent.includes('Synthetic private podcast')")
 js("window.__holdSession=true;document.querySelector('#retry-session').click();document.querySelector('#retry-session').click()");settle()

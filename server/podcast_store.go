@@ -88,6 +88,8 @@ type podcastData struct {
 type podcastStore struct {
 	lock      *historyStore
 	lifecycle *admissionLifecycle
+	viewInfo  os.FileInfo // Guarded by lock; see view.
+	viewData  podcastData
 }
 
 var errPodcastClaimInvalid = errors.New("job canceled or claim expired")
@@ -391,7 +393,7 @@ func (s *podcastStore) listWithLimits(owner string, now time.Time) ([]podcastJob
 	jobs := []podcastJob{}
 	var limits podcastOwnerLimits
 	e := s.lock.locked(func() error {
-		d, e := s.read()
+		d, e := s.view()
 		if e != nil {
 			return e
 		}

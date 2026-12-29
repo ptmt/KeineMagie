@@ -66,15 +66,41 @@ func (p *podcastService) handle(w http.ResponseWriter, r *http.Request) {
 				writeError(w, 503, "podcast store unavailable")
 				return
 			}
-			// Learning readiness must not hide an independent saved transcript.
-			_ = p.cfg.podcastCoverage(owner, jobs)
+			var items any = jobs
+			next := ""
+			if podcastSummaryView(r) {
+				q := r.URL.Query()
+				jobs, next, e = podcastPage(jobs, q.Get("limit"), q.Get("cursor"))
+				if e != nil {
+					writeError(w, 400, e.Error())
+					return
+				}
+				failed := p.cfg.podcastCoverageView(owner, jobs, false) != nil
+				rows := make([]podcastRow, len(jobs))
+				for i, j := range jobs {
+					if failed {
+						// Transcript counts do not depend on learning readiness.
+						c := coverageFor(j, nil)
+						j.Coverage = &c
+					}
+					rows[i].podcastJob = podcastWithoutTranscript(j)
+				}
+				items = rows
+			} else {
+				// Learning readiness must not hide an independent saved transcript.
+				_ = p.cfg.podcastCoverage(owner, jobs)
+			}
 			limits, e := configuredPodcastLimits()
 			if e != nil {
 				writeError(w, 503, "invalid podcast limits")
 				return
 			}
 
-			writeJSON(w, 200, map[string]any{"items": jobs, "limits": ownerLimits, "worker_available": p.ready() == nil, "supported_sources": []string{"direct_audio", "html_audio", "rss", "atom"}, "max_duration_seconds": limits.duration, "max_bytes": limits.bytes})
+			body := map[string]any{"items": items, "limits": ownerLimits, "worker_available": p.workerAvailable(), "supported_sources": []string{"direct_audio", "html_audio", "rss", "atom"}, "max_duration_seconds": limits.duration, "max_bytes": limits.bytes}
+			if next != "" {
+				body["next_cursor"] = next
+			}
+			writeJSON(w, 200, body)
 			return
 		case "POST":
 			var input struct {
@@ -181,11 +207,11 @@ func (p *podcastService) handle(w http.ResponseWriter, r *http.Request) {
 			writeError(w, 503, "podcast store unavailable")
 			return
 		}
-		// Learning readiness must not hide an independent saved transcript.
-		_ = p.cfg.podcastCoverage(owner, jobs)
-		for _, j := range jobs {
+		for i, j := range jobs {
 			if j.ID == id {
-				writeJSON(w, 200, j)
+				// Learning readiness must not hide an independent saved transcript.
+				_ = p.cfg.podcastCoverage(owner, jobs[i:i+1])
+				writeJSON(w, 200, jobs[i])
 				return
 			}
 		}

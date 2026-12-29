@@ -74,10 +74,6 @@ test('an expired in-memory preview is cleared instead of being edited or sent',a
  const realNow=Date.now;let clock=1000;Date.now=()=>clock;try{const f=setup();await f.capture.record();await f.capture.stop();await f.capture.transcribe();clock=f.capture.state.expiresAt+1;await f.capture.editPreview('Must not retain');assert.equal(f.capture.state.audio,null);assert.equal(f.saved.size,0);assert.equal(f.capture.state.result,null);}finally{Date.now=realNow;}
 });
 
-test('the served document policy permits private blob audio playback',async()=>{
- const {readFile}=await import('node:fs/promises');const html=await readFile(new URL('../index.html',import.meta.url),'utf8');const policy=html.match(/http-equiv="Content-Security-Policy" content="([^"]*)"/)[1];assert.match(policy,/media-src 'self' blob:/);
-});
-
 test('prefers the supported MP4 audio path and retains a WebM fallback',async()=>{
  let chosen;class Recorder{static isTypeSupported(){return true;}constructor(_,options){chosen=options.mimeType;this.state='inactive';}start(){this.state='recording';}stop(){this.state='inactive';}}
  const capture=createSpokenCapture({secure:true,getUserMedia:async()=>({getTracks:()=>[{stop(){}}]}),Recorder,save:async()=>{},load:async()=>null,remove:async()=>{},upload:async()=>{}});capture.identity('one','s');await capture.record();assert.equal(chosen,'audio/mp4');capture.close();

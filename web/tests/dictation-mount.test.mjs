@@ -23,8 +23,7 @@ test('refresh removes stale empty onboarding immediately while history is loadin
  let release,count=0;const f=fixture({request:async()=>++count===1?{items:[]}:await new Promise(r=>release=r)});
  await f.start();assert.match(f.host.textContent,/Listen → type → check/);
  f.controller.route();
- assert.match(f.host.textContent,/Loading…/);
- assert.doesNotMatch(f.host.textContent,/No dictations yet|Listen → type → check/);
+ assert.doesNotMatch(f.host.textContent,/Loading…|No dictations yet|Listen → type → check/);
  release({items:[]});await tick();await tick();
  assert.match(f.host.textContent,/Listen → type → check/);f.controller.identity(null);
 });
@@ -37,9 +36,9 @@ test('malformed history reports an error without poisoning subsequent rendering'
  f.controller.identity(null);
 });
 
-test('local draft hydration is visibly loading before history can start',async()=>{
+test('local draft hydration shows neither loading text nor a premature empty state',async()=>{
  const f=fixture({request:async()=>({items:[]})});f.controller.identity(f.session);
- assert.match(f.host.textContent,/Loading…/);await tick();await tick();f.controller.identity(null);
+ assert.doesNotMatch(f.host.textContent,/Loading…|No dictations yet/);await tick();await tick();f.controller.identity(null);
 });
 
 test('empty history renders after loading settles',async()=>{

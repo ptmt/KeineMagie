@@ -114,7 +114,7 @@ try:
         assert result['cold']['mounts']==result['final']['mounts']==1, 'Primary library list mounts exactly once'
         assert result['cold']['sessionReads']==1, 'Cold bootstrap validates identity once, not once per auxiliary response'
         assert result['fullContent']=={'mounts':1,'unmounts':0}, 'Full content root must remain mounted'
-        assert sum(s['notice']=='Проверка сеанса …' for s in result['cold']['trace'])==1
+        assert not any(s['notice'] for s in result['cold']['trace']), 'Pending reads show no status copy'
         shapes=[(bool(s['skeletons']),bool(s['lists'])) for s in result['cold']['trace']]
         assert [s for i,s in enumerate(shapes) if not i or s!=shapes[i-1]]==[(True,False),(False,True)], 'One loading shell followed by one list; no empty intermediate surface'
         assert result['cold']['top']==result['refreshHeld']['top']==result['final']['top'], 'Background checking must not shift mounted rows'

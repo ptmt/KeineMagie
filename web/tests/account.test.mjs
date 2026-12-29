@@ -98,7 +98,8 @@ test('delayed real provider contract never presents unverified identity as disco
  let release;const h=await harness({leanSession:true,deferProvider:()=>new Promise(r=>release=r)});const el=id=>h.nodes.get(id);
  h.signIn(true);h.provider({connected:true,status:'connected',selected_model:'fixture-model'});
  const pending=el('retry-session').click();await h.settle();await el('account').click();await h.settle();
- assert.equal(el('provider-status').textContent,'Verbindung wird geprüft …');
+ assert.equal(el('provider-status').textContent,'');
+ assert.equal(el('provider-connect').hidden,true);
  assert.doesNotMatch(el('connection-title').textContent,/verbinden/);
  assert.equal(el('provider-connect').disabled,true);
  release();await pending;await h.settle();assert.equal(el('provider-status').textContent,'Verbunden');

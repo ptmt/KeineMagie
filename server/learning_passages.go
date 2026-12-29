@@ -44,13 +44,20 @@ func coverageFor(j podcastJob, marks []learningPassage) podcastCoverage {
 
 // One owner-store read for the whole library, never one request/read per row.
 func (cfg *serverConfig) podcastCoverage(owner string, jobs []podcastJob) error {
+	return cfg.podcastCoverageView(owner, jobs, true)
+}
+
+// Units hash every passage; library rows need only the counts.
+func (cfg *serverConfig) podcastCoverageView(owner string, jobs []podcastJob, units bool) error {
 	return cfg.learningStore(owner).transaction(func(d *learningData) error {
 		byJob := map[string][]learningPassage{}
 		for _, m := range d.Passages {
 			byJob[m.JobID] = append(byJob[m.JobID], m)
 		}
 		for i := range jobs {
-			jobs[i].TranscriptUnits = transcriptUnits(jobs[i])
+			if units {
+				jobs[i].TranscriptUnits = transcriptUnits(jobs[i])
+			}
 			c := coverageFor(jobs[i], byJob[jobs[i].ID])
 			c.PassageRevision = d.PassageRevision
 			if at, ok := d.StudiedEpisodes[jobs[i].ID]; ok {

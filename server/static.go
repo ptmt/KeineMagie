@@ -1,9 +1,13 @@
 package main
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 // Explicit public allowlist, never a general directory file server. Docker copies
@@ -68,10 +72,11 @@ func publicWeb(w http.ResponseWriter, r *http.Request) {
 	case ".svg":
 		w.Header().Set("Content-Type", "image/svg+xml")
 	}
-	if name == "bootstrap.js" {
-		w.Header().Set("Cache-Control", "public, max-age=0, must-revalidate")
-	}
-	if r.Method == "GET" {
-		_, _ = w.Write(data)
-	}
+	// Asset names are not versioned: browsers may store them but must revalidate,
+	// so a deploy never mixes old and new modules. "private" keeps the CDN from
+	// storing them or substituting its own browser lifetime.
+	sum := sha256.Sum256(data)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.Header().Set("ETag", `"`+hex.EncodeToString(sum[:16])+`"`)
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
 }

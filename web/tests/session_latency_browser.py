@@ -108,14 +108,14 @@ try:
                         page.route("**/*", guard)
                         page.add_init_script("""window.latency=[];
                           document.addEventListener('DOMContentLoaded',()=>{
-                            const notice=document.querySelector('#podcast-notice');
-                            const sample=()=>{const text=notice.textContent;
+                            const root=document.documentElement;
+                            const sample=()=>{const text=root.hasAttribute('data-checking')?'checking':'released';
                               if(window.latency.at(-1)?.text!==text)window.latency.push({ms:performance.now(),text});};
-                            new MutationObserver(sample).observe(notice,{childList:true,subtree:true});sample();
+                            new MutationObserver(sample).observe(root,{attributes:true,attributeFilter:['data-checking']});sample();
                           });""")
                         try:
                             page.goto(origin + "/#podcasts")
-                            page.wait_for_function("() => document.querySelector('#podcast-notice').textContent.includes('Sitzung wird geprüft')")
+                            page.wait_for_function("() => window.latency?.[0]?.text === 'checking'")
                             assert not page.locator("#podcast-content").inner_text()
                             assert not any(path in calls for path in (PATHS["feeds"], PATHS["jobs"], PATHS["history"], PATHS["provider"]))
                             case.identity.set()
@@ -134,12 +134,14 @@ try:
                             hold_start = page.evaluate("performance.now()")
                             page.wait_for_timeout(HOLD_MS)
                             notice_while_held = page.locator("#podcast-notice").text_content()
+                            checking_while_held = page.evaluate("document.documentElement.hasAttribute('data-checking')")
+                            assert not notice_while_held, "Pending reads show no loading copy"
                             if target == "session":
-                                assert "Sitzung wird geprüft" in notice_while_held
+                                assert checking_while_held
                                 assert not page.locator("#podcast-content").inner_text()
                                 assert PATHS["feeds"] not in calls and PATHS["jobs"] not in calls
                             else:
-                                assert "Sitzung wird geprüft" not in notice_while_held
+                                assert not checking_while_held
                                 if target not in ("feeds", "jobs"):
                                     assert "Synthetic private podcast" in page.locator("#podcast-content").inner_text()
                             release_ms = page.evaluate("performance.now()")
@@ -148,7 +150,7 @@ try:
                             resources = page.evaluate("performance.getEntriesByType('resource').filter(r=>r.name.includes('/v1/')).map(r=>({path:new URL(r.name).pathname,start:r.startTime,headers:r.responseStart,end:r.responseEnd}))")
                             trace = page.evaluate("window.latency")
                             session = next(r for r in resources if r["path"] == "/v1/web/session")
-                            checking_release = next(s["ms"] for s in trace if "Sitzung wird geprüft" not in s["text"])
+                            checking_release = next(s["ms"] for s in trace if s["text"] == "released")
                             assert checking_release >= session["end"], "Identity body must precede checking release"
                             if target != "session":
                                 assert checking_release < release_ms, "Optional readiness cannot gate identity"

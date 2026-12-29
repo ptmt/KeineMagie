@@ -136,3 +136,5 @@ main>section:not([hidden]){animation:km-section .2s ease-out}
   .account-section{padding:18px}
   .account-section select{font-size:16px}
 }
+/* Reserve space while a read is pending, but show nothing until data exists. */
+.podcast-skeleton,.coach-skeleton,.episode-public-shell .episode-shell-line,.episode-public-shell .episode-cover{visibility:hidden}

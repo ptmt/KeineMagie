@@ -38,7 +38,7 @@ type podcastStoredSubscription struct {
 func (s *podcastStore) subscriptions(owner string) ([]podcastSubscription, error) {
 	out := []podcastSubscription{}
 	e := s.lock.locked(func() error {
-		d, e := s.read()
+		d, e := s.view()
 		if e != nil {
 			return e
 		}
@@ -246,6 +246,16 @@ func (p *podcastService) handleSources(w http.ResponseWriter, r *http.Request, o
 			if e != nil {
 				writeError(w, 503, "podcast store unavailable")
 			} else {
+				if podcastSummaryView(r) {
+					for i := range subs {
+						for k := range subs[i].Episodes {
+							if ep := &subs[i].Episodes[k]; ep.Preparation != nil {
+								v := podcastWithoutTranscript(*ep.Preparation)
+								ep.Preparation = &v
+							}
+						}
+					}
+				}
 				writeJSON(w, 200, map[string]any{"items": subs, "refresh_mode": "hourly"})
 			}
 		case "POST":

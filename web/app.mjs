@@ -13,6 +13,7 @@ registerStaticInterface();
 let session = null;
 let identityKnown = false;
 let config = null;
+let configSettled = false;
 let record = null;
 let history = [];
 let busy = false;
@@ -225,7 +226,7 @@ function renderLearningProfile(){
  $('profile-language').value=profileLanguage;
  $('profile-language').disabled=profileLoading;
  $('profile-cefr').disabled=profileLoading||!profileValue;
- $('profile-cefr').value=profileValue?.cefr ?? 'unknown';
+ $('profile-cefr').value=profileValue?.cefr ?? '';
  $('profile-history-empty').hidden=profileLoading||profileFailed||!profileValue||!!profileValue.self_assessments?.length;
  $('profile-retry').hidden=profileLoading||!profileFailed;
  $('profile-history').replaceChildren();
@@ -234,7 +235,7 @@ function renderLearningProfile(){
 async function loadLearningProfile({cefr,focus=false}={}){
  if(!session?.user?.id)return;
  const focusOrigin=document.activeElement;
- const epoch=++profileEpoch,owner=session.user.id,language=profileLanguage;profileOwner=owner;profileLoading=true;profileFailed=false;setText('profile-error','Profil wird geladen …');renderLearningProfile();
+ const epoch=++profileEpoch,owner=session.user.id,language=profileLanguage;profileOwner=owner;profileLoading=true;profileFailed=false;setText('profile-error','');renderLearningProfile();
  const valid=()=>epoch===profileEpoch&&session?.user?.id===owner&&profileLanguage===language;
  try{
   if(cefr!==undefined)await api.request(`/v1/learning/profiles/${language}`,{method:'PUT',csrf:session.csrf_token,body:{cefr}});
@@ -450,8 +451,8 @@ function renderConnection() {
     $('account').removeAttribute('aria-haspopup');
     if ($('account-dialog').open) $('account-dialog').close();
   } else $('account').setAttribute('aria-haspopup', 'dialog');
-  $('profile-session').hidden = signedIn || (!checking && !sessionError);
-  setText('profile-session', sessionError || 'Sitzung wird geprüft …');
+  $('profile-session').hidden = signedIn || !sessionError;
+  setText('profile-session', sessionError);
   $('profile-signin').hidden = signedIn || checking;
   const canSignIn = config?.apple_available === true || config?.pairing_available === true;
   $('sign-in-options').hidden = signedIn || !canSignIn;
@@ -466,24 +467,26 @@ function renderConnection() {
   $('pair-browser').hidden = signedIn || config?.pairing_available !== true;
   $('pair-browser').disabled = applePending || checking || config?.pairing_available !== true;
   $('logout').hidden = !signedIn;
-  $('provider-connect').hidden = connected;
+  // Unknown is shown as nothing, never as a state that is about to change.
+  const providerUnknown = checkingProvider && !session?.provider;
+  $('provider-connect').hidden = connected || (providerUnknown && !providerError);
   $('provider-status').classList.toggle('connected', connected && !providerError && !checkingProvider);
   $('provider-connect').disabled = checking || checkingProvider || !!providerError || !signedIn || config?.chatgpt_connect_available !== true || connected;
   $('refresh-history').disabled = checking || !signedIn;
   setText('apple-status', signedIn ? 'Mit Apple angemeldet' : '');
   const providerStatus = providerError ? 'Verbindung konnte nicht geprüft werden'
-    : checkingProvider ? 'Verbindung wird geprüft …'
+    : providerUnknown ? ''
     : connected ? 'Verbunden' : 'Nicht verbunden';
   setText('provider-status', signedIn ? providerStatus : '');
   if (!signedIn || connected) clearBootstrap();
   const providerDetail = !signedIn ? '' : providerError || (
-    checkingProvider ? 'Der Status deines persönlichen ChatGPT-Kontos wird geladen.'
+    providerUnknown ? ''
     : connected ? ''
     : config?.chatgpt_connect_available === true ? 'Verbinde dein eigenes ChatGPT-Konto für Übersetzungen.'
     : 'Die persönliche ChatGPT-Verbindung ist hier noch nicht verfügbar.');
   setText('provider-detail', providerDetail);
   $('provider-detail').hidden = !providerDetail;
-  const showNotice = !signedIn && (!!sessionError || !canSignIn);
+  const showNotice = !signedIn && (!!sessionError || (!checking && configSettled && !canSignIn));
   $('connection-notice').hidden = !showNotice;
   $('connection-action').hidden = !showNotice || checking;
   $('translation-form').classList.toggle('sign-in-required', !signedIn);
@@ -550,8 +553,8 @@ function restore({force = true, refreshProvider = false, replace = false} = {}) 
       // Configuration and identity are independent; config must never gate private
       // library reads, nor may a late config response revive an invalid identity.
       void boundedRead('/v1/web/config', readController.signal).then(value => {
-        if (run === generation && sessionController === readController) { config = value; renderConnection(); }
-      }).catch(() => {});
+        if (run === generation && sessionController === readController) { config = value; configSettled = true; renderConnection(); }
+      }).catch(() => { if (run === generation && sessionController === readController) { configSettled = true; renderConnection(); } });
       const newSession = await boundedRead('/v1/web/session', readController.signal).catch(error => { if (error.status === 401) return null; throw error; });
       if (run !== generation || sessionFlight !== task) return;
       if (newSession && (!newSession.user?.id || !newSession.csrf_token)) throw new Error('Invalid session');
@@ -630,7 +633,6 @@ let acceptedRevision = 0;
 async function loadHistory() {
   if (!session?.user?.id) return;
   const run = generation, revision = acceptedRevision;
-  setText('history-status', 'Verlauf wird geladen …');
   try {
     const value = await api.request('/v1/translations');
     if (run !== generation) return;
@@ -1092,7 +1094,7 @@ function mountPodcasts({api, account, unauthorized}) {
     $('podcast-reload').disabled=checking||(!identityFailed&&((!session?.user?.id&&!identityError)||s.phase==='loading'||s.readWaiting&&s.phase==='error'||s.refreshing));
     $('podcast-signin').hidden=checking||!!session?.user?.id||config?.apple_available!==true;
     $('podcast-notice').classList.toggle('error-text',!!(identityFailed||(s.error&&!s.readWaiting)||s.refreshError));
-    $('podcast-notice').textContent=t(checking?'Sitzung wird geprüft …':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):(s.readWaiting?(s.refreshError||'Podcasts werden geladen. Automatischer Leseversuch folgt.'):s.error)||s.refreshError||((s.refreshing||s.feeds.some(f=>f.refreshing))?'Feeds werden aktualisiert …':'')||(!selectedJob&&['idle','loading'].includes(s.phase)?'Podcasts werden geladen …':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
+    $('podcast-notice').textContent=t(checking?'':identityError||!session?.user?.id?(identityError||'Melde dich an, um deine Podcasts zu öffnen.'):(s.readWaiting?(s.refreshError||'Podcasts werden geladen. Automatischer Leseversuch folgt.'):s.error)||s.refreshError||(s.refreshing?'Feeds werden aktualisiert …':'')||(!selectedJob&&['idle','loading'].includes(s.phase)?'':!s.worker?'Vorbereitung derzeit nicht verfügbar. Abos und Folgen bleiben zugänglich.':''));
     content.setAttribute('aria-busy',String(checking||s.phase==='idle'||s.phase==='loading'||s.readWaiting&&s.phase==='error'||s.refreshing));
     // Identity and library reads share one non-private shell. Never briefly
     // empty the surface between independently completing readiness requests.
@@ -1115,7 +1117,7 @@ function mountPodcasts({api, account, unauthorized}) {
     if(!session?.user?.id)return;
     if(s.phase==='error'&&!selectedJob)return;
     const route=s.route;
-    if(episodeLocation(location.pathname,location.hash)&&!resolvedPermalink&&!selectedJob){content.replaceChildren();content.append(node('p',resolving?t('Podcasts werden geladen …'):s.error||t('Vorbereitung nicht gefunden.')));return;}
+    if(episodeLocation(location.pathname,location.hash)&&!resolvedPermalink&&!selectedJob){content.replaceChildren();if(!resolving)content.append(node('p',s.error||t('Vorbereitung nicht gefunden.')));return;}
     if(route.kind==='invalid'){content.append(node('p',t('Ungültiger Podcast-Link.')));content.append(link('← Podcasts','#podcasts'));return;}
     if(route.kind==='feed') {
       content.append(link('← Podcasts','#podcasts'));
@@ -1164,8 +1166,7 @@ function mountPodcasts({api, account, unauthorized}) {
         const text=node('span');text.append(node('strong',feed.title||'Podcast'));
         if(refreshStamp(feed))text.append(node('small',refreshStamp(feed),'muted'));
         if(feed.refresh_error)text.append(node('small',t('Feed konnte nicht aktualisiert werden.'),'error-text'));
-        if(!Array.isArray(feed.episodes))text.append(node('small',t('Folgen werden geladen …'),'muted'));
-        else if(!feed.episodes.length)text.append(node('small',t('Dieser Feed enthält noch keine verfügbaren Folgen.'),'muted'));
+        if(Array.isArray(feed.episodes)&&!feed.episodes.length)text.append(node('small',t('Dieser Feed enthält noch keine verfügbaren Folgen.'),'muted'));
         a.append(cover(feed),text);item.append(a);feeds.append(item);
       }footer.append(feeds);content.append(footer);
     }

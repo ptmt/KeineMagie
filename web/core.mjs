@@ -153,9 +153,12 @@ export function createAPI(fetcher = globalThis.fetch.bind(globalThis)) {
       const spokenQuery = /^\/v1\/learning\/coach\/spoken\?id=[A-Za-z0-9_-]{1,128}$/.test(path);
       const vocabularyQuery = /^\/v1\/learning\/vocabulary\?language=(?:de|ru)&job_id=[A-Za-z0-9_-]{1,200}$/.test(path);
       const activityQuery = /^\/v1\/learning\/activity\?start=\d{4}-\d{2}-\d{2}&time_zone=[A-Za-z0-9_+-]+(?:(?:%2F)[A-Za-z0-9_+-]+)*(?:&days=(?:[1-9]|[12]\d|3[01]))?$/.test(path);
-      if ((!/^\/v1\/[A-Za-z0-9/_-]+$/.test(path) && !vocabularyQuery && !activityQuery && !spokenQuery && !canonicalUnit) || path.split('/').some(part => part === '.' || part === '..')) throw new Error('Only same-origin API paths are allowed');
+      const podcastPage = /^\/v1\/podcasts\?cursor=\d{1,20}\.[A-Za-z0-9_-]{1,128}$/.test(path);
+      if ((!/^\/v1\/[A-Za-z0-9/_-]+$/.test(path) && !podcastPage && !vocabularyQuery && !activityQuery && !spokenQuery && !canonicalUnit) || path.split('/').some(part => part === '.' || part === '..')) throw new Error('Only same-origin API paths are allowed');
       const headers = { Accept: 'application/json' };
       if (path === '/v1/podcasts' && method === 'POST') headers['X-Transcript-Capability'] = 'canonical-v1';
+      // Library rows never need transcripts; an opened episode reads its own detail.
+      if (method === 'GET' && (podcastPage || path === '/v1/podcasts' || path === '/v1/podcasts/subscriptions')) headers['X-Podcast-View'] = 'summary';
       if (owner) headers['X-Translation-Owner'] = owner;
       if (activityOwner) headers['X-Activity-Owner'] = activityOwner;
       if (passageOwner) headers['X-Passage-Owner'] = passageOwner;
@@ -255,6 +258,20 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     }
     return task;
   }
+  // Later pages arrive before anything renders, so rows never jump into place.
+  async function jobPages() {
+    const first = await request('/v1/podcasts');
+    if (!Array.isArray(first?.items)) return first;
+    const items = [...first.items];
+    let next = first.next_cursor;
+    for (let page = 1; next && page < 20; page++) {
+      const value = await request(`/v1/podcasts?cursor=${next}`);
+      if (!Array.isArray(value?.items)) throw new Error('Invalid library');
+      items.push(...value.items.filter(job => !items.some(known => known.id === job.id)));
+      next = value.next_cursor;
+    }
+    return {...first, items};
+  }
   async function load() {
     if (!session?.user?.id) return;
     if (loading) return loading;
@@ -264,7 +281,7 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
     state.phase = state.phase === 'loaded' ? 'loaded' : 'loading'; state.error = actionError; emit();
     const task = (async () => {
       try {
-        const results = await Promise.allSettled([request('/v1/podcasts/subscriptions'), request('/v1/podcasts')]);
+        const results = await Promise.allSettled([request('/v1/podcasts/subscriptions'), jobPages()]);
         const failed = results.find(r=>r.status==='rejected'&&r.reason.status===401) || results.find(r=>r.status==='rejected');
         if (failed) throw failed.reason;
         const [feeds,jobs] = results.map(r=>r.value);
@@ -279,7 +296,9 @@ export function createPodcasts({api, changed = () => {}, unauthorized = () => {}
           // A list can omit the transcript, but never inherit an old grant.
           const merged={...prior,...job,segments:prior.segments,translation_recovery:job.translation_recovery,
             translation_pending:job.translation_pending,error:job.error,error_code:job.error_code};
-          if (state.route.kind==='job' && state.route.id===job.id && isActive(prior) && !isActive(job)) refreshDetail=job.id;
+          // Rows carry the summary state only; keep the text already loaded for it.
+          if (job.summary && !job.summary.result && prior.summary?.state===job.summary.state) merged.summary=prior.summary;
+          if (state.route.kind==='job' && state.route.id===job.id && (job.updated_at!==prior.updated_at || isActive(prior) && !isActive(job))) refreshDetail=job.id;
           detailCache.set(job.id,merged);
           return merged;
         });

@@ -10,7 +10,9 @@ EVIDENCE.mkdir(parents=True, exist_ok=True)
 class Handler(SimpleHTTPRequestHandler):
  def __init__(self,*a,**kw): super().__init__(*a,directory=str(ROOT),**kw)
  def log_message(self,format,*args): pass
-server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
+# The default backlog of 5 refuses parallel asset requests on a busy machine.
+class Server(ThreadingHTTPServer): request_queue_size=128
+server=Server(('127.0.0.1',0),Handler)
 Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}'
 item={'id':'synthetic','text':'Привет','translation':'Hallo 👩🏽‍💻\n<&> vollständiger Text','source_language':'ru','target_language':'de','idioms':[],'patterns':[],'vocabulary':[]}
