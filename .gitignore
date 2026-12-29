@@ -1,6 +1,9 @@
 # macOS
 .DS_Store
 
+# JetBrains IDE settings
+.idea/
+
 # Swift / Xcode local build artifacts
 .build/
 DerivedData/
@@ -19,6 +22,7 @@ native/*.xcodeproj/
 server/server
 server/cache/
 server/data/
+server/**/*.lock
 
 # Local credentials (keep examples tracked)
 .env
