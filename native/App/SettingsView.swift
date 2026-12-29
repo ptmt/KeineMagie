@@ -18,6 +18,7 @@ struct SettingsView: View {
                     Section("Konto") {
                         NavigationLink("ChatGPT") { ChatGPTConnectionView() }
                     }
+                    CoachReminderSection()
                 }
                 Section("Server") {
                     TextField(text: $url) { Text(verbatim: ProductIdentity.defaultServerURL) }

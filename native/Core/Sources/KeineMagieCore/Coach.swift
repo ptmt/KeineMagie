@@ -139,6 +139,18 @@ public struct CoachSnapshot: Codable, Sendable {
     enum CodingKeys: String, CodingKey { case actions, turns, observations, model, resetAt = "reset_at" }
 }
 extension CoachSnapshot {
+    /// A settled exercise counts even if the answer was incorrect. Opening
+    /// Coach, asking a follow-up or skipping an exercise does not count.
+    public var latestPractice: Date? {
+        turns.compactMap { turn -> Date? in
+            guard turn.isVisible, turn.kind != "clarification", let attempt = turn.attempt,
+                  attempt.localRequest == nil, attempt.outcome != "skipped",
+                  !attempt.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  attempt.assessmentState == "completed" || attempt.assessmentState == nil else { return nil }
+            return CoachTurn.timestamp(attempt.at)
+        }.max()
+    }
+
     /// Only a confirmed submission or a visible entry may continue practice.
     public func continuation(after input: CoachAction) -> (attemptID: String, turnID: String)? {
         guard let next = quickActions.first(where: { $0.action == "more" }),

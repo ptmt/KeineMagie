@@ -4,6 +4,7 @@ import KeineMagieCore
 @main
 struct KeineMagieApp: App {
     @State private var model = AppModel()
+    @State private var reminders = CoachReminders()
     var body: some Scene {
         WindowGroup {
             RootView().tint(.indigo)
@@ -11,6 +12,7 @@ struct KeineMagieApp: App {
                 .modifier(AppleAcceptanceScene())
                 #endif
                 .environment(model)
+                .environment(reminders)
         }
     }
 }
@@ -18,6 +20,11 @@ struct KeineMagieApp: App {
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(CoachReminders.self) private var reminders
+    private var reminderOwner: String? {
+        guard model.session.phase == .signedIn, let id = model.session.user?.id else { return nil }
+        return model.session.serverURL + "\u{0}" + id
+    }
     @State private var showSettings = false
     @State private var started = false
     @State private var enteredBackground = false
@@ -55,6 +62,12 @@ struct RootView: View {
             guard !started else { return }
             started = true
             await model.session.restore()
+            if reminderOwner == nil { reminders.bind(owner: nil) }
+        }
+        .onChange(of: reminderOwner) { _, owner in reminders.bind(owner: owner) }
+        .onChange(of: model.coach?.latestPractice) { _, practice in reminders.recordPractice(practice) }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            if reminders.enabled { reminders.refresh() }
         }
         #if targetEnvironment(simulator)
         .onAppear {
@@ -77,6 +90,7 @@ struct RootView: View {
             if phase == .background { enteredBackground = true; apple.cancel() }
             if phase == .active && enteredBackground {
                 enteredBackground = false
+                if reminders.enabled || reminders.denied { reminders.refresh() }
                 if started && model.session.phase == .signedIn {
                     Task { await model.session.restore() }
                 }

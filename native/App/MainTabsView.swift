@@ -5,6 +5,7 @@ import KeineMagieCore
 
 struct MainTabsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(CoachReminders.self) private var reminders
     @Environment(\.scenePhase) private var scenePhase
     @Binding var showSettings: Bool
     @State private var selected: String = {
@@ -42,6 +43,14 @@ struct MainTabsView: View {
             playback.requestOpen()
         })
         .environment(playback)
+        .onChange(of: reminders.shouldOpenCoach, initial: true) { _, open in
+            guard open else { return }
+            showSettings = false
+            showCoachProfile = false
+            showPending = false
+            selected = "coach"
+            reminders.didOpenCoach()
+        }
         .task(id: "media-\(playback.record?.id ?? "")-\(playback.record?.mode ?? "")-\(playback.record?.ready ?? [])") {
             await playback.loadTiming()
         }
