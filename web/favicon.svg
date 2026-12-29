@@ -4,10 +4,9 @@
       <stop offset="0" stop-color="#25203e"/>
       <stop offset="1" stop-color="#191531"/>
     </linearGradient>
+    <path id="quote" d="M0 131 C0 51 56 0 134 0 H285 V225 C285 370 179 453 46 464 V387 C117 368 151 324 151 285 H130 C56 285 0 231 0 154 Z"/>
   </defs>
-  <rect width="1024" height="1024" fill="url(#background)"/>
-  <path fill="#ffa5bb" transform="translate(189 346)"
-        d="M0 131 C0 51 56 0 134 0 H285 V225 C285 370 179 453 46 464 V387 C117 368 151 324 151 285 H130 C56 285 0 231 0 154 Z"/>
-  <path fill="#92f3d9" transform="translate(549 227)"
-        d="M0 131 C0 51 56 0 134 0 H285 V225 C285 370 179 453 46 464 V387 C117 368 151 324 151 285 H130 C56 285 0 231 0 154 Z"/>
+  <path fill="url(#background)" d="M320 0 H704 Q1024 0 1024 320 V704 Q1024 1024 704 1024 H320 Q0 1024 0 704 V320 Q0 0 320 0 Z"/>
+  <use href="#quote" x="189" y="346" fill="#ffa5bb"/>
+  <use href="#quote" x="549" y="227" fill="#92f3d9"/>
 </svg>

@@ -39,8 +39,8 @@ func publicWeb(w http.ResponseWriter, r *http.Request) {
 		name = "core.mjs"
 	case "/styles.css":
 		name = "styles.css"
-	case "/favicon.svg":
-		name = "favicon.svg"
+	case "/favicon.svg", "/apple-touch-icon.png":
+		name = r.URL.Path[1:]
 	case "/apple-sign-in-de.png", "/apple-sign-in-en.png", "/apple-sign-in-ru.png", "/apple-sign-in-es.png", "/apple-sign-in-fr.png":
 		name = r.URL.Path[1:]
 	default:
