@@ -13,7 +13,7 @@ import (
 
 var errDictationRecovery = errors.New("audio attempt requires recovery; automatic paid retry blocked")
 
-type dictationRecoveryError struct{ Reason string }
+type dictationRecoveryError struct{ Reason, RetryToken string }
 
 func (e *dictationRecoveryError) Error() string { return errDictationRecovery.Error() }
 func (e *dictationRecoveryError) Unwrap() error { return errDictationRecovery }
@@ -192,18 +192,62 @@ func dictationRecoverPrepared(root string) error {
 }
 
 func dictationPrepareAttempt(root, owner, asset string) (dictationBudgetTicket, error) {
+	return dictationPrepareWithRetry(root, owner, asset, "", "")
+}
+
+// Under generation.lock, use a separate deterministic slot for the single
+// replacement. Never rewrite a completed receipt or release unknown liability.
+func dictationRetrySlot(root, owner, asset, text, token string) (string, error) {
 	key := sessionHash(owner + "\x00" + asset)
-	if err := dictationRecoverPrepared(root); err != nil {
-		return dictationBudgetTicket{}, err
-	}
+	retryKey := sessionHash("dictation-retry-v1\x00" + key)
+	var original, replacement *dictationMonthlyEntry
 	err := dictationAttemptLedgers(root, func(_ string, d *dictationMonthlyLedger) error {
-		for _, v := range d.Entries {
-			if v.Attempt != nil && v.Attempt.Key == key && v.Attempt.State != "released" {
-				return dictationRecoveryForState(v.Attempt.State)
+		for i := range d.Entries {
+			v := &d.Entries[i]
+			if v.Attempt == nil || v.Attempt.State == "released" {
+				continue
+			}
+			switch v.Attempt.Key {
+			case key:
+				original = v
+			case retryKey:
+				replacement = v
+			default:
+				continue
+			}
+			if v.OwnerHash != sessionHash(owner) {
+				return errDictationBudget
 			}
 		}
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
+	if replacement != nil {
+		return "", dictationRecoveryForState(replacement.Attempt.State)
+	}
+	if original == nil {
+		if token != "" {
+			return "", errDictationRecovery
+		}
+		return key, nil
+	}
+	if original.Attempt.State != "completed" || text == "" {
+		return "", dictationRecoveryForState(original.Attempt.State)
+	}
+	offer := sessionHash(retryKey + "\x00" + original.ID + "\x00" + text)
+	if token != offer {
+		return "", &dictationRecoveryError{Reason: "completed_audio_unavailable", RetryToken: offer}
+	}
+	return retryKey, nil
+}
+
+func dictationPrepareWithRetry(root, owner, asset, text, token string) (dictationBudgetTicket, error) {
+	if err := dictationRecoverPrepared(root); err != nil {
+		return dictationBudgetTicket{}, err
+	}
+	key, err := dictationRetrySlot(root, owner, asset, text, token)
 	if err != nil {
 		return dictationBudgetTicket{}, err
 	}

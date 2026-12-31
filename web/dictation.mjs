@@ -13,9 +13,30 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  function accept(value){const e=epoch;record=journal.accept(value);void journal.persist().catch(()=>{if(e===epoch){error=l('Could not save. Retry.');renderStatus();}});}
  let speechSpend=null,selectedManualStep=null,timelineView=null,renderedAttempt=null;
  let updatePlayer=()=>{},originalVisible=null,activeAttemptMenu=null,policyView='';
- const blockedAudio=new Set();
+ // Offers stay in memory, never in the durable draft or a retry queue.
+ const blockedAudio=new Map();
  const audioKey=(id,asset)=>`${id}/${asset}`;
- const prepareAudio=async(id,asset,signal)=>{const key=audioKey(id,asset),e=epoch,owner=session?.user?.id;if(blockedAudio.has(key))throw Object.assign(Error(),{code:"speech_recovery_needed",status:409});try{return await request(`/${id}/audio/${asset}`,{method:"POST",body:{revision:record?.revision},signal})}catch(err){if(e===epoch&&owner===session?.user?.id&&err.code==="speech_recovery_needed")blockedAudio.add(key);throw err}};
+ async function prepareAudio(id,asset,signal,retry=null){
+  const key=audioKey(id,asset),e=epoch,body={revision:record.revision};
+  if(retry){
+   if(blockedAudio.get(key)!==retry)return;
+   blockedAudio.delete(key);body.retry_token=retry.token;
+  }else if(blockedAudio.has(key))throw Object.assign(Error(),{code:'speech_recovery_needed',status:409});
+  try{
+   await request(`/${id}/audio/${asset}`,{method:'POST',body,signal});
+   if(e!==epoch||signal.aborted||record?.id!==id)return;
+   record.ready=[...new Set([...record.ready,asset])];
+   return true;
+  }catch(err){
+   if(e===epoch&&!signal.aborted&&record?.id===id&&err.code==='speech_recovery_needed'){
+    // A retry cannot renew its own offer, but a later ordinary Prepare can.
+    const token=err.retry_token;
+    const eligible=err.status===409&&err.reason==='completed_audio_unavailable'&&typeof token==='string'&&/^[a-f0-9]{64}$/.test(token)&&token!==retry?.token;
+    blockedAudio.set(key,eligible?{asset,token}:null);
+   }
+   throw err;
+  }
+ }
  const completeAttempts=new Map();let checking=false;
  async function recoverAssessment(id,e=epoch){
   try{const value=await request('/'+id);if(e!==epoch||record?.id!==id||!value.assessment)return;
@@ -127,7 +148,7 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
  const request=(path='',options={})=>api.request(root+path,{...options,csrf:session?.csrf_token});
  const policy=createPolicyPlayer({audio,getRecord:()=>record,getOwner:()=>session?.user?.id,persistStop:async pending=>{if(!record)return;record.pending_stop=pending;await journal.edit(record.id,{pending_stop:pending,playback:record.playback});},request,changed:()=>{if(!supportedPolicy(record))return;const key=JSON.stringify([record.id,record.mode,policyStep(record),record.playback?.whole_starts,!!record.playback?.active,record.playback?.final_used,record.playback?.revision,policy.waiting,policy.working]);if(key!==policyView){policyView=key;render()}else renderStatus();},failed:err=>{error=l(err?.status===409?'dictation.playback.conflict':'dictation.continue');if(err?.status===404&&record){const asset=record.plan[policyStep(record)]?.asset;record.ready=record.ready.filter(n=>n!==asset);error=l('Saved audio unavailable. Prepare it again.');}if(err?.status===401)unauthorized(err);renderStatus();}});
  function stop(){policy.stop();mediaEpoch++;playback=null;mediaAttempt=null;audio.pause();audio.removeAttribute('src');audio.load();flight?.abort();flight=null;}
- async function run(fn,sourceID=null,failureKey='Could not save. Retry.'){if(busy||!session)return null;const e=epoch;busy=true;error='';renderStatus();try{const v=await fn();return e===epoch?v:null;}catch(err){if(e===epoch&&err.name!=='AbortError'){error=l(err.code==='speech_recovery_needed'?'dictation.audio.recovery':err.status===429&&failureKey==='Audio preparation failed. Try again.'?(err.code==='speech_budget_exhausted'?'dictation.audio.limit':'dictation.audio.busy'):err.status===409?'conflict':failureKey);if(err.status===401)unauthorized(err);if(sourceID&&err.code!=='speech_recovery_needed'&&(err.status===404||err.status===409))await inspectConflict(sourceID);}return null;}finally{if(e===epoch){busy=false;flight=null;render();}}}
+ async function run(fn,sourceID=null,failureKey='Could not save. Retry.'){if(busy||!session)return null;const e=epoch;busy=true;error='';renderStatus();try{const v=await fn();return e===epoch?v:null;}catch(err){if(e===epoch&&err.name!=='AbortError'){error=l(err.code==='speech_recovery_needed'?'':err.status===429&&failureKey==='Audio preparation failed. Try again.'?(err.code==='speech_budget_exhausted'?'dictation.audio.limit':'dictation.audio.busy'):err.status===409?'conflict':failureKey);if(err.status===401)unauthorized(err);if(sourceID&&err.code!=='speech_recovery_needed'&&(err.status===404||err.status===409))await inspectConflict(sourceID);}return null;}finally{if(e===epoch){busy=false;flight=null;render();}}}
  function renderStatus(){renderSpend();header.hidden=!!record;updatePlayer();refresh.disabled=!session||busy||loading||hydrating;const draft=practice.querySelector('textarea');if(draft)draft.disabled=checking||(busy&&!record?.playback_policy_version)||!!record?.checked;notice.textContent=error||(busy?(flight?'':l('Working…')):loading||hydrating?'':!session?l('Sign in to use Diktat.'):'');add.disabled=!session||busy||hydrating;paintParts();for(const control of [name,text,language])control.disabled=busy||submitting||hydrating||!!journal.createBody();}
  async function load(){if(!session||loading||record||hydrating)return;const e=epoch,readIDs=Object.keys(journal.entries());loading=true;render();try{const v=await request();if(e!==epoch)return;if(!Array.isArray(v?.items)||v.items.some(item=>!item||typeof item.id!=='string'||typeof item.title!=='string'))throw Error('invalid dictation history');items=v.items;speechSpend=v.speech_spend;loaded=true;error='';for(const id of readIDs){if(e!==epoch)return;if(!items.some(item=>item.id===id))await journal.recoverDeleted(id);}if(e!==epoch)return;if(record&&!journal.get(record.id)){record=null;conflict=null;}render();}catch(err){if(e===epoch){error=l('Could not save. Retry.');if(err.status===401)unauthorized(err);}}finally{if(e===epoch){loading=false;render();}}}
  let sourceRouteKey='';
@@ -482,22 +503,41 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
    if(v.pending_pacing)playbackOptions.append(button(l('pacing.retry'),()=>configurePacing()));
   }
   const cached=v.playback_policy_version===2?v.ready.includes(segment.asset):supportedPolicy(v)?policyAssets(v).every(asset=>v.ready.includes(asset)):v.ready.includes(segment.asset),controls=el('div');controls.className='dictation-player';
-  const recoveryBlocked=!cached&&(supportedPolicy(v)?policyAssets(v).some(asset=>!v.ready.includes(asset)&&blockedAudio.has(audioKey(v.id,asset))):blockedAudio.has(audioKey(v.id,segment.asset)));
-  if(recoveryBlocked)panel.append(el('p',l('dictation.audio.recovery')));
+  const missing=(supportedPolicy(v)?policyAssets(v):[segment.asset]).filter(asset=>!v.ready.includes(asset));
+  const blocked=missing.find(asset=>blockedAudio.has(audioKey(v.id,asset)));
+  const retry=blockedAudio.get(audioKey(v.id,blocked));
+  const recoveryBlocked=!cached&&blocked!==undefined;
+  if(blocked!==undefined)panel.append(el('p',l(retry?'dictation.audio.missing':'dictation.audio.recovery')));
+  const prepare=async(assets,offer=null)=>{
+   const e=epoch;flight=new AbortController();const signal=flight.signal;
+   await run(async()=>{
+    for(const asset of assets)if(!await prepareAudio(v.id,asset,signal,offer))break;
+   },null,'Audio preparation failed. Try again.');
+   if(e===epoch&&supportedPolicy(v))void refreshSpend();
+  };
   const action=button('',async event=>{
-   if(busy||event?.detail>1)return;
+   if(busy||event?.detail>1||!practice.contains(action))return;
    if(reading){clearPreview();render();}
    if(v.playback_policy_version===2&&(record.pending_stop||policy.active)){await policy.explicitStop();return}
    if(v.playback_policy_version===2&&pacingNeedsNext(v)&&!cached&&selectedManualStep!==v.id+':'+v.playback.cursor){selectedManualStep=v.id+':'+v.playback.cursor;render();return}
-   if(supportedPolicy(v)){if(cached){error='';await policy.play();return}const id=v.id,assets=policyAssets(v).filter(asset=>!v.ready.includes(asset));flight=new AbortController();const signal=flight.signal;await run(async()=>{for(const index of assets){await prepareAudio(id,index,signal);if(record?.id===id)record.ready=[...new Set([...record.ready,index])];}return true},null,'Audio preparation failed. Try again.');void refreshSpend();render();return;}
-   if(!cached){const id=v.id,index=segment.asset;flight=new AbortController();const signal=flight.signal;const value=await run(()=>prepareAudio(id,index,signal),null,'Audio preparation failed. Try again.');if(value&&record?.id===id){record.ready=[...new Set([...record.ready,index])];render();}return;}
+   if(!cached){if(!recoveryBlocked)await prepare(missing);return;}
+   if(supportedPolicy(v)){error='';await policy.play();return}
    if(!audio.paused&&playback?.id===v.id){audio.pause();updatePlayer();return;}
    const e=epoch,id=v.id;const mediaTicket=++mediaEpoch;const same=mediaAttempt?.id===id&&mediaAttempt?.asset===segment.asset;
    mediaAttempt=playback={id,epoch:e,asset:segment.asset};if(!same||audio.ended)audio.src=root+'/'+v.id+'/audio/'+segment.asset;audio.playbackRate=Number(speed.value);
    try{await audio.play();if(e!==epoch||record?.id!==id)stop();else updatePlayer();}catch{if(e===epoch&&mediaTicket===mediaEpoch&&playback&&record?.id===id){playback=null;error=l('Playback did not start. Tap Play again.');renderStatus();}}
   });
   const speed=el('select');for(const n of [.75,1,1.25]){const o=el('option',n+'×');o.value=n;o.selected=n===audio.playbackRate;speed.append(o)}speed.dataset.optionFocus='speed';speed.setAttribute('aria-label',l('Playback speed'));speed.onchange=()=>audio.playbackRate=Number(speed.value);
-  controls.append(action);const speedLabel=el('label',l('Playback speed'));speedLabel.className='dictation-option-field';speedLabel.append(speed);playbackOptions.append(speedLabel);panel.append(controls);
+  let retryButton=null;
+  if(retry){
+   retryButton=button(l('dictation.audio.retry'),async event=>{
+    if(busy||retryButton.disabled||event?.detail>1||host.hidden||!practice.contains(retryButton))return;
+    if(!confirm(l('dictation.audio.confirm')))return;
+    await prepare([retry.asset],retry);
+   });
+   if(cached)panel.append(retryButton);
+  }
+  controls.append(retryButton&&!cached?retryButton:action);const speedLabel=el('label',l('Playback speed'));speedLabel.className='dictation-option-field';speedLabel.append(speed);playbackOptions.append(speedLabel);panel.append(controls);
   let extraReplay=null;
   if(v.playback_policy_version===2&&v.mode==='sentences'&&!v.checked){const completed=pacingPhases(v).filter(p=>p.fragment&&p.complete&&p.steps.at(-1)<v.playback.cursor).at(-1);if(completed){extraReplay=button(l('Replay'),async()=>{if(busy||policy.working||policy.active||record.pending_stop)return;await policy.play(completed.steps[0])});extraReplay.className='dictation-extra-replay';extraReplay.setAttribute('aria-label',l('pacing.extraReplay'));}}
   const cancelAudio=button(l('Cancel'),()=>{flight?.abort();stop();updatePlayer();});cancelAudio.setAttribute('aria-label',l('Cancel preparation'));cancelAudio.className='dictation-cancel';controls.append(cancelAudio);
@@ -510,7 +550,14 @@ export function mountDictation({host,api,unauthorized,locale=()=>'en'}){
    const poll=setInterval(async()=>{if(polling||e!==epoch)return;polling=true;try{await recoverAssessment(v.id,e)}finally{polling=false}},700);
    try{const value=await run(()=>request('/'+v.id+'/check',{method:'POST',body:{revision,hybrid:true,complete,locale:locale()}}),v.id);if(value){accept(value);render();}else if(e===epoch)await recoverAssessment(v.id,e);}finally{clearInterval(poll);if(e===epoch){checking=false;renderStatus();}}
   });
-  updatePlayer=()=>{if(record?.id!==v.id)return;updatePacing();if(extraReplay)extraReplay.disabled=busy||policy.working||policy.active||!!record.pending_stop;const preparing=busy&&!!flight;action.textContent=l(preparing?'Preparing audio…':!cached?'Prepare audio':!audio.paused&&playback?.id===v.id?'Pause':audio.ended&&mediaAttempt?.id===v.id&&mediaAttempt?.asset===segment.asset?'Replay':'Play');if(supportedPolicy(v)){const active=v.playback?.active;action.textContent=l(preparing?'Preparing audio…':!cached?'Prepare audio':policy.waiting?'dictation.pause':!audio.paused?'dictation.listening':active?'dictation.resume':segment.kind==='final'?'Optional final reading':'Play');action.disabled=v.checked||busy||policy.working||policy.waiting||!audio.paused||(!active&&((policyStep(v)===0||segment.kind==='final')&&v.playback?.whole_starts>=4||segment.kind==='final'&&v.playback?.final_used));}else action.disabled=busy;if(v.playback_policy_version===2){const stopping=record.pending_stop||policy.active;action.textContent=l(stopping?(record.pending_stop?'pacing.retryStop':'Stop'):preparing?'Preparing audio…':pacingNeedsNext(v)&&selectedManualStep!==v.id+':'+v.playback.cursor?'Next':!cached?'Prepare audio':v.playback?.active?'dictation.resume':segment.kind==='final'?'Optional final reading':'Play');if(stopping)action.disabled=busy||policy.stopping;action.disabled=action.disabled||!!record.pending_pacing;}if(recoveryBlocked)action.disabled=true;action.setAttribute('aria-busy',String(preparing));action.className=(v.playback_policy_version===2||!record?.draft?.trim())&&!v.checked?'dictation-primary':'';cancelAudio.hidden=!preparing;speed.hidden=preparing;speed.disabled=busy;back.disabled=again.disabled=remove.disabled=reveal.disabled=busy;for(const b of modes.children)b.disabled=busy||v.checked||!!record.pending_stop||!!record.pending_pacing||(supportedPolicy(v)&&policy.working);check.disabled=checking||busy||!!record?.pending_stop||!!record?.pending_pacing||!record?.draft?.trim();check.className=record?.draft?.trim()?'dictation-primary':'';};
+  updatePlayer=()=>{if(record?.id!==v.id)return;updatePacing();if(extraReplay)extraReplay.disabled=busy||policy.working||policy.active||!!record.pending_stop;const preparing=busy&&!!flight;action.textContent=l(preparing?'Preparing audio…':!cached?'Prepare audio':!audio.paused&&playback?.id===v.id?'Pause':audio.ended&&mediaAttempt?.id===v.id&&mediaAttempt?.asset===segment.asset?'Replay':'Play');if(supportedPolicy(v)){const active=v.playback?.active;action.textContent=l(preparing?'Preparing audio…':!cached?'Prepare audio':policy.waiting?'dictation.pause':!audio.paused?'dictation.listening':active?'dictation.resume':segment.kind==='final'?'Optional final reading':'Play');action.disabled=v.checked||busy||policy.working||policy.waiting||!audio.paused||(!active&&((policyStep(v)===0||segment.kind==='final')&&v.playback?.whole_starts>=4||segment.kind==='final'&&v.playback?.final_used));}else action.disabled=busy;if(v.playback_policy_version===2){const stopping=record.pending_stop||policy.active;action.textContent=l(stopping?(record.pending_stop?'pacing.retryStop':'Stop'):preparing?'Preparing audio…':pacingNeedsNext(v)&&selectedManualStep!==v.id+':'+v.playback.cursor?'Next':!cached?'Prepare audio':v.playback?.active?'dictation.resume':segment.kind==='final'?'Optional final reading':'Play');if(stopping)action.disabled=busy||policy.stopping;action.disabled=action.disabled||!!record.pending_pacing;}
+   if(retryButton){
+    retryButton.disabled=action.disabled||v.checked||checking||policy.active||!!record.pending_stop;
+    retryButton.textContent=l(preparing?'Preparing audio…':'dictation.audio.retry');
+    retryButton.setAttribute('aria-busy',String(preparing));
+    retryButton.className='dictation-primary';
+   }
+   if(recoveryBlocked)action.disabled=true;action.setAttribute('aria-busy',String(preparing));action.className=(v.playback_policy_version===2||!record?.draft?.trim())&&!v.checked?'dictation-primary':'';cancelAudio.hidden=!preparing;speed.hidden=preparing;speed.disabled=busy;back.disabled=again.disabled=remove.disabled=reveal.disabled=busy;for(const b of modes.children)b.disabled=busy||v.checked||!!record.pending_stop||!!record.pending_pacing||(supportedPolicy(v)&&policy.working);check.disabled=checking||busy||!!record?.pending_stop||!!record?.pending_pacing||!record?.draft?.trim();check.className=record?.draft?.trim()?'dictation-primary':'';};
   draft.oninput=()=>{record.draft=draft.value;updatePlayer();void journal.edit(record.id,{draft:draft.value}).catch(()=>{error=l('Could not save. Retry.');renderStatus();});dirty++;clearTimeout(timer);timer=setTimeout(()=>save().catch(()=>{}),500)};const inputHeader=el('div');inputHeader.className='dictation-input-header';
   if(!reading)panel.append(draft);
   if(!reading&&!v.checked){const completeLabel=el('label'),complete=el('input');complete.dataset.optionFocus='complete';complete.type='checkbox';complete.checked=completeAttempts.get(v.id)===true;complete.onchange=()=>completeAttempts.set(v.id,complete.checked);completeLabel.className='dictation-complete-choice';completeLabel.append(complete,el('span',l('assessment.finished')));if(extraReplay)playbackOptions.append(extraReplay);inputHeader.append(check);assistanceOptions.append(completeLabel);panel.append(inputHeader);const checkInfo=el('details');checkInfo.className='dictation-assessment-context';checkInfo.append(el('summary',l('assessment.context')),el('p',l('assessment.budget')));assistanceOptions.append(checkInfo);}

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -64,10 +66,19 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	var in struct {
-		Revision *int `json:"revision"`
+		Revision   *int    `json:"revision"`
+		RetryToken *string `json:"retry_token"`
 	}
 	if !learningDecode(w, r, &in) {
 		return
+	}
+	var token string
+	if in.RetryToken != nil {
+		if in.Revision == nil || len(*in.RetryToken) != 64 {
+			dictationError(w, errDictationRecovery)
+			return
+		}
+		token = *in.RetryToken
 	}
 	// Nonblocking global cross-process admission: one engine process at a time.
 	root := filepath.Join(filepath.Dir(cfg.historyPath), "dictations")
@@ -127,6 +138,10 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		writeJSON(w, 200, map[string]any{"ready": true})
 		return
 	}
+	if !os.IsNotExist(e) {
+		dictationError(w, e)
+		return
+	}
 	if recoveryErr != nil {
 		dictationError(w, recoveryErr)
 		return
@@ -136,7 +151,8 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		writeError(w, 503, "OpenAI speech is not configured with an approved budget. No fallback.")
 		return
 	}
-	ticket, e := dictationPrepareAttempt(root, owner, id+"/"+strconv.Itoa(index))
+	asset := id + "/" + strconv.Itoa(index)
+	ticket, e := dictationPrepareWithRetry(root, owner, asset, text, token)
 	if e != nil {
 		dictationError(w, e)
 		return
@@ -170,9 +186,18 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 			return dictationRealtime(ctx, c, text, "wss://api.openai.com/v1/realtime?model="+url.QueryEscape(c.model))
 		}
 	}
+	failure := func(cause error) {
+		err := dictationAttemptFailure(root, ticket, cause)
+		if errors.Is(err, errDictationRecovery) {
+			if _, blocked := dictationRetrySlot(root, owner, asset, text, ""); errors.Is(blocked, errDictationRecovery) {
+				err = blocked
+			}
+		}
+		dictationError(w, err)
+	}
 	audio, e := synthesize(r.Context(), speechConfig, text)
 	if e != nil {
-		dictationError(w, dictationAttemptFailure(root, ticket, e))
+		failure(e)
 		return
 	}
 	// Revalidate identity and cancellation at publication, including after logout.
@@ -223,7 +248,8 @@ func (cfg *serverConfig) dictationAudio(w http.ResponseWriter, r *http.Request, 
 		return nil
 	})
 	if e != nil {
-		dictationError(w, dictationAttemptFailure(root, ticket, e))
+		log.Print("dictation audio: publication failed")
+		failure(e)
 		return
 	}
 	writeJSON(w, 200, map[string]any{"ready": true})

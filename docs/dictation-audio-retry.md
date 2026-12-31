@@ -1,0 +1,7 @@
+# Dictation: one explicit replacement per missing recording
+
+`completed` records paid usage, not acceptance. The server verifies the incoming audio stream and compares the reported transcript word for word before producing a WAV. Cancellation, malformed output, mismatch, or a later publication failure can leave a completed receipt without a playable asset. Historical receipts do not identify which case occurred. New rejection logs report only fixed reason codes.
+
+When Prepare finds no file and one completed attempt, HTTP 409 can include `retry_token`. Only after confirmation does web submit the current revision and token to the same asset route. The offer is bound to the owner, asset, receipt and current narration. Refreshing or using an older client cannot cause an automatic replacement. The replacement uses its own deterministic ledger key under generation.lock, keeping the original accounting intact across months. Both attempts use ordinary limits. Uncertain outcomes are never eligible. A cached WAV wins without dispatch. A failed replacement that reached dispatch gets no third try. Preparing the rest is a separate action.
+
+Offline verification: `cd server && go test -race -count=1 -run '^TestDictation' .`; from the repository root run `node --test web/tests/dictation-audio-retry.test.mjs` and `python3 web/tests/dictation_audio_retry_browser.py`. Browser tests intercept API traffic, not production credentials or speech.

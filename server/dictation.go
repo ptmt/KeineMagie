@@ -149,7 +149,12 @@ func dictationError(w http.ResponseWriter, e error) {
 		if errors.As(e, &detail) {
 			reason = detail.Reason
 		}
-		writeJSON(w, 409, map[string]any{"code": "speech_recovery_needed", "recovery_needed": true, "reason": reason, "error": "This audio attempt needs recovery. A paid retry is blocked. Cached audio remains available."})
+		payload := map[string]any{"code": "speech_recovery_needed", "recovery_needed": true, "reason": reason, "error": "This audio attempt needs recovery. A paid retry is blocked. Cached audio remains available."}
+		if detail != nil && detail.RetryToken != "" {
+			payload["retry_token"] = detail.RetryToken
+			payload["error"] = "Audio unavailable. A paid retry requires confirmation."
+		}
+		writeJSON(w, 409, payload)
 		return
 	}
 	if errors.Is(e, errDictationBudget) {

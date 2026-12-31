@@ -173,6 +173,12 @@ export function createAPI(fetcher = globalThis.fetch.bind(globalThis)) {
         const error = new Error('The request could not be completed.');
         error.status = response.status;
         error.code = typeof value?.code === 'string' ? value.code : '';
+        if (method === 'POST' && /^\/v1\/learning\/dictations\/[A-Za-z0-9_-]+\/audio\/\d+$/.test(path) &&
+            response.status === 409 && error.code === 'speech_recovery_needed' &&
+            value.reason === 'completed_audio_unavailable' && typeof value.retry_token === 'string' && /^[a-f0-9]{64}$/.test(value.retry_token)) {
+          error.reason = value.reason;
+          error.retry_token = value.retry_token;
+        }
         error.remaining = Number.isInteger(value?.remaining) ? value.remaining : undefined;
         error.retry_after = Number.isInteger(value?.retry_after) ? value.retry_after : undefined;
         const retryHeader = response.headers?.get('Retry-After');

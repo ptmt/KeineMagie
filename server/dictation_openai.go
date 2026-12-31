@@ -7,6 +7,7 @@ import (
 	"errors"
 	"golang.org/x/net/websocket"
 	"golang.org/x/text/unicode/norm"
+	"log"
 	"strings"
 	"time"
 )
@@ -168,19 +169,44 @@ func dictationRealtime(ctx context.Context, cfg dictationOpenAIConfig, text, end
 			transcriptDone = true
 		case "response.done":
 			finished = true
+			settled := false
 			if responseID != "" && e.Response.ID == responseID && e.Response.Usage != nil {
 				if e.Response.Status == "completed" && cfg.completedUsage != nil && cfg.model == "gpt-realtime-2.1-mini" {
 					if err := cfg.completedUsage(responseID, *e.Response.Usage); err != nil {
 						return nil, errDictationSpeech
 					}
+					settled = true
 				} else if cfg.usage != nil {
 					if err := cfg.usage(*e.Response.Usage); err != nil {
 						return nil, errDictationSpeech
 					}
 				}
 			}
-			complete := !invalidAudio && ctx.Err() == nil && responseID != "" && e.Response.ID == responseID && e.Response.Status == "completed" && audioDone && transcriptDone && len(pcm) > 0 && len(pcm)%2 == 0 && dictationNarrationMatches(text, transcript)
-			if !complete {
+			// A completed receipt settles usage, not local WAV acceptance.
+			reason := ""
+			switch {
+			case invalidAudio:
+				reason = "invalid_stream"
+			case ctx.Err() != nil:
+				reason = "context_canceled"
+				if ctx.Err() == context.DeadlineExceeded {
+					reason = "deadline_exceeded"
+				}
+			case responseID == "" || e.Response.ID != responseID || e.Response.Status != "completed":
+				return nil, errDictationSpeech
+			case !audioDone:
+				reason = "audio_incomplete"
+			case !transcriptDone:
+				reason = "transcript_incomplete"
+			case len(pcm) == 0 || len(pcm)%2 != 0:
+				reason = "invalid_pcm"
+			case !dictationNarrationMatches(text, transcript):
+				reason = "transcript_mismatch"
+			}
+			if reason != "" {
+				if settled {
+					log.Printf("dictation speech usage=completed audio=rejected reason=%s", reason)
+				}
 				return nil, errDictationSpeech
 			}
 			wav := make([]byte, 44+len(pcm))
